@@ -18,6 +18,7 @@ The owner decides what is built; agents propose, show and build what is approved
    be checked. The newest plan is the one STATE names.
 4. [progress/](progress/) - one entry per exchange with the owner, newest last, a file per month.
 5. [notes/](notes/) - lasting findings: upstream versions checked, designs, research.
+6. [reports/](reports/) - reports written for another agent, named by date and subject.
 
 ## Where the code is
 
