@@ -35,7 +35,7 @@ PATTERNS = [
     ("windows user folder", r"(?i)\b[A-Z]:\\+Users\\+(?![<%{])[^\\\s\"'`]+"),
     ("linux home or temp", r"(?:/home/(?!user\b)[A-Za-z0-9_.\-]+|/root/|/tmp/claude)"),
     ("lan address", r"\b(?:10\.\d{1,3}|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3}\.\d{1,3}\b"),
-    ("lan subnet", r"\b192\.168\.\d{1,3}\b"),
+    ("lan subnet", r"\b192\.168\.\d{1,3}(?!\.\d)"),
     ("mac address", r"\b[0-9A-Fa-f]{2}([:-])[0-9A-Fa-f]{2}(?:\1[0-9A-Fa-f]{2}){4}\b"),
     ("e-mail address", r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b"),
     ("gpu uuid", r"\bGPU-[0-9a-fA-F]{8}-"),
@@ -46,6 +46,9 @@ PATTERNS = [
     # what only a verbatim chat quote brings
     ("chat words", r"(?i)\b(?:fuck\w*|shit\w*|wtf)\b"),
 ]
+
+# addresses that are no one's: the panel's own placeholders and the socket trick it uses to find its LAN address
+EXAMPLES = {"192.168.1.10", "192.168.1.20", "10.255.255.255"}
 
 TEXT_EXT = {".md", ".txt", ".py", ".json", ".yml", ".yaml", ".toml", ".js", ".html", ".css", ".csv", ".ps1", ".bat", ""}
 
@@ -87,6 +90,8 @@ def sweep(root, private):
                         continue                    # this file's own pattern table
                     for n, rx in pats:
                         for m in rx.finditer(line):
+                            if m.group(0) in EXAMPLES:
+                                continue
                             print("%s:%d: %s - %s" % (rel, i, n, mask(m.group(0))))
                             found += 1
                     for k, rx in enumerate(private, 1):

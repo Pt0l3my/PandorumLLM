@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-17.
+Updated 2026-12-17 18:33.
 
 ## Versions
 
@@ -9,7 +9,8 @@ Updated 2026-12-17.
 - **How it is being built:** `.py`-only builds without the gate, each delivered as `PandorumLLM-patch51-rcN.zip`
   holding `fleet-panel.py`. The full patch protocol (gate, documentation, guides) runs when the patch closes.
 - **Latest build:** rc24 (16 Dec) - `fleet-panel.py` sha256
-  `130977842a933cd7f3f094da87d366731722926af2c8d03b5c8518a35f600ff0`.
+  `130977842a933cd7f3f094da87d366731722926af2c8d03b5c8518a35f600ff0`, on this branch as
+  [`code/fleet-panel.py`](../code/fleet-panel.py).
 
 ## The open plan
 

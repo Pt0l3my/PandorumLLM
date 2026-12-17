@@ -26,7 +26,8 @@ the owner wins - and the notes are corrected.
    - Open: <what waits on whom>
    ```
 3. Sweep: `python agents/sweep.py --private <list>` - exit 0 or nothing is pushed ([SWEEP.md](SWEEP.md)).
-4. Commit one commit for the exchange and push to the `agents` branch.
+4. Commit one commit for the exchange and push to the `agents` branch. Other agents push here too: fetch and rebase
+   on `origin/agents` first, keep every agent's entries (progress in time order), sweep again after the merge.
 
 ## 3. Building
 
@@ -41,7 +42,8 @@ the owner wins - and the notes are corrected.
   - extract the page's JS and `node --check` it;
   - render what changed (Playwright on the page) and look at it - "it parses" does not prove what reaches the screen.
 - **Delivering a build:** `.py`-only builds are `PandorumLLM-patch51-rcN.zip` with `fleet-panel.py` inside; compute
-  the sha256 before quoting it.
+  the sha256 before quoting it. The same file, swept, replaces `code/fleet-panel.py` on this branch in the same
+  exchange, and `code/README.md`'s row is updated - other agents work from it.
 - **The full patch** (when a patch closes): work on copies of `fleet-panel.py` and `gate.py`; the gate run twice with
   identical sorted output; a planted fault for every new gate section, each failing at exactly its own check; stale gate
   checks retold, not deleted; `APP_PATCH` and `APP_RELEASE_TAG` bumped; `CHANGELOG.md` (LF), `README.txt` (CRLF),

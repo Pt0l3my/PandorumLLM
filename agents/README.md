@@ -21,12 +21,11 @@ The owner decides what is built; agents propose, show and build what is approved
 
 ## Where the code is
 
-- `main` and the Releases: the last public release, v3.97 Beta.
-- The build in development (v3.98 Beta patch51) is newer than anything on `main`: it is delivered to the owner as
-  `PandorumLLM-patch51-rcN.zip` and goes to `main` only with the next public release. An agent working on the code needs
-  the latest rc from the owner; STATE gives its sha256 to check it against.
-- In the repository: `CHANGELOG.md` (what each release changed), `DEVELOPMENT.md` (how the code is built, with numbered
-  gotchas), `README.txt` (the user guide), `gate.py` (the test gate) - as of the last public release.
+- **The build in development: [`code/fleet-panel.py`](../code/) on this branch** - the newest build delivered to the
+  owner (v3.98 Beta patch51, see STATE for which rc and its sha256). Use this one for anything about the panel as it is
+  now: `main` is older.
+- `main` and the Releases: the last public release, v3.97 Beta, with the rest of the release tree - `CHANGELOG.md`,
+  `DEVELOPMENT.md` (numbered gotchas), `README.txt` (the user guide), `gate.py` (the test gate) - as of that release.
 
 ## Rules for any agent writing here
 

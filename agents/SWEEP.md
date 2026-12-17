@@ -1,6 +1,7 @@
 # The sweep
 
-Every push of this branch is swept first for privacy and security. `agents/sweep.py` reads every text file and reports:
+Every push of this branch is swept first for privacy and security - the notes and the code alike. `agents/sweep.py`
+reads every text file and reports:
 
 - **secrets:** API keys and tokens (Hugging Face, GitHub, OpenAI, Anthropic, AWS, Slack), private keys, passwords;
 - **personal paths and addresses:** Windows user folders, Linux home and temp folders, LAN addresses, MAC addresses,
@@ -13,6 +14,9 @@ Every push of this branch is swept first for privacy and security. `agents/sweep
 ```
 python agents/sweep.py --private <private list>
 ```
+
+The only addresses let through are no one's: the panel's own placeholders (192.168.1.10, 192.168.1.20) and the
+address it opens a socket towards to learn its own LAN address (10.255.255.255) - listed in `sweep.py` as `EXAMPLES`.
 
 Exit 0 is the only state that may be pushed. 1: findings - each is fixed in the text, never allow-listed. 2: no private
 list - not swept.
