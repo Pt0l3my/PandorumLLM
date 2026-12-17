@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-17 19:25.
+Updated 2026-12-17 21:18.
 
 ## Versions
 
@@ -28,6 +28,10 @@ Updated 2026-12-17 19:25.
   prompt choice), and llama.cpp's converter's own Python (from item 23).
 
 ## When patch51 closes
+
+The Antigravity agent is to close it; what that takes, the gate's state on rc25 and three faults to fix first:
+[reports/2026-12-17-patch50-tree-and-closing-patch51.md](reports/2026-12-17-patch50-tree-and-closing-patch51.md).
+
 
 - `gate.py`: drop its references to what item 23 removed (`basalt_wheel`, `BASALT_PYPI_HOSTS`), cover every item, with
   planted faults.
