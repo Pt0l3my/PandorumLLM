@@ -72531,6 +72531,7 @@ PAGE = """<!doctype html>
     ascent-override: 100%;
     descent-override: 26%;
     line-gap-override: 0%;
+    unicode-range: U+0080-10FFFF;
   }
   :root { color-scheme: dark;
           /* an element with no resting glow contributes nothing to the highlight */

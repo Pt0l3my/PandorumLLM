@@ -5,6 +5,7 @@ public release. It is replaced with every build; the branch's history keeps the 
 
 | Build | Version | Delivered | `fleet-panel.py` sha256 |
 |---|---|---|---|
+| rc25 | v3.98 Beta patch51 (`APP_PATCH = 51`) | 2026-12-17 | `97c8ebb495d8eb6ed7433a424d4ea005009ee58dcc322405e4066f0ad9929487` |
 | rc24 | v3.98 Beta patch51 (`APP_PATCH = 51`) | 2026-12-16 | `130977842a933cd7f3f094da87d366731722926af2c8d03b5c8518a35f600ff0` |
 
 - Byte for byte as delivered: CRLF line endings, kept by `.gitattributes`; check it with `sha256sum`.
