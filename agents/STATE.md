@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-17 19:01.
+Updated 2026-12-17 19:04.
 
 ## Versions
 
@@ -24,7 +24,8 @@ Updated 2026-12-17 19:01.
   - item 28: GitHub's unauthenticated limit (60 calls an hour per public IP, shared by both PCs) - a token, a
     release-page fallback, or asking the AI PC's panel;
   - item 12: which of llama.cpp's Converter features Basalt's converter takes.
-- Proposed, not built: item 37 (digits drawn from the emoji font where the page's text fonts are missing).
+- Approved, handed to the Antigravity agent to build as rc25: item 37 (digits drawn from the emoji font where the
+  page's text fonts are missing) - [tasks/2026-12-17-item37-emoji-font-digits.md](tasks/2026-12-17-item37-emoji-font-digits.md).
 - Recorded, not built: item 15 (Basalt's name boxes fit the name), item 25 (the Performance Test's live rounds and
   prompt choice), and llama.cpp's converter's own Python (from item 23).
 
