@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-17 18:33.
+Updated 2026-12-17 19:01.
 
 ## Versions
 
@@ -14,7 +14,7 @@ Updated 2026-12-17 18:33.
 
 ## The open plan
 
-[plans/v3.98-patch51.md](plans/v3.98-patch51.md) - items 1-36.
+[plans/v3.98-patch51.md](plans/v3.98-patch51.md) - items 1-37.
 
 - Built (rc1-rc24): items 1-11, 13, 14, 16-24, 26, 27, 29-32; item 28 in part.
 - Showcased, waiting on the owner's approval to build as rc25: items 33 (TTS Samplers, per TTS, folded by default),
@@ -24,6 +24,7 @@ Updated 2026-12-17 18:33.
   - item 28: GitHub's unauthenticated limit (60 calls an hour per public IP, shared by both PCs) - a token, a
     release-page fallback, or asking the AI PC's panel;
   - item 12: which of llama.cpp's Converter features Basalt's converter takes.
+- Proposed, not built: item 37 (digits drawn from the emoji font where the page's text fonts are missing).
 - Recorded, not built: item 15 (Basalt's name boxes fit the name), item 25 (the Performance Test's live rounds and
   prompt choice), and llama.cpp's converter's own Python (from item 23).
 
