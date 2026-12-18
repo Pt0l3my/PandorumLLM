@@ -10553,7 +10553,7 @@ def model_walk_skip():
     archive and the converter's own package (v3.98 patch32) - and the Converter Work Folder, wherever it is set (v3.98
     patch51, item 32)."""
     return [os.path.normcase(os.path.abspath(p)) for p in
-            [tts_fixed_dir(k) for k in DIRS_FIXED] + [GEN_LAUNCHER_DIR, ARCHIVE, conv_dir(), conv_work_dir(load_config_cached())]]
+            [tts_fixed_dir(k) for k in DIRS_FIXED] + [GEN_LAUNCHER_DIR, ARCHIVE, conv_dir(), conv_work_dir(load_config_cached() if os.path.isfile(CONFIG) else {})]]
 
 
 _BYNAME = {}            # folder -> (its signature, {name: [paths]}) (v3.97 patch8)
@@ -37999,7 +37999,7 @@ def basalt_conv_estimate(cfg, b, args, src):
 
 
 # A WORKER THAT ENDED MID-RUN (v3.98 patch51, item 19; the owner 15 Dec 23:55: "looks like it got stuck again" - 9.9 of
-# about 24.5 GiB, convert.py at no CPU and nothing written for 23 minutes). convert.py's workers are a multiprocessing.Pool
+# ~24.5 GiB, convert.py at no CPU and nothing written for 23 minutes). convert.py's workers are a multiprocessing.Pool
 # (checkpoint_gemma4: multiprocessing.Pool(a.workers), its results taken in order - model_sections.bounded_imap): a worker
 # that ends in the middle of a task - a crash in native code, or one killed - is replaced, and that task's result never
 # comes; convert.py waits for it for good (a Pool notices no lost task). The watch holds a handle on each of convert.py's
@@ -52952,15 +52952,15 @@ def basalt_lock(cfg=None):
     serve/doctor.py locked_versions: the project's own dependencies; another version installed, and the server stops):
     [{"name", "version", "wheels": [{"file", "url", "sha", "size"}]}], each wheel from PyPI's file host with the sha256
     the lock holds - [] when Basalt has no uv.lock (before 0.8.0) or it cannot be read."""
-    import tomllib
     path = os.path.join(basalt_dir(cfg), "uv.lock")
     try:
+        import tomllib
         st = os.stat(path)
         if _BASALT_LOCK["key"] == (path, st.st_mtime_ns, st.st_size):      # read once a file: a state read asks it often
             return _BASALT_LOCK["v"]
         with open(path, "rb") as f:
             lock = tomllib.load(f)
-    except (OSError, ValueError):
+    except (ImportError, OSError, ValueError):
         return []
     pk = {str(p.get("name")): p for p in lock.get("package") or [] if isinstance(p, dict)}
     proj = next((p for p in pk.values() if (p.get("source") or {}).get("virtual") == "."), None)
@@ -53776,10 +53776,13 @@ def clk_names(gid):
 
 def clk_smi():
     """nvidia-smi.exe in a folder only an administrator writes - System32, else NVIDIA's NVSMI - or ""."""
-    for p in (os.path.join(os.environ.get("SystemRoot") or r"C:\Windows", "System32", "nvidia-smi.exe"),
-              os.path.join(os.environ.get("ProgramFiles") or r"C:\Program Files", "NVIDIA Corporation", "NVSMI", "nvidia-smi.exe")):
-        if os.path.isfile(p):
-            return p
+    for env, parts in (("SystemRoot", ("System32", "nvidia-smi.exe")),
+                       ("ProgramFiles", ("NVIDIA Corporation", "NVSMI", "nvidia-smi.exe"))):
+        root = os.environ.get(env) or ""
+        if root:
+            p = os.path.join(root, *parts)
+            if os.path.isfile(p):
+                return p
     return ""
 
 
@@ -53821,7 +53824,10 @@ def clk_tasks_make(gid):
     g, m = clk_top(gid)
     if not (g and m):
         return "nvidia-smi did not read the card's top clocks"
-    ps = os.path.join(os.environ.get("SystemRoot") or r"C:\Windows", "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
+    sr = os.environ.get("SystemRoot") or ""
+    if not sr:
+        return "SystemRoot is not set"
+    ps = os.path.join(sr, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
 
     def q(x):                       # a PowerShell string as it is written: single quotes, each inner one doubled
         return "'" + str(x).replace("'", "''") + "'"
@@ -54700,6 +54706,8 @@ def _panel_unwrap(d):
             files = _panel_7z_list(exe, sp)
         else:
             with zipfile.ZipFile(zp) as zf:
+                if any(i.file_size > 1 << 20 and i.filename.replace("\\", "/").split("/")[-1] == UPDATE_MANIFEST for i in zf.infolist()):
+                    return {"error": "its manifest is over 1 MiB"}
                 if _panel_manifest_of(zf):
                     return {}
                 files = [(i.filename, i.file_size) for i in zf.infolist() if not i.is_dir()]
@@ -76450,7 +76458,7 @@ const PERM_TREE = {
       "The Converter's Python: an environment of the panel's own, its packages from PyPI's file host - each file checked against the sha256 PyPI publishes for it - built beside the one in place and swapped in once it passes its test",
       "Calibration: Harvest reads your own session logs; Compose writes calibration texts; the imatrix and the Tests run llama.cpp's tools on this PC; a Test's files are packed only when you press Pack",
       "Clean: deletes the Converter's work files you tick, and nothing else",
-      "Hub › Models › Basalt: reads huggingface.co only when you press Search - the lists, and a few KiB of a pack's header for its row; Download fetches a .basalt pack, checked against the sha256 Hugging Face publishes, into the Models Folder. Hub › Converter › Basalt: Install / Update fetches Basalt's own converter for your Basalt's version - tools/convert and the tools/ files it imports - from Basalt's repository on github.com, each file checked against its git id, into basalt-convert in the panel's folder; it runs with Basalt's Python as it ships, writing the pack into the Models Folder; Get fetches a base's checkpoint and drafter into the Converter Work Folder, each file checked"]],
+      "Hub › Models › Basalt: reads huggingface.co only when you press Search - the lists, and a few KiB of a pack's header for its row; Download fetches a .basalt pack, checked against the sha256 Hugging Face publishes, into the Models Folder. Hub › Converter › Basalt: Install / Update fetches Basalt's own converter for your Basalt's version - tools/convert, the tools/ files it imports and data/draft-vocab - from Basalt's repository on github.com, each file checked against its git id, into basalt-convert in the panel's folder; it runs with Basalt's Python as it ships, writing the pack into the Models Folder; Get fetches a base's checkpoint and drafter into the Converter Work Folder, each file checked; Math check writes basalt-math-check.py in the panel's folder and runs it with Basalt's Python"]],
     ["ENGINES AND RUNTIMES", [
       "Installing or updating llama.cpp and audio.cpp on Settings > Backend Engines: each build from github.com - its CUDA, Vulkan, ROCm, SYCL or CPU one - only while no server runs it",
       "Basalt on Settings > Backend Engines, each on its own button and only while no Basalt server runs: its release from github.com; its own Python inside its folder - python-build-standalone's CPython from github.com, checked against its release's SHA256SUMS - and the environment made from it (Basalt's Python, on Runtimes), with the packages Basalt's uv.lock pins, from PyPI's file host, each checked against the lock's sha256; the CUDA 13 runtime from llama.cpp's release on github.com when none is here; with Update the Converter with Basalt on, its converter - tools/convert, the tools/ files it imports and data/draft-vocab - for the same version in the same go. Each through a window that names what it fetches, its size and GitHub's sha256, and only that is installed. A Basalt server keeps a cache of its own under your user folder (.cache\\\\basalt) - Basalt's, not the panel's",
@@ -89742,9 +89750,9 @@ function segFitRoom(host) {
 const SEG_ID_RX = new RegExp(String.fromCodePoint(0x27E6) + "([0-9]+)" + String.fromCodePoint(0x27E7) + "|" + String.fromCodePoint(0x27E8)
                              + "([a-z]+):([0-9a-f]+)" + String.fromCodePoint(0x27E9));
 // A BOX'S KEY IS ITS OWN RECORD'S (v3.98 patch51, item 2; the owner 15 Dec 06:12, on a Dialogue box of 06:09:09 that
-// "just done it": "the text box draw animation reset is still happening"): an SRE reaction's mark, ⟨sre:N⟩ in the reply's
-// record row before its ⟦id⟧, names ANOTHER record - the reaction's. Read first, it keyed the box by the reaction once its
-// record replaced its streaming line, which had only its ⟦id⟧: a new key, so a new box, phasing in from nothing again
+// "just done it": "the text box draw animation reset is still happening"): an SRE reaction's mark, <sre:N> in the reply's
+// record row before its [id], names ANOTHER record - the reaction's. Read first, it keyed the box by the reaction once its
+// record replaced its streaming line, which had only its [id]: a new key, so a new box, phasing in from nothing again
 const SEG_REF_OTHER_RX = new RegExp(String.fromCodePoint(0x27E8) + "sre:[0-9]+" + String.fromCodePoint(0x27E9), "g");
 function segKeys(lines, groups) {
   const seen = {};
@@ -105856,6 +105864,9 @@ const PG_BA = [
     { name:"Basalt: more samplers", flag:"more-samplers", keys:["more-samplers"], range:"on | off (off)",
       how:"<p>Lets a request switch on koboldcpp's samplers: tail-free (tfs), typical, top-a, XTC, dynamic temperature and smoothing. Each needs top-k 1 to 64. Basalt's chain is fixed: repetition penalty, top-k, top-a, tail-free, typical, top-p, temperature.</p>",
       fleet:"Off, Basalt refuses a request that switches one on: the proxy leaves those fields out for this server and says so once, and a provider's typ_p and XTC dials go out only while this is on. Basalt's typical sampling is the field typical, not llama.cpp's typical_p." },
+    { name:"Basalt: fit max tokens", flag:"fit-max-tokens", keys:["fit-max-tokens"], range:"on | off (off)",
+      how:"<p>Clamps a request's <b>max_tokens</b> to the context left instead of refusing it with HTTP 400 when prompt and <b>max_tokens</b> together pass the context.</p>",
+      fleet:"SkyrimNet's Dialogue asks 4,096 tokens; llama.cpp lets such a request run and stops the reply at the context's end. Leave off if you want the 400 to tell you the context is tight." },
     { name:"Basalt: GBNF grammar", flag:"gbnf-grammar", keys:["gbnf-grammar"], range:"on | off (off)",
       how:"<p>Lets a request hold its reply to a GBNF grammar of its own - the Target rail's. Off, or beside tools, Basalt refuses such a request.</p>",
       fleet:"The proxy leaves the grammar out for a server with this off, and says so once." },
@@ -106027,7 +106038,7 @@ const PG_FAMS = {
        ["N-gram", ["N-gram speculation", "N-gram template", "N-gram lookup length", "N-gram draft minimum", "N-gram draft maximum",
                    "N-gram key length", "N-gram draft length", "N-gram minimum hits"]]],
   ba: [["Model and sampling", ["Basalt: model", "Basalt: temperature, top-p, top-k, min-p", "Basalt: repetition penalty",
-                               "Basalt: more samplers", "Basalt: GBNF grammar"]],
+                               "Basalt: more samplers", "Basalt: fit max tokens", "Basalt: GBNF grammar"]],
        ["Memory", ["Basalt: max context", "Basalt: KV type", "Basalt: VRAM reserve", "Basalt: RAM reserve", "Basalt: experts in memory",
                    "Basalt: checkpoint pool"]],
        ["Running", ["Basalt: parallel requests", "Basalt: drafting", "Basalt: vision and per-layer embeddings", "Basalt: reasoning",
