@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-18 19:08 UTC.
+Updated 2026-12-18 19:18 UTC.
 
 ## Versions
 
@@ -28,7 +28,8 @@ Updated 2026-12-18 19:08 UTC.
 
 ## Deferred to upcoming patches
 
-- **patch54** (recorded / awaiting choice):
+- **[plans/v3.98-patch54.md](plans/v3.98-patch54.md)** - **OPEN** (recording items; not started):
+  - **Hub maker discoverability (all search engines):** direct `author=<maker>` fetch & filter fixes across all 5 Hub search paths (Models & Converter) so untagged repos from `zerofata`, `AuriAetherwiing`, `TheDrummer` (already in `HUB_MAKERS`), and approved makers are not missed; candidate `BeaverAI`-associated & RP tuners listed in the plan awaiting owner's pick;
   - evaluation item 10: whether voiced thoughts should follow Speech Rate as well as Audio Speed;
   - item 15 (Basalt's Name and Pack file boxes fit the name);
   - item 25 (Performance Test live rounds and prompt choice);
