@@ -10,7 +10,8 @@ the owner wins - and the notes are corrected.
 - **"Save as item" means record only.** Otherwise a requested fix or feature is expected built.
 - **New features and new UI: a showcase first** - drawn in the panel itself with its own components (run the panel, add
   the proposal to the page, take pictures), published for the owner, built only on his word. Not when he says to just
-  build.
+  build. The prototype's code goes in `showcases/<item>/` with a short description of each picture, so whichever agent
+  builds it builds what was approved (pictures themselves wait for a sweep rule for images).
 - **Requests made while a patch is under test** go to the next patch's items; the next patch starts only when he says.
 - **When in doubt, ask.** Verify assumptions against his real setup and config (his logs, his folders) before shipping:
   imprecise, over-engineered or broken deliveries cost him time and money.
@@ -28,6 +29,7 @@ the owner wins - and the notes are corrected.
 3. Sweep: `python agents/sweep.py --private <list>` - exit 0 or nothing is pushed ([SWEEP.md](SWEEP.md)).
 4. Commit one commit for the exchange and push to the `agents` branch. Other agents push here too: fetch and rebase
    on `origin/agents` first, keep every agent's entries (progress in time order), sweep again after the merge.
+   Commit under the agent's own name (`Claude`, `Antigravity`) with a no-reply address, never the owner's account.
 
 ## 3. Building
 

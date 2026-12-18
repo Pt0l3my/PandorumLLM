@@ -20,11 +20,13 @@ The owner decides what is built; agents propose, show and build what is approved
 5. [notes/](notes/) - lasting findings: upstream versions checked, designs, research.
 6. [reports/](reports/) - reports written for another agent, named by date and subject.
 7. [tasks/](tasks/) - work handed to another agent to build: the problem, the rules, the checks, how to deliver.
+8. [showcases/](showcases/) - the prototype code of each approved showcase, with what each picture showed: build what
+   was approved, not only what the plan's words say.
 
 ## Where the code is
 
 - **The build in development: [`code/fleet-panel.py`](../code/) on this branch** - the newest build delivered to the
-  owner (v3.98 Beta patch51, see STATE for which rc and its sha256). Use this one for anything about the panel as it is
+  owner (see STATE for which build and its sha256). Use this one for anything about the panel as it is
   now: `main` is older.
 - `main` and the Releases: the last public release, v3.97 Beta, with the rest of the release tree - `CHANGELOG.md`,
   `DEVELOPMENT.md` (numbered gotchas), `README.txt` (the user guide), `gate.py` (the test gate) - as of that release.

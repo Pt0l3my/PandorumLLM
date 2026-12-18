@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-18 17:26 UTC.
+Updated 2026-12-18 18:07 UTC.
 
 ## Versions
 
@@ -26,6 +26,12 @@ Updated 2026-12-18 17:26 UTC.
   - 9/9 new `v3.98 Beta patch52` checks green; 9/9 planted faults caught at their exact checks.
   - Playwright visual check passed with zero console/page errors.
   - `CHANGELOG.md` (LF), `README.txt` (CRLF), and `DEVELOPMENT.md` (LF, gotchas 1296-1299) updated.
+
+## Evaluation of patch51 and patch52 (2026-12-18)
+
+[reports/2026-12-18-evaluation-patch51-patch52.md](reports/2026-12-18-evaluation-patch51-patch52.md) - patch51 clean;
+patch52 has two faults in item 33 to fix before it is played with (SkyrimNet's samplers reaching four TTS once specs are
+installed; a retry stepping a prepared seed), plus eight smaller findings. Where they go waits on the owner.
 
 ## Previous closed patch
 

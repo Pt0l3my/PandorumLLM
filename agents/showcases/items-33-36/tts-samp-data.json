@@ -1,0 +1,2037 @@
+{
+ "chips": [
+  {
+   "k": "temp",
+   "lab": "temp",
+   "emo": "🌡️",
+   "grp": "Sampling",
+   "names": [
+    "temperature"
+   ]
+  },
+  {
+   "k": "top_k",
+   "lab": "top_k",
+   "emo": "🔢",
+   "grp": "Sampling",
+   "names": [
+    "top_k"
+   ]
+  },
+  {
+   "k": "top_p",
+   "lab": "top_p",
+   "emo": "🎯",
+   "grp": "Sampling",
+   "names": [
+    "top_p"
+   ]
+  },
+  {
+   "k": "min_p",
+   "lab": "min_p",
+   "emo": "🧹",
+   "grp": "Sampling",
+   "names": [
+    "min_p"
+   ]
+  },
+  {
+   "k": "rep",
+   "lab": "rep_pen",
+   "emo": "🔁",
+   "grp": "Sampling",
+   "names": [
+    "repetition_penalty"
+   ]
+  },
+  {
+   "k": "rep_win",
+   "lab": "rep_window",
+   "emo": "🪟",
+   "grp": "Sampling",
+   "names": [
+    "repetition_window"
+   ]
+  },
+  {
+   "k": "rep_cb",
+   "lab": "rep_codebooks",
+   "emo": "📚",
+   "grp": "Sampling",
+   "names": [
+    "repetition_codebooks"
+   ]
+  },
+  {
+   "k": "pres",
+   "lab": "presence",
+   "emo": "👤",
+   "grp": "Sampling",
+   "names": [
+    "presence_penalty"
+   ]
+  },
+  {
+   "k": "freq",
+   "lab": "frequency",
+   "emo": "📶",
+   "grp": "Sampling",
+   "names": [
+    "frequency_penalty"
+   ]
+  },
+  {
+   "k": "len_pen",
+   "lab": "length_pen",
+   "emo": "📐",
+   "grp": "Sampling",
+   "names": [
+    "length_penalty"
+   ]
+  },
+  {
+   "k": "beams",
+   "lab": "beams",
+   "emo": "🔦",
+   "grp": "Sampling",
+   "names": [
+    "num_beams"
+   ]
+  },
+  {
+   "k": "sample",
+   "lab": "sampling",
+   "emo": "🎰",
+   "grp": "Sampling",
+   "names": [
+    "do_sample"
+   ]
+  },
+  {
+   "k": "temp2",
+   "lab": "temp",
+   "emo": "🌡️",
+   "grp": "Second stage",
+   "names": [
+    "subtalker_temperature",
+    "text_temperature",
+    "depth_temperature"
+   ]
+  },
+  {
+   "k": "top_k2",
+   "lab": "top_k",
+   "emo": "🔢",
+   "grp": "Second stage",
+   "names": [
+    "subtalker_top_k",
+    "text_top_k"
+   ]
+  },
+  {
+   "k": "top_p2",
+   "lab": "top_p",
+   "emo": "🎯",
+   "grp": "Second stage",
+   "names": [
+    "subtalker_top_p",
+    "text_top_p"
+   ]
+  },
+  {
+   "k": "sample2",
+   "lab": "sampling",
+   "emo": "🎰",
+   "grp": "Second stage",
+   "names": [
+    "subtalker_do_sample"
+   ]
+  },
+  {
+   "k": "speed",
+   "lab": "speed",
+   "emo": "⏩",
+   "grp": "Speech",
+   "names": [
+    "speed"
+   ]
+  },
+  {
+   "k": "duration",
+   "lab": "duration",
+   "emo": "⏱️",
+   "grp": "Speech",
+   "names": [
+    "duration_scale"
+   ]
+  },
+  {
+   "k": "rate",
+   "lab": "rate",
+   "emo": "🗣️",
+   "grp": "Speech",
+   "names": [
+    "speaking_rate_bps",
+    "speaking_rate_bucket"
+   ]
+  },
+  {
+   "k": "pace",
+   "lab": "pace",
+   "emo": "🚶",
+   "grp": "Speech",
+   "names": [
+    "pace"
+   ]
+  },
+  {
+   "k": "expr",
+   "lab": "expression",
+   "emo": "🎭",
+   "grp": "Speech",
+   "names": [
+    "exaggeration"
+   ]
+  },
+  {
+   "k": "emo",
+   "lab": "emotion",
+   "emo": "💗",
+   "grp": "Speech",
+   "names": [
+    "emotion_alpha"
+   ]
+  },
+  {
+   "k": "steps",
+   "lab": "steps",
+   "emo": "🪜",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "num_inference_steps"
+   ]
+  },
+  {
+   "k": "steps2",
+   "lab": "res_steps",
+   "emo": "🪜",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "residual_num_inference_steps"
+   ]
+  },
+  {
+   "k": "cfg",
+   "lab": "cfg",
+   "emo": "🧭",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "guidance_scale"
+   ]
+  },
+  {
+   "k": "cfg_flow",
+   "lab": "flow_cfg",
+   "emo": "🌊",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "flow_guidance_scale"
+   ]
+  },
+  {
+   "k": "cfg_spk",
+   "lab": "speaker_cfg",
+   "emo": "🎙️",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "speaker_scale",
+    "speaker_guidance_scale"
+   ]
+  },
+  {
+   "k": "cfg_st",
+   "lab": "st_cfg",
+   "emo": "🧵",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "spatio_temporal_guidance_scale"
+   ]
+  },
+  {
+   "k": "shift",
+   "lab": "shift",
+   "emo": "↔️",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "shift"
+   ]
+  },
+  {
+   "k": "sigma",
+   "lab": "sigma",
+   "emo": "σ",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "sigma"
+   ]
+  },
+  {
+   "k": "solver",
+   "lab": "solver",
+   "emo": "🧮",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "sampler_mode"
+   ]
+  },
+  {
+   "k": "pos_t",
+   "lab": "pos_temp",
+   "emo": "📍",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "position_temperature"
+   ]
+  },
+  {
+   "k": "cls_t",
+   "lab": "class_temp",
+   "emo": "🏷️",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "class_temperature"
+   ]
+  },
+  {
+   "k": "layer_pen",
+   "lab": "layer_pen",
+   "emo": "🧅",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "layer_penalty_factor"
+   ]
+  },
+  {
+   "k": "cb_pen",
+   "lab": "codebook_pen",
+   "emo": "📚",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "codebook_penalty"
+   ]
+  },
+  {
+   "k": "remask",
+   "lab": "remask",
+   "emo": "🎭",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "remasking"
+   ]
+  },
+  {
+   "k": "remask_r",
+   "lab": "remask_ratio",
+   "emo": "🧩",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "remask_ratio"
+   ]
+  },
+  {
+   "k": "polish_b",
+   "lab": "polish_bias",
+   "emo": "✨",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "polish_bias"
+   ]
+  },
+  {
+   "k": "polish_g",
+   "lab": "polish_cfg",
+   "emo": "✨",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "polish_guidance"
+   ]
+  },
+  {
+   "k": "noise",
+   "lab": "noise_clamp",
+   "emo": "🔇",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "noise_clamp"
+   ]
+  },
+  {
+   "k": "eos",
+   "lab": "eos_threshold",
+   "emo": "🛑",
+   "grp": "Diffusion & guidance",
+   "names": [
+    "eos_threshold"
+   ]
+  },
+  {
+   "k": "seed",
+   "lab": "seed",
+   "emo": "🌱",
+   "grp": "Seed",
+   "names": [
+    "seed"
+   ]
+  }
+ ],
+ "fams": [
+  {
+   "fam": "higgs_audio_tts",
+   "label": "Higgs TTS 3",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 0.8,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "AR sampling temperature. Must be positive."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": 30,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "AR top-k sampling limit."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": 0.8,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "AR nucleus sampling probability. Must be positive."
+    },
+    "rep": {
+     "name": "repetition_penalty",
+     "type": "float",
+     "def": 1.1,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Accepted for Python API compatibility; audio sampling does not consume this value. Compatibility-only, but must be finite and positive."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Torch sampling seed; omitted chooses a random seed."
+    }
+   }
+  },
+  {
+   "fam": "fish_audio",
+   "label": "Fish S2 Pro",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 0.8,
+     "min": 0.0,
+     "max": 2.0,
+     "values": null,
+     "desc": "Semantic-token sampling temperature in (0, 2); default 0.8."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": 30,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Top-k sampling value; default 30."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": 0.8,
+     "min": 0.0,
+     "max": 1.0,
+     "values": null,
+     "desc": "Top-p sampling value in (0, 1]; default 0.8."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Sampling seed for reproducible output; omitted uses a random seed."
+    }
+   }
+  },
+  {
+   "fam": "moss_tts_local",
+   "label": "MOSS-TTS Local",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 1.7,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Audio sampling temperature. Must be finite and positive when sampling."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": 25,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Audio top-k sampling limit."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": 0.8,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Audio nucleus sampling probability."
+    },
+    "rep": {
+     "name": "repetition_penalty",
+     "type": "float",
+     "def": 1,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Audio repetition penalty. Must be finite and positive when token history is nonempty."
+    },
+    "sample": {
+     "name": "do_sample",
+     "type": "bool",
+     "def": true,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Enable sampling."
+    },
+    "temp2": {
+     "name": "text_temperature",
+     "type": "float",
+     "def": 1,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Text sampling temperature. Must be finite and positive when sampling."
+    },
+    "top_k2": {
+     "name": "text_top_k",
+     "type": "int",
+     "def": 50,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Text top-k sampling limit."
+    },
+    "top_p2": {
+     "name": "text_top_p",
+     "type": "float",
+     "def": 1,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Text nucleus sampling probability."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": 4294967295,
+     "values": null,
+     "desc": "Sampling seed; omitted chooses a random seed."
+    }
+   }
+  },
+  {
+   "fam": "dramabox",
+   "label": "DramaBox",
+   "ref": "v0.9.8",
+   "take": {
+    "duration": {
+     "name": "duration_scale",
+     "type": "float",
+     "def": 1.1,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Multiplier applied to the estimated prompt duration when duration_sec is 0; default comes from config.json, 1.1 in the current package. The resulting duration has a 3-second floor."
+    },
+    "steps": {
+     "name": "num_inference_steps",
+     "type": "int",
+     "def": 30,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Diffusion sampling step count; default comes from config.json, 30 in the current package."
+    },
+    "cfg": {
+     "name": "guidance_scale",
+     "type": "float",
+     "def": 2.5,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Classifier-free guidance scale; default comes from config.json, 2.5 in the current package. Values greater than 1 enable CFG. Negative values disable this guidance branch."
+    },
+    "cfg_st": {
+     "name": "spatio_temporal_guidance_scale",
+     "type": "float",
+     "def": 1.5,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Spatio-temporal guidance scale; default comes from config.json, 1.5 in the current package. Values greater than 0 enable STG. Negative values disable this guidance branch."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": 42,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Torch-compatible CUDA noise seed for diffusion sampling; default 42."
+    }
+   }
+  },
+  {
+   "fam": "dots_tts",
+   "label": "DotTTS",
+   "ref": "v0.9.8",
+   "take": {
+    "steps": {
+     "name": "num_inference_steps",
+     "type": "int",
+     "def": 10,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "SOAR flow-matching inference step count; default 10."
+    },
+    "cfg": {
+     "name": "guidance_scale",
+     "type": "float",
+     "def": 1.2,
+     "min": 0.0,
+     "max": null,
+     "values": null,
+     "desc": "Classifier-free guidance scale used by SOAR flow matching. Default 1.2."
+    },
+    "cfg_spk": {
+     "name": "speaker_scale",
+     "type": "float",
+     "def": 1.5,
+     "min": 0.0,
+     "max": null,
+     "values": null,
+     "desc": "Multiplier applied to the prompt speaker embedding; default 1.5."
+    },
+    "solver": {
+     "name": "sampler_mode",
+     "type": "enum",
+     "def": "euler",
+     "min": null,
+     "max": null,
+     "values": [
+      "euler",
+      "midpoint",
+      "rk4"
+     ],
+     "desc": "SOAR ODE solver method for flow matching. Fixed-step euler is the default and parity baseline."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": 42,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Seed for prompt latent sampling and flow noise initialization; default 42."
+    }
+   }
+  },
+  {
+   "fam": "omnivoice",
+   "label": "OmniVoice",
+   "ref": "v0.9.8",
+   "take": {
+    "speed": {
+     "name": "speed",
+     "type": "float",
+     "def": 1,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Speech speed multiplier used for target-length estimation; default 1.0."
+    },
+    "steps": {
+     "name": "num_inference_steps",
+     "type": "int",
+     "def": 32,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Diffusion language-model inference steps; default 32."
+    },
+    "cfg": {
+     "name": "guidance_scale",
+     "type": "float",
+     "def": 2,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Classifier-free guidance scale; default 2.0."
+    },
+    "shift": {
+     "name": "shift",
+     "type": "float",
+     "def": 0.1,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Diffusion timestep schedule shift; default 0.1."
+    },
+    "pos_t": {
+     "name": "position_temperature",
+     "type": "float",
+     "def": 5,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Gumbel temperature for masked-position selection; default 5.0."
+    },
+    "cls_t": {
+     "name": "class_temperature",
+     "type": "float",
+     "def": 0,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Audio-token class sampling temperature; default 0 for greedy class selection."
+    },
+    "layer_pen": {
+     "name": "layer_penalty_factor",
+     "type": "float",
+     "def": 5,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Layer-order penalty used while selecting masked audio-codebook positions; default 5.0."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": 4294967295,
+     "values": null,
+     "desc": "Generation seed for reproducible output; omitted value keeps the session RNG state."
+    }
+   }
+  },
+  {
+   "fam": "chatterbox",
+   "label": "Chatterbox",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 0.8,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "T3 sampling temperature. Captured during clone preparation; changing it on the same prepared session is rejected."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": 1,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Nucleus sampling probability. Captured during clone preparation; changing it on the same prepared session is rejected."
+    },
+    "min_p": {
+     "name": "min_p",
+     "type": "float",
+     "def": 0.05,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Minimum sampling probability. Captured during clone preparation; changing it on the same prepared session is rejected."
+    },
+    "rep": {
+     "name": "repetition_penalty",
+     "type": "float",
+     "def": 1.2,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "T3 repetition penalty. Captured during clone preparation; changing it on the same prepared session is rejected."
+    },
+    "sample": {
+     "name": "do_sample",
+     "type": "bool",
+     "def": true,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Enable sampling. Captured during clone preparation; changing it on the same prepared session is rejected."
+    },
+    "expr": {
+     "name": "exaggeration",
+     "type": "float",
+     "def": 0.5,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Emotion exaggeration. Captured during clone preparation; changing it on the same prepared session is rejected."
+    },
+    "steps": {
+     "name": "num_inference_steps",
+     "type": "int",
+     "def": 10,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Voice conversion flow steps; max_steps is also accepted."
+    },
+    "cfg": {
+     "name": "guidance_scale",
+     "type": "float",
+     "def": 0.5,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "T3 classifier-free guidance scale. Captured during clone preparation; changing it on the same prepared session is rejected."
+    },
+    "cfg_flow": {
+     "name": "flow_guidance_scale",
+     "type": "float",
+     "def": 0.7,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "S3Gen flow guidance scale. Captured during clone preparation; changing it on the same prepared session is rejected."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": 4294967295,
+     "values": null,
+     "desc": "Sampling seed; omitted chooses a random seed. Captured during clone preparation; changing it on the same prepared session is rejected."
+    }
+   }
+  },
+  {
+   "fam": "pocket_tts",
+   "label": "Pocket TTS",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": null,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Positive flow noise temperature; defaults to the model configuration. Captured during session preparation."
+    },
+    "noise": {
+     "name": "noise_clamp",
+     "type": "float",
+     "def": -1,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Noise clamp; a negative value disables clamping. Captured during session preparation."
+    },
+    "eos": {
+     "name": "eos_threshold",
+     "type": "float",
+     "def": -4,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "EOS detection threshold. Captured during session preparation."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": 4294967295,
+     "values": null,
+     "desc": "Noise seed; omitted chooses a random seed. Captured during session preparation."
+    }
+   }
+  },
+  {
+   "fam": "breeze_tts",
+   "label": "BreezeTTS 2",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 0.9,
+     "min": 0.0,
+     "max": null,
+     "values": null,
+     "desc": "Backbone first-codebook sampling temperature. Must be > 0."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": 50,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Top-k sampling limit; 0 disables top-k filtering. Nonpositive values disable top-k filtering."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": 1,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Positive nucleus sampling cutoff; values >=1 disable nucleus filtering."
+    },
+    "temp2": {
+     "name": "depth_temperature",
+     "type": "float",
+     "def": 0.9,
+     "min": 0.0,
+     "max": null,
+     "values": null,
+     "desc": "Depth decoder codebook sampling temperature. Must be > 0."
+    },
+    "cfg": {
+     "name": "guidance_scale",
+     "type": "float",
+     "def": 1.0,
+     "min": 0.0,
+     "max": null,
+     "values": null,
+     "desc": "Classifier-free guidance scale."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": 0,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Generation seed."
+    }
+   }
+  },
+  {
+   "fam": "index_tts2",
+   "label": "IndexTTS-2",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 0.8,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Sampling temperature. Must be positive."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": 30,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Top-k sampling limit."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": 0.8,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Nucleus sampling probability. Must be in (0, 1]."
+    },
+    "rep": {
+     "name": "repetition_penalty",
+     "type": "float",
+     "def": 10,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Sampling repetition penalty."
+    },
+    "len_pen": {
+     "name": "length_penalty",
+     "type": "float",
+     "def": 0,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Beam search length penalty."
+    },
+    "beams": {
+     "name": "num_beams",
+     "type": "int",
+     "def": 3,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Beam search width."
+    },
+    "sample": {
+     "name": "do_sample",
+     "type": "bool",
+     "def": true,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Enable sampling."
+    },
+    "duration": {
+     "name": "duration_scale",
+     "type": "float",
+     "def": 1,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Positive waveform duration rescaling, supported by both IndexTTS2 and IndexTTS2.5."
+    },
+    "emo": {
+     "name": "emotion_alpha",
+     "type": "float",
+     "def": 1,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Emotion conditioning blend strength."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": 4294967295,
+     "values": null,
+     "desc": "Sampling seed; omitted chooses a random seed."
+    }
+   }
+  },
+  {
+   "fam": "qwen3_tts",
+   "label": "Qwen3-TTS",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 0.9,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Main codec sampling temperature; must be > 0 when do_sample=true. Ignored when do_sample=false; default 0.9."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": 50,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Main codec top-k sampling limit; default 50, 0 disables top-k filtering."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": 1,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Main codec nucleus sampling limit; default 1.0."
+    },
+    "rep": {
+     "name": "repetition_penalty",
+     "type": "float",
+     "def": 1.05,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Main codec repetition penalty; must be > 0, default 1.05."
+    },
+    "sample": {
+     "name": "do_sample",
+     "type": "bool",
+     "def": true,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Sample the main codec stream instead of greedy decoding; default true."
+    },
+    "temp2": {
+     "name": "subtalker_temperature",
+     "type": "float",
+     "def": 0.9,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Subtalker sampling temperature; must be > 0 when subtalker_do_sample=true. Ignored when subtalker_do_sample=false; default 0.9."
+    },
+    "top_k2": {
+     "name": "subtalker_top_k",
+     "type": "int",
+     "def": 50,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Subtalker top-k sampling limit; default 50, 0 disables top-k filtering."
+    },
+    "top_p2": {
+     "name": "subtalker_top_p",
+     "type": "float",
+     "def": 1,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Subtalker nucleus sampling limit; default 1.0."
+    },
+    "sample2": {
+     "name": "subtalker_do_sample",
+     "type": "bool",
+     "def": true,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Enable subtalker sampling for the remaining audio codebooks instead of greedy decoding; default true."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": 4294967295,
+     "values": null,
+     "desc": "Codec sampling seed; omitted requests choose a random seed."
+    }
+   }
+  },
+  {
+   "fam": "miotts",
+   "label": "MioTTS",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": null,
+     "min": 0,
+     "max": 2,
+     "values": null,
+     "desc": "Generation control; defaults to the checkpoint config."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": null,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Generation control; defaults to the checkpoint config."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": null,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Generation control; defaults to the checkpoint config."
+    },
+    "rep": {
+     "name": "repetition_penalty",
+     "type": "float",
+     "def": null,
+     "min": 1,
+     "max": 1.5,
+     "values": null,
+     "desc": "Generation control; defaults to the checkpoint config."
+    },
+    "pres": {
+     "name": "presence_penalty",
+     "type": "float",
+     "def": null,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Presence penalty; default 0."
+    },
+    "freq": {
+     "name": "frequency_penalty",
+     "type": "float",
+     "def": null,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Frequency penalty; default 0."
+    },
+    "sample": {
+     "name": "do_sample",
+     "type": "bool",
+     "def": null,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Generation control; defaults to the checkpoint config."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": 4294967295,
+     "values": null,
+     "desc": "Sampling seed; omitted chooses a random seed."
+    }
+   }
+  },
+  {
+   "fam": "voxcpm2",
+   "label": "VoxCPM2",
+   "ref": "v0.9.8",
+   "take": {
+    "steps": {
+     "name": "num_inference_steps",
+     "type": "int",
+     "def": 10,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Flow sampling steps. Must be positive."
+    },
+    "cfg": {
+     "name": "guidance_scale",
+     "type": "float",
+     "def": 2,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Classifier-free guidance scale. Must be nonnegative."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": 1234,
+     "min": 0,
+     "max": 4294967295,
+     "values": null,
+     "desc": "Sampling seed."
+    }
+   }
+  },
+  {
+   "fam": "kitten_tts2",
+   "label": "KittenTTS 2",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": null,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Sampling temperature; zero selects greedy decoding. Otherwise defaults to the preset."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Top-k sampling cutoff; defaults to the preset."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": null,
+     "min": null,
+     "max": 1,
+     "values": null,
+     "desc": "Nucleus sampling cutoff; defaults to the preset. Must be in (0, 1]."
+    },
+    "min_p": {
+     "name": "min_p",
+     "type": "float",
+     "def": null,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Minimum relative probability; defaults to the preset."
+    },
+    "rep": {
+     "name": "repetition_penalty",
+     "type": "float",
+     "def": 1.1,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Penalty over the last 50 generated tokens; silence and ending tokens are exempt."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Seed for sampling and waveform decoding."
+    }
+   }
+  },
+  {
+   "fam": "cosyvoice3",
+   "label": "CosyVoice3",
+   "ref": "v0.9.8",
+   "take": {
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": 25,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "AR speech-token top-k sampling limit; default 25."
+    },
+    "speed": {
+     "name": "speed",
+     "type": "float",
+     "def": 1.0,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Speech speed multiplier applied to mel frames before HiFT decoding; finite and positive, default 1.0. Values above 1 are faster."
+    },
+    "steps": {
+     "name": "num_inference_steps",
+     "type": "int",
+     "def": 10,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Flow decoder Euler steps; default 10."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": 1986,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Generation seed."
+    }
+   }
+  },
+  {
+   "fam": "moss_tts_nano",
+   "label": "MOSS-TTS-Nano",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 1.7,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Audio sampling temperature. Must be positive, including when do_sample=false."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": 25,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Audio top-k sampling limit."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": 0.8,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Audio nucleus sampling probability."
+    },
+    "rep": {
+     "name": "repetition_penalty",
+     "type": "float",
+     "def": 1,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Audio repetition penalty. Must be positive."
+    },
+    "sample": {
+     "name": "do_sample",
+     "type": "bool",
+     "def": true,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Enable sampling."
+    },
+    "temp2": {
+     "name": "text_temperature",
+     "type": "float",
+     "def": 1.5,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Text sampling temperature. Must be positive, including when do_sample=false."
+    },
+    "top_k2": {
+     "name": "text_top_k",
+     "type": "int",
+     "def": 50,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Text top-k sampling limit."
+    },
+    "top_p2": {
+     "name": "text_top_p",
+     "type": "float",
+     "def": 1,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Text nucleus sampling probability."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": 4294967295,
+     "values": null,
+     "desc": "Sampling seed; omitted chooses a random seed."
+    }
+   }
+  },
+  {
+   "fam": "fish_drama3",
+   "label": "Drama 3",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 1.0,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Main and residual sampling temperature. Zero makes the initial draws greedy; semantic repeat redraws retain the fixed Drama 3 RAS settings."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": 4097,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Top-k candidate count. The default 4097 keeps every candidate (no cap), as Fish's Drama 3 Space does; 30 can stall in long silences."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": 0.9,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Inclusive nucleus cutoff before top-k filtering, matching Drama 3."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Reproducible native sampling seed."
+    }
+   }
+  },
+  {
+   "fam": "xtts_v2",
+   "label": "XTTS v2",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 0.75,
+     "min": 0.0,
+     "max": null,
+     "values": null,
+     "desc": "AR sampling temperature; official default 0.75."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": 50,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "AR top-k sampling; official default 50."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": 0.85,
+     "min": 0.0,
+     "max": 1.0,
+     "values": null,
+     "desc": "AR nucleus sampling threshold; official default 0.85."
+    },
+    "rep": {
+     "name": "repetition_penalty",
+     "type": "float",
+     "def": 10.0,
+     "min": 1.0,
+     "max": null,
+     "values": null,
+     "desc": "AR repetition penalty; official default 10.0."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": 4294967295,
+     "values": null,
+     "desc": "Sampling seed; omitted selects a random seed."
+    }
+   }
+  },
+  {
+   "fam": "ming3_tts",
+   "label": "Ming 3.0 TTS",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 0,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Flow sampling temperature; zero still uses seeded initial noise."
+    },
+    "cfg": {
+     "name": "guidance_scale",
+     "type": "float",
+     "def": 2,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Flow guidance: conditioned prediction plus guidance_scale times its difference from the null prediction."
+    },
+    "sigma": {
+     "name": "sigma",
+     "type": "float",
+     "def": 0.25,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Flow SDE noise scale."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": 1895,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Reference-posterior and generation noise seed."
+    }
+   }
+  },
+  {
+   "fam": "zonos3",
+   "label": "ZONOS3-Mini",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 0.75,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Sampling temperature; 0 decodes greedily."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": 80,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Top-k candidates per codebook (ties at the threshold are kept)."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": 0.69,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Nucleus probability per codebook."
+    },
+    "min_p": {
+     "name": "min_p",
+     "type": "float",
+     "def": 0.0,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Drops candidates below min_p times the most likely one."
+    },
+    "rep": {
+     "name": "repetition_penalty",
+     "type": "float",
+     "def": 2.4,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Penalty on codes seen in the repetition window."
+    },
+    "rep_win": {
+     "name": "repetition_window",
+     "type": "int",
+     "def": 96,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Frames of per-codebook history the repetition penalty looks at."
+    },
+    "rep_cb": {
+     "name": "repetition_codebooks",
+     "type": "int",
+     "def": 6,
+     "min": -1,
+     "max": 10,
+     "values": null,
+     "desc": "Leading codebooks the repetition penalty applies to; -1 applies it to all ten."
+    },
+    "rate": {
+     "name": "speaking_rate_bps",
+     "type": "float",
+     "def": null,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Target speaking rate in UTF-8 bytes per second, mapped to a condition bucket."
+    },
+    "cfg": {
+     "name": "guidance_scale",
+     "type": "float",
+     "def": 1.0,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Speaker classifier-free guidance; 1 disables it. Needs a speaker source."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": 4294967295,
+     "values": null,
+     "desc": "Sampler seed; random when omitted. Long-form chunk i uses seed + i."
+    }
+   }
+  },
+  {
+   "fam": "zonos2",
+   "label": "ZONOS2",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 1.15,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Sampling temperature; 0 decodes greedily."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": 106,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Top-k candidates per codebook (ties at the threshold are kept)."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": 0.0,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Nucleus probability per codebook; 0 disables it."
+    },
+    "min_p": {
+     "name": "min_p",
+     "type": "float",
+     "def": 0.18,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Drops candidates below min_p times the most likely one."
+    },
+    "rep": {
+     "name": "repetition_penalty",
+     "type": "float",
+     "def": 1.2,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Penalty on codes seen in the repetition window, applied once per distinct code."
+    },
+    "rep_win": {
+     "name": "repetition_window",
+     "type": "int",
+     "def": 50,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Generated frames of per-codebook history the repetition penalty looks at; 0 disables it."
+    },
+    "rep_cb": {
+     "name": "repetition_codebooks",
+     "type": "int",
+     "def": 8,
+     "min": -1,
+     "max": 9,
+     "values": null,
+     "desc": "Leading codebooks the repetition penalty applies to; -1 applies it to all nine."
+    },
+    "rate": {
+     "name": "speaking_rate_bucket",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": 7,
+     "values": null,
+     "desc": "Adds a speaking-rate conditioning row with this bucket; omitted = no rate row."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": 4294967295,
+     "values": null,
+     "desc": "Sampler seed; random when omitted. Long-form chunk i uses seed + i."
+    }
+   }
+  },
+  {
+   "fam": "audio8_tts",
+   "label": "Audio8 TTS",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 0.8,
+     "min": 0.0,
+     "max": 2.0,
+     "values": null,
+     "desc": "Semantic-token sampling temperature in (0, 2); default 0.8."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": 30,
+     "min": 1,
+     "max": null,
+     "values": null,
+     "desc": "Top-k sampling value; default 30."
+    },
+    "top_p": {
+     "name": "top_p",
+     "type": "float",
+     "def": 0.8,
+     "min": 0.0,
+     "max": 1.0,
+     "values": null,
+     "desc": "Top-p sampling value in (0, 1]; default 0.8."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Sampling seed for reproducible output; omitted uses a random seed."
+    }
+   }
+  },
+  {
+   "fam": "m5_tts",
+   "label": "M5-TTS",
+   "ref": "v0.9.8",
+   "take": {
+    "temp": {
+     "name": "temperature",
+     "type": "float",
+     "def": 0.9,
+     "min": 0.001,
+     "max": null,
+     "values": null,
+     "desc": "Audio token sampling temperature."
+    },
+    "top_k": {
+     "name": "top_k",
+     "type": "int",
+     "def": 10,
+     "min": 1,
+     "max": 2051,
+     "values": null,
+     "desc": "Audio token top-k sampling cutoff."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": 2026,
+     "min": -1,
+     "max": null,
+     "values": null,
+     "desc": "Audio-token sampling seed; -1 chooses a random seed."
+    }
+   }
+  },
+  {
+   "fam": "voxmel_tts",
+   "label": "VoxMel",
+   "ref": "v0.9.8",
+   "take": {
+    "steps": {
+     "name": "num_inference_steps",
+     "type": "int",
+     "def": 32,
+     "min": 1,
+     "max": 256,
+     "values": null,
+     "desc": "Euler steps per generated coarse Mel frame."
+    },
+    "steps2": {
+     "name": "residual_num_inference_steps",
+     "type": "int",
+     "def": null,
+     "min": 1,
+     "max": 256,
+     "values": null,
+     "desc": "Euler steps for each residual tier. Defaults to num_inference_steps."
+    },
+    "cfg": {
+     "name": "guidance_scale",
+     "type": "float",
+     "def": 3.5,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Text guidance strength. Zero disables text guidance."
+    },
+    "cfg_spk": {
+     "name": "speaker_guidance_scale",
+     "type": "float",
+     "def": 3.0,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Speaker guidance strength for reference-audio cloning. Zero disables speaker guidance."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Random seed for the continuous flow samples."
+    }
+   }
+  },
+  {
+   "fam": "reverb",
+   "label": "Reverb",
+   "ref": "v0.9.8",
+   "take": {
+    "speed": {
+     "name": "speed",
+     "type": "float",
+     "def": 1.0,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Factor on the estimated length (higher is faster speech)."
+    },
+    "pace": {
+     "name": "pace",
+     "type": "enum",
+     "def": "speech",
+     "min": null,
+     "max": null,
+     "values": [
+      "speech",
+      "recording"
+     ],
+     "desc": "Reference length the estimate follows: speech counts only the time the reference spends speaking; recording counts the whole clip."
+    },
+    "steps": {
+     "name": "num_inference_steps",
+     "type": "int",
+     "def": 8,
+     "min": 1,
+     "max": 64,
+     "values": null,
+     "desc": "Main sampler passes, which decide codebooks 0-1 (content and timing)."
+    },
+    "shift": {
+     "name": "shift",
+     "type": "float",
+     "def": 0.1,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Commit schedule warp: few commits early, most in the last passes."
+    },
+    "pos_t": {
+     "name": "position_temperature",
+     "type": "float",
+     "def": 5.0,
+     "min": 0,
+     "max": null,
+     "values": null,
+     "desc": "Scales confidence and penalty against the Gumbel noise."
+    },
+    "cb_pen": {
+     "name": "codebook_penalty",
+     "type": "float",
+     "def": 5.0,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Per-codebook penalty so codebook 0 tends to be committed before codebook 1."
+    },
+    "remask": {
+     "name": "remasking",
+     "type": "bool",
+     "def": true,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Let main passes withdraw earlier commits the model has come to doubt."
+    },
+    "remask_r": {
+     "name": "remask_ratio",
+     "type": "float",
+     "def": 0.25,
+     "min": 0,
+     "max": 1,
+     "values": null,
+     "desc": "Commits withdrawn per new commit on every main pass but the last."
+    },
+    "polish_b": {
+     "name": "polish_bias",
+     "type": "float",
+     "def": 1.0,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Attention bias towards the reference frames in the two polish passes."
+    },
+    "polish_g": {
+     "name": "polish_guidance",
+     "type": "float",
+     "def": 0.5,
+     "min": null,
+     "max": null,
+     "values": null,
+     "desc": "Codebooks 4-7: weight of (second polish pass - first polish pass)."
+    },
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": null,
+     "min": 0,
+     "max": 4294967295,
+     "values": null,
+     "desc": "Seed of the first take; long texts use consecutive seeds per piece. Omitted draws one."
+    }
+   }
+  },
+  {
+   "fam": "longcat_audiodit2",
+   "label": "LongCat AudioDiT 2",
+   "ref": "main",
+   "take": {
+    "seed": {
+     "name": "seed",
+     "type": "int",
+     "def": 1024,
+     "min": 0,
+     "max": 4294967295,
+     "values": null,
+     "desc": "Sampling seed."
+    }
+   }
+  }
+ ]
+}
