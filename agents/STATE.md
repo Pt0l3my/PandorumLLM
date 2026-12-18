@@ -49,6 +49,16 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
   - item 1: Higgs's EOC retry handed to audio.cpp (`retry_on_token_limit`) once a release carries it;
   - item 2: the LongCat-AudioDiT2 and YuE2 RS-FTW gates moved to the 13 Dec release, and LongCat's caveat lifted;
   - item 3: the rest of the new audio.cpp checked against the panel, with nothing to change.
+  - items 4-12 (23:58):
+    - ACE Music V1 Flash;
+    - DialogueSidon2;
+    - a speaker check;
+    - Basalt's `reasoning-wrap-up` and `conversation-idle-seconds`;
+    - Nemotron 3.5 Decision and llama.cpp's new decision answers;
+    - PTQ1_0 and `--target-scoring`;
+    - three architecture names;
+    - the Caching Guide (showcase published);
+    - MakoraTTS, to test. Items 4, 5, 6 and 11 are shown before they are built.
 
 ## Previous closed patches
 

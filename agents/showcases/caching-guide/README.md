@@ -1,0 +1,30 @@
+# Caching Guide showcase (patch55 item 11)
+
+Published as the artifact "Caching Guide showcase" (an artifact in the owner's Claude account).
+
+- `cacheguide.js`: the guide's four tabs, built with the panel's own guide blocks (`ugIntro`, `hgStep`, `ugList`). Proposed
+  settings carry an amber `pill loading` mark.
+- `shot55.js`: draws the guide inside a running patch53 panel (User Guide, a new "Caching Guide" button after the
+  Performance Test Guide) and takes the pictures. Arguments: the pictures' folder, then `cacheguide.js`.
+  - Before taking the tab's HTML it empties the other guides' panes, which hold this PC's paths.
+
+## The pictures (not kept in the repo)
+
+The pictures were taken at 1920 and 1280 wide. Each shows the panel's header, the side navigation with User Guide on,
+and the guide bar with Caching Guide lit.
+- **How it works:** the intro card; "What can be reused"; "Where a prompt is kept", a four-row table (slot, system RAM,
+  disk, another slot); "Check it works".
+- **llama.cpp:** six step cards.
+  1. The Cache switch and slots.
+  2. The system RAM table: No cache, and Prompt cache (MiB) and Save idle slots, both proposed.
+  3. The disk cache, proposed, with three rows.
+  4. Sliding-window and recurrent models.
+  5. Prompt sharing: its five conditions, and the server's enabled or disabled sentences in green or amber.
+  6. Left off on purpose.
+- **Basalt:** five step cards.
+  1. Slots and sessions, with the proposed `session_id` from the Cache switch.
+  2. Checkpoints.
+  3. Parked conversations in RAM, proposed.
+  4. Disk, proposed.
+  5. Idle conversations, proposed.
+- **For SkyrimNet:** a five-row "Where each helps" table, and "What to watch".
