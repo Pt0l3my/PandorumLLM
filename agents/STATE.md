@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-18 22:14 UTC.
+Updated 2026-12-18 22:31 UTC.
 
 ## Versions
 
@@ -29,13 +29,13 @@ fault; patch53 is ready to replace patch52, with only the live checks on the own
 ## SkyrimNet Actions v2 (alpha, 2026-12-18)
 
 [notes/skyrimnet-actions-v2.md](notes/skyrimnet-actions-v2.md) - evaluated, not built. What changes on the wire, what
-the panel must do to serve v1 and v2 side by side, candidate items for the owner to choose.
+the panel must do to serve v1 and v2 side by side, candidate items deferred to be handled later by Claude (owner, 2026-12-18 22:29 UTC).
 
 ## Basalt allocator rows (2026-12-18 21:50)
 
 - No row was lost since patch48. The many-row report is the MoE pack's. A dense pack states six figures, all shown
-  but the reserve. Patch51 item 30's kvPool ceiling gives a false spill warning (seen 17 and 18 Dec). The fix is in
-  the patch54 plan; the optional dense-pack rows wait for the owner (showcase first).
+  but the reserve. Patch51 item 30's kvPool ceiling gives a false spill warning (seen 17 and 18 Dec). The fix and
+  optional dense-pack rows are settled in the patch54 plan (new UI shown first when building).
 
 ## Previous closed patches
 
@@ -44,18 +44,24 @@ the panel must do to serve v1 and v2 side by side, candidate items for the owner
 
 ## Deferred to upcoming patches
 
-- **[plans/v3.98-patch54.md](plans/v3.98-patch54.md)** - **OPEN** (all 10 active items **spec settled**; not started):
-  - **Hub maker discoverability (spec settled):** direct `author=<maker>` fetch & filter fixes across all 5 Hub search paths (Models & Converter, incl. Decision mode) when `Untagged RP models` is on; add `Geechan`, `Epiculous`, `RicardoEstep`, `concedo` to `HUB_MAKERS` (39 -> 43); include upscaled/unmatched sizes under `Other` / `Unmatched`;
-  - **Audio Speed `0%`-centred signed slider, spacing & terminal bracket toggle (spec settled):** display Audio Speed slider as `-50%`..`+100%` with `0%` = default/off (stored as `50..200` in config for safe upgrade), wider Speech Rate / Audio Speed gap, plus toggle button on Audio Speed to show `(⚡ 5.18x, ⏩ +10%)` / `(⚡ 5.18x, ⏩ -15%)` in terminals (omitted at `0%`; Audio Speed only);
-  - **Voiced thoughts follow Speech Rate (evaluation item 10, spec settled):** apply `Speech Rate` (in addition to `Audio Speed`) on voiced thoughts too;
-  - **Spoken-line anger emoji (spec settled):** change `("emotion", "anger")` in `TTS_MOOD` from `😠` to `💢` (all other 32 entries kept);
-  - **TTS page layout (spec settled):** move `TTS Server`, `Speech Speed`, and `TTS Samplers` (in that order) immediately below `Installation` (`higgsInstallRow()`);
-  - **`Providers.yaml` built-in base (spec settled):** drop the non-builtin `llama-cpp` example block from `DEFAULT_BASE_YAML` to match SkyrimNet Actions v2's seeded file;
-  - **Logs › Files session size breakdown (spec settled):** show total size with `(📄 <logs> + 🖼️ <pictures>)` breakdown beside each session in `logSessHtml()`; omit bracket when `pics == 0`;
-  - **Logs › Files Save format dropdown (spec settled):** format-agnostic buttons opening `Save as .7z` / `Save as .zip` across all three archive actions (`Save sessions`, `Save sessions' pictures`, and the `Viewer` modal);
-  - **Basalt allocator UI (spec settled):** show dense `KV pool` as a ceiling out of `Total` and out of `srv_proc_mem(asked=...)` (fixing the `patch51` item 30 false spill warning) + add optional dense-pack details (`VRAM reserve`, KV context/precision tip, load time — new UI shown first);
-  - **Docs nit (approved):** wrap the 903-character `patch52` summary line in `DEVELOPMENT.md` at 120 chars;
-  - *Still deferred / awaiting choice:* item 15 (Basalt's Name and Pack file boxes fit the name), item 25 (Performance Test live rounds and prompt choice), llama.cpp converter's own standalone Python (remainder of item 23), item 12 (which extra llama.cpp Converter features Basalt's converter takes), and item 28's remainder (GitHub quota handling).
+- **[plans/v3.98-patch54.md](plans/v3.98-patch54.md)** - **OPEN** (all 16 items **spec settled**, 0 open choices; not started):
+  - **Hub maker discoverability:** direct `author=<maker>` fetch & filter fixes across all 5 Hub search paths (Models & Converter, incl. Decision mode) when `Untagged RP models` is on; add `Geechan`, `Epiculous`, `RicardoEstep`, `concedo` to `HUB_MAKERS` (39 -> 43); include upscaled/unmatched sizes under `Other` / `Unmatched`;
+  - **Audio Speed `0%`-centred signed slider, spacing & terminal bracket toggle:** `-50%`..`+100%` (`0%` = default/off, stored `50..200`), wider Speech Rate / Audio Speed gap, plus toggle button on Audio Speed for `(⚡ 5.18x, ⏩ +10%)` / `(⚡ 5.18x, ⏩ -15%)` in terminals (omitted at `0%`; Audio Speed only);
+  - **Voiced thoughts follow Speech Rate (evaluation item 10):** apply `Speech Rate` (in addition to `Audio Speed`) on voiced thoughts too;
+  - **TTS speed tweaks (`Ming 3.0 TTS` & `DramaBox`):** handle `Ming 3.0 TTS` 3-value `speed` enum properly (basic-template note + `TTS_SPEECH_RATE_OWN` check) and note `DramaBox`'s dual `Speech Rate` + `duration_scale`;
+  - **Spoken-line anger emoji:** change `("emotion", "anger")` in `TTS_MOOD` from `😠` to `💢` (all other 32 entries kept);
+  - **TTS page layout:** move `TTS Server`, `Speech Speed`, and `TTS Samplers` (in that order) immediately below `Installation` (`higgsInstallRow()`);
+  - **`Providers.yaml` built-in base:** drop the non-builtin `llama-cpp` example block from `DEFAULT_BASE_YAML` to match SkyrimNet Actions v2's seeded file;
+  - **Logs › Files session size breakdown:** show total size with `(📄 <logs> + 🖼️ <pictures>)` breakdown beside each session in `logSessHtml()`; omit bracket when `pics == 0`;
+  - **Logs › Files Save format dropdown:** format-agnostic buttons opening `Save as .7z` / `Save as .zip` across all three archive actions (`Save sessions`, `Save sessions' pictures`, and the `Viewer` modal);
+  - **Basalt allocator UI:** show dense `KV pool` as a ceiling out of `Total` and out of `srv_proc_mem(asked=...)` (fixing the `patch51` item 30 false spill warning) + add optional dense-pack details (`VRAM reserve`, KV context/precision tip, load time - new UI shown first);
+  - **Docs nit:** wrap the 903-character `patch52` summary line in `DEVELOPMENT.md` at 120 chars;
+  - **Item 15 (+ model selector drag-peek):** Basalt `Name` & `Pack file` boxes fit projected name on Build Plan and GGUF -> Basalt rows; model selector menus let full model titles fit by pushing labels right, with per-row hold-and-drag sideways peek that snaps back to start on release;
+  - **Item 25:** Performance Test live per-round speeds while running, picked SkyrimNet prompt info on setup/result, and manual recent-request picker;
+  - **Item 23 remainder:** `llama.cpp` Converter's own standalone `python-build-standalone` CPython (isolating panel, `llama.cpp`, and `Basalt`);
+  - **Item 12 (all a-g):** Basalt Converter QoL parity (kept between sessions, Build fetches first, Build history + Build again, disk check before Build, card lock/wait, Qwen4 imatrix link, and `tools/quality_suite` check);
+  - **Item 28 remainder (all a-c):** GitHub rate-limit handling (optional Settings token for 5,000/hr, release-page Atom/HTML fallback when API exhausted, and second PC querying AI PC's cached panel).
+- **Later (for Claude):** SkyrimNet Actions v2 candidate items 1-6 ([notes/skyrimnet-actions-v2.md](notes/skyrimnet-actions-v2.md)).
 
 ## Upstream
 
