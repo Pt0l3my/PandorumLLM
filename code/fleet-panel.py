@@ -58,8 +58,8 @@ from urllib.error import HTTPError, URLError
 
 APP_NAME    = "PandorumLLM"
 APP_VERSION = "v3.98 Beta"
-APP_RELEASE_TAG = "v3.98-beta-patch52"  # the tag this build ships under
-APP_PATCH = 52                               # patch number; 0 = none
+APP_RELEASE_TAG = "v3.98-beta-patch53"  # the tag this build ships under
+APP_PATCH = 53                               # patch number; 0 = none
 # SIZES AS THE PAGE SAYS THEM (v3.98 patch12, the owner: "let the server do what it wants but we report accurate binary
 # sizes on our UI (1 MB = 1,048,576)"): 1,024, 1,048,576 and 1,073,741,824 bytes, as Windows Explorer counts them,
 # wherever a size reaches the page - a line the server writes included; the server's own arithmetic (room checks,
@@ -11385,6 +11385,7 @@ def api_state():
             "ttsPack": tts_pack_view(cfg),
             "ttsHave": tts_packs_present(cfg),
             "ttsRt": tts_rt_means(),           # each TTS's mean realtime figure, the TTS menu's label (v3.97 patch8 hotfix2)
+            "ttsSampMeta": tts_samp_meta(),    # single source of truth for chips, groups & Speech Rate (v3.98 patch53)
             "ttsPacks": [{"fam": p["fam"], "label": p["label"],
                           "task": p["task"],         # its size is the detected "range" below (p66)
                           # what the guide's download line needs: the repo, the
@@ -27496,7 +27497,10 @@ class TtsWrapper:
                     rate, nframes = w.getframerate(), w.getnframes()
             except Exception:
                 pass
-            out_body = wav_wsola_stretch(body, tts_audio_speed(st))
+            _spd53 = tts_audio_speed(st)
+            _t_str53 = time.monotonic()
+            out_body = wav_wsola_stretch(body, _spd53)
+            stretch_s = (time.monotonic() - _t_str53) if _spd53 != 100 else 0.0
             out = os.path.join(self.dir(), "out-%s.wav" % eid)
             with open(out, "wb") as f:
                 f.write(out_body)
@@ -27521,6 +27525,8 @@ class TtsWrapper:
             # panel work sitting in the synthesis clock. Out, and named.
             est_s = min(float(AUTOCAL_LAST[0]), max(0.0, wall - prep))
             synth = max(0.0, wall - prep - est_s)
+            if stretch_s > 0.0:
+                synth = max(0.0, synth - stretch_s)
             secs = (nframes / float(rate)) if rate else 0.0
             gen_s = _num_or(hdrs, ("x-audiocpp-generate-seconds", "x-generate-seconds",
                                    "x-inference-seconds", "x-higgs-generate-seconds"))
@@ -27578,6 +27584,9 @@ class TtsWrapper:
                         _bits.append("panel %.0f" % _left)
                     self.log("   %-9s%6.0f ms   (%s)"
                              % ("prep:", (prep + est_s) * 1000.0, " + ".join(_bits)))
+                if stretch_s >= 0.0005:
+                    self.log("   %-9s%6.0f ms   (%d%% audio speed)"
+                             % ("stretch:", stretch_s * 1000.0, _spd53))
                 _ran = tts_runaway_note(processed, secs)
                 if _ran:
                     self.log("   %s" % _ran)
@@ -38071,7 +38080,7 @@ def basalt_conv_estimate(cfg, b, args, src):
 
 
 # A WORKER THAT ENDED MID-RUN (v3.98 patch51, item 19; the owner 15 Dec 23:55: "looks like it got stuck again" - 9.9 of
-# ~24.5 GiB, convert.py at no CPU and nothing written for 23 minutes). convert.py's workers are a multiprocessing.Pool
+# about 24.5 GiB, convert.py at no CPU and nothing written for 23 minutes). convert.py's workers are a multiprocessing.Pool
 # (checkpoint_gemma4: multiprocessing.Pool(a.workers), its results taken in order - model_sections.bounded_imap): a worker
 # that ends in the middle of a task - a crash in native code, or one killed - is replaced, and that task's result never
 # comes; convert.py waits for it for good (a Pool notices no lost task). The watch holds a handle on each of convert.py's
@@ -60380,7 +60389,30 @@ TTS_SAMPLER_FIELDS = {
     _f: {"label": _lbl, "type": _typ, "group": _grp, "guide": _gd}
     for _grp, _lbl, _flds, _typ, _gd in TTS_SAMPLER_CHIPS for _f in _flds
 }
+TTS_SAMPLER_GROUPS = (
+    ("Sampling", "Core token-selection controls: temperature, top-k/top-p/min-p truncation, repetition penalties, beam search, and the stochastic sampling switch."),
+    ("Second stage", "Sampling controls for the secondary decoder in two-stage TTS models (Qwen3-TTS subtalker, MOSS-TTS text stage, BreezeTTS 2 depth stage)."),
+    ("Speech", "Voice delivery and pacing controls exposed directly by the TTS model: speed, duration scale, speaking rate, pace, expression, and emotion strength."),
+    ("Diffusion & guidance", "Controls for flow-matching and diffusion TTS models: inference steps, classifier-free guidance (CFG), schedule shift/sigma, ODE solver, and refinement passes."),
+    ("Seed", "Random number generator seed for repeatable takes. Retries increment a set seed unless the model fixes it during voice preparation."),
+)
 TTS_SPEECH_RATE_PACKS = frozenset(("higgs_audio_tts", "dramabox", "breeze_tts", "voxcpm2"))
+TTS_SPEECH_RATE_OWN = {
+    "omnivoice": "speed", "cosyvoice3": "speed", "reverb": "speed",
+    "index_tts2": "duration", "zonos3": "rate", "zonos2": "rate",
+}
+
+
+def tts_samp_meta():
+    """Single source of truth for TTS sampler groups, 42 chips, and Speech Rate tables (v3.98 patch53)."""
+    return {
+        "groups": [{"name": n, "tip": t} for n, t in TTS_SAMPLER_GROUPS],
+        "chips": [{"group": g, "label": lbl, "fields": list(flds), "type": typ, "guide": gd}
+                  for g, lbl, flds, typ, gd in TTS_SAMPLER_CHIPS],
+        "srPacks": sorted(TTS_SPEECH_RATE_PACKS),
+        "srOwn": dict(TTS_SPEECH_RATE_OWN),
+    }
+
 TTS_SPEED_STEPS = ("very_slow", "slow", "normal", "fast", "very_fast")
 TTS_SPEED_TAGS = frozenset("prosody:speed_" + _s for _s in ("very_slow", "slow", "fast", "very_fast"))
 _TTS_PREP_RX = re.compile(r"captured during\b[^.]*\bpreparation", re.I)
@@ -60723,8 +60755,10 @@ def tts_samplers(st, attempt=1, fam=None, cfg=None):
     f = str(fam or tts_pack({"settings": st or {}})["fam"]).strip()
     spec = tts_model_spec(f, cfg)
     out = {}
+    # always apply pack `reads` to SkyrimNet's forwarded values, even when a spec is installed (v3.98 patch53)
+    _rd14 = tts_pack({"settings": st or {}}, f).get("reads")
     for k, v in sn_tts_observed().items():
-        if k in SN_TTS_FORWARD:
+        if k in SN_TTS_FORWARD and (_rd14 is None or k in _rd14):
             out[k] = v
     ov = cal_overrides(st) if (fam is None and cfg is None) else cal_overrides(st, f, cfg)
     out.update(ov)
@@ -60741,16 +60775,12 @@ def tts_samplers(st, attempt=1, fam=None, cfg=None):
                     out.pop(field, None)
             elif field in ov:
                 out.pop(field, None)
-    # a family that reads the sliders' samplers in another sense, or not at all, when no spec overrides it
-    _rd14 = tts_pack({"settings": st or {}}, f).get("reads")
-    if _rd14 is not None and not spec:
-        out = dict((k, v) for k, v in out.items() if k in _rd14 or k in ov)
-    # a set seed steps forward on each retry (item 33)
-    if attempt > 1 and "seed" in out:
+    # a set seed steps forward on each retry unless captured during voice preparation (v3.98 patch53)
+    if attempt > 1 and "seed" in out and not (spec.get("seed") or {}).get("prepared"):
         try:
             out["seed"] = int(out["seed"]) + (attempt - 1)
         except (TypeError, ValueError):
-            pass
+            pass   # leave non-integer seed untouched
     return out
 
 
@@ -60963,8 +60993,7 @@ def api_tts_specs(body=None):
         "ok": True,
         "specs": tts_model_specs_all(cfg),
         "pinned": {fam: tts_pack_pinned(p) for fam, p in TTS_PACKS.items()},
-        "chips": [{"group": g, "label": lbl, "fields": list(flds), "type": typ, "guide": gd}
-                  for g, lbl, flds, typ, gd in TTS_SAMPLER_CHIPS],
+        **tts_samp_meta(),
         "prepared": {"fam": TTS_PREP_SNAP.get("fam", ""), "vals": dict(TTS_PREP_SNAP.get("vals") or {})},
         "running": bool(tts_server_up(cfg)),
         "activeFam": tts_pack(cfg)["fam"],
@@ -73934,6 +73963,7 @@ PAGE = """<!doctype html>
   button.tanimdue { color:var(--warn); animation:tanimDue 1.2s ease-in-out infinite; }
   .ttssamp-grp { margin:6px 0 8px; }
   .ttssamp-gh { font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--dim); margin:0 0 4px; }
+  .ttssamp-gh .qmtip { text-transform:uppercase; }
   .ttssamp-faint { opacity:.36; cursor:default !important; }
   .ttssamp-faint.clickable { cursor:pointer !important; }
   .ttssamp-rst { font-size:11px; font-weight:600; color:var(--warn); margin-left:3px; }
@@ -90248,9 +90278,9 @@ function segFitRoom(host) {
 const SEG_ID_RX = new RegExp(String.fromCodePoint(0x27E6) + "([0-9]+)" + String.fromCodePoint(0x27E7) + "|" + String.fromCodePoint(0x27E8)
                              + "([a-z]+):([0-9a-f]+)" + String.fromCodePoint(0x27E9));
 // A BOX'S KEY IS ITS OWN RECORD'S (v3.98 patch51, item 2; the owner 15 Dec 06:12, on a Dialogue box of 06:09:09 that
-// "just done it": "the text box draw animation reset is still happening"): an SRE reaction's mark, <sre:N> in the reply's
-// record row before its [id], names ANOTHER record - the reaction's. Read first, it keyed the box by the reaction once its
-// record replaced its streaming line, which had only its [id]: a new key, so a new box, phasing in from nothing again
+// "just done it": "the text box draw animation reset is still happening"): an SRE reaction's mark, ⟨sre:N⟩ in the reply's
+// record row before its ⟦id⟧, names ANOTHER record - the reaction's. Read first, it keyed the box by the reaction once its
+// record replaced its streaming line, which had only its ⟦id⟧: a new key, so a new box, phasing in from nothing again
 const SEG_REF_OTHER_RX = new RegExp(String.fromCodePoint(0x27E8) + "sre:[0-9]+" + String.fromCodePoint(0x27E9), "g");
 function segKeys(lines, groups) {
   const seen = {};
@@ -97849,11 +97879,6 @@ const TTS_SAMP_EMO = {
   layer_pen: "🧱", codebook_pen: "📖", remask: "🎭", remask_ratio: "⚖️", polish_bias: "✨",
   polish_cfg: "✨", noise_clamp: "🔇", eos_threshold: "🛑", seed: "🌱"
 };
-const TTS_SR_PACKS = new Set(["higgs_audio_tts", "dramabox", "breeze_tts", "voxcpm2"]);
-const TTS_SR_OWN = {
-  omnivoice: "speed", cosyvoice3: "speed", reverb: "speed",
-  index_tts2: "duration", zonos3: "rate", zonos2: "rate"
-};
 const TTS_SR_OPTS = [
   ["", "Auto - handled by TTS"],
   ["very_slow", "Very slow"],
@@ -97862,51 +97887,7 @@ const TTS_SR_OPTS = [
   ["fast", "Fast"],
   ["very_fast", "Very fast"]
 ];
-const TTS_SAMP_GROUPS_DEF = ["Sampling", "Second stage", "Speech", "Diffusion & guidance", "Seed"];
-const TTS_SAMP_CHIPS_FALLBACK = [
-  { group: "Sampling", label: "temp", fields: ["temperature"], type: "float", guide: "TTS: Temperature" },
-  { group: "Sampling", label: "top_k", fields: ["top_k"], type: "int", guide: "TTS: Top-k" },
-  { group: "Sampling", label: "top_p", fields: ["top_p"], type: "float", guide: "TTS: Top-p" },
-  { group: "Sampling", label: "min_p", fields: ["min_p"], type: "float", guide: "TTS: Min-p" },
-  { group: "Sampling", label: "rep_pen", fields: ["repetition_penalty"], type: "float", guide: "TTS: Repetition penalty" },
-  { group: "Sampling", label: "rep_window", fields: ["repetition_window"], type: "int", guide: "TTS: Repetition penalty" },
-  { group: "Sampling", label: "rep_codebooks", fields: ["repetition_codebooks"], type: "int", guide: "TTS: Repetition penalty" },
-  { group: "Sampling", label: "presence", fields: ["presence_penalty"], type: "float", guide: "TTS: Presence and frequency penalty" },
-  { group: "Sampling", label: "frequency", fields: ["frequency_penalty"], type: "float", guide: "TTS: Presence and frequency penalty" },
-  { group: "Sampling", label: "length_pen", fields: ["length_penalty"], type: "float", guide: "TTS: Length penalty" },
-  { group: "Sampling", label: "beams", fields: ["num_beams"], type: "int", guide: "TTS: Beam search" },
-  { group: "Sampling", label: "sampling", fields: ["do_sample"], type: "bool", guide: "TTS: Sampling switch" },
-  { group: "Second stage", label: "temp", fields: ["subtalker_temperature", "text_temperature", "depth_temperature"], type: "float", guide: "TTS: Temperature" },
-  { group: "Second stage", label: "top_k", fields: ["subtalker_top_k", "text_top_k"], type: "int", guide: "TTS: Top-k" },
-  { group: "Second stage", label: "top_p", fields: ["subtalker_top_p", "text_top_p"], type: "float", guide: "TTS: Top-p" },
-  { group: "Second stage", label: "sampling", fields: ["subtalker_do_sample"], type: "bool", guide: "TTS: Sampling switch" },
-  { group: "Speech", label: "speed", fields: ["speed"], type: "float", guide: "TTS: Speed" },
-  { group: "Speech", label: "duration", fields: ["duration_scale"], type: "float", guide: "TTS: Duration scale" },
-  { group: "Speech", label: "rate", fields: ["speaking_rate_bps", "speaking_rate_bucket"], type: "float", guide: "TTS: Speaking rate" },
-  { group: "Speech", label: "pace", fields: ["pace"], type: "enum", guide: "TTS: Pace" },
-  { group: "Speech", label: "expression", fields: ["exaggeration"], type: "float", guide: "TTS: Expression" },
-  { group: "Speech", label: "emotion", fields: ["emotion_alpha"], type: "float", guide: "TTS: Emotion strength" },
-  { group: "Diffusion & guidance", label: "steps", fields: ["num_inference_steps"], type: "int", guide: "TTS: Inference steps" },
-  { group: "Diffusion & guidance", label: "res_steps", fields: ["residual_num_inference_steps"], type: "int", guide: "TTS: Inference steps" },
-  { group: "Diffusion & guidance", label: "cfg", fields: ["guidance_scale"], type: "float", guide: "TTS: Guidance scale (CFG)" },
-  { group: "Diffusion & guidance", label: "flow_cfg", fields: ["flow_guidance_scale"], type: "float", guide: "TTS: Guidance scale (CFG)" },
-  { group: "Diffusion & guidance", label: "speaker_cfg", fields: ["speaker_scale", "speaker_guidance_scale"], type: "float", guide: "TTS: Guidance scale (CFG)" },
-  { group: "Diffusion & guidance", label: "st_cfg", fields: ["spatio_temporal_guidance_scale"], type: "float", guide: "TTS: Guidance scale (CFG)" },
-  { group: "Diffusion & guidance", label: "shift", fields: ["shift"], type: "float", guide: "TTS: Shift and sigma" },
-  { group: "Diffusion & guidance", label: "sigma", fields: ["sigma"], type: "float", guide: "TTS: Shift and sigma" },
-  { group: "Diffusion & guidance", label: "solver", fields: ["sampler_mode"], type: "enum", guide: "TTS: ODE solver" },
-  { group: "Diffusion & guidance", label: "pos_temp", fields: ["position_temperature"], type: "float", guide: "TTS: Position and class temperature" },
-  { group: "Diffusion & guidance", label: "class_temp", fields: ["class_temperature"], type: "float", guide: "TTS: Position and class temperature" },
-  { group: "Diffusion & guidance", label: "layer_pen", fields: ["layer_penalty_factor"], type: "float", guide: "TTS: Layer and codebook penalty" },
-  { group: "Diffusion & guidance", label: "codebook_pen", fields: ["codebook_penalty"], type: "float", guide: "TTS: Layer and codebook penalty" },
-  { group: "Diffusion & guidance", label: "remask", fields: ["remasking"], type: "bool", guide: "TTS: Remasking and polish" },
-  { group: "Diffusion & guidance", label: "remask_ratio", fields: ["remask_ratio"], type: "float", guide: "TTS: Remasking and polish" },
-  { group: "Diffusion & guidance", label: "polish_bias", fields: ["polish_bias"], type: "float", guide: "TTS: Remasking and polish" },
-  { group: "Diffusion & guidance", label: "polish_cfg", fields: ["polish_guidance"], type: "float", guide: "TTS: Remasking and polish" },
-  { group: "Diffusion & guidance", label: "noise_clamp", fields: ["noise_clamp"], type: "float", guide: "TTS: Noise clamp and EOS threshold" },
-  { group: "Diffusion & guidance", label: "eos_threshold", fields: ["eos_threshold"], type: "float", guide: "TTS: Noise clamp and EOS threshold" },
-  { group: "Seed", label: "seed", fields: ["seed"], type: "int", guide: "TTS: Seed" }
-];
+function ttsSampMeta() { return (state && state.ttsSampMeta) || {}; }
 function ttsSampViewFam() {
   const act = ttsPick();
   const packs = (state && state.ttsPacks) || [];
@@ -97949,20 +97930,21 @@ function ttsSpeedSection(st) {
   const fam = ttsPick();
   const srMap = (st && st.ttsSpeechRate && typeof st.ttsSpeechRate === "object") ? st.ttsSpeechRate : {};
   const srCur = String(srMap[fam] || "");
-  const hasSr = TTS_SR_PACKS.has(fam);
-  const own = TTS_SR_OWN[fam] || "";
+  const _meta = ttsSampMeta();
+  const hasSr = (_meta.srPacks || []).indexOf(fam) >= 0;
+  const own = (_meta.srOwn || {})[fam] || "";
   const srTip = hasSr
     ? "The TTS engine's own speed steps (per TTS, for the TTS chosen at the top). Auto leaves the line's own tags to Audio Tags. Normal strips every speed tag and adds none. Very slow to Very fast replace any existing speed tag and are sent whatever Audio Tags is set to."
     : (own ? "Its own: TTS Samplers \u203A " + own : "Not available");
+  const srOptsHtml = hasSr
+    ? TTS_SR_OPTS.map(function (o) {
+        return '<option value="' + esc(o[0]) + '"' + (srCur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
+      }).join("")
+    : '<option value="" selected>' + esc(srTip) + '</option>';
   const srCell = ttsTitle("Speech Rate", srTip)
     + '<select class="txt" id="tts-speech-rate" data-act="ttsSpeechRateSel"'
     + (hasSr ? '' : ' disabled title="' + esc(srTip) + '"')
-    + ' style="width:100%;max-width:240px">'
-    + TTS_SR_OPTS.map(function (o) {
-        return '<option value="' + esc(o[0]) + '"' + (srCur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
-      }).join("")
-    + '</select>'
-    + (hasSr ? '' : '<div class="hint" style="width:auto;margin-top:3px">' + esc(srTip) + '</div>');
+    + ' style="width:100%;max-width:240px">' + srOptsHtml + '</select>';
   const spdCell = ttsTitle("Audio Speed",
         "Pitch-kept time-stretch (WSOLA) applied to every finished line before SkyrimNet, lip sync and kept takes. 100% is off (audio untouched). Calibration and runaway checks read each take before stretching. 50% is half speed, 200% is twice speed.")
     + '<div class="row tanimrow" id="tts-speed-ctl" style="flex-wrap:wrap;gap:10px">'
@@ -97982,7 +97964,7 @@ async function loadTtsSpecs(force) {
     if (r && r.ok) {
       window.__ttsSpecs = r;
       if ($("tts-samp-chips")) setChanged($("tts-samp-chips"), ttsSampChips(window.__ttsDiag || r));
-      if ($("tts-samp-note")) $("tts-samp-note").textContent = ttsSampNoteText();
+      if ($("tts-samp-lbl")) $("tts-samp-lbl").innerHTML = qmTip("Samplers for", ttsSampNoteText());
       if ($("ugpane-params") && curPgSub === "tts") renderParams();
     }
   } catch (e) { /* leave fallback chips up */ }
@@ -98003,7 +97985,7 @@ function ttsSampBlock(st) {
   const shortNm = ttsPackShort(fam);
   return '<div class="tsect">TTS Samplers</div>'
     + '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin:2px 0 6px">'
-    + '<span style="font-weight:600;font-size:13px;color:var(--dim);white-space:nowrap">Samplers for</span>'
+    + '<span id="tts-samp-lbl" style="font-weight:600;font-size:13px;color:var(--dim);white-space:nowrap">' + qmTip("Samplers for", ttsSampNoteText()) + '</span>'
     + '<select class="txt ttsengsel" id="tts-samp-fam" data-act="ttsSampFamSel" style="max-width:250px;min-width:160px;flex:0 1 250px">'
     + ttsEngOpts(fam)
     + '</select>'
@@ -98011,7 +97993,6 @@ function ttsSampBlock(st) {
     + '<button class="stop" data-act="ttsSampReset" data-fam="' + esc(fam) + '" title="clear custom chips and restore '
     + esc(shortNm) + '&#39;s pinned defaults">Reset to ' + esc(shortNm) + ' defaults</button>'
     + '</div>'
-    + '<div class="hint" id="tts-samp-note" style="width:auto;margin:0 0 6px">' + esc(ttsSampNoteText()) + '</div>'
     + '<div id="tts-samp-chips" style="margin-bottom:8px">' + ttsSampChips(window.__ttsDiag || window.__ttsSpecs || {}) + '</div>';
 }
 // A job the panel gives to a model: which server// A job the panel gives to a model: which server, and whether it may think. The
@@ -98035,13 +98016,16 @@ function ttsSampChips(d) {
   const spData = window.__ttsSpecs || {};
   const specs = (spData.specs && spData.specs[fam]) || {};
   const hasSpec = Object.keys(specs).length > 0;
-  const chips = (spData.chips && spData.chips.length) ? spData.chips : TTS_SAMP_CHIPS_FALLBACK;
+  const _meta = ttsSampMeta();
+  const chips = (spData.chips && spData.chips.length) ? spData.chips : (_meta.chips || []);
+  const groups = (spData.groups && spData.groups.length) ? spData.groups : (_meta.groups || []);
   const allOv = (d && d.sampAll) || ((state && state.settings && state.settings.ttsSamplers) || {});
   const ov = (allOv && typeof allOv[fam] === "object") ? allOv[fam] : (isActive && d && d.samp ? d.samp : {});
   const obs = (d && d.sampObs) || {};
   const prep = (d && d.sampPrep) || spData.prepared || { fam: "", vals: {} };
   const prepOn = prep.fam === fam;
-  return TTS_SAMP_GROUPS_DEF.map(function (grp) {
+  return groups.map(function (grpObj) {
+    const grp = grpObj.name || "";
     const items = chips.filter(function (c) { return c.group === grp; });
     if (!items.length) return "";
     const html = items.map(function (c) {
@@ -98072,7 +98056,7 @@ function ttsSampChips(d) {
       else if (unused) tipBits.push("Accepted for compatibility; not consumed by this TTS.");
       else if (set) tipBits.push("Set here (" + disp + "). Click to change, empty to clear.");
       else if (obsVal !== undefined) tipBits.push("Passing through from SkyrimNet (" + obsVal + "). Click to override.");
-      else tipBits.push("Using engine default (" + defVal + "). Click to set.");
+      else tipBits.push(meta.default !== undefined ? "Using engine default (" + defVal + "). Click to set." : "No fixed default. Click to set.");
       if (prepared) tipBits.push("Captured during voice preparation \u2014 a change applies after restarting the TTS server.");
       tipBits.push("Right-click for Sampler Guide.");
       const emo = TTS_SAMP_EMO[c.label] || "🎚️";
@@ -98087,7 +98071,7 @@ function ttsSampChips(d) {
         + (needRestart ? '<span class="ttssamp-rst">(\u27F3 restart)</span>' : '')
         + '</span>';
     }).join("");
-    return '<div class="ttssamp-grp"><div class="ttssamp-gh">' + esc(grp) + '</div>'
+    return '<div class="ttssamp-grp"><div class="ttssamp-gh">' + qmTip(esc(grp), grpObj.tip || "") + '</div>'
       + '<div class="row" style="gap:6px;flex-wrap:wrap">' + html + '</div></div>';
   }).join("");
 }
@@ -106749,9 +106733,9 @@ function pgTtsNote(p) {
     p.fields.forEach(function (f) {
       const m = fs[f];
       if (!m) return;
-      const dv = m.default !== undefined ? ttsFmtChipVal(m.default) : "-";
+      const dv = m.default !== undefined ? " = " + esc(ttsFmtChipVal(m.default)) : " (no default)";
       const mark = (m.unused ? " (unused)" : "") + (m.prepared ? " \u27F3" : "");
-      hits.push(esc(lbl) + (p.fields.length > 1 ? " <code>" + esc(f) + "</code>" : "") + " = " + esc(dv) + mark);
+      hits.push(esc(lbl) + (p.fields.length > 1 ? " <code>" + esc(f) + "</code>" : "") + dv + mark);
     });
   });
   if (!hits.length) {
@@ -106768,7 +106752,7 @@ function pgTtsMatrixHtml() {
   const fams = packs.length ? packs.map(function (x) { return [x.fam, x.label]; })
     : Object.keys(sp).sort().map(function (f) { return [f, f]; });
   const activeFams = fams.filter(function (pair) { return sp[pair[0]] && Object.keys(sp[pair[0]]).length > 0; });
-  const chips = (spData.chips && spData.chips.length) ? spData.chips : TTS_SAMP_CHIPS_FALLBACK;
+  const chips = (spData.chips && spData.chips.length) ? spData.chips : (ttsSampMeta().chips || []);
   if (!activeFams.length) {
     return '<div class="pg-intro">No installed audio.cpp <code>model_specs/</code> were found yet. Once audio.cpp is installed, the table <b>Which chips each TTS takes</b> is populated here automatically.</div>';
   }
