@@ -45,8 +45,10 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
 
 ## patch55 (opened 2026-12-18 23:17)
 
-- Recording only; patch54 is being built by the Antigravity agent. Item 1: Higgs's EOC retry handed to audio.cpp
-  (`retry_on_token_limit`) once a release carries it: [plans/v3.98-patch55.md](plans/v3.98-patch55.md).
+- Recording only; patch54 is being built by the Antigravity agent. [plans/v3.98-patch55.md](plans/v3.98-patch55.md):
+  - item 1: Higgs's EOC retry handed to audio.cpp (`retry_on_token_limit`) once a release carries it;
+  - item 2: the LongCat-AudioDiT2 and YuE2 RS-FTW gates moved to the 13 Dec release, and LongCat's caveat lifted;
+  - item 3: the rest of the new audio.cpp checked against the panel, with nothing to change.
 
 ## Previous closed patches
 
