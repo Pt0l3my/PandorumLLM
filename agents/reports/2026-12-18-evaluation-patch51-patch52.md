@@ -80,7 +80,7 @@ options fixed at preparation.
 not None and not spec`). audio.cpp's Windows releases ship the specs, so on the owner's PC the filter never runs, and
 SkyrimNet's temperature and top-k go to Ming 3.0, Reverb, VoxMel and LongCat AudioDiT 2 - what patch14 stopped.
 
-Ming 3.0's temperature is its flow noise (default 0). The other three declare neither field, so audio.cpp refuses the
+Ming 3.0's temperature is its flow's sampling temperature (default 0). The other three declare neither field, so audio.cpp refuses the
 first request with each and the panel drops it and asks again.
 
 Reproduced: SkyrimNet sending temperature 0.9 and top-k 40 - patch51 sends nothing to all four; patch52 sends both once
@@ -89,7 +89,7 @@ a spec is present. Fix: apply `reads` to SkyrimNet's values always; add a gate c
 ### Fault 2: a retry changes a seed fixed at preparation
 
 `if attempt > 1 and "seed" in out` (line 60749) steps the seed after the preparation snapshot is applied. Chatterbox's
-spec: changing its seed "on the same prepared session is rejected"; Pocket TTS fixes its seed the same way. Reproduced:
+spec: changing its seed "on the same prepared session is rejected"; Pocket TTS also fixes its seed at preparation. Reproduced:
 seed 7 set, TTS running - Chatterbox retries send 8, then 9. Fix: no step when the spec marks `seed` as prepared; a gate
 check using Chatterbox's real wording (check 33d's mock spec has no prepared seed). The plan asked for the step without
 naming this exception - Claude's gap.
