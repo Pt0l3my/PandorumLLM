@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-18 21:01 UTC.
+Updated 2026-12-18 21:36 UTC.
 
 ## Versions
 
@@ -44,6 +44,8 @@ the panel must do to serve v1 and v2 side by side, candidate items for the owner
   - **Spoken-line anger emoji (spec settled):** change `("emotion", "anger")` in `TTS_MOOD` from `😠` to `💢` (all other 32 entries kept);
   - **TTS page layout (spec settled):** move `TTS Server`, `Speech Speed`, and `TTS Samplers` (in that order) immediately below `Installation` (`higgsInstallRow()`);
   - **Logs › Files session size breakdown (spec settled):** show total size with `(📄 <logs> + 🖼️ <pictures>)` breakdown beside each session in `logSessHtml()` (from `api_logs()`'s already-separated log and picture bytes);
+  - **Logs › Files Save format dropdown:** format-agnostic Save button opening a dropdown with `Save as .7z` and `Save as .zip` (using stdlib `zipfile` + same `log_scrub` pipeline);
+  - **Basalt allocator UI (`patch51` item 30 fix + dense-pack detail):** fix false "Shared memory in use" warning caused by billing uncommitted dense `kvPool` ceiling into `srv_proc_mem(asked=...)`; optionally surface extra dense-pack details (`VRAM reserve`, weight/KV/checkpoint details, load time);
   - **Docs nit (approved):** wrap the 903-character `patch52` summary line in `DEVELOPMENT.md` at 120 chars;
   - evaluation item 10: whether voiced thoughts should follow Speech Rate as well as Audio Speed;
   - item 15 (Basalt's Name and Pack file boxes fit the name);
