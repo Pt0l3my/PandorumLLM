@@ -31,6 +31,12 @@ fault; patch53 is ready to replace patch52, with only the live checks on the own
 [notes/skyrimnet-actions-v2.md](notes/skyrimnet-actions-v2.md) - evaluated, not built. What changes on the wire, what
 the panel must do to serve v1 and v2 side by side, candidate items for the owner to choose.
 
+## Basalt allocator rows (2026-12-18 21:50)
+
+- No row was lost since patch48. The many-row report is the MoE pack's. A dense pack states six figures, all shown
+  but the reserve. Patch51 item 30's kvPool ceiling gives a false spill warning (seen 17 and 18 Dec). The fix is in
+  the patch54 plan; the optional dense-pack rows wait for the owner (showcase first).
+
 ## Previous closed patches
 
 - [plans/v3.98-patch52.md](plans/v3.98-patch52.md) - **CLOSED** (2026-12-18). `fleet-panel.py` sha256 `b08753a38bdc3e8de6b8be5a55e9ee2ceb618d267ec8c6f86c610a15f06eb0fb`.
