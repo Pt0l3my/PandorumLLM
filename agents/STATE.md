@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-18 20:45 UTC.
+Updated 2026-12-18 21:01 UTC.
 
 ## Versions
 
@@ -25,6 +25,11 @@ Updated 2026-12-18 20:45 UTC.
 
 [reports/2026-12-18-evaluation-patch53.md](reports/2026-12-18-evaluation-patch53.md) - all nine findings fixed, no new
 fault; patch53 is ready to replace patch52, with only the live checks on the owner's PC and item 10 left.
+
+## SkyrimNet Actions v2 (alpha, 2026-12-18)
+
+[notes/skyrimnet-actions-v2.md](notes/skyrimnet-actions-v2.md) - evaluated, not built. What changes on the wire, what
+the panel must do to serve v1 and v2 side by side, candidate items for the owner to choose.
 
 ## Previous closed patches
 
