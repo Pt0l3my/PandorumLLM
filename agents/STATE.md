@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-18 19:50 UTC.
+Updated 2026-12-18 20:01 UTC.
 
 ## Versions
 
@@ -35,9 +35,9 @@ fault; patch53 is ready to replace patch52, with only the live checks on the own
 
 - **[plans/v3.98-patch54.md](plans/v3.98-patch54.md)** - **OPEN** (recording items; not started):
   - **Hub maker discoverability (all search engines):** direct `author=<maker>` fetch & filter fixes across all 5 Hub search paths (Models & Converter) so untagged repos from `zerofata`, `AuriAetherwiing`, `TheDrummer` (already in `HUB_MAKERS`), and approved makers are not missed; narrowed to actual fine-tuners/mergers awaiting owner's pick;
-  - **Terminal realtime bracket speed `%` toggle:** button on Speech Speed / Audio Speed to show speed multiplier `%` inside `(⚡ 5.18x, ...)` in terminals (awaiting clarification on Audio Speed `%` vs Speech Rate step, `100%` display, and bracket emoji);
-  - **Spoken-line mood/delivery emojis (`TTS_MOOD`):** readability overhaul replacing tiny yellow circle faces with distinct high-silhouette symbols (e.g. `😠` -> `💢`, also fixing `surprise` / `SRE` `😲` collision; proposal in plan awaiting owner picks);
-  - **Docs nit:** wrap the 903-character `patch52` summary line in `DEVELOPMENT.md` at 120 chars;
+  - **Terminal realtime bracket Audio Speed delta toggle (spec settled):** toggle button on Audio Speed to show signed delta from 100% with `⏩` inside `(⚡ 5.18x, ⏩ +10%)` / `(⚡ 5.18x, ⏩ -15%)` in terminals; omitted at 100% default; Audio Speed only;
+  - **Spoken-line anger emoji (spec settled):** change `("emotion", "anger")` in `TTS_MOOD` from `😠` to `💢` (all other 32 entries kept);
+  - **Docs nit (approved):** wrap the 903-character `patch52` summary line in `DEVELOPMENT.md` at 120 chars;
   - evaluation item 10: whether voiced thoughts should follow Speech Rate as well as Audio Speed;
   - item 15 (Basalt's Name and Pack file boxes fit the name);
   - item 25 (Performance Test live rounds and prompt choice);
