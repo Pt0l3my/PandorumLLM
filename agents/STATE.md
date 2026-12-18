@@ -37,6 +37,12 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
   but the reserve. Patch51 item 30's kvPool ceiling gives a false spill warning (seen 17 and 18 Dec). The fix and
   optional dense-pack rows are settled in the patch54 plan (new UI shown first when building).
 
+## Upstream check (2026-12-18 23:40)
+
+- Basalt v0.9.0, llama.cpp b13487, audio.cpp v0.9.8-mr3-acemusic and main b33f06ae: nothing the panel uses broke.
+  One fault: LongCat-AudioDiT2 and YuE2 RS-FTW are gated on v0.9.9, but the 13 Dec release carries them. The items
+  wait for the owner's word: [reports/2026-12-18-upstream-check.md](reports/2026-12-18-upstream-check.md).
+
 ## Previous closed patches
 
 - [plans/v3.98-patch52.md](plans/v3.98-patch52.md) - **CLOSED** (2026-12-18). `fleet-panel.py` sha256 `b08753a38bdc3e8de6b8be5a55e9ee2ceb618d267ec8c6f86c610a15f06eb0fb`.
