@@ -60,7 +60,7 @@ through its plan, on the owner's word.
      mod), each with a `manifest.json`, one action per YAML file.
    - The panel already meets this layout: Fresh Lines ships as a plugin since 29.1.
    - `config/Providers.yaml` remains. The DLL seeds it with built-ins on first boot and gives each provider an
-     `api_style` (`chat` or `systemone`).
+     `api_style`: `chat`, `systemone`, or `decisions` (OpenRouter's decisions endpoint).
 
 ## What it means for the panel
 
