@@ -112,8 +112,8 @@ voice tags as each reader needs) is the build.
   at `/v1/chat/completions`. The alpha's log shows it accepted:
   - 133 decision calls reached port 1269 on that path;
   - there is no "unknown api_style" warning.
-- **Optional, trivial:** dropping the `llama-cpp` example from `DEFAULT_BASE_YAML` would match what SkyrimNet now
-  seeds. It is unused unless a provider is pointed at it.
+- **Approved 18 Dec 21:21:** drop the `llama-cpp` example from `DEFAULT_BASE_YAML`, to match what SkyrimNet now
+  seeds. Recorded in [../plans/v3.98-patch54.md](../plans/v3.98-patch54.md).
 
 ## Telling the systems apart, per request
 
