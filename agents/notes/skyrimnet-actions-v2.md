@@ -78,7 +78,7 @@ through its plan, on the owner's word.
 | 6 | Decision rows (`systemone_rows`, l. 828) | a numbered key shows its option's text, cut at 90 | `action:` shows "label — summary…" cut mid-sentence; `commit: committed_now`; `slot_N` fine | `action:` shows the label (text before " — "); `commit` in words; on the decision-answers switch (patch49 item 4) |
 | 7 | ActionEval rows | `ACTION:` / `"ACTION":` parsers (l. 136, 184), actor by `ACTOR_RXS` (l. 143) | v2 extractor answers `{"action": "3"}` (lowercase, a key), names the speaker another way: no row, "someone" | add a v2 reading: key to the request's candidate text, speaker from "for {name}'s in-game action"; keep v1's |
 | 8 | Recommended setup / provider notes | Decisions priority 2, ActionEval 1 | Decisions on the action path; ActionEval its fallback | keep both placed; Decisions on a native decision model (`prov_decision_miss`, l. 71608); say so on the cards |
-| 9 | Providers.yaml | built from the owner's SkyrimNet file | may change with the seeded built-ins and `api_style` | compare once the owner sends the alpha's file |
+| 9 | Providers.yaml | built from the owner's SkyrimNet file (30 Nov) | **checked 18 Dec: compatible, nothing to change** (see below) | none |
 
 **Still holding under v2** (checked against v2 requests or prompts):
 - `SPEAKER_RX` (l. 27761), `LISTENER_RX` (l. 27932);
@@ -101,6 +101,19 @@ only when SkyrimNet drops v1:
 
 Adding the tag to each would copy a rule five times. One shared speech cleaner (thought, `ACTION:`, `<game_action>`,
 voice tags as each reader needs) is the build.
+
+## Providers.yaml under the alpha (checked 18 Dec, the owner's file)
+
+- **The alpha's seeded file:** the panel's `DEFAULT_BASE_YAML` line for line, without the non-builtin `llama-cpp`
+  example at its end. The alpha seeds built-ins only.
+- **The fields are the same.** That includes `api_key_from` and `api_style: decisions` on
+  `openrouter_decisions`, which the 30 Nov file already had.
+- **The panel's entries keep working.** `yaml_compose` writes 13 fields, and Decisions gets `api_style: systemone`
+  at `/v1/chat/completions`. The alpha's log shows it accepted:
+  - 133 decision calls reached port 1269 on that path;
+  - there is no "unknown api_style" warning.
+- **Optional, trivial:** dropping the `llama-cpp` example from `DEFAULT_BASE_YAML` would match what SkyrimNet now
+  seeds. It is unused unless a provider is pointed at it.
 
 ## Telling the systems apart, per request
 
@@ -132,7 +145,6 @@ Decide per request, never per session: v1 mods make v1 calls inside a v2 game.
 ## Open questions
 
 - How long the panel must serve v1: as long as SkyrimNet ships v1 compatibility, presumably. The owner's call.
-- The alpha's `Providers.yaml` as SkyrimNet writes it, to compare with what the panel generates.
 - The explicit-none audit's rate (extra Decisions load).
 - What SkyrimNet does with the 3 tagless replies (presumably `none`).
 - One `HTTP 502` on a speaker decision in SkyrimNet.log: one case, not read further.
