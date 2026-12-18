@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-18 22:11 UTC.
+Updated 2026-12-18 22:14 UTC.
 
 ## Versions
 
@@ -44,9 +44,10 @@ the panel must do to serve v1 and v2 side by side, candidate items for the owner
 
 ## Deferred to upcoming patches
 
-- **[plans/v3.98-patch54.md](plans/v3.98-patch54.md)** - **OPEN** (all 9 active items **spec settled**; not started):
+- **[plans/v3.98-patch54.md](plans/v3.98-patch54.md)** - **OPEN** (all 10 active items **spec settled**; not started):
   - **Hub maker discoverability (spec settled):** direct `author=<maker>` fetch & filter fixes across all 5 Hub search paths (Models & Converter, incl. Decision mode) when `Untagged RP models` is on; add `Geechan`, `Epiculous`, `RicardoEstep`, `concedo` to `HUB_MAKERS` (39 -> 43); include upscaled/unmatched sizes under `Other` / `Unmatched`;
   - **Audio Speed `0%`-centred signed slider, spacing & terminal bracket toggle (spec settled):** display Audio Speed slider as `-50%`..`+100%` with `0%` = default/off (stored as `50..200` in config for safe upgrade), wider Speech Rate / Audio Speed gap, plus toggle button on Audio Speed to show `(⚡ 5.18x, ⏩ +10%)` / `(⚡ 5.18x, ⏩ -15%)` in terminals (omitted at `0%`; Audio Speed only);
+  - **Voiced thoughts follow Speech Rate (evaluation item 10, spec settled):** apply `Speech Rate` (in addition to `Audio Speed`) on voiced thoughts too;
   - **Spoken-line anger emoji (spec settled):** change `("emotion", "anger")` in `TTS_MOOD` from `😠` to `💢` (all other 32 entries kept);
   - **TTS page layout (spec settled):** move `TTS Server`, `Speech Speed`, and `TTS Samplers` (in that order) immediately below `Installation` (`higgsInstallRow()`);
   - **`Providers.yaml` built-in base (spec settled):** drop the non-builtin `llama-cpp` example block from `DEFAULT_BASE_YAML` to match SkyrimNet Actions v2's seeded file;
@@ -54,11 +55,7 @@ the panel must do to serve v1 and v2 side by side, candidate items for the owner
   - **Logs › Files Save format dropdown (spec settled):** format-agnostic buttons opening `Save as .7z` / `Save as .zip` across all three archive actions (`Save sessions`, `Save sessions' pictures`, and the `Viewer` modal);
   - **Basalt allocator UI (spec settled):** show dense `KV pool` as a ceiling out of `Total` and out of `srv_proc_mem(asked=...)` (fixing the `patch51` item 30 false spill warning) + add optional dense-pack details (`VRAM reserve`, KV context/precision tip, load time — new UI shown first);
   - **Docs nit (approved):** wrap the 903-character `patch52` summary line in `DEVELOPMENT.md` at 120 chars;
-  - evaluation item 10: whether voiced thoughts should follow Speech Rate as well as Audio Speed;
-  - item 15 (Basalt's Name and Pack file boxes fit the name);
-  - item 25 (Performance Test live rounds and prompt choice);
-  - llama.cpp converter's own standalone Python (remainder of item 23);
-  - open choices: item 12 (which extra llama.cpp Converter features Basalt's converter takes) and item 28's remainder (GitHub quota handling: token, release-page fallback, or querying the AI PC's panel).
+  - *Still deferred / awaiting choice:* item 15 (Basalt's Name and Pack file boxes fit the name), item 25 (Performance Test live rounds and prompt choice), llama.cpp converter's own standalone Python (remainder of item 23), item 12 (which extra llama.cpp Converter features Basalt's converter takes), and item 28's remainder (GitHub quota handling).
 
 ## Upstream
 
