@@ -43,6 +43,11 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
   One fault: LongCat-AudioDiT2 and YuE2 RS-FTW are gated on v0.9.9, but the 13 Dec release carries them. The items
   wait for the owner's word: [reports/2026-12-18-upstream-check.md](reports/2026-12-18-upstream-check.md).
 
+## patch55 (opened 2026-12-18 23:17)
+
+- Recording only; patch54 is being built by the Antigravity agent. Item 1: Higgs's EOC retry handed to audio.cpp
+  (`retry_on_token_limit`) once a release carries it: [plans/v3.98-patch55.md](plans/v3.98-patch55.md).
+
 ## Previous closed patches
 
 - [plans/v3.98-patch52.md](plans/v3.98-patch52.md) - **CLOSED** (2026-12-18). `fleet-panel.py` sha256 `b08753a38bdc3e8de6b8be5a55e9ee2ceb618d267ec8c6f86c610a15f06eb0fb`.
