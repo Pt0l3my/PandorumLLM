@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-18 20:19 UTC.
+Updated 2026-12-18 20:25 UTC.
 
 ## Versions
 
@@ -37,7 +37,7 @@ fault; patch53 is ready to replace patch52, with only the live checks on the own
   - **Hub maker discoverability (all search engines):** direct `author=<maker>` fetch & filter fixes across all 5 Hub search paths (Models & Converter) so untagged repos from `zerofata`, `AuriAetherwiing`, `TheDrummer` (already in `HUB_MAKERS`), and approved makers are not missed; narrowed to actual fine-tuners/mergers awaiting owner's pick;
   - **Audio Speed `0%`-centred signed slider & terminal bracket toggle (spec settled):** display Audio Speed slider as `-50%`..`+100%` with `0%` = default/off (stored as `50..200` in config for safe upgrade), plus toggle button on Audio Speed to show `(⚡ 5.18x, ⏩ +10%)` / `(⚡ 5.18x, ⏩ -15%)` in terminals (omitted at `0%`; Audio Speed only);
   - **Spoken-line anger emoji (spec settled):** change `("emotion", "anger")` in `TTS_MOOD` from `😠` to `💢` (all other 32 entries kept);
-  - **TTS page layout (spec settled):** move `Speech Speed` and `TTS Samplers` immediately below `Installation` (`higgsInstallRow()`);
+  - **TTS page layout (spec settled):** move `TTS Server`, `Speech Speed`, and `TTS Samplers` (in that order) immediately below `Installation` (`higgsInstallRow()`);
   - **Docs nit (approved):** wrap the 903-character `patch52` summary line in `DEVELOPMENT.md` at 120 chars;
   - evaluation item 10: whether voiced thoughts should follow Speech Rate as well as Audio Speed;
   - item 15 (Basalt's Name and Pack file boxes fit the name);
