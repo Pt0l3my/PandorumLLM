@@ -203,3 +203,45 @@ Which of these go into patch54's plan:
   voice check.
 
 New UI is shown as a showcase first.
+
+## Addendum (23:20): Higgs's `retry_on_token_limit` against the panel's EOC handling
+
+The owner asked: "does this finally solve the EOC handling issues we get? can we remove our TTS calibration and EOC
+handling?"
+
+**What audio.cpp's option does** (main, 28f42105, 14 Dec; not in `v0.9.8-mr3-acemusic`, the 13 Dec release):
+- An offline chunk that reaches `max_tokens` before EOC is generated once more, inside the server.
+- The retry uses the same `max_tokens`, `seed + 1` (or a new random seed), and a full prefill: the cached reference
+  KV is not reused.
+- A second failure still returns the error. Streaming gets no retry.
+- Its test checks that the retry gives the same PCM as a direct full-prefill run. It measures no failure rate.
+- The retry changes nothing about why the model runs past its end.
+
+**The field, 16-18 Dec (Higgs 4B Q8_0, audio.cpp's log and the panel's):**
+- 1,963 speech requests; 62 reached `max_tokens` before EOC (3.2%).
+- The panel's retry saved 60 of them; 2 lines were lost after three attempts.
+- 108 s were lost in all, a median of 1.7 s each.
+- The panel's longer record (`tts-timing.csv`, 47,979 lines) agrees: 1.1% needed a second take, 55 a third, and 2.5%
+  of synthesis time was spent on failed takes.
+- Lines under 20 characters were retried at 1.3%, which no longer matches the open defect's "~50% of short inputs"
+  from September.
+
+**What can go, and what cannot:**
+- **The per-line token cap and its calibration stay.** audio.cpp's retry fires only when the cap is reached. With no
+  cap sent, Higgs runs to its default of 2048 tokens, about 80 s of audio, before it fails. The cap keeps a runaway
+  at about 2 s.
+- **The cps and lead-in calibration stays.** It times the proxy's speech, not EOC.
+- **The retry loop could shrink.** audio.cpp would make the second attempt itself, saving a round trip and the
+  panel's 0.2 s pause, with a full prefill. The panel would keep:
+  - one outer retry with its escalated cap, since audio.cpp keeps the same cap;
+  - its allocation waits, which have nothing to do with EOC.
+- **The cost:** a runaway that audio.cpp rescues no longer reaches the panel, so the EOC record would undercount.
+  It would have to read audio.cpp's `higgs_audio_tts.generator.retry_on_token_limit` trace from the server log.
+  Whether that trace appears at the log level the panel runs with is not checked.
+- **The EOC record and the chunk-size calibration stay.** They are how a change is measured.
+
+**What may lower the rate itself:** audio.cpp ties repetition or long, mostly silent output on repeated cloning
+requests to its cached reference prefill. `higgs_audio_tts.reference_prefill_mode=full`, a session option in the
+server config, recomputes that prefill for every chunk, at more prefill time. A session with `full` against one with
+`auto`, comparing runaway rates, would show whether it helps. Both options need a build from main or the next
+release.
