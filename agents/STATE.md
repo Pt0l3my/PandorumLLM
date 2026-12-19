@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 14:10 UTC.
+Updated 2026-12-19 14:15 UTC.
 
 ## Versions
 
@@ -25,10 +25,10 @@ Updated 2026-12-19 14:10 UTC.
 - Item 9 (13:46): a side that lost a line - the run log, the request's summary line and the plateau count say so instead
   of 0.00x and +0%.
 - Items 10-11 (14:03): ACE Music's AceStep bridge switch saves (no songBridge_ace_music in DEF_SETTINGS; keys from
-  SONG_PACKS), tooltip rewritten; 90 s by default for every generator that takes a length (YuE2 takes none).
-- Proposed, not items yet: ACE Music V1 Flash under Panel song control gets an empty description (no entry in
-  SONG_PANEL_PROMPTS) and audio.cpp refuses it ("ACE Music requires a caption as text"); its negative box should say it
-  reads none; the splitter guide's step 4 omits it. Asked: ACE-Step's bridge row greyed "always on" or hidden.
+  SONG_PACKS), tooltip rewritten; song length - the owner asks for unlimited (14:09); ACE Music needs a number (its
+  length), 90 s or reckoned from the lyrics: asked 14:15.
+- Items 12-14 (14:09, "YES"): Panel song control's description for ACE Music (today empty, refused) and its Negative box
+  greyed; the splitter guide's list from SONG_PACKS; ACE-Step's bridge row greyed and on.
 
 ## patch56 (opened 2026-12-19 07:20; BUILT 12:55, under the owner's test)
 
