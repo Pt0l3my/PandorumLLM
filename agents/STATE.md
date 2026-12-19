@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 21:55 UTC.
+Updated 2026-12-19 22:10 UTC.
 
 ## Versions
 
@@ -9,6 +9,14 @@ Updated 2026-12-19 21:55 UTC.
   (built 2026-12-19 by Claude on patch57; release and repo zips handed to the owner 20:55, **not** pushed to GitHub).
 - **Latest build on this branch:** `patch58 hotfix1` (gated, delivered 19 Dec 21:55, fleet-panel.py alone) - sha256
   `f270fc3b7234701a40eb557ff8e45c8b5c48566e83917a431436c79fd82b16fd`, at [`code/fleet-panel.py`](../code/fleet-panel.py).
+
+## patch59 - items, not built (2026-12-19 22:10)
+
+[plans/v3.98-patch59.md](plans/v3.98-patch59.md) - ITEMS (the owner, 21:46: "just add as patch item").
+- Item 1: Basalt converter's Build starts each base as Basalt's published pack - only Qwen4 35B A3B differs today (IQ4_NL
+  n-gram table, `--dense-i8 only`, `--head-i8`); the Dense projections row one menu (Q6_K / Q8_0 / int8 rows).
+- Item 2: the N-gram table menu's "24 GiB smaller" was convert.py's help text - ~9.6 GiB for Qwen4 35B A3B; the size
+  from the checkpoint.
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
