@@ -20,6 +20,8 @@ Updated 2026-12-19 07:40 UTC.
 - Item 4 (19 Dec 07:23): Hub maker search lists only a switched-on base's true fine-tunes and clean merges - its
   architecture and shape (layers, experts, width). Upscales, REAP prunes and other architectures are left out.
 - Item 5 (07:41): a label for Drama 3's F32-routers file, missing from the download dialog.
+- Item 6 (07:54): the TTS Optimizer opens narrow - its window sizes to a grid's narrow width; open it at the
+  showcase's width, narrowing only when the browser is narrower.
 - Recorded only (the owner, 07:35). A hotfix build begun at 07:25 on a misread "yes" was stopped: nothing was delivered,
   and the work copies are patch55's again.
 
