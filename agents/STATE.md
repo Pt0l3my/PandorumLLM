@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 14:15 UTC.
+Updated 2026-12-19 14:25 UTC.
 
 ## Versions
 
@@ -25,8 +25,9 @@ Updated 2026-12-19 14:15 UTC.
 - Item 9 (13:46): a side that lost a line - the run log, the request's summary line and the plateau count say so instead
   of 0.00x and +0%.
 - Items 10-11 (14:03): ACE Music's AceStep bridge switch saves (no songBridge_ace_music in DEF_SETTINGS; keys from
-  SONG_PACKS), tooltip rewritten; song length - the owner asks for unlimited (14:09); ACE Music needs a number (its
-  length), 90 s or reckoned from the lyrics: asked 14:15.
+  SONG_PACKS), tooltip rewritten; song length as the lyrics need (14:09, 14:16): ACE-Step -1, YuE2 none, MiniMax and
+  HeartMuLa a 480 s ceiling, ACE Music the panel's estimate from the lyrics (exact only with an audio.cpp option keeping
+  its plan's own length - asked whether to draft that request).
 - Items 12-14 (14:09, "YES"): Panel song control's description for ACE Music (today empty, refused) and its Negative box
   greyed; the splitter guide's list from SONG_PACKS; ACE-Step's bridge row greyed and on.
 
