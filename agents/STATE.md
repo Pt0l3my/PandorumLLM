@@ -14,7 +14,9 @@ Updated 2026-12-19 16:00 UTC.
 
 [plans/v3.98-patch57.md](plans/v3.98-patch57.md) - BUILDING, alone on patch56, the owner: "pause that
 patch and get this solved first". Basalt 0.9.0 (installed 14:43) sizes its KV from min(WDDM budget, NVML free); in a fleet
-start a server on a Basalt server's card now waits until it serves.
+start every Basalt server starts first (`fleet_start_order`, the launcher in the same order) and a server on its card
+waits until it serves. DELIVERED 16:40: release zip sha256 d269fdc7…, repo zip 108a3b41…; gate on the repo and
+release trees twice each, only the baseline's two environment FAILs. Under the owner's test.
 
 ## patch58 (opened as patch57 2026-12-19 13:15; renumbered 15:48)
 

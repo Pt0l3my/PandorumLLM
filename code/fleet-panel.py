@@ -58,8 +58,8 @@ from urllib.error import HTTPError, URLError
 
 APP_NAME    = "PandorumLLM"
 APP_VERSION = "v3.98 Beta"
-APP_RELEASE_TAG = "v3.98-beta-patch56"  # the tag this build ships under
-APP_PATCH = 56                               # patch number; 0 = none
+APP_RELEASE_TAG = "v3.98-beta-patch57"  # the tag this build ships under
+APP_PATCH = 57                               # patch number; 0 = none
 # SIZES AS THE PAGE SAYS THEM (v3.98 patch12, the owner: "let the server do what it wants but we report accurate binary
 # sizes on our UI (1 MB = 1,048,576)"): 1,024, 1,048,576 and 1,073,741,824 bytes, as Windows Explorer counts them,
 # wherever a size reaches the page - a line the server writes included; the server's own arithmetic (room checks,
@@ -15388,29 +15388,57 @@ def api_launch_stack(body):
         _FLEET_LOCK.release()
 
 
+def fleet_start_order(slots):
+    """The order a fleet start starts its servers in: every Basalt server first, then the rest, each in the list's order
+    - so a Basalt server sizes its KV before a server beside it loads (fleet_wait_for). launch-llm-fleet.ps1 starts them
+    in this order too. (v3.98 patch57)"""
+    slots = list(slots or [])
+    return [s for s in slots if slot_engine(s) == "basalt"] + [s for s in slots if slot_engine(s) != "basalt"]
+
+
 def fleet_wait_for(cfg, s, after):
-    """The port a server waits for before the fleet launcher starts it, or 0. llama.cpp's --fit sizes a load by
-    the card's free memory, and a Vulkan driver without VK_EXT_memory_budget reports free as the whole card - two
-    servers loading at once on it would each count the other's share as free. So on such a card each one waits
-    for the one before it to serve. (v3.96 patch2)"""
+    """The port a server waits for before the fleet launcher starts it, or 0 - and why, in s["waitWhy"], which the launcher
+    says. llama.cpp's --fit sizes a load by the card's free memory, and a Vulkan driver without VK_EXT_memory_budget
+    reports free as the whole card - two servers loading at once on it would each count the other's share as free. So on
+    such a card each one waits for the one before it to serve. (v3.96 patch2)"""
+    s.pop("waitWhy", None)
+    if not s.get("script"):
+        return 0
+    port = int(parse_ps1_port(s["script"]) or s.get("port") or 0)
+    g = gpu_by_id(cfg, s.get("gpuId"))
+    waits = []                                    # (port, why), the first said
+    # A SERVER ON A BASALT SERVER'S CARD WAITS FOR IT (v3.98 patch57, item 21; the owner, 19 Dec 15:41: "get it fixed, bypass
+    # that"): Basalt 0.9.0 sizes its KV by the smaller of Windows' per-process budget and the card's free memory (0.8.0: the
+    # card's), and the llama.cpp server started 3 s after it on the same 5090 had loaded before Basalt read the card - its
+    # 24,576-token fp16 KV no longer fitted (15:30: 3,426 MiB needed, 2,844 available). The next server on a Basalt server's
+    # card starts once Basalt serves, so Basalt reads the card with only what was there before the fleet start; no setting
+    # changes. A fleet start starts every Basalt server first (fleet_start_order), wherever it sits in the list
+    if g:
+        bk = "basalt-card:" + str(g.get("id") or "")
+        if after.get(bk):
+            waits.append((after[bk], "the Basalt server on this card sizes its KV first"))
+        if slot_engine(s) == "basalt":
+            after[bk] = port
     # TWO PACKS, ONE BASALT CACHE FOLDER (v3.98 patch45): Basalt names the folder by the pack's meta section, so two packs of
     # one base share it - one engine.log, whose lines Basalt prints into each loading server's console. The second
     # starts once the first serves, so each load's lines are its own.
-    if slot_engine(s) == "basalt" and s.get("script") and slot_basalt(s).get("model"):
+    if slot_engine(s) == "basalt" and slot_basalt(s).get("model"):
         meta = basalt_pack(str(slot_basalt(s)["model"])).get("meta") or ""
         if meta:
-            port = int(parse_ps1_port(s["script"]) or s.get("port") or 0)
             prev, after["basalt:" + meta] = after.get("basalt:" + meta, 0), port
-            return prev
+            if prev:
+                waits.append((prev, "it shares Basalt's cache folder with the server before it"))
+    elif g:
+        _be16 = gpu_backend(g, cfg)
+        # SYCL's fallback reports free as total on some cards (Arc A770, llama.cpp's SYCL guide): each waits too (v3.98 patch16)
+        if _be16 in ("sycl",) or (_be16 == "vulkan" and not g.get("vkBudget", True)):
+            prev, after[g["id"]] = after.get(g["id"], 0), port
+            if prev:
+                waits.append((prev, "its card cannot report its free memory"))
+    if not waits:
         return 0
-    g = gpu_by_id(cfg, s.get("gpuId"))
-    _be16 = gpu_backend(g, cfg) if g else ""
-    # SYCL's fallback reports free as total on some cards (Arc A770, llama.cpp's SYCL guide): each waits too (v3.98 patch16)
-    if not g or _be16 not in ("vulkan", "sycl") or (_be16 == "vulkan" and g.get("vkBudget", True)) or not s.get("script"):
-        return 0
-    port = int(parse_ps1_port(s["script"]) or s.get("port") or 0)
-    prev, after[g["id"]] = after.get(g["id"], 0), port
-    return prev
+    s["waitWhy"] = waits[0][1]
+    return waits[0][0]
 
 
 def _api_launch_stack(body):
@@ -15444,7 +15472,7 @@ def _api_launch_stack(body):
             _hc = load_config()
             _held = False
             _after = {}                                   # card id -> the port of the server last started on it
-            for _s in _hc.get("slots", []) or []:
+            for _s in fleet_start_order(_hc.get("slots")):
                 SLOT_LAUNCH_ERR.pop(_s.get("id"), None)
                 _why = slot_refusal(_hc, _s)
                 if not _why and _s.get("script") and slot_status(_s.get("port")).get("state") not in ("serving", "loading", "busy"):
@@ -15471,8 +15499,11 @@ def _api_launch_stack(body):
                         _s["hold"] = _lrf
                         say(_s.get("id"), "HOLD  %s - %s" % (_s.get("label") or _s.get("id"), _lrf), kind="error",
                             key="launcher", field="card", short="launcher not accepted")
+                _ww = _s.get("waitWhy", "")
                 _w = fleet_wait_for(_hc, _s, _after) if not _why else 0
-                if _w != _s.get("waitFor", 0):
+                if not _w:
+                    _s.pop("waitWhy", None)
+                if _w != _s.get("waitFor", 0) or _ww != _s.get("waitWhy", ""):
                     if _w:
                         _s["waitFor"] = _w
                     else:
