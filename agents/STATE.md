@@ -33,9 +33,10 @@ Updated 2026-12-19 07:40 UTC.
   codec took 5-16 s a line; say a crash as one, and stop the Optimizer's side there. Item 9's advice changed to 12 CPU
   expert layers, codec on the card.
 - Item 12 (08:36): no value twice in TTS Parameters' menus - the panel's value marked on its own option.
-- Item 13 (08:36, corrected 08:46): at 12 CPU layers Drama 3 fits the card, then audio.cpp is refused host memory
-  (16-64 MiB graph metadata) a line or two in. Reuse voice prefill off did not stop it, and made prefill ~10x
-  slower. Windows' commit limit is the likely cause, not read yet: the owner checks Committed and the page file.
+- Item 13 (08:36-09:11): Windows' commit limit, confirmed - with a page file set, 12 CPU layers spoke every line
+  (1.3x). CUDA allocations draw on commit too (item 9's 'card full' was this). New row: cpu_expert_mmap.
+- Item 14 (09:11): the Optimizer's line 1 waited behind the panel's own server warm-up (0.13x read, 1.55x real).
+- Drama 3 speed at 12 CPU layers: prefill 39% of the time, backbone step 16.6 ms a frame; next run 4 CPU layers.
 - Recorded only (the owner, 07:35). A hotfix build begun at 07:25 on a misread "yes" was stopped: nothing was delivered,
   and the work copies are patch55's again.
 
