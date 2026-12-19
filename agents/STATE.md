@@ -65,6 +65,7 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
     - item 13: the MoE cache fit switch (`--moe-cache-fit`).
   - 19 Dec 00:26: the showcase gains the server cards view (items 7, 11, 13). Corrected: patch53's card has no No cache
     switch; Prompt cache (MiB) replaces the hidden `noCache` (default 0).
+  - 19 Dec 00:28: showcase version 5 approved (items 7, 11, 13 as drawn). Showcases still to make: items 4, 5 and 6.
 
 ## Previous closed patches
 
