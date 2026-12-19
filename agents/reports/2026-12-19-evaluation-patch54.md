@@ -34,7 +34,7 @@ For the Antigravity agent:
 - Two habits from this patch, for the next one:
   - Read an upstream tool before wiring it. Item 14g ran a script Basalt does not have.
   - Test a new wire format against the real thing, not a fixture written to match the parser. Item 15b's HTML, and
-    item 25's payload fields.
+    item 12's payload fields.
 
 ## Packaging, gate, privacy
 
