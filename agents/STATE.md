@@ -68,6 +68,8 @@ release from patch58 on:** run the scanner on its tag; a card key missing below 
 a new architecture, a fork's backport or a new requirements.txt goes into BASALT_KEY_SINCE, BASALT_CAPS,
 BASALT_ARCH_SINCE, BASALT_BUILD_EXTRA or BASALT_REQ_LOCKS (gate-tools/basalt-req-lock.py).
 
+Item 27 added 19 Dec 18:34 (Basalt converter's Imatrix drawn by llama.cpp Converter's list). Recorded, not built.
+
 ## patch56 (opened 2026-12-19 07:20; BUILT 12:55, under the owner's test)
 
 [plans/v3.98-patch56.md](plans/v3.98-patch56.md) - BUILDING since 10:49 (the owner: "let's do patch 56"). Work copy:
