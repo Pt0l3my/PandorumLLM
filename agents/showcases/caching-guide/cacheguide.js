@@ -86,10 +86,10 @@
           + R("Unified KV cache", "--kv-unified-preempt") + " - on by default, so it has no row."]))
     + hgStep(2, "System RAM: the prompt cache",
       table(["Row", "Reference", "llama.cpp's default", "On this panel"], [
-        [Bd("No cache"), R("KV cache (offload)", "--cache-ram 0"), "8192 MiB", "on - nothing goes to RAM"],
-        [Bd("Prompt cache (MiB)") + P, R("KV cache (offload)", "--cache-ram"), "8192", "the size, with No cache off; -1 has no limit"]])
+        [Bd("Prompt cache (MiB)") + P, R("KV cache (offload)", "--cache-ram"), "8192 MiB",
+          "0, the panel's default - nothing goes to RAM (every launcher writes " + C("--cache-ram 0") + " today, with no row to change it); -1 has no limit"]])
       + ugList([
-        "With it on, a prompt a slot gives up is kept in RAM and brought back when a request starts the same way again.",
+        "Above 0, a prompt a slot gives up is kept in RAM and brought back when a request starts the same way again.",
         "It helps most where providers outnumber slots, or take turns in slot 0.",
         "An idle slot's prompt is saved to RAM when a new request takes the slot " + R("KV cache (offload)", "--cache-idle-slots")
           + " - on by default, so it has no row."]))
@@ -99,7 +99,7 @@
         [Bd("Disk cache size (MiB)"), R("Disk prompt cache", "--cache-disk-max-size"), "no limit", "the oldest files go first"],
         [Bd("Disk cache minimum (tokens)"), R("Disk prompt cache", "--cache-disk-min-tokens"), "1024", "shorter prompts are read again rather than loaded"]])
       + ugList([
-        "It needs the RAM cache: " + Bd("No cache") + " off.",
+        "It needs the RAM cache: a " + Bd("Prompt cache") + " above 0. At 0 the three rows are dimmed and say why.",
         "A file is used only with the same model, vision projector, draft model, KV cache types, Full-size SWA cache and RoPE settings.",
         W("Anyone who can read the folder can read the prompts.") + " llama.cpp calls the disk cache experimental."]))
     + hgStep(4, "Models with a sliding window or recurrent layers",
@@ -177,7 +177,7 @@
       table(["The server", "What pays", "Settings"], [
         [Bd("Several providers, one llama.cpp server") + " (GM, Memory, Combat)", "A slot per provider with a long, fixed start",
           "Cache " + R("Provider cache", "id_slot") + " on for those providers; Parallel slots " + R("Concurrency (parallel slots)", "--parallel") + " = them + 1"],
-        [Bd("More providers than slots"), "Prompts brought back from RAM", "No cache off; Prompt cache (MiB) " + R("KV cache (offload)", "--cache-ram")],
+        [Bd("More providers than slots"), "Prompts brought back from RAM", "Prompt cache (MiB) " + R("KV cache (offload)", "--cache-ram") + " above 0"],
         [Bd("Many NPCs in one scene") + " (Dialogue)", "Prompt sharing",
           "Parallel slots 2+, Unified KV cache " + R("Unified KV cache", "--kv-unified") + " on; Full-size SWA cache " + R("Sliding window attention", "--swa-full") + " on Gemma"],
         [Bd("A server restarted often"), "The disk caches",
