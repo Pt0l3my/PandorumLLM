@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 13:45 UTC.
+Updated 2026-12-19 13:50 UTC.
 
 ## Versions
 
@@ -20,8 +20,8 @@ Updated 2026-12-19 13:45 UTC.
   sides. Decided 13:32 by item 8: Codec window 16 with overlap is Drama 3's default.
 - Items 4-8 (13:32): the Optimizer's right edge clear of its scroll bar; a Sampler Guide card opened above the Optimizer;
   the run log 440 px and resizable; Codec window and Codec overlap move together; Drama 3's defaults Codec window 16 and
-  overlap on (run14: all five lines, median 3.25x, peak 564 MiB lower). Fish Audio S2 Pro, the only other TTS with the
-  rows, to decide at the build.
+  overlap on (run14: all five lines, median 3.25x, peak 564 MiB lower). The other TTS (the owner, 13:45): defaults that
+  fit the model fully on VRAM - already the first-start fit's top rung; Fish Audio S2 Pro keeps window 0.
 
 ## patch56 (opened 2026-12-19 07:20; BUILT 12:55, under the owner's test)
 
