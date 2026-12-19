@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 15:20 UTC.
+Updated 2026-12-19 15:40 UTC.
 
 ## Versions
 
@@ -36,6 +36,9 @@ Updated 2026-12-19 15:20 UTC.
   running nvidia-smi directly; old tasks re-registered once (UAC).
 - Item 17 (14:42, 15:10): Basalt's pack search - Muse Glimmer 1.5 30B a filter (its list entry has no pack link; its guide
   names one); GLM-5.3-Flash not; packs matched by repository or file name.
+- Item 1 retold (15:23): the TTS Server field - TTS model, GPU for TTS, Audio Transcription model (tts-asrSel moved here
+  from Reference Transcripts, always drawn), GPU for Audio Transcription - all four the GPU for TTS menu's width.
+  Items 10 and 12's wordings approved.
 - Items 19-20 (15:10): Muse Glimmer 1.5 30B in the llama.cpp search's bases (meta-models/Muse-Glimmer-1.5-30B) and in
   Basalt's converter (base meta-models/Muse-Glimmer-1.5-30B-NVFP4 with its -assistant drafter; reader muse_glimmer,
   NVFP4 export only, Basalt 0.10.0). **Basalt 0.10.0 released 19 Dec
@@ -173,6 +176,13 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
 - No row was lost since patch48. The many-row report is the MoE pack's. A dense pack states six figures, all shown
   but the reserve. Patch51 item 30's kvPool ceiling gives a false spill warning (seen 17 and 18 Dec). The fix and
   optional dense-pack rows are settled in the patch54 plan (new UI shown first when building).
+
+## Upstream check (2026-12-19 15:40)
+
+- Basalt v0.10.0 (main `4d7beb5d0`), llama.cpp b13518, audio.cpp no new release (main `87edf555`): nothing the panel
+  uses changed - every Basalt key the panel writes is in 0.10.0's schema, its start lines are the same, no llama.cpp
+  server flag changed. Added: Muse Glimmer 1.5 (Basalt 0.10.0; llama.cpp pictures from b13489, b13514 with its fixes) -
+  patch57 items 17-20. [reports/2026-12-19-upstream-check.md](reports/2026-12-19-upstream-check.md).
 
 ## Upstream check (2026-12-18 23:40)
 
