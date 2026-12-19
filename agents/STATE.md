@@ -42,6 +42,9 @@ Updated 2026-12-19 07:40 UTC.
   without a window was); the changed-row mark covers the label; earlier runs reach Ask a model with their settings
   and outcomes.
 - Drama 3 at 4 CPU layers (09:33): 2.27x median against 1.28x at 12, VRAM peak 22,422 MiB.
+- Items 7 and 18 (09:48): the asks after the 09:33 run sent the 09:24 prompt (stale), so the model repeated 12 -> 4;
+  asks are lost on close and Save as .zip asks again - each ask stored per run, shown at open, and fed back as
+  'proposed before'.
 - Drama 3 speed at 12 CPU layers: prefill 39% of the time, backbone step 16.6 ms a frame; next run 4 CPU layers.
 - Recorded only (the owner, 07:35). A hotfix build begun at 07:25 on a misread "yes" was stopped: nothing was delivered,
   and the work copies are patch55's again.
