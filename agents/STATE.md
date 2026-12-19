@@ -57,6 +57,9 @@ Updated 2026-12-19 07:40 UTC.
 - Item 24 (10:13): arrow keys on TTS sliders post to the server-card API ('unknown server slot'), the error pops up
   and the dialog replaces the Optimizer - one commit path, errors to the log, dialogs stack.
 - Item 25 (10:16): sliders map 150 px onto up to 256+ steps - precision drag by pointer speed (1 step per 4 px slow).
+- Item 22 corrected (10:25): Codec window 32's graph is 464 MiB (saves ~70 MiB); Windows keeps >= 328 MiB of the
+  card; 0 layers is short ~0.3-0.6 GB. Item 26: run files are written only after Current restarts - Save in that
+  window zips only takes.
 - Drama 3 speed at 12 CPU layers: prefill 39% of the time, backbone step 16.6 ms a frame; next run 4 CPU layers.
 - Recorded only (the owner, 07:35). A hotfix build begun at 07:25 on a misread "yes" was stopped: nothing was delivered,
   and the work copies are patch55's again.
