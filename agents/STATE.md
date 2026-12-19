@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 07:40 UTC.
+Updated 2026-12-19 11:45 UTC.
 
 ## Versions
 
@@ -13,7 +13,9 @@ Updated 2026-12-19 07:40 UTC.
 ## patch56 (opened 2026-12-19 07:20)
 
 [plans/v3.98-patch56.md](plans/v3.98-patch56.md) - BUILDING since 10:49 (the owner: "let's do patch 56"). Work copy:
-patch55 plus the saved items 1 and 4 draft. Showcase for items 19, 20 and 23 first.
+patch55 plus the saved items 1 and 4 draft. Showcase for items 19, 20 and 23 approved 11:07. **11:45:** the code of items
+1 and 4-27 is in; item 27 (Current and Test line up, asked 11:09) was added and built. Left: the gate section, docs,
+packing and the render check. Items 2 and 3 still wait for an audio.cpp release.
 - Item 1: a Converter Build's own output is said to be a name clash once the Build finishes. Say it only when Build
   or Convert is pressed - llama.cpp's Converter, GGUF -> Basalt, and Basalt's Build pack. Nothing else in the Hub has
   the fault.
