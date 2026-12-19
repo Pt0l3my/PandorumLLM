@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 06:45 UTC.
+Updated 2026-12-19 07:25 UTC.
 
 ## Versions
 
@@ -9,6 +9,14 @@ Updated 2026-12-19 06:45 UTC.
   (built 2026-12-19 by Claude on patch54; release and repo zips handed to the owner, **not** pushed to GitHub).
 - **Latest build on this branch:** `patch55` (final, gated) - `fleet-panel.py` sha256
   `aa579df938ec722ce54f5f637ac59674174ef0cdabdf03cc9d89b5f2750d6599`, at [`code/fleet-panel.py`](../code/fleet-panel.py).
+
+## patch56 (opened 2026-12-19 07:20)
+
+[plans/v3.98-patch56.md](plans/v3.98-patch56.md) - recording; the build starts on the owner's word.
+- Item 1: a Converter Build's own output is said to be a name clash once the Build finishes. Say it only when Build
+  or Convert is pressed - llama.cpp's Converter, GGUF -> Basalt, and Basalt's Build pack. Nothing else in the Hub has
+  the fault.
+- Items 2 and 3: patch55's items 5 and 6, carried; both wait for audio.cpp.
 
 ## patch55 (built 2026-12-19, Claude)
 
