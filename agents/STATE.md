@@ -1,14 +1,14 @@
 # State
 
-Updated 2026-12-19 19:20 UTC.
+Updated 2026-12-19 20:55 UTC.
 
 ## Versions
 
 - **Public:** v3.97 Beta (`main`, tag `v3.97-beta`). v3.98 Beta was never released publicly.
-- **Latest built (local pre-release):** v3.98 Beta patch56 - `APP_PATCH = 56`, `APP_RELEASE_TAG = "v3.98-beta-patch56"`
-  (built 2026-12-19 12:55 by Claude on patch55; release and repo zips handed to the owner, **not** pushed to GitHub).
-- **Latest build on this branch:** `patch56` (final, gated) - `fleet-panel.py` sha256
-  `e3eedbdb75f990aaecaf68b982584094134ef8b09db5ac1b295a1826c63cb31c`, at [`code/fleet-panel.py`](../code/fleet-panel.py).
+- **Latest built (local pre-release):** v3.98 Beta patch58 - `APP_PATCH = 58`, `APP_RELEASE_TAG = "v3.98-beta-patch58"`
+  (built 2026-12-19 by Claude on patch57; release and repo zips handed to the owner 20:55, **not** pushed to GitHub).
+- **Latest build on this branch:** `patch58` (final, gated, delivered 19 Dec 20:55) - `fleet-panel.py` sha256
+  `5080df32b3e12827fb95d61956bc67761c5aac5ab2da51341ef2ab8f0859d570`, at [`code/fleet-panel.py`](../code/fleet-panel.py).
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
@@ -20,13 +20,13 @@ release trees twice each, only the baseline's two environment FAILs. Under the o
 
 ## patch58 (opened as patch57 2026-12-19 13:15; renumbered 15:48)
 
-[plans/v3.98-patch58.md](plans/v3.98-patch58.md) - BUILDING (the owner, 18:48: "start patch 58"). The work copy is on
-patch57, version patch58. Built and tested in it: items 1, 2, 4-20 and 22-30 (21 shipped as patch57). Next: the gate
-(old checks retold, a section per item), the docs, two gate runs on each tree, the packs.
+[plans/v3.98-patch58.md](plans/v3.98-patch58.md) - DELIVERED 19 Dec 20:55: release zip sha256 6c41905c…, repo zip c8e4499a…;
+gate twice on each tree, only the baseline's two environment FAILs. Items 1, 2, 4-20 and 22-30 (21 shipped as patch57).
 - Items 27-30 (19:00-19:16): Basalt's Imatrix drawn by llama.cpp Converter's list (its fit by the routed experts, Hugging
   Face's only where they fit, a chosen one fetched first); a .safetensors the index does not name left out of Basalt's
   fetch and of the Build's view; Check Now beside each Backend Engines title; the TTS Optimizer's request says what each
   row costs in speed and frees in VRAM, and lists the rows to free VRAM with, CPU expert layers and disk placement last.
+- Found by the gate: a card's Basalt settings read without a config loaded (and wrote) one - fixed in the panel.
 - Item 1: Audio Transcription's menus (Transcription model, GPU for Audio Transcription) as wide as the TTS Model menu.
 - Item 2: an arrow key on a hovered TTS slider moves the page and loses the slider - the row's save redraws the whole TTS
   page, so the hovered row is replaced and the next key scrolls the page.
