@@ -66,6 +66,9 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
   - 19 Dec 00:26: the showcase gains the server cards view (items 7, 11, 13). Corrected: patch53's card has no No cache
     switch; Prompt cache (MiB) replaces the hidden `noCache` (default 0).
   - 19 Dec 00:28: showcase version 5 approved (items 7, 11, 13 as drawn). Showcases still to make: items 4, 5 and 6.
+  - 19 Dec 01:52 and 02:00: item 14 (Drama 3 at speed: experts in VRAM, `cuda_perf`, a speed test on the owner's PC);
+    item 15 (TTS Parameters: 19 runtime rows above the samplers, read from each TTS's spec, remembered per TTS, with
+    9 Sampler Guide cards). Its showcase "TTS Parameters showcase" waits for the owner's word.
 
 ## Previous closed patches
 

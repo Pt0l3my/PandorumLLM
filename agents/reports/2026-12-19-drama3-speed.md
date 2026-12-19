@@ -50,9 +50,10 @@ For comparison, the owner's timing log of 16-18 Dec (47,979 lines, mostly Higgs,
 ### A. Within audio.cpp (proposed first)
 
 On the 24 GB TTS card, keep the experts in VRAM and turn on audio.cpp's CUDA preset:
-- `moe_disk_experts=false`. These are the canonical `moe_*` names from v0.9.6; the `fish_drama3.*` aliases remain
-  accepted, and the panel would move to the canonical names.
-- `moe_cpu_expert_layers`, audio.cpp's own 24 GB starting settings: 4 for Q4_K experts with a Q8_0 backbone
+- `disk_experts=false`, under the family's prefix as the panel sends it today (`fish_drama3.disk_experts`). The spec
+  lists these legacy names; audio.cpp's docs also accept the canonical `moe_*` names from v0.9.6. Corrected 19 Dec
+  02:05: this line proposed moving to the `moe_*` names, but the panel goes by the names the spec lists.
+- `cpu_expert_layers`, audio.cpp's own 24 GB starting settings: 4 for Q4_K experts with a Q8_0 backbone
   (22.91 GiB), 0 for the other packages (Q3_K_S 18.93, Q2_K 15.88, Q4_K backbone 21.77). audio.cpp says these "were
   measured on a 96 GB GPU; physical 16 GB and 24 GB cards have not been tested".
 - `fish_drama3.perf_mode=cuda_perf`. Fused arithmetic can change the sampled audio.
@@ -102,3 +103,8 @@ A second engine, as Basalt is for LLMs, would need:
 
 - The GitHub release page of `engine-0.1.3`: the fetch service's rate limit, twice. Its asset list and any hash it
   states were not seen.
+
+## The owner's choice (19 Dec 01:52)
+
+Option A, recorded as patch55 item 14. The settings also become rows of a new TTS Parameters section, one set per TTS
+(item 15).
