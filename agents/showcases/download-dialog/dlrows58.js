@@ -26,16 +26,17 @@ window.__dlInject = function () {
   };
   const css = document.createElement("style");
   css.textContent = [
-    ".dllist{margin-top:10px;max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:6px;padding:2px}",
-    ".dlgrp{margin:8px 0 0;font-size:12px;letter-spacing:.02em}.dlgrp:first-child{margin-top:0}",
+    ".dllist{margin-top:6px;max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:16px;padding:12px 12px 14px}",
+    ".dlgrp{margin:4px 0 -6px;font-size:12px;letter-spacing:.02em}.dlgrp:first-child{margin-top:0}",
     ".dlgrp a{color:#5aa8ff;text-decoration:none}.dlgrp a:hover{text-decoration:underline}",
     ".dlrow{display:grid;grid-template-columns:22px minmax(0,1fr) auto;grid-template-areas:'ck name size' '. meta state';"
-      + "column-gap:10px;row-gap:3px;align-items:center;padding:8px 12px;border-radius:9px;cursor:pointer;"
-      + "background:#101318;border:1px solid #20242c;transition:border-color .15s,box-shadow .15s,background .15s}",
-    ".dlrow:hover{background:#141820;border-color:#2c323d}",
+      + "column-gap:10px;row-gap:3px;align-items:center;padding:9px 13px;border-radius:10px;cursor:pointer;"
+      // no border: a black glow sets the box off, as the provider rows' does (.prov)
+      + "background:#101318;border:none;box-shadow:0 0 16px -1px rgba(0,0,0,.9);transition:box-shadow .18s,background .18s}",
+    ".dlrow:hover{background:#141820}",
     ".dlrow:focus-visible{outline:2px solid var(--acc);outline-offset:2px}",
-    ".dlrow.sel{border-color:color-mix(in srgb,var(--acc) 70%,transparent);"
-      + "box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 35%,transparent),0 0 14px -6px var(--acc);background:#12160f}",
+    // chosen: the black glow gives way to the accent's, around the whole box
+    ".dlrow.sel{box-shadow:0 0 11px -2px color-mix(in srgb,var(--acc) 75%,transparent),0 0 3px 0 color-mix(in srgb,var(--acc) 55%,transparent);background:#12160f}",
     ".dlck{grid-area:ck;width:16px;height:16px;border-radius:50%;border:1.5px solid #4a5162;box-sizing:border-box;"
       + "display:flex;align-items:center;justify-content:center;font-size:11px;line-height:1;color:#0b0d10}",
     ".dlrow.sel .dlck{background:var(--acc);border-color:var(--acc)}.dlrow.sel .dlck::after{content:'\\2713';font-weight:900}",
@@ -43,7 +44,7 @@ window.__dlInject = function () {
     ".dlsize{grid-area:size;color:#d7dbe2;font-size:12.5px;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}",
     ".dlmeta{grid-area:meta;display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;font-size:12px}",
     ".dlstate{grid-area:state;display:flex;align-items:center;gap:8px;justify-content:flex-end;white-space:nowrap;font-size:11.5px}",
-    ".dllab{color:#aeb4bf}.dldim{color:var(--dim)}",
+    ".dllab{color:#aeb4bf;flex:1 1 200px;min-width:0;line-height:1.45}.dldim{color:var(--dim)}",
     ".chip.dlc{font-size:10.5px;padding:1px 8px;line-height:1.5}",
     ".dlc-q{color:var(--acc);font-weight:700}.dlc-rec{color:var(--ok);border:1px solid color-mix(in srgb,var(--ok) 55%,transparent)}",
     ".dlc-ok{color:var(--ok)}.dlc-warn{color:var(--warn)}",
