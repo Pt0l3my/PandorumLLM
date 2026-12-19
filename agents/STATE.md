@@ -57,6 +57,9 @@ bumped to 58). Built in the work copy: items 1, 2, 4-16 and 21; 17-20 not yet.
 - Items 12-14 (14:09, "YES"): Panel song control's description for ACE Music (today empty, refused) and its Negative box
   greyed; the splitter guide's list from SONG_PACKS; ACE-Step's bridge row greyed and on.
 
+Items 22-24 added 19 Dec 17:38 (Basalt converter bases Mistral 5 Nano, Qwen3.8 27B, Inkling 2 Mini with BF16
+repos listed; Basalt's mistral5; llama.cpp search rows Mistral 5 Nano and Inkling 2 Mini). Recorded, not built.
+
 ## patch56 (opened 2026-12-19 07:20; BUILT 12:55, under the owner's test)
 
 [plans/v3.98-patch56.md](plans/v3.98-patch56.md) - BUILDING since 10:49 (the owner: "let's do patch 56"). Work copy:
