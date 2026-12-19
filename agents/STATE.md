@@ -60,6 +60,14 @@ bumped to 58). Built in the work copy: items 1, 2, 4-16 and 21; 17-20 not yet.
 Items 22-24 added 19 Dec 17:38 (Basalt converter bases Mistral 5 Nano, Qwen3.8 27B, Inkling 2 Mini with BF16
 repos listed; Basalt's mistral5; llama.cpp search rows Mistral 5 Nano and Inkling 2 Mini). Recorded, not built.
 
+Items 25-26 (19 Dec 17:50, the owner: "build that out first ... don't build the patch itself yet, just build these parts
+and test"): Basalt's per-release table and Basalt-Ada / Basalt-Ampere builds - built in the rebased work copy and
+tested (114 checks); docs, gate section and version bump wait for the patch's build. The scanner for future
+upstream checks: agents/tools/basalt-caps-scan.py. **Upstream check, every Basalt, Basalt-Ada and Basalt-Ampere
+release from patch58 on:** run the scanner on its tag; a card key missing below its flags.toml, a new pack version,
+a new architecture, a fork's backport or a new requirements.txt goes into BASALT_KEY_SINCE, BASALT_CAPS,
+BASALT_ARCH_SINCE, BASALT_BUILD_EXTRA or BASALT_REQ_LOCKS (gate-tools/basalt-req-lock.py).
+
 ## patch56 (opened 2026-12-19 07:20; BUILT 12:55, under the owner's test)
 
 [plans/v3.98-patch56.md](plans/v3.98-patch56.md) - BUILDING since 10:49 (the owner: "let's do patch 56"). Work copy:
