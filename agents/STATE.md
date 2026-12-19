@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 14:40 UTC.
+Updated 2026-12-19 14:45 UTC.
 
 ## Versions
 
@@ -31,6 +31,10 @@ Updated 2026-12-19 14:40 UTC.
   length when no duration_sec is sent (today replaced, 30 s by default; the plan is not readable). A config selecting it
   loads with MiniMax Music 3. **Upstream check: look for this in each audio.cpp release** (ace_music/session.cpp,
   the plan's duration line, ~L442-468); a panel patch lifts the grey.
+- Item 16 (14:29): a Basalt server's minimised window flashes in front as it stops (llama.cpp's do not). Both are ended
+  by taskkill /T /F on the window; Basalt's tree is basalt.exe -> Python server -> engine, each in a kill-on-close job.
+  Cause not found in the source; the Stop to log the tree, the fix to follow. Asked: the server's own window or a
+  blank one?
 - Items 12-14 (14:09, "YES"): Panel song control's description for ACE Music (today empty, refused) and its Negative box
   greyed; the splitter guide's list from SONG_PACKS; ACE-Step's bridge row greyed and on.
 
