@@ -29,6 +29,9 @@ Updated 2026-12-19 07:40 UTC.
 - Item 9 (08:16): Drama 3 out of memory after line 1 (4.3 GiB free at ready is not enough); the fit to count working
   memory, offer the codec on the CPU; the Optimizer to end a side at a memory refusal and show no gain from one line.
 - Item 10 (08:16): the Optimizer's Save buttons move the page and ask to leave; one save helper for every save.
+- Item 11 (08:27): with the codec on the CPU audio.cpp aborted (GGML_ASSERT mem_buffer) after serving, and the
+  codec took 5-16 s a line; say a crash as one, and stop the Optimizer's side there. Item 9's advice changed to 12 CPU
+  expert layers, codec on the card.
 - Recorded only (the owner, 07:35). A hotfix build begun at 07:25 on a misread "yes" was stopped: nothing was delivered,
   and the work copies are patch55's again.
 
