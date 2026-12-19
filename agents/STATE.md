@@ -49,6 +49,8 @@ Updated 2026-12-19 07:40 UTC.
   Answer format, Proposed follows the newest answer; showcase first.
 - Item 12 (09:54): every selector menu audited - 13 menus list a value twice; one helper and a gate menu check.
 - Item 20 (09:57): Audio Transcription's own GPU - audio.cpp takes a device per model; pin both cards, asr device 1.
+- Item 21 (10:00): the Optimizer redraws its whole window every 1.5 s in a run and on every change - parts drawn
+  on their own, the log appended, focus/scroll/audio never touched.
 - Drama 3 speed at 12 CPU layers: prefill 39% of the time, backbone step 16.6 ms a frame; next run 4 CPU layers.
 - Recorded only (the owner, 07:35). A hotfix build begun at 07:25 on a misread "yes" was stopped: nothing was delivered,
   and the work copies are patch55's again.
