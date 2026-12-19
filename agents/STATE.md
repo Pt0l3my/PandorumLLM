@@ -32,6 +32,10 @@ Updated 2026-12-19 07:40 UTC.
 - Item 11 (08:27): with the codec on the CPU audio.cpp aborted (GGML_ASSERT mem_buffer) after serving, and the
   codec took 5-16 s a line; say a crash as one, and stop the Optimizer's side there. Item 9's advice changed to 12 CPU
   expert layers, codec on the card.
+- Item 12 (08:36): no value twice in TTS Parameters' menus - the panel's value marked on its own option.
+- Item 13 (08:36): at 12 CPU layers Drama 3 fits and runs faster than real time, then audio.cpp aborts after each
+  line (a 1-4 MiB host allocation refused); suspect Reuse voice prefill (VRAM mode only) filling Windows' commit -
+  next run with it off.
 - Recorded only (the owner, 07:35). A hotfix build begun at 07:25 on a misread "yes" was stopped: nothing was delivered,
   and the work copies are patch55's again.
 
