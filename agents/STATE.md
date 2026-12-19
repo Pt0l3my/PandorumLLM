@@ -56,6 +56,7 @@ Updated 2026-12-19 07:40 UTC.
 - Item 23 (10:13): GPU clock hold as an Optimizer row, for the TTS card only - per side, Apply writes ttsGpuClockHold.
 - Item 24 (10:13): arrow keys on TTS sliders post to the server-card API ('unknown server slot'), the error pops up
   and the dialog replaces the Optimizer - one commit path, errors to the log, dialogs stack.
+- Item 25 (10:16): sliders map 150 px onto up to 256+ steps - precision drag by pointer speed (1 step per 4 px slow).
 - Drama 3 speed at 12 CPU layers: prefill 39% of the time, backbone step 16.6 ms a frame; next run 4 CPU layers.
 - Recorded only (the owner, 07:35). A hotfix build begun at 07:25 on a misread "yes" was stopped: nothing was delivered,
   and the work copies are patch55's again.
