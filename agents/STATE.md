@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 14:35 UTC.
+Updated 2026-12-19 14:40 UTC.
 
 ## Versions
 
@@ -26,8 +26,11 @@ Updated 2026-12-19 14:35 UTC.
   of 0.00x and +0%.
 - Items 10-11 (14:03): ACE Music's AceStep bridge switch saves (no songBridge_ace_music in DEF_SETTINGS; keys from
   SONG_PACKS), tooltip rewritten; song length as the lyrics need (14:09, 14:16): ACE-Step -1, YuE2 none, MiniMax and
-  HeartMuLa a 480 s ceiling, ACE Music the panel's estimate from the lyrics (exact only with an audio.cpp option keeping
-  its plan's own length - asked whether to draft that request).
+  HeartMuLa a 480 s ceiling.
+- Item 15 (14:25): ACE Music V1 Flash greyed in the song generator menu until an audio.cpp release keeps its plan's own
+  length when no duration_sec is sent (today replaced, 30 s by default; the plan is not readable). A config selecting it
+  loads with MiniMax Music 3. **Upstream check: look for this in each audio.cpp release** (ace_music/session.cpp,
+  the plan's duration line, ~L442-468); a panel patch lifts the grey.
 - Items 12-14 (14:09, "YES"): Panel song control's description for ACE Music (today empty, refused) and its Negative box
   greyed; the splitter guide's list from SONG_PACKS; ACE-Step's bridge row greyed and on.
 
