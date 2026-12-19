@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 15:10 UTC.
+Updated 2026-12-19 15:20 UTC.
 
 ## Versions
 
@@ -34,8 +34,11 @@ Updated 2026-12-19 15:10 UTC.
 - Item 16 (14:29, 14:35): a blue window flashes as a server stops - Windows PowerShell's console from the Hold clocks
   release task (powershell.exe -WindowStyle Hidden, run as the signed-in user); not Basalt's. Fix: the tasks as S4U
   running nvidia-smi directly; old tasks re-registered once (UAC).
-- Item 17 (14:42): Basalt's pack search - every model the installed Basalt's list names is a filter, pack link or not
-  (Muse Glimmer 1.5 30B's entry has none); packs matched by repository or file name. **Basalt 0.10.0 released 19 Dec
+- Item 17 (14:42, 15:10): Basalt's pack search - Muse Glimmer 1.5 30B a filter (its list entry has no pack link; its guide
+  names one); GLM-5.3-Flash not; packs matched by repository or file name.
+- Items 19-20 (15:10): Muse Glimmer 1.5 30B in the llama.cpp search's bases (meta-models/Muse-Glimmer-1.5-30B) and in
+  Basalt's converter (base meta-models/Muse-Glimmer-1.5-30B-NVFP4 with its -assistant drafter; reader muse_glimmer,
+  NVFP4 export only, Basalt 0.10.0). **Basalt 0.10.0 released 19 Dec
   13:20 UTC** (Muse Glimmer 1.5 30B; Mistral 5 Nano peer mode up to six cards) - for the next upstream check.
 - Item 18 (15:02, "only add muse model for now"): the panel's Basalt tables know museglimmer - in-engine vision, its
   DFlash 2 drafter under museglimmer.dflash.*. mistral5 left for later.
