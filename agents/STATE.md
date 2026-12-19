@@ -1,16 +1,16 @@
 # State
 
-Updated 2026-12-19 12:05 UTC.
+Updated 2026-12-19 12:55 UTC.
 
 ## Versions
 
 - **Public:** v3.97 Beta (`main`, tag `v3.97-beta`). v3.98 Beta was never released publicly.
-- **Latest built (local pre-release):** v3.98 Beta patch55 - `APP_PATCH = 55`, `APP_RELEASE_TAG = "v3.98-beta-patch55"`
-  (built 2026-12-19 by Claude on patch54; release and repo zips handed to the owner, **not** pushed to GitHub).
-- **Latest build on this branch:** `patch55` (final, gated) - `fleet-panel.py` sha256
-  `aa579df938ec722ce54f5f637ac59674174ef0cdabdf03cc9d89b5f2750d6599`, at [`code/fleet-panel.py`](../code/fleet-panel.py).
+- **Latest built (local pre-release):** v3.98 Beta patch56 - `APP_PATCH = 56`, `APP_RELEASE_TAG = "v3.98-beta-patch56"`
+  (built 2026-12-19 12:55 by Claude on patch55; release and repo zips handed to the owner, **not** pushed to GitHub).
+- **Latest build on this branch:** `patch56` (final, gated) - `fleet-panel.py` sha256
+  `e3eedbdb75f990aaecaf68b982584094134ef8b09db5ac1b295a1826c63cb31c`, at [`code/fleet-panel.py`](../code/fleet-panel.py).
 
-## patch56 (opened 2026-12-19 07:20)
+## patch56 (opened 2026-12-19 07:20; BUILT 12:55, under the owner's test)
 
 [plans/v3.98-patch56.md](plans/v3.98-patch56.md) - BUILDING since 10:49 (the owner: "let's do patch 56"). Work copy:
 patch55 plus the saved items 1 and 4 draft. Showcase for items 19, 20 and 23 approved 11:07. **11:45:** the code of items

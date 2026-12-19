@@ -58,8 +58,8 @@ from urllib.error import HTTPError, URLError
 
 APP_NAME    = "PandorumLLM"
 APP_VERSION = "v3.98 Beta"
-APP_RELEASE_TAG = "v3.98-beta-patch55"  # the tag this build ships under
-APP_PATCH = 55                               # patch number; 0 = none
+APP_RELEASE_TAG = "v3.98-beta-patch56"  # the tag this build ships under
+APP_PATCH = 56                               # patch number; 0 = none
 # SIZES AS THE PAGE SAYS THEM (v3.98 patch12, the owner: "let the server do what it wants but we report accurate binary
 # sizes on our UI (1 MB = 1,048,576)"): 1,024, 1,048,576 and 1,073,741,824 bytes, as Windows Explorer counts them,
 # wherever a size reaches the page - a line the server writes included; the server's own arithmetic (room checks,
@@ -3816,6 +3816,7 @@ DEF_SETTINGS = {
     "trustHost": False, "trustHostIp": "",
     "githubToken": "", "githubPeerCache": True,   # item 28 remainder (v3.98 patch54)
     "ttsServerPort": "1240", "ttsGpuId": "", "ttsWrapperPort": "7860",
+    "asrGpuId": "",                   # Audio Transcription's card: "" the TTS's, a card's id, or "cpu" (v3.98 patch56, item 20)
     # requested defaults: the Proxy translates for SkyrimNet, and the startup ping
     # is sent to the engine and heard (No), out of the box
     # banned: the probe is answered with silence and not announced. "off" spoke it,
@@ -12378,6 +12379,7 @@ PORT_KINDS = {
     "mirror": ("servers", ""),
     "ttswrap": ("tts:ttsWrapperPort", "then SkyrimNet's Voice \u203a Text-to-Speech endpoint"),
     "ttssrv": ("tts:ttsServerPort", ""),
+    "asrsrv": ("tts:ttsServerPort", ""),        # the TTS server's port + 1 (v3.98 patch56, item 20)
     "songsrv": ("song:port", ""),
     "songbridge": ("song:bridgeport", "then SkyrimNet's Bard Singing endpoint"),
     "lips": ("lips:port", "then the BFA Remote Bridge's Port, in SkyrimNet › Settings › Plugins › BFA Remote Bridge"),
@@ -12385,7 +12387,7 @@ PORT_KINDS = {
 }
 # the uses an engine of the panel's own serves: a held port is no conflict when the panel's own process holds it - known by
 # its process id, not its program's name (v3.98 patch55, item 21: a kept Basalt server is Basalt's own python.exe)
-PORT_ENGINE_KINDS = frozenset(("server", "ttssrv", "songsrv"))
+PORT_ENGINE_KINDS = frozenset(("server", "ttssrv", "asrsrv", "songsrv"))
 START_FAULTS = {"ports": [], "at": 0.0}     # the check at start, and the last Check again
 
 
@@ -12423,6 +12425,8 @@ def panel_port_uses(cfg):
         add(st.get("ttsWrapperPort") or "7860", lh, "Proxy TTS", "ttswrap")
     if str(st.get("ttsAcppDir") or "").strip():
         add(tts_server_port(cfg), "127.0.0.1", "the audio.cpp TTS server", "ttssrv")
+        if asr_place(cfg)[0] == "cpu":
+            add(asr_server_port(cfg), "127.0.0.1", "Audio Transcription's CPU server - the TTS server's port + 1", "asrsrv")
     _sp7 = song_port_use(cfg)
     if _sp7:
         add(_sp7, "127.0.0.1", "the song server", "songsrv")
@@ -13011,7 +13015,7 @@ def basalt_warmup(sid, label, port):
 # never kept as a take - a neutral sentence in a voice the panel already holds for its model (the newest kept sample;
 # a clone family given its transcript). The Audio Terminal says how it went, or audio.cpp's own words; Launch All's
 # "fleet ready" comes after it. A warm-up that fails leaves the server serving.
-TTS_WARM = {"state": "", "pid": None}   # "" | "running" | "done", for the start it warmed
+TTS_WARM = {"state": "", "pid": None, "ran": False}   # "" | "running" | "done", for the start it warmed; ran: it spoke
 TTS_WARM_TEXT = ("The road north follows the river past the old stone bridge, where travellers rest beside the water "
                  "before the long climb into the hills, and the inn at the crossing keeps a fire burning all night.")
 
@@ -13031,6 +13035,7 @@ def tts_warmup(cfg, pid):
     """The warm-up request, and its line in the Audio Terminal."""
     try:
         ref, said = tts_warm_voice(cfg)
+        TTS_WARM["ran"] = False
         if not ref:
             TTSW.log("\u2139\uFE0F TTS warm-up skipped - no voice sample is held yet: the first line warms it")
             return
@@ -13040,6 +13045,7 @@ def tts_warmup(cfg, pid):
             data, _h = _tts_acpp_once("http://127.0.0.1:%d" % tts_server_port(cfg), tts_model_id(st), TTS_WARM_TEXT, ref, said)
         took = time.monotonic() - t0
         secs, _silent = tts_wav_brief(data)
+        TTS_WARM["ran"] = True
         TTSW.log("\U0001F525 TTS warm-up: %.2f s for %s of audio - ready" % (took, ("%.1f s" % secs) if secs else "its"))
     except Exception as x:
         TTSW.log("\u26A0\uFE0F TTS warm-up did not finish: %s - the server serves; its first line may be slower" % str(x)[:240])
@@ -13726,8 +13732,10 @@ def cpu_avx512():
 _AVX512 = []      # its own record: cpu_info()'s answer is a fixed set of keys
 
 
-def ram_mib():
-    """(used, total) of this PC's memory in MiB, or (0, 0)."""
+def _mem_status():
+    """This PC's memory in MiB: {total, avail, commitLimit, commitAvail} - Windows' GlobalMemoryStatusEx, where the commit
+    limit is RAM plus the page file and what is left of it (ullTotalPageFile, ullAvailPageFile); Linux's /proc/meminfo
+    (CommitLimit, Committed_AS). {} when it cannot be read."""
     try:
         if os.name == "nt":
             class _MS(ctypes.Structure):
@@ -13736,18 +13744,39 @@ def ram_mib():
                                                               "virtTotal", "virtAvail", "extAvail")]
             m = _MS()
             m.dwLength = ctypes.sizeof(_MS)
-            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
-                return int((m.total - m.avail) // 1048576), int(m.total // 1048576)
-            return 0, 0
+            if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(m)):
+                return {}
+            return {"total": m.total // 1048576, "avail": m.avail // 1048576,
+                    "commitLimit": m.pageTotal // 1048576, "commitAvail": m.pageAvail // 1048576}
         kv = {}
         with open("/proc/meminfo", encoding="utf-8") as f:
             for ln in f:
                 k, _, v = ln.partition(":")
                 kv[k.strip()] = int(v.split()[0]) if v.split() else 0
-        tot = kv.get("MemTotal", 0)
-        return int((tot - kv.get("MemAvailable", 0)) // 1024), int(tot // 1024)
+        lim = kv.get("CommitLimit", 0) // 1024
+        return {"total": kv.get("MemTotal", 0) // 1024, "avail": kv.get("MemAvailable", 0) // 1024,
+                "commitLimit": lim, "commitAvail": max(0, lim - kv.get("Committed_AS", 0) // 1024)}
     except Exception:
-        return 0, 0
+        return {}
+
+
+def ram_mib():
+    """(used, total) of this PC's memory in MiB, or (0, 0)."""
+    m = _mem_status()
+    return (int(m["total"] - m["avail"]), int(m["total"])) if m.get("total") else (0, 0)
+
+
+def commit_mib():
+    """(committed, limit) in MiB, or (0, 0): Windows grants memory against its commit limit - RAM plus the page file - not
+    against free RAM, and on WDDM a CUDA allocation draws on it as well (v3.98 patch56, item 13)."""
+    m = _mem_status()
+    return (int(m["commitLimit"] - m["commitAvail"]), int(m["commitLimit"])) if m.get("commitLimit") else (0, 0)
+
+
+def commit_say():
+    """'committed 61.4 of 96.0 GiB', or ''."""
+    c, lim = commit_mib()
+    return "committed %.1f of %.1f GiB" % (c / 1024.0, lim / 1024.0) if lim else ""
 
 def _k32_proc(pid):
     """kernel32 with OpenProcess and CloseHandle typed - a HANDLE is pointer-sized, and the shared windll's default int
@@ -19155,6 +19184,45 @@ def acpp_temp():
     return ACPP_TEMP
 
 
+# AUDIO TRANSCRIPTION'S OWN CARD (v3.98 patch56, item 20; the owner, 09:57: "users could set the TTS and Audio
+# transcription on separate GPU"). audio.cpp's server takes a card per model (a model's "device"): on another card the
+# recogniser stays in the TTS server, both cards pinned in order so the TTS stays device 0 and the recogniser is device 1.
+# audio.cpp cannot put one model of a CUDA server on the CPU, so "cpu" runs it as a small audio.cpp server of its own, its
+# cards hidden, on the TTS port + 1. Drama 3 forces the recogniser on (transcript required), so this is what frees its
+# memory on the TTS card.
+def asr_place(cfg):
+    """("none" | "same" | "card" | "cpu", the card or None): where the co-hosted recogniser runs."""
+    st = (cfg or {}).get("settings", {}) or {}
+    if tts_asr_mode(st) != "on" or not asr_chosen(cfg) or acpp_no_asr(cfg):
+        return "none", None
+    want = str(st.get("asrGpuId") or "")
+    if want == "cpu":
+        return "cpu", None
+    t = asr_tts_card(cfg)
+    if tts_on_cpu(cfg) or not want or not t or want == t.get("id"):
+        return "same", None
+    g = gpu_by_id(cfg, want)
+    # one server, both cards: the same build, and a pin list it can take (SYCL's selector names one level_zero list)
+    be = gpu_backend(t, cfg, "acpp")
+    if not g or gpu_backend(g, cfg, "acpp") != be or be == "sycl" \
+            or not _gpu_pin_value(cfg, t.get("id"), "acpp") or not _gpu_pin_value(cfg, g.get("id"), "acpp"):
+        return "same", None
+    return "card", g
+
+
+def asr_tts_card(cfg):
+    """The TTS's card: the one chosen, or - automatic - the first enabled card the panel lists, which a second card's
+    pin then names first."""
+    g = audio_gpu(cfg, "tts")
+    return g or next((x for x in (cfg or {}).get("gpus", []) or [] if x.get("enabled", True)), None)
+
+
+def asr_server_port(cfg=None):
+    """The port a transcription is asked on: the TTS server's, or the CPU recogniser's own."""
+    p = tts_server_port(cfg)
+    return p + 1 if asr_place(cfg or load_config_cached())[0] == "cpu" else p
+
+
 def audio_env(cfg, env, which, backend):
     """An audio server's environment for its build: its card pinned - device 0 in-process, server.json's
     "device": 0 - and on Vulkan the ggml switches the user turned on. The CPU build has no card to hide. Every build's
@@ -19170,6 +19238,10 @@ def audio_env(cfg, env, which, backend):
         return ""
     g = audio_gpu(cfg, which)
     pin = _gpu_pin_value(cfg, g.get("id"), "acpp") if g else ""
+    if which == "tts":
+        _wa, _ga = asr_place(cfg)
+        if _wa == "card":           # the TTS's card first, the recogniser's second: device 1 in-process (item 20)
+            pin = _gpu_pin_value(cfg, asr_tts_card(cfg).get("id"), "acpp") + "," + _gpu_pin_value(cfg, _ga.get("id"), "acpp")
     if pin:
         env[PIN_VARS[backend]] = pin
     backend_env(cfg, env, backend)               # ROCm's DLLs on PATH (v3.98 patch16)
@@ -21124,6 +21196,7 @@ def api_slot_params(body):
     sid = str(body.get("slot") or "")
     s = next((x for x in cfg.get("slots", []) if x.get("id") == sid), None)
     if not s:
+        log_error("slot", "a server card's row was not saved: unknown server slot %r" % sid[:40])   # logged (v3.98 patch56, item 24)
         return {"error": "unknown server slot"}
     p = s.setdefault("params", {})
     changed = []
@@ -25682,8 +25755,9 @@ def _chat(rt, system, user, cfg_max=64, timeout=20.0, think_budget=0, extra=None
     """
     rt.pop("_fail", None)                    # a failure belongs to the call that had it (p67)
     _t0c = time.time()
-    payload = {"messages": [{"role": "system", "content": system},
-                            {"role": "user", "content": user}],
+    # user: one message, or a conversation's turns in order - [{"role", "content"}] (v3.98 patch56, item 19)
+    payload = {"messages": [{"role": "system", "content": system}]
+                           + (list(user) if isinstance(user, list) else [{"role": "user", "content": user}]),
                "max_tokens": cfg_max, "stream": False}
     if extra:
         payload.update(extra)                # the caller's own fields - SRE's response_format (v3.98 patch33)
@@ -29430,7 +29504,7 @@ def _tts_asr_transcribe(path, cfg=None, timeout=12, voice=""):
         if hw:
             body["options"] = {"hotwords": hw}           # a JSON request's options, as Phonon-2's docs say
         req = _ureq.Request(
-            "http://127.0.0.1:%d/v1/audio/transcriptions" % tts_server_port(cfg),
+            "http://127.0.0.1:%d/v1/audio/transcriptions" % asr_server_port(cfg),     # its own server on the CPU (item 20)
             data=json.dumps(body).encode("utf-8"),
             headers={"Content-Type": "application/json"})
         with _ureq.urlopen(req, timeout=timeout) as r:
@@ -31002,13 +31076,23 @@ TTS_HINTS = (
     ("missing model package file",
      "the model path points at the wrong place - select a model folder or .gguf, not the "
      "folder above it"),
+    # the memory refusals say the sums (v3.98 patch56, items 8, 11 and 13): {commit} is Windows' commit, read as said
+    ("GGML_ASSERT(ctx->mem_buffer",
+     "audio.cpp could not get host memory - Windows' commit limit (RAM plus the page file) refused it ({commit} now): a "
+     "larger page file, or CPU expert banks read from the file, gives it room"),
+    ("CUDA error: out of memory",
+     "the card refused memory in the middle of a line ({commit} now) - the TTS-E01 line above, where there is one, says "
+     "what was asked against what was free"),
+    # A LONG LINE'S DECODE (v3.98 patch56, item 28; the owner's run12, 11:34): with Codec window 0 the codec decodes a whole
+    # line in one graph - on Drama 3 about 38 MiB a second of audio, 1,559 MiB for a 41.5 s line - at the line's end
+    ("codec decode graph",
+     "the codec decodes a whole line in one graph while Codec window (frames) is 0, so a long line asks for a large one "
+     "(Drama 3: ~38 MiB a second of audio, ~1.5 GB for a 41 s line): Codec window 16 bounds it at ~240 MiB"),
     ("failed to allocate",
-     "the card refused this buffer - the TTS-E01 line above shows what was actually "
-     "free. A refusal with ample free memory is not a shortage, and a bigger cap "
-     "would only ask for more"),
+     "the card refused this buffer - the TTS-E01 line above says what was asked against what was free: more than free is "
+     "the card's own shortage, less is Windows' share of the card or its commit limit ({commit} now)"),
     ("out of memory",
-     "the card refused the allocation - see the card figures on the TTS-E01 line: "
-     "if free memory is ample this is not a VRAM shortage"),
+     "the card refused the allocation - the TTS-E01 line above says what was asked against what was free ({commit} now)"),
     ("failed to read WAV data chunk",
      "the reference voice is not a plain WAV the server can read"),
 )
@@ -31677,13 +31761,17 @@ TTS_PACKS = {
         "langs": "Multilingual, English among them",
         "label": "Drama 3", "short": "Drama 3",
         "repo": "Jmica/Drama-3-GGUF",
-        "path": "drama-3-backbone-8bit-experts-Q4_K_S.gguf",
-        "pick": "drama-3-backbone-8bit-experts-Q4_K_S.gguf",
+        # THE ONE RECOMMENDED (v3.98 patch56, item 29; the owner, 11:41): Q4_K experts with a Q4_K backbone - about 1 GB
+        # smaller than audio.cpp's default package, it holds every expert bank on a 24 GB card: 3.3x realtime on an RTX 3090
+        # against 2.3x with four banks on the CPU (the owner's run of 19 Dec 11:34)
+        "path": "drama-3-backbone-4bit-experts-Q4_K_S.gguf",
+        "pick": "drama-3-backbone-4bit-experts-Q4_K_S.gguf",
         "dir": os.path.join("Drama 3", "Base"), "was": "Drama-3",
         "more": ({"repo": "pentacoxian-dev/drama3-small-GGUF", "path": "drama3-small-IQ3_XXS.gguf", "dir": os.path.join("Drama 3", "Small"), "was": "Drama3-small"},),
-        "labels": {"drama-3-backbone-8bit-experts-Q4_K_S.gguf": "Q4_K experts, Q8_0 backbone",    # "recommended" says the rest (v3.98 patch55)
+        "labels": {"drama-3-backbone-8bit-experts-Q4_K_S.gguf": "Q4_K experts, Q8_0 backbone - audio.cpp's default",   # (v3.98 patch56, item 29)
                    "drama-3-backbone-8bit-F32-routers-BF16-embed-head-experts-Q4_K_S.gguf":
                        "Q4_K experts, Q8_0 backbone, F32 routers, BF16 embedding and head",           # audio.cpp's own table
+                   "drama-3-backbone-8bit-F32-routers-experts-Q4_K_S.gguf": "Q4_K experts, Q8_0 backbone, F32 routers",   # (v3.98 patch56)
                    "drama-3-backbone-8bit-experts-Q3_K_S.gguf": "Q3_K experts, Q8_0 backbone",
                    "drama-3-backbone-8bit-experts-Q2_K.gguf": "Q2_K experts, Q8_0 backbone",
                    "drama-3-backbone-4bit-experts-Q4_K_S.gguf": "Q4_K experts, Q4_K backbone",
@@ -31706,7 +31794,9 @@ TTS_PACKS = {
         "note": "Clones from the voice sample <b>and what it says</b>: a voice's first line waits for its transcript - "
                 "once per sample; a sample the recogniser cannot read is not spoken. Its experts are read from the file "
                 "as they are needed, so a fast SSD helps; with the RAM free to hold the whole file they are kept there "
-                "instead. <b>Q4_K experts with a Q8_0 backbone</b> is audio.cpp's default package; <b>Drama3-small</b> "
+                "instead. <b>Q4_K experts with a Q4_K backbone</b> is the one to start with: ~1 GB smaller than "
+                "audio.cpp's default package (a Q8_0 backbone), it holds every expert in a 24 GB card's VRAM - 3.3x realtime "
+                "on an RTX 3090, against 2.3x with four expert banks on the CPU; <b>Drama3-small</b> "
                 "is the smallest. Jmica's files are <b>V2</b> since 5 Nov - Fish's checkpoint of 29 Oct, under the same "
                 "names: in a community test of 5,000 requests V1 trailed into 2 seconds or more of silence 25 times, V2 "
                 "never. A V1 here is marked Obsolete, and its Download fetches V2 in its place.",
@@ -35972,35 +36062,42 @@ def _hub_is_non_llm(it):
     return False
 
 
+def _hub_shape(c):
+    """A model's shape from its config.json: its text model's layers, routed experts and width - what a fine-tune or a
+    clean merge keeps from its base, and an upscale, an expert prune (REAP) or a distill changes. () when not read."""
+    if not isinstance(c, dict) or not c:
+        return ()
+    f, tc = _hub_cfg(c), c.get("text_config") if isinstance(c.get("text_config"), dict) else {}
+    w = next((int(s[k]) for s in (tc, c) for k in ("hidden_size", "d_model", "n_embd")
+              if isinstance(s.get(k), int) and not isinstance(s.get(k), bool) and s[k] > 0), 0)
+    return (f["layers"], f["experts"], w) if f["layers"] and w else ()
+
+
 def _hub_maker_base(it, rid, on, want, known):
-    """The base a maker's repo is listed under (v3.98 patch55, item 24): the switched-on base it names (want: a repo ->
-    its base); None - dropped - when it names a base the panel lists that is switched off (known["repos"]), or when its
-    architecture is a listed base's and none switched on has it (the owner, 19 Dec 05:10: Qwen 4 35B searched, Gemma 4
-    26B and 31B listed - a maker's Gemma 4 fine-tune naming a base the panel does not list); by size only with its
-    architecture the base's; else Other / Unmatched (an upscaled model, or one whose architecture is not read)."""
+    """The base a maker's repo is listed under (v3.98 patch55, item 24; hotfix1). With bases switched on, only a true
+    fine-tune or a clean merge of one: its architecture and shape (layers, experts, width) the base's, naming that base
+    (want: a repo -> its base) or none the panel lists (the owner, 19 Dec 07:23: "keep weird distills and merges out, and
+    focus on clean merges and true fine tunes" - an upscale, a REAP prune or another architecture is left out). None -
+    dropped - otherwise, and when it names a listed base that is switched off (known). No base on: Other / Unmatched."""
     pars = [u["repo"] for u in _hub_bases_of(it.get("tags"), rid)]
     hit = next((want[p] for p in pars if p in want), None)
-    if hit:
-        return hit
-    if any(p in known["repos"] for p in pars):
+    if not hit and any(p in known for p in pars):
         return None
+    if not on:
+        return {"id": HUB_UNMATCHED_BASE}
     c = it.get("config") if isinstance(it.get("config"), dict) else {}
-    types = {str(t).lower() for t in it.get("tags") or []} | set(_hub_types(c) if c else [])
-    on_types = {str(t) for b in on for t in b.get("types") or []}
-    arch = types & known["types"]
-    if on and arch and not arch & on_types:
-        return None
-    near = [b for b in _hub_fits(it, on, tagged=False) if types & set(b.get("types") or [])]
-    return near[0] if near else {"id": HUB_UNMATCHED_BASE}
+    shp, types = _hub_shape(c), set(_hub_types(c))
+    if hit:                                  # named: kept unless its config shows another shape
+        return hit if not shp or not hit.get("shape") or tuple(hit["shape"]) == shp else None
+    return next((b for b in on if shp and b.get("shape") and tuple(b["shape"]) == shp and types & set(b.get("types") or [])), None)
 
 
 def hub_known_bases():
-    """Every repo a listed base is known by - its own, the id the API gives it, its pretrained twins - and every
-    architecture a listed base has: {"repos", "types"} (each base's answer kept a day)."""
-    out = {"repos": set(), "types": set()}
+    """Every repo a listed base is known by - its own, the id the API gives it, its pretrained twins (each base's answer
+    kept a day)."""
+    out = set()
     for b in hub_bases({r for _l, r in HUB_BASES}):
-        out["repos"].update([b["repo"], b["id"]] + list(b.get("ups") or []))
-        out["types"].update(str(t) for t in b.get("types") or [])
+        out.update([b["repo"], b["id"]] + list(b.get("ups") or []))
     return out
 
 
@@ -36045,14 +36142,14 @@ def hub_bases(resolve=()):
     def one(b):
         label, repo = b
         out = {"label": label, "repo": repo, "id": repo, "found": None, "size": "", "why": "", "params": 0,
-               "types": [], "ups": []}
+               "types": [], "ups": [], "shape": ()}
         if repo in resolve:
             try:
                 info = _hub_json("https://huggingface.co/api/models/%s?expand=safetensors&expand=config&expand=tags"
                                  % repo, ttl=86400) or {}
                 total = (info.get("safetensors") or {}).get("total")
                 out.update(id=str(info.get("id") or repo), found=True, size=_dec_params(total),
-                           params=float(total or 0), types=_hub_types(info.get("config")),
+                           params=float(total or 0), types=_hub_types(info.get("config")), shape=_hub_shape(info.get("config")),
                            ups=[u["repo"] for u in _hub_bases_of(info.get("tags"), repo)])
             except Exception as e:
                 out.update(found=False, why=_hub_why(e, 0))   # the search logs it whole (the third look)
@@ -36349,8 +36446,8 @@ def hub_search(body):
             rows[row["repo"]] = row
             return True
         hub_kin_keep(set(rows), kinned, makers, tags, _take)
-    # Direct author=<maker> discovery when Untagged RP models is on (v3.98 patch54): finds untagged repos lacking
-    # base_model YAML or upscaled/unmatched parameter sizes, placing unmatched ones under Other / Unmatched.
+    # Direct author=<maker> discovery when Untagged RP models is on (v3.98 patch54): a maker's repo with no base_model, kept
+    # under a switched-on base only as its true fine-tune or clean merge (_hub_maker_base, patch55 hotfix1).
     if untagged and makers:
         m_items, m_errs = _hub_maker_items(makers, sort=sort, expand=HUB_ROW_EXPAND + ("siblings", "config"))
         errs += m_errs[:2]
@@ -38703,11 +38800,18 @@ def basalt_conv_args(b, cfg):
     return a, src, ""
 
 
+def basalt_pack_there(out):
+    """The pack already at out - NAME.basalt, or its part 1 NAME-01.basalt (a pack in parts) - or ""."""
+    first = out[:-len(BASALT_PACK_EXT)] + BASALT_PART_FIRST if out.lower().endswith(BASALT_PACK_EXT) else ""
+    return out if os.path.exists(out) else first if first and os.path.exists(first) else ""
+
+
 def basalt_gguf_args(b, cfg):
     """(convert.py's arguments for the GGUF -> Basalt Converter's rows, why not) - v3.98 patch51, item 1. Each row one of its
     own flags, given only where the GGUF's reader takes it, by convert.py's own rules: --sections-from with no --mmproj,
     --no-vision or --dspark; Flash-Next's vision one of the three; --hf-dir for Hy4-flash alone; no --dry-run for Inkling 2.
-    A pack file already there is never overwritten (no --force); Verify reads it back against the GGUF, and writes nothing."""
+    A pack file already there is never overwritten (no --force; basalt_conv_run refuses it at the press); Verify reads it
+    back against the GGUF, and writes nothing."""
     G = basalt_gguf_state(cfg)
     if not G["modelsDir"]:
         return None, "set the Models Folder in Settings > Folder Settings first - the GGUFs are read from it and the pack is written there"
@@ -38729,8 +38833,6 @@ def basalt_gguf_args(b, cfg):
         if not os.path.isfile(out):
             return None, "%s is not in the Models Folder - Verify reads a pack back against its GGUF" % leaf
         return ["--verify", out, "--gguf", src["path"]], ""
-    if os.path.exists(out):
-        return None, "%s is in the Models Folder already - the panel does not overwrite a pack: name another, or Verify it" % leaf
     a = ["--gguf", src["path"]]
     sf = pick(G["packs"], b.get("sectionsFrom"))
     if b.get("sectionsFrom"):
@@ -39122,14 +39224,18 @@ def basalt_conv_run(b, cfg=None):
         args, why, dev = basalt_conv_plan(b, cfg)
     if why:
         return {"error": why}
+    dry, ver = "--dry-run" in args, "--verify" in args
+    out = args[args.index("--out") + 1] if "--out" in args and not dry and not ver else ""
+    there = basalt_pack_there(out) if out else ""
+    if there:                                     # said when Build or Convert is pressed, never before (patch55 hotfix1)
+        return {"error": "%s is in the Models Folder already - the panel does not overwrite a pack: change Pack file%s"
+                         % (os.path.basename(there), "" if not gguf else ", or Verify it")}
     low = str((cfg.get("settings") or {}).get("convLow") or "on").strip().lower() != "off"      # the Converter's priority (item 11)
     install_bind("bconv")
     if HIGGS_INSTALL["running"]:
         return {"error": install_busy()}
     if BASALT_MATH["running"]:                    # its processes take the CPU the Build's would (item 22)
         return {"error": "the math check is running - the Build waits for it, a minute"}
-    dry, ver = "--dry-run" in args, "--verify" in args
-    out = args[args.index("--out") + 1] if "--out" in args and not dry and not ver else ""
     title = ("Checking %s" if dry else "Verifying %s" if ver else "Converting to %s" if gguf else "Building %s") % (
         repo_leaf(out) if out else repo_leaf(args[args.index("--verify") + 1]) if ver else "the pack")
     est = basalt_conv_estimate(cfg, b, args, dev["src"] if dev else None) if out else 0
@@ -39268,6 +39374,12 @@ def api_basalt_conv(body=None):
     if act == "state":
         return basalt_conv_state(gguf=bool(b.get("gguf")))
     if act == "get":
+        leaf = repo_leaf(str(b.get("out") or ""))        # Fetch & Build: its pack's name, said before the fetch (patch55 hotfix1)
+        md = str((load_config().get("settings", {}) or {}).get("modelsDir") or "")
+        there = basalt_pack_there(os.path.join(md, leaf)) if leaf and md else ""
+        if there:
+            return {"error": "%s is in the Models Folder already - the panel does not overwrite a pack: change Pack file, "
+                             "then Fetch & Build" % os.path.basename(there)}
         return basalt_conv_get([str(x) for x in (b.get("repos") or [])][:2])
     if act == "search":                      # Sources and Found, llama.cpp's Converter's (v3.98 patch51, item 7)
         return basalt_conv_search(b)
@@ -42440,7 +42552,7 @@ def conv_hf_search(body):
         near = ([] if how == "dec" else ([x] if x and x.get("id") != HUB_UNMATCHED_BASE else []) if how == "maker"
                 else _hub_fits(it, on) if how == "line" and on
                 else _hub_fits(it, [x], tagged=False) if how != "line" and x else [])
-        if not rid or (on and not near and how not in ("dec", "maker")):   # decision and maker repos kept under Other / Unmatched
+        if not rid or (on and not near and how not in ("dec", "maker")):   # decision repos kept under Other / Unmatched; a maker's has its base
             return False
         n0 = len(rows)
         tg = [str(t) for t in it.get("tags") or []]
@@ -43542,8 +43654,8 @@ def conv_plan_eval(body, cfg=None):
                               "and later have them" if not qtg else CONV_TARGET_NEED_IM if not im
                               else CONV_TARGET_SC_WHY if tg.get("sc") and not qt.get("scoring") else dkl_why)
         o["nameWhy"] = ("letters, digits, . _ and - only, ending .gguf" if not CONV_OUT_RX.match(o["name"])
-                        else "another output has this name" if o["name"].lower() in seen
-                        else "the Models Folder has a file of this name" if o["name"].lower() in have else "")
+                        else "another output has this name" if o["name"].lower() in seen else "")
+        o["inFolder"] = o["name"].lower() in have      # said when Build is pressed, never before (patch55 hotfix1)
         seen.add(o["name"].lower())
     mmb = None
     mrd = ((conv_evaluate(src, cfg, probe=False).get("ready") or {}).get("mmproj") if src["kind"] == "safetensors" else None)
@@ -43554,20 +43666,23 @@ def conv_plan_eval(body, cfg=None):
         mmb = {"can": bool(mrd.get("can")), "why": str(mrd.get("why") or ""), "type": mt, "auto": auto, "name": nm,
                "estimate": int((mrd.get("params") or 0) * CONV_MM_TYPES[mt][2]) if mt else 0,
                "nameWhy": "" if not mt else "letters, digits, . _ and - only, ending .gguf" if not CONV_OUT_RX.match(nm)
-               else "an output has this name" if nm.lower() in seen else "the Models Folder has a file of this name"
-               if nm.lower() in have else ""}
+               else "an output has this name" if nm.lower() in seen else "", "inFolder": bool(mt) and nm.lower() in have}
     split = {}
     for _k41 in CONV_SPLIT:                  # the parts this model has, and the file each would be (v3.98 patch41)
         if not _sx41[_k41]:
             continue
         _nm41 = CONV_SPLIT[_k41]["prefix"] + base + "-Q8_0.gguf"
         split[_k41] = {"has": True, "on": _on41[_k41], "name": _nm41, "estimate": int(_sp41[_k41] * 8.5 / 8),
-                       "nameWhy": "" if not _on41[_k41] else "an output has this name" if _nm41.lower() in seen
-                       else "the Models Folder has a file of this name" if _nm41.lower() in have else ""}
+                       "nameWhy": "" if not _on41[_k41] else "an output has this name" if _nm41.lower() in seen else "",
+                       "inFolder": _on41[_k41] and _nm41.lower() in have}
     return {"work": {k: v for k, v in work.items() if k != "tensors"}, "tensors": work["tensors"], "plan": pn,
             "nothing": nothing, "outputs": outs, "boxes": boxes, "types": qt, "base": base, "pick": list(CONV_PICK), "imatrix": im,
             "imCompute": str(b.get("imatrix") or "") == CONV_IM_COMPUTE, "mmproj": mmb, "split": split,
             "testPick": calib_test_pick_for(cfg, src)}          # the imatrix its newest done Test chose (v3.98 patch24)
+
+
+CONV_IN_FOLDER_SAY = "%s: the Models Folder has a file of this name - change it in 4 Plan, or move that file away"   # a Build's
+# outputs are placed by family and size there, so the whole folder is asked (patch55 hotfix1)
 
 
 # THE CHECK: llama-quantize's dry run, per output, at below-normal priority, nothing written - the main type alone, which
@@ -49173,6 +49288,10 @@ def _cb_job(cfg, b, test=False, light=False):
     bad = [o for o in outs if o.get("nameWhy")]
     if bad:
         raise _ConvStop("%s: %s - change it in 4 Plan" % (bad[0]["name"], bad[0]["nameWhy"]))
+    # a name the Models Folder has: said when Build is pressed, never in its preview - a finished Build's own output is
+    # that file, and is no fault on its page (the owner, 19 Dec 07:15; patch55 hotfix1)
+    there = [x["name"] for x in outs + [(pe.get("mmproj") or {}) if not test else {}]
+             + [v for v in ({} if test else pe.get("split") or {}).values()] if x.get("inFolder")]
     bad = [o for o in outs if o.get("targetWhy")]
     if bad:
         raise _ConvStop("llama-quantize's target: " + bad[0]["targetWhy"])
@@ -49265,6 +49384,8 @@ def _cb_job(cfg, b, test=False, light=False):
             if s["key"] in ("config", "convert") or (s["key"] == "download" and not (mm and dl and dl["left"])):
                 s.update(state="done", say="by the %s %s" % ("Calibration test" if by.get("type") == "ctest" else "Build", by["id"]),
                          by=by["id"])
+    if there:
+        job["inFolder"] = there              # conv_build's: said at the press, kept out of the record
     return job
 
 
@@ -49490,7 +49611,8 @@ def conv_build(body, cfg=None):
         return {"why": _hub_why(e) if "hf" in (b.get("src") or {}) else str(e)[:300]}
     if b.get("restart"):                          # Restart: what the stopped run left whole (v3.98 patch23)
         _cb_restart_take(cfg, job, conv_job_load(cfg, str(b["restart"])))
-    pv = _cb_preview(cfg, job)
+    there = job.pop("inFolder", [])
+    pv = dict(_cb_preview(cfg, job), inFolder=CONV_IN_FOLDER_SAY % there[0] if there else "")   # the page says it at Build
     with _CONV_FETCH_LOCK:
         install_bind("converter")
         busy = _cb_busy()
@@ -49500,6 +49622,8 @@ def conv_build(body, cfg=None):
             return {"error": busy}
         if not b.get("confirm"):
             return {"error": "not confirmed"}
+        if there:
+            return {"error": pv["inFolder"]}
         _cb_eta_steps(cfg, job, _cb_im_work(job))   # Compute one's time from the specs, at Start (v3.98 patch23)
         _cb_req(job, b)
         try:
@@ -58641,8 +58765,51 @@ def tts_diagnose(cfg=None, since=None):
         return ""
     for needle, hint in TTS_HINTS:
         if needle in tail:
-            return hint
+            return hint.replace("{commit}", commit_say() or "the commit not read")
     return ""
+
+
+# what a death's exit code means (v3.98 patch56, item 11): Windows' status codes, as Python reads them
+EXIT_SAY = {3221226505: "audio.cpp aborted - 0xC0000409", 3221225477: "an access violation - 0xC0000005",
+            3221225725: "a stack overflow - 0xC00000FD", 3221225794: "a DLL it needs did not load - 0xC0000142"}
+_TTS_NOISE_RX = re.compile(r"^(CUDA Graph id|ggml_backend_cuda_graph_compute|\[TIMING|\[TRACE|\[SERVER_HTTP_DEBUG\])")
+
+
+def tts_loaded_record(cfg):
+    """At serving: a co-hosted recogniser's weight buffer as audio.cpp logged it, kept by its file (v3.98 patch56, item 8).
+    The server loads its models in the config's order - the TTS, then the recogniser - each between "runtime.load.phase
+    inspect" and "loaded"; the recogniser's buffers are the second model's."""
+    st = cfg.get("settings", {}) or {}
+    asr = asr_chosen(cfg) if tts_asr_mode(st) == "on" else None
+    if not asr:
+        return
+    try:
+        path = tts_server_log_path(cfg)
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            f.seek(int(TTS_PROC.get("log_at") or 0))
+            text = f.read(4 << 20)
+    except Exception:
+        return
+    parts = text.split("runtime.load.phase inspect")
+    if len(parts) < 3:
+        return
+    mib = sum(float(x) for x in re.findall(r"\] [^\n]*?\.buffer_mb ([0-9.]+)", parts[2].split("runtime.load.phase loaded")[0]))
+    tts_measure("asr", os.path.basename(asr[1]), mib, keep_max=False)
+
+
+def tts_last_words(cfg):
+    """The server's last meaningful line this run - its graph and timing chatter left out - or ''."""
+    for ln in reversed(tts_run_tail(cfg, 16000).splitlines()):
+        s = ln.strip()
+        if s and not _TTS_NOISE_RX.match(s) and not s.startswith("=") and "upload_progress" not in s:
+            return s[:240]
+    return ""
+
+
+def tts_alloc_asked(cfg=None):
+    """The size, MiB, of the last allocation audio.cpp logged as refused this run, or 0."""
+    m = re.findall(r"allocating ([0-9.]+) MiB on device \d+: cudaMalloc failed", tts_run_tail(cfg or load_config_cached(), 20000))
+    return float(m[-1]) if m else 0.0
 
 
 # SkyrimNet's Chatterbox page sends its whole slider set with every line. Matched by
@@ -59142,12 +59309,7 @@ def tts_acpp_config(cfg=None, no_opts=False):
     # the whole file: audio.cpp fails the start if the pinned memory cannot be had, and offers no fallback. Without it
     # the experts are read from disk on a miss (v3.97 patch7)
     if _pk7.get("pinram") and not no_opts:
-        try:
-            _used7, _total7 = ram_mib()
-            _file7 = os.path.getsize(st.get("ttsAcppModel") or "") / 1048576.0
-        except (OSError, TypeError, ValueError):
-            _used7, _total7, _file7 = 0, 0, 0.0
-        _sess[_pk7["pinram"]] = "true" if (_total7 and _file7 and _total7 - _used7 > _file7 * 1.1) else "false"
+        _sess[_pk7["pinram"]] = tts_pinram(st.get("ttsAcppModel"))[0]
     _cdc = tts_codec_path(TTS_PACKS.get(fam) or {}, cfg)
     if _cdc and os.path.isfile(_cdc):
         _sess[TTS_PACKS[fam]["codec"]["option"]] = _cdc.replace("\\", "/")
@@ -59163,7 +59325,8 @@ def tts_acpp_config(cfg=None, no_opts=False):
         tts["load_options"] = {_lo[0]: _lg}
     models = [tts]
     _asr17 = asr_chosen(cfg)
-    if tts_asr_mode(st) == "on" and _asr17 and not acpp_no_asr(cfg):
+    _wa20 = asr_place(cfg)[0]
+    if tts_asr_mode(st) == "on" and _asr17 and not acpp_no_asr(cfg) and _wa20 != "cpu":   # on the CPU: its own server (item 20)
         # a co-hosted recogniser: it turns every voicetype sample into a reference transcript the cloning request
         # can carry (patch8). Only in "on" mode: "stored" reads transcripts already learned or written by hand and
         # loads no model at all, which costs no VRAM (patch10). The one chosen, with its family's own options -
@@ -59178,6 +59341,8 @@ def tts_acpp_config(cfg=None, no_opts=False):
             "busy_timeout_ms": 15000,
             "default_request_options": asr_request_options(_asr17[0], st),
         })
+        if _wa20 == "card":
+            models[-1]["device"] = 1                  # the second card pinned (audio_env, item 20)
     _cl25 = clean_steps(cfg)
     if _cl25 and not clean_why(cfg) and acpp_at_least(cfg, clean_since(_cl25)):
         # THE VOICE SAMPLE CLEANER (v3.98 patch25): each step's model beside the TTS model while it is chosen, as the
@@ -61437,7 +61602,8 @@ def panel_chat(job, port, cfg, thinking, system, user, cfg_max=300, timeout=120.
     _f34 = rt.get("_fail")                      # read before the report takes it
     _pid34 = PROXY.report(rt, reason, usage, timings, round(_secs * 1000), 0)
     # and in the PandorumLLM terminal, as a provider's call is (v3.98 patch34)
-    ptipme_log(panel_job_name(rt), rt["server"], system, user, said or chat_fail_line(_f34), _secs,
+    _u19 = user[-1]["content"] if isinstance(user, list) and user else user     # a conversation: its newest turn (item 19)
+    ptipme_log(panel_job_name(rt), rt["server"], system, _u19, said or chat_fail_line(_f34), _secs,
                cached=(timings or {}) and cached_tokens(timings), pid=_pid34)
     return said, reason, timings, usage
 
@@ -61835,6 +62001,7 @@ TTS_PARAM_ROWS = (
     ("codec_weight_type", "Weights", "Codec weight type", ("codec_weight_type",), "TTS: Weight type", "sel"),
     ("disk_experts", "Experts", "Expert placement", ("disk_experts",), "TTS: Expert placement", "place"),
     ("cpu_expert_layers", "Experts", "CPU expert layers", ("cpu_expert_layers",), "TTS: Expert placement", "int"),
+    ("cpu_expert_mmap", "Experts", "CPU expert banks from the file", ("cpu_expert_mmap",), "TTS: Expert placement", "bool"),   # (v3.98 patch56, item 13)
     ("expert_cache_size", "Experts", "Expert cache size", ("expert_cache_size",), "TTS: Expert placement", "int"),
     ("pin_experts", "Experts", "Pin experts in RAM", ("pin_experts",), "TTS: Expert placement", "auto3"),
     ("*cache", "Voices", "Prepared voices", ("*cache",), "TTS: Voice cache", "int"),
@@ -61845,9 +62012,27 @@ TTS_PARAM_ROWS = (
     ("codec_backend", "Codec", "Codec runs on", ("codec_backend",), "TTS: Codec and encoder", "sel"),
     ("codec_window_frames", "Codec", "Codec window (frames)", ("codec_window_frames",), "TTS: Codec and encoder", "int"),
     ("codec_overlap", "Codec", "Codec overlap", ("codec_overlap",), "TTS: Codec and encoder", "bool"),
+    ("codec_encoder_chunk_samples", "Codec", "Encoder chunk (samples)", ("codec_encoder_chunk_samples",), "TTS: Codec and encoder", "int"),   # (item 22)
     ("context_length", "Context", "Context length", ("context_length",), "TTS: Context and KV cache", "int"),
     ("kv_cache_type", "Context", "KV cache type", ("kv_cache_type",), "TTS: Context and KV cache", "sel"),
+    ("backbone_prefill_cache_mb", "Context", "Backbone prefill cache (MiB)", ("backbone_prefill_cache_mb",), "TTS: Context and KV cache", "int"),   # (item 22)
+    ("tower_prefill_cache_mb", "Context", "Tower prefill cache (MiB)", ("tower_prefill_cache_mb",), "TTS: Context and KV cache", "int"),
 )
+# A ROW THAT DOES NOTHING ALONE IS NOT SENT (v3.98 patch56, item 15; 09:33 sent codec_overlap with no window): the rows the page
+# dims, by what the other rows hold - each (row, why); tts_params_session drops them, so a dim row never reaches audio.cpp
+def tts_param_inert(vals):
+    out = {}
+    vram = str(vals.get("disk_experts") or "") in ("false", "vram")
+    if vram:
+        out["expert_cache_size"] = out["pin_experts"] = "ignored while the experts are in VRAM"
+    elif str(vals.get("disk_experts") or "") in ("true", "disk"):
+        out["reuse_reference_prefill"] = "needs the experts in VRAM"
+        out["cpu_expert_mmap"] = "needs CPU expert layers with the experts in VRAM"
+    if str(vals.get("cpu_expert_layers") or "0") in ("", "0"):
+        out["cpu_expert_mmap"] = "needs CPU expert layers above 0"
+    if not int(str(vals.get("codec_window_frames") or "0") or 0):
+        out["codec_overlap"] = "needs a Codec window above 0"
+    return out
 # REMEMBERED FOR EACH TTS, IN A FILE OF ITS OWN (the owner, 02:19: "separate setting json ... the same file as the TTS
 # Parameters, shared between the two"): TTS Parameters, the first-start fit and the TTS Optimizer read and write it; a run's
 # export and a dropped file have its format. setBy says who set a row - a first-start fit leaves the owner's own ("you")
@@ -61861,6 +62046,21 @@ TTS_PARAM_SETBY = ("you", "first-start", "optimizer", "file", "model")
 TTS_EXPERT_SHARE = 0.9            # Drama 3's routed experts: nearly all of the file (35B parameters, 3B active)
 TTS_EXPERT_BANKS = 40             # Drama 3's expert banks (its spec: cpu_expert_layers 0 to 40)
 TTS_VRAM_HEADROOM = 2 * 1024 ** 3     # room left on the TTS card - set from item 14's speed test on the owner's PC
+# what the fit counts beside an expert TTS's weights until this PC has measured it (v3.98 patch56, items 9 and 22): its
+# working memory above ready (the owner's 3090, 19 Dec: +718 MiB at 12 CPU layers, +730 at 4, +884 and +1,106 with a codec
+# window of 16 and 32), the reference encode's graph for a new voice (up to 828 MiB, by the clip), and the share of a WDDM
+# card Windows does not hand out (at least 328 MiB, read at a refusal: 1,156 free, 828 refused)
+TTS_WORK_DEFAULT = 1024 * 1024 ** 2
+TTS_WORK_BASE_MIB = 200
+TTS_ENCODE_MIB = {"fish_drama3": 830}
+# the codec's decode graph (item 28): with no window, by the line's length - Drama 3's 1,558.7 MiB for 41.5 s of audio,
+# so about 37.6 MiB a second, counted for the longest line the panel sends (TTS_LINE_MAX_S); with a window, by its frames -
+# 241.6 MiB at 16 and 463.9 MiB at 32 (measured 19 Dec), about 15 MiB a frame
+TTS_DECODE_MIB_PER_S = {"fish_drama3": 37.6}
+TTS_WINDOW_MIB_PER_FRAME = {"fish_drama3": 15.1}
+TTS_LINE_MAX_S = 45
+TTS_FIT_WINDOW = 16
+TTS_WDDM_SHARE = 512
 TTS_CPU_LAYERS_BY_FILE = (("8bit-experts-q4_k", 4), ("8bit-f32-routers-experts-q4_k", 4),
                           ("8bit-f32-routers-bf16-embed-head-experts-q4_k", 4))   # audio.cpp's 24 GB starting settings
 TTS_MEM_RX = re.compile(r"(?i)out of memory|failed to allocate|cudaMalloc|cudaErrorMemoryAllocation|ErrorOutOfDeviceMemory")
@@ -61877,11 +62077,34 @@ def tts_params_read():
         d = {}
     d = d if isinstance(d, dict) else {}
     fams = d.get("families") if isinstance(d.get("families"), dict) else {}
+    ms = d.get("measured") if isinstance(d.get("measured"), dict) else {}
     return {"schema": TTS_PARAMS_SCHEMA, "version": 1, "families": {
         f: {"rows": {str(k): str(v) for k, v in (x.get("rows") or {}).items()},
             "setBy": {str(k): str(v) for k, v in (x.get("setBy") or {}).items()},
             **{k: x[k] for k in ("firstStart", "note", "test") if k in x}}
-        for f, x in fams.items() if f in TTS_PACKS and isinstance(x, dict)}}
+        for f, x in fams.items() if f in TTS_PACKS and isinstance(x, dict)},
+        "measured": {k: {str(a): b for a, b in (ms.get(k) or {}).items() if isinstance(b, (int, float))}
+                     for k in ("work", "asr", "share") if isinstance(ms.get(k), dict)}}
+
+
+# MEASURED ON THIS PC (v3.98 patch56, items 8, 9 and 22), kept in tts-parameters.json's "measured": "work" - a TTS's
+# working memory above its ready figure, MiB, by family and file (the largest a run saw); "asr" - a recogniser's weight
+# buffer as audio.cpp logged it, MiB, by file; "share" - what Windows keeps of a card, MiB, by its UUID: the largest
+# "free at the refusal less the size refused" seen, a lower bound on it.
+def tts_measured(kind, key):
+    return (tts_params_read().get("measured", {}).get(kind) or {}).get(str(key))
+
+
+def tts_measure(kind, key, mib, keep_max=True):
+    if not key or not mib or mib <= 0:
+        return
+    with _TTS_PARAMS_LOCK:
+        d = tts_params_read()
+        m = d.setdefault("measured", {}).setdefault(kind, {})
+        old = m.get(str(key))
+        m[str(key)] = int(round(max(mib, old or 0) if keep_max else mib))
+        if m[str(key)] != old:
+            tts_params_save(d)
 
 
 def tts_params_save(d):
@@ -61909,42 +62132,52 @@ def tts_param_option(fam, row, sess):
     return next((o for o in row[3] if o in sess), "")
 
 
-def tts_param_cast(meta, val, kind=""):
+def tts_param_cast(meta, val, kind="", key=""):
     """A row's value as audio.cpp takes it - a string - or ValueError: an enum within its values, a number within its
-    bounds, a switch true or false; placement vram or disk."""
+    bounds, a switch true or false; placement vram or disk. Each message says what the row takes."""
     v = str(val).strip()
+    if key == "codec_encoder_chunk_samples" and v not in ("", "0"):
+        # audio.cpp encodes in whole hops of 512 samples (v3.98 patch56, item 13)
+        try:
+            n = float(v)
+        except ValueError:
+            raise ValueError("takes a number")
+        if n != int(n) or int(n) % 512:
+            raise ValueError("takes 0 or a multiple of 512")
     if kind == "place":
         if v not in ("vram", "disk"):
-            raise ValueError("is vram or disk")
+            raise ValueError("takes vram or disk")
         return v
     t = meta.get("type") or "string"
     if meta.get("values"):
         if v not in meta["values"]:
-            raise ValueError("is one of %s" % ", ".join(meta["values"]))
+            raise ValueError("takes one of %s" % ", ".join(meta["values"]))
         return v
     if t in ("bool", "boolean"):
         if v.lower() not in ("true", "false", "on", "off"):
-            raise ValueError("is on or off")
+            raise ValueError("takes on or off")
         return "true" if v.lower() in ("true", "on") else "false"
     if t in ("int", "integer", "float", "number"):
         try:
             n = float(v)
         except ValueError:
-            raise ValueError("is a number")
+            raise ValueError("takes a number")
         if t in ("int", "integer") and n != int(n):
-            raise ValueError("is a whole number")
+            raise ValueError("takes a whole number")
         if meta.get("min") is not None and n < float(meta["min"]):
-            raise ValueError("is at least %s" % meta["min"])
+            raise ValueError("takes at least %s" % meta["min"])
         if meta.get("max") is not None and n > float(meta["max"]):
-            raise ValueError("is at most %s" % meta["max"])
+            raise ValueError("takes at most %s" % meta["max"])
         return str(int(n)) if t in ("int", "integer") else _num_str(n)
     if len(v) > 260:
-        raise ValueError("is at most 260 characters")
+        raise ValueError("takes at most 260 characters")
     return v
 
 
-def tts_param_check(fam, rows, cfg=None):
-    """A set of rows checked against the family's spec: ({option: value} that passed, [why each refused])."""
+def tts_param_check(fam, rows, cfg=None, who=""):
+    """A set of rows checked against the family's spec: ({option: value} that passed, [why each refused]) - each refusal
+    said by its row, with the value written (v3.98 patch56, item 15): 'Expert placement: the model wrote "false" - this
+    row takes vram or disk'."""
     sess, ok, bad = tts_param_session(fam, cfg), {}, []
     known = {tts_param_option(fam, r, sess): r for r in TTS_PARAM_ROWS}
     for k, v in (rows or {}).items():
@@ -61953,9 +62186,9 @@ def tts_param_check(fam, rows, cfg=None):
             bad.append("%s: not a row %s takes" % (k, TTS_PACKS[fam]["short"]))
             continue
         try:
-            ok[str(k)] = tts_param_cast(sess.get(str(k)) or {}, v, r[5])
+            ok[str(k)] = tts_param_cast(sess.get(str(k)) or {}, v, r[5], str(k))
         except ValueError as ex:
-            bad.append("%s %s" % (k, ex))
+            bad.append('%s: %s"%s" - this row %s' % (r[2], (who + " wrote ") if who else "", str(v)[:40], ex))
     return ok, bad
 
 
@@ -61998,21 +62231,63 @@ def tts_fit_facts(cfg, fam):
         m = gpu_mem_used(0).get(uid) or {}
         if m.get("total"):
             free = (m["total"] - m.get("used", 0)) * 1048576
-    asr = asr_chosen(cfg) if tts_asr_mode(st) == "on" else None
+    asr = asr_chosen(cfg) if tts_asr_mode(st) == "on" and asr_place(cfg)[0] in ("same", "none") else None   # off the card (item 20)
     try:
-        asr_b = os.path.getsize(asr[1]) if asr else 0
+        asr_f = os.path.getsize(asr[1]) if asr else 0
     except OSError:
-        asr_b = 0
+        asr_f = 0
+    # the recogniser at what it takes (v3.98 patch56, item 8): its weight buffer as audio.cpp logged it, else its file and a half
+    asr_m = tts_measured("asr", os.path.basename(asr[1])) if asr else None
+    asr_b = int(asr_m * 1048576) if asr_m else int(asr_f * 1.5)
     used, total = ram_mib()
+    ca = _mem_status().get("commitAvail")
     drive = (hw_win_facts([path[:1]]).get("drives") or {}).get(path[:1].upper(), "") if os.name == "nt" and path[1:2] == ":" else ""
+    share = tts_measured("share", uid) if uid else None
+    work = tts_measured("work", fam + "|" + os.path.basename(path))
     return {"file": os.path.basename(path), "size": size, "free": free, "asr": asr_b, "ramFree": max(0, total - used) * 1048576,
-            "backend": audio_backend(cfg, "tts"), "drive": drive}
+            "backend": audio_backend(cfg, "tts"), "drive": drive, "uuid": uid,
+            "commitFree": (ca or 0) * 1048576,                                     # Windows' commit left (item 13)
+            "share": (share if share is not None else (TTS_WDDM_SHARE if os.name == "nt" and uid else 0)) * 1048576,
+            "work": (work or 0) * 1048576, "fam": fam}
 
 
-def tts_vram_need(fx, layers):
-    """VRAM a fully resident expert TTS needs: the file less the expert banks kept on the CPU, the headroom, and a
-    co-hosted recogniser's own."""
-    return fx["size"] * (1 - TTS_EXPERT_SHARE * layers / float(TTS_EXPERT_BANKS)) + TTS_VRAM_HEADROOM + fx["asr"]
+def tts_vram_need(fx, layers, rows=None):
+    """VRAM a resident expert TTS needs (v3.98 patch56, items 9 and 22): the file less the expert banks kept on the CPU,
+    a co-hosted recogniser at its buffer, the working memory - as measured on this PC for this file, else
+    TTS_WORK_DEFAULT; never below the reference encode's graph unless Encoder chunk bounds it - and the share of the card
+    Windows keeps."""
+    work = fx.get("work") or TTS_WORK_DEFAULT
+    enc = TTS_ENCODE_MIB.get(fx.get("fam") or "", 0)
+    if enc and not int(str((rows or {}).get("codec_encoder_chunk_samples") or "0") or 0):
+        work = max(work, (enc + TTS_WORK_BASE_MIB) * 1048576)
+    dec = TTS_DECODE_MIB_PER_S.get(fx.get("fam") or "", 0)
+    if dec:                    # the decode graph: a sampled peak misses it - it lives for a moment at a line's end (item 28)
+        win = int(str((rows or {}).get("codec_window_frames") or "0") or 0)
+        dmib = win * TTS_WINDOW_MIB_PER_FRAME.get(fx["fam"], 15.1) if win else dec * TTS_LINE_MAX_S
+        work = max(work, (dmib + TTS_WORK_BASE_MIB) * 1048576)
+    return (fx["size"] * (1 - TTS_EXPERT_SHARE * layers / float(TTS_EXPERT_BANKS)) + fx["asr"] + work + fx.get("share", 0))
+
+
+def tts_host_need(fx, layers, rows=None):
+    """RAM an expert TTS commits for its CPU expert layers - none when they are read from the file (cpu_expert_mmap) -
+    (v3.98 patch56, item 13)."""
+    if str((rows or {}).get("cpu_expert_mmap") or "") == "true":
+        return 0
+    return fx["size"] * TTS_EXPERT_SHARE * layers / float(TTS_EXPERT_BANKS)
+
+
+def tts_pinram(path):
+    """Whether an expert TTS's banks are pinned in RAM: ("true"/"false", why) - only when the PC's free RAM holds the whole file
+    with a tenth to spare (v3.97 patch7). One rule for the start and for the menu that shows it (v3.98 patch56, item 12)."""
+    try:
+        used, total = ram_mib()
+        size = os.path.getsize(path or "") / 1048576.0
+    except (OSError, TypeError, ValueError):
+        used, total, size = 0, 0, 0.0
+    free = total - used
+    if total and size and free > size * 1.1:
+        return "true", "auto, the panel's: pinned - the free RAM holds the file (%.1f of %.1f GiB)" % (size / 1024, free / 1024)
+    return "false", "auto, the panel's: not pinned - the free RAM does not hold the file" + (" (%.1f GiB needed, %.1f free)" % (size * 1.1 / 1024, free / 1024) if size else "")
 
 
 def tts_panel_params(fam, cfg, fx=None):
@@ -62041,6 +62316,9 @@ def tts_panel_params(fam, cfg, fx=None):
         out["disk_experts"] = ("false" if place == "vram" else "true", why)
         out["cpu_expert_layers"] = (str(tts_drama3_layers(path) if place == "vram" else 0),
                                     "the panel's: by package, audio.cpp's 24 GB starting settings" if place == "vram" else "the panel's: 0 on disk")
+    pin = pk.get("pinram")
+    if pin and "." in pin and pin.split(".", 1)[1] in sess:                     # its menu marks it (v3.98 patch56, item 12)
+        out[pin.split(".", 1)[1]] = tts_pinram(str((cfg.get("settings", {}) or {}).get("ttsAcppModel") or ""))
     return out
 
 
@@ -62070,6 +62348,9 @@ def tts_params_session(fam, cfg, sess):
         vals["pin_experts"] = rows["pin_experts"]
     elif vals.get("disk_experts") == "false":
         out.pop(fam + ".pin_experts", None)      # ignored in resident mode: the RAM is not taken
+    for k in tts_param_inert(vals):                      # a dim row is not sent (v3.98 patch56, item 15)
+        vals.pop(k, None)
+        out.pop(fam + "." + k, None)
     for k, v in vals.items():
         if k in spec and str(v) != "":
             out[fam + "." + k] = str(v)
@@ -62135,15 +62416,27 @@ def tts_fit_rungs(fam, cfg, fx):
     out = []
     if "disk_experts" in sess:
         top = int(sess.get("cpu_expert_layers", {}).get("max") or 0)
-        for n in [x for x in (0, 4, 8, 12, 24) if not top or x <= top]:      # a spec with no bound: every rung
+        mine = (tts_params_read()["families"].get(fam) or {}).get("rows") or {}
+        for n in [x for x in (0, 2, 4, 8, 12, 24) if not top or x <= top]:      # a spec with no bound: every rung
             rows = dict(base, disk_experts="vram")
             if "cpu_expert_layers" in sess:
                 rows["cpu_expert_layers"] = str(n)
             if "reuse_reference_prefill" in sess:
                 rows["reuse_reference_prefill"] = "true"
-            need = tts_vram_need(fx, n)
-            out.append(("VRAM, %d CPU expert layers" % n, rows, bool(fx.get("free")) and fx["free"] >= need,
-                        "needs %.1f GiB of VRAM" % (need / 1073741824.0)))
+            need = tts_vram_need(fx, n, dict(mine, **rows))
+            if ("codec_window_frames" in sess and fx.get("free") and fx["free"] < need
+                    and not int(str(dict(mine, **rows).get("codec_window_frames") or "0") or 0)
+                    and fx["free"] >= tts_vram_need(fx, n, dict(mine, codec_window_frames=str(TTS_FIT_WINDOW), **rows))):
+                # a whole-line decode does not fit beside it, a windowed one does: the rung bounds it (item 28)
+                rows["codec_window_frames"] = str(TTS_FIT_WINDOW)
+                need = tts_vram_need(fx, n, dict(mine, **rows))
+            host = tts_host_need(fx, n, dict(mine, **rows))
+            # on Windows a CUDA allocation draws on the commit as the RAM does (item 13): both against what is left of it
+            com = not fx.get("commitFree") or fx["commitFree"] >= host + (need if os.name == "nt" else 0)
+            out.append(("VRAM, %d CPU expert layers%s" % (n, (", codec window %s" % rows["codec_window_frames"]) if "codec_window_frames" in rows else ""),
+                        rows, bool(fx.get("free")) and fx["free"] >= need and com,
+                        "needs %.1f GiB of VRAM%s" % (need / 1073741824.0, "" if com else ", and %.1f GiB of Windows' commit, which has %.1f left"
+                                                      % ((host + need) / 1073741824.0, fx["commitFree"] / 1073741824.0))))
         ram_ok = fx["ramFree"] > fx["size"] * 1.1
         for cache, pin in ((32, True), (8, True), (8, False)):
             rows = {"disk_experts": "disk", "expert_cache_size": str(cache)}
@@ -62171,9 +62464,20 @@ def tts_fit_first(cfg, fam):
     if not tts_param_session(fam, cfg):
         return ""                     # no installed spec: nothing is known to fit, and nothing is sent
     f = tts_params_read()["families"].get(fam) or {}
-    if f.get("firstStart"):
-        return ""
     fx = tts_fit_facts(cfg, fam)
+    fs = f.get("firstStart") or {}
+    if fs and [fs.get("file"), fs.get("size"), fs.get("uuid"), fs.get("build")] == [fx["file"], fx["size"], fx.get("uuid"), fx["backend"]]:
+        return ""
+    if fs:                      # made for another file, card or build (v3.98 patch56, item 8): its rows go, yours stay
+        with _TTS_PARAMS_LOCK:
+            d = tts_params_read()
+            fd = d["families"].get(fam) or {"rows": {}, "setBy": {}}
+            for k in [k for k, b in fd.get("setBy", {}).items() if b == "first-start"]:
+                fd["rows"].pop(k, None)
+                fd["setBy"].pop(k, None)
+            fd.pop("firstStart", None)
+            d["families"][fam] = fd
+            tts_params_save(d)
     rungs = tts_fit_rungs(fam, cfg, fx)
     i = next((n for n, r in enumerate(rungs) if r[2]), len(rungs) - 1)
     return tts_fit_take(cfg, fam, rungs, i, fx, "first start")
@@ -62186,7 +62490,8 @@ def tts_fit_take(cfg, fam, rungs, i, fx, why):
         d = tts_params_read()
         fd = d["families"].setdefault(fam, {"rows": {}, "setBy": {}})
         fd["firstStart"] = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "gpu": tts_gpu_label(cfg), "build": fx["backend"],
-                            "rung": rungs[i][0], "n": i, "done": False}
+                            "rung": rungs[i][0], "n": i, "done": False,
+                            "file": fx["file"], "size": fx["size"], "uuid": fx.get("uuid")}      # whose fit it is (item 8)
         tts_params_save(d)
     above = "; ".join("%s - %s" % (r[0], r[3]) for r in rungs[:i])
     line = "🔧 %s's %s fit: %s%s" % (TTS_PACKS[fam]["short"], why, rungs[i][0], (" (above it: %s)" % above) if above else "")
@@ -62263,9 +62568,202 @@ TTS_OPT_READY_S = 900              # the longest a start may load
 TTS_OPT = {"state": "idle", "id": "", "fam": "", "step": "", "pct": 0, "log": [], "result": None, "error": ""}
 _TTS_OPT_OVERLAY = {}              # fam: the rows a run's Test side sends in place of the saved ones
 _TTS_OPT_SEED = [None]             # the seed both sides speak with, where the family's spec takes one
+# GPU CLOCK HOLD AS AN OPTIMIZER ROW (v3.98 patch56, item 23; the owner, 10:13: "GPU clock toggle for the slow first line:
+# just add it, only for TTS"): the TTS Server field's switch, tried per side. Not an audio.cpp option - split off before a
+# row is checked against the spec, held for the side's start, and written back to ttsGpuClockHold by Apply Test
+TTS_OPT_CLOCK_KEY = "gpu_clock_hold"
+_TTS_OPT_CLOCK = [None]            # "on"/"off" while a side runs with its own, None for the setting
+
+
+def tts_opt_clock_why(cfg):
+    """Why the clock hold cannot be tried on this PC, or "" - the same conditions tts_clock_hold keeps."""
+    if os.name != "nt":
+        return "the panel holds clocks on Windows only"
+    if tts_on_cpu(cfg):
+        return "the TTS runs on the CPU - no card to hold"
+    if audio_backend(cfg, "tts") != "cuda":
+        return "Clock Hold is NVIDIA's alone (nvidia-smi -lgc)"
+    if not is_admin():
+        return "locking clocks needs the panel run as administrator"
+    return ""
+
+
+def tts_opt_clock_now(cfg):
+    return "on" if str((cfg.get("settings", {}) or {}).get("ttsGpuClockHold") or "off").lower() == "on" else "off"
+
+
+def tts_opt_check(fam, rows, cfg, who=""):
+    """tts_param_check for the Optimizer: the clock row is checked here, every other row against the spec."""
+    rows = dict(rows or {}) if isinstance(rows, dict) else {}
+    clk = rows.pop(TTS_OPT_CLOCK_KEY, None)
+    ok, bad = tts_param_check(fam, rows, cfg, who)
+    if clk is not None:
+        c, why = str(clk).strip().lower(), tts_opt_clock_why(cfg)
+        if c not in ("on", "off"):
+            bad = bad + ['GPU clock hold: %s"%s" - this row takes off or on' % ((who + " wrote ") if who else "", str(clk)[:20])]
+        elif why and c == "on":
+            bad = bad + ["GPU clock hold: %s" % why]
+        else:
+            ok = dict(ok, **{TTS_OPT_CLOCK_KEY: c})
+    return ok, bad
 _TTS_OPT_ID_RX = re.compile(r"^\d{8}-\d{6}-[a-z0-9_]+$")
+_TTS_OPT_DIR_RX = re.compile(r"^(?:\d{8}-\d{6}|asks)-[a-z0-9_]+$")      # a run's folder, or a TTS's asks before any run (item 18)
+_TTS_OPT_ASK_RX = re.compile(r"^ask-\d{8}-\d{6}\.json$")
 _TTS_OPT_FILE_RX = re.compile(r"^(?:run\.json|settings-current\.json|settings-tested\.json|BRIEF\.md|server\.log|run-log\.txt|"
-                              r"run\.zip|ask\.zip|takes/(?:current|test)-\d+-\d+\.wav)$")
+                              r"(?:run|run-takes|ask-\d{8}-\d{6})-\d{6}(?:-\d+)?\.zip|takes/(?:current|test)-\d+-\d+\.wav)$")
+
+
+def tts_opt_zip(d, base, fill):
+    """A save's zip (v3.98 patch56, item 31; the owner's run12.zip arrived cut off, its end missing): built as a .part and
+    named only when whole, under a name of its own - <base>-<time>.zip - so a download still reading an earlier save is
+    never rewritten under it; the earlier ones of that kind removed where nothing holds them."""
+    name = "%s-%s.zip" % (base, time.strftime("%H%M%S"))
+    n = 1
+    while os.path.exists(os.path.join(d, name)):
+        n += 1
+        name = "%s-%s-%d.zip" % (base, time.strftime("%H%M%S"), n)
+    part = os.path.join(d, name + ".part")
+    with _zipfile.ZipFile(part, "w", _zipfile.ZIP_DEFLATED) as z:
+        fill(z)
+    os.replace(part, os.path.join(d, name))
+    rx = re.compile(r"^%s-\d{6}(?:-\d+)?\.zip$" % re.escape(base))
+    for old in os.listdir(d):
+        if old != name and rx.match(old):
+            try:
+                os.remove(os.path.join(d, old))
+            except OSError:
+                pass                         # a download still reading it, on Windows
+    return name
+TTS_OPT_SYSTEM = "You tune an audio.cpp TTS for speed. Answer exactly as the user's last section asks."
+
+
+def tts_opt_ask_folder(fam):
+    """Where an ask is kept: the folder of the run it is about - this TTS's newest - or, before any run, the TTS's own."""
+    if TTS_OPT.get("fam") == fam and TTS_OPT.get("id"):
+        return TTS_OPT["id"]
+    runs = tts_opt_runs(fam)
+    return runs[0][0] if runs else "asks-" + fam
+
+
+def tts_opt_asks(fam, n=10):
+    """This TTS's asks, newest first, each with its key ("<folder>/<file>")."""
+    found = []
+    try:
+        dirs = [x for x in os.listdir(tts_opt_dir()) if _TTS_OPT_DIR_RX.match(x) and x.endswith("-" + fam)]
+    except OSError:
+        dirs = []
+    for x in dirs:
+        try:
+            found += [(f, x) for f in os.listdir(os.path.join(tts_opt_dir(), x)) if _TTS_OPT_ASK_RX.match(f)]
+        except OSError:
+            continue
+    out = []
+    for f, x in sorted(found, reverse=True)[:n]:
+        _p, rec = tts_opt_ask_load(x + "/" + f)
+        if rec:
+            out.append(rec)
+    return out
+
+
+def tts_opt_ask_load(key):
+    """(path, record) of a kept ask, by its key - (None, None) for anything else."""
+    x, _s, f = str(key or "").partition("/")
+    if not _TTS_OPT_DIR_RX.match(x) or not _TTS_OPT_ASK_RX.match(f):
+        return None, None
+    p = os.path.join(tts_opt_dir(), x, f)
+    try:
+        with open(p, encoding="utf-8") as fh:
+            rec = json.load(fh)
+    except (OSError, ValueError):
+        return None, None
+    rec["key"] = x + "/" + f
+    return p, rec
+
+
+def tts_opt_ask_save(path, rec):
+    """An ask kept as its file - scrubbed as the run's files are."""
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    body = {k: v for k, v in rec.items() if k != "key"}
+    with open(path, "w", encoding="utf-8") as fh:
+        json.dump(json.loads(tts_opt_scrub(json.dumps(body))), fh, indent=1)
+
+
+def tts_opt_last_rows(rec):
+    """A conversation's newest proposal: its last answer's rows."""
+    return next((t.get("rows") or {} for t in reversed((rec or {}).get("turns") or []) if t.get("role") == "assistant"), {})
+
+
+def tts_opt_proposed(fam, cfg=None):
+    """PROPOSED BEFORE (item 18): each earlier conversation's last proposal, and the run that tested it - one whose Test
+    held every row of it, after it - with its median and outcome, or "proposed, not run"."""
+    runs = []
+    for rid, s in tts_opt_runs(fam):
+        try:
+            with open(os.path.join(tts_opt_dir(), rid, "settings-tested.json"), encoding="utf-8") as fh:
+                tr = (((json.load(fh) or {}).get("families") or {}).get(fam) or {}).get("rows") or {}
+        except (OSError, ValueError):
+            tr = {}
+        runs.append((rid, s, tr))
+    out = []
+    for rec in tts_opt_asks(fam):
+        rows = tts_opt_last_rows(rec)
+        if not rows:
+            continue
+        at = str(rec.get("key", "")).split("/ask-")[-1][:15]
+        hit = next((x for x in reversed(runs) if x[0][:15] > at and all(str(x[2].get(k)) == str(v) for k, v in rows.items())), None)
+        out.append("- %s: %s - %s" % (at, tts_opt_names(fam, rows, cfg),
+                                      ("tested in run %s: median %s x -> %s x" % (hit[0][:15], hit[1].get("current"), hit[1].get("test")))
+                                      if hit else "proposed, not run"))
+    return out
+
+
+def tts_opt_run_newest(fam):
+    """The newest run of this TTS - from memory, or its folder after a restart (item 18): (id, run.json's run) or ("", {})."""
+    if TTS_OPT.get("fam") == fam and TTS_OPT.get("id") and TTS_OPT.get("result"):
+        return TTS_OPT["id"], {"result": TTS_OPT["result"]}
+    for rid, _s in tts_opt_runs(fam)[:1]:
+        try:
+            with open(os.path.join(tts_opt_dir(), rid, "run.json"), encoding="utf-8") as fh:
+                return rid, json.load(fh) or {}
+        except (OSError, ValueError):
+            pass
+    return "", {}
+
+
+def tts_opt_converse(fam, port, cfg, thinking, rec, reply="", test=None):
+    """Ask, or continue a conversation (items 18, 19): the request, each answer and each reply in order - no thinking sent
+    back; a reply carries the request's # Answer section again. The answer is checked, kept in the record and returned."""
+    turns = rec["turns"]
+    if isinstance(test, dict):
+        rec["test"] = {str(k): str(v) for k, v in test.items()}       # Test as the answer is read against (item 30)
+    if reply:
+        turns.append({"role": "user", "text": reply[:8000], "answerFmt": True, "at": time.strftime("%H:%M:%S")})
+    req = turns[0]["text"]
+    i = req.rfind("\n# Answer")
+    ans = req[i + 1:] if i >= 0 else tts_opt_answer(fam, [x for x in tts_param_view(fam, cfg)["rows"] if x["option"]])
+    msgs = [{"role": t["role"], "content": t["text"] + (("\n\n" + ans) if t.get("answerFmt") else "")} for t in turns]
+    t0 = time.time()
+    said, reason, _tm, _u = panel_chat("optim", port, cfg, thinking, TTS_OPT_SYSTEM,
+                                       msgs if len(msgs) > 1 else msgs[0]["content"], cfg_max=1500, timeout=600.0)
+    ok, bad, plateau, left = tts_opt_parse(fam, said, cfg, rec.get("test"))
+    turns.append({"role": "assistant", "text": said or "", "error": "" if said else (reason or "no answer"), "who": diag_route_label(port, cfg),
+                  "at": time.strftime("%H:%M:%S"), "secs": round(time.time() - t0, 1), "rows": ok or {}, "refused": bad, "plateau": plateau,
+                  "left": left, "tried": any(x.startswith("tried before") for x in left)})
+    return rec
+
+
+def tts_opt_conversation_md(rec):
+    """conversation.md: the request, then each answer and reply, in order."""
+    L, n = [], 0
+    for t in rec.get("turns") or []:
+        if t["role"] == "assistant":
+            n += 1
+            L += ["## Answer %d - %s, %s, %s s" % (n, t.get("who", ""), t.get("at", ""), t.get("secs", "")), "", t.get("text") or t.get("error") or "", ""]
+        elif not L:
+            L += ["## Request", "", t["text"], ""]
+        else:
+            L += ["## Reply - %s" % t.get("at", ""), "", t["text"], "", "+ the request's # Answer section", ""]
+    return "\n".join(L)
 PANEL_JOBS["optim"] = ("Optimize", "\u26A1")
 
 
@@ -62302,8 +62800,11 @@ def tts_opt_facts(cfg, fam):
     uid = tts_gpu_uuid(cfg) if not tts_on_cpu(cfg) else ""
     m = gpu_mem_used(0).get(uid) or {} if uid else {}
     used, total = ram_mib()
+    com, lim = commit_mib()
     return {"gpu": tts_gpu_label(cfg), "vramTotal": m.get("total", 0), "vramFree": round((fx["free"] or 0) / 1048576),
-            "ramTotal": total, "ramFree": max(0, total - used), "drive": fx["drive"], "file": fx["file"], "size": fx["size"],
+            "ramTotal": total, "ramFree": max(0, total - used), "commitUsed": com, "commitLimit": lim,     # (v3.98 patch56, item 13)
+            "clockWhy": tts_opt_clock_why(cfg), "clock": tts_opt_clock_now(cfg),                          # (item 23)
+            "drive": fx["drive"], "file": fx["file"], "size": fx["size"],
             "quant": tts_quant_from_name(fx["file"]), "build": fx["backend"], "cpus": os.cpu_count() or 0,
             "version": str((cfg.get("settings", {}) or {}).get(ENGINES[("acpp", fx["backend"] if ("acpp", fx["backend"]) in ENGINES else "cuda")]["ver"]) or "")}
 
@@ -62365,8 +62866,11 @@ def tts_opt_start(cfg, fam, rows, side):
     """The TTS server restarted with one side's rows: None for the saved ones (Current)."""
     if rows is None:
         _TTS_OPT_OVERLAY.pop(fam, None)
+        _TTS_OPT_CLOCK[0] = None
     else:
-        _TTS_OPT_OVERLAY[fam] = dict(rows)
+        rows = dict(rows)
+        _TTS_OPT_CLOCK[0] = rows.pop(TTS_OPT_CLOCK_KEY, None)       # the side's own clock hold (item 23)
+        _TTS_OPT_OVERLAY[fam] = rows
     stop_tts_server("TTS Optimizer: %s" % side, wait=True)
     t0 = time.time()
     r = _api_tts_server({"action": "start"}, _retry=True)
@@ -62394,28 +62898,55 @@ def tts_opt_speak(cfg, fam, line, out):
     return wall, wav_secs(out) or 0.0, int(TTS_TAKE.get("tries") or 0)
 
 
-def tts_opt_side(cfg, fam, side, lines, takes, folder):
-    """One side's takes, the warm-up first and not counted: [{line, take, chars, audio, wall, speed, retries}]."""
-    out = []
+def tts_opt_warm(cfg, fam, side, lines, folder):
+    """One warm-up a start (v3.98 patch56, item 14): the panel's own, which this waits for - a line sent while it held the
+    server waited behind it and read 0.13x - and the Optimizer's own only when the panel's did not speak."""
+    pid = TTS_PROC.get("pid")
+    tts_warmup_start(cfg)
+    t0 = time.time()
+    while TTS_WARM.get("pid") == pid and TTS_WARM.get("state") == "running" and time.time() - t0 < TTS_OPT_READY_S:
+        time.sleep(0.3)
+    if TTS_WARM.get("pid") == pid and TTS_WARM.get("ran"):
+        tts_opt_log("\U0001F525 %s: the server's warm-up spoke - lines start now" % side)
+        return
     try:
         tts_opt_speak(cfg, fam, lines[0], os.path.join(folder, "takes", "warmup.wav"))
     except Exception as ex:
         tts_opt_log("\u26A0\uFE0F %s warm-up: %s" % (side, tts_opt_scrub(ex)))
+
+
+def tts_opt_side(cfg, fam, side, lines, takes, folder):
+    """One side's takes, after one warm-up: [{line, take, chars, voice, audio, wall, speed, retries}] and why the side
+    stopped early, or "". A crash or a memory refusal ends the side (v3.98 patch56, items 9 and 11): what follows is not
+    sent, and every line still shows its voice."""
+    out, stop = [], ""
+    tts_opt_warm(cfg, fam, side, lines, folder)
     for i, ln in enumerate(lines):
         for k in range(takes):
+            base = {"line": i + 1, "take": k + 1, "chars": len(ln["text"]), "voice": os.path.basename(ln.get("voice") or "")}
+            if stop:
+                out.append(dict(base, error="not sent - " + stop))
+                continue
             TTS_OPT["step"] = "%s - line %d of %d, take %d" % (side, i + 1, len(lines), k + 1)
             p = os.path.join(folder, "takes", "%s-%d-%d.wav" % (side, i + 1, k + 1))
             try:
                 wall, aud, tries = tts_opt_speak(cfg, fam, ln, p)
-                rec = {"line": i + 1, "take": k + 1, "chars": len(ln["text"]), "voice": os.path.basename(ln.get("voice") or ""),
-                       "audio": round(aud, 2), "wall": round(wall, 2), "speed": round(aud / wall, 2) if wall else 0, "retries": tries}
+                rec = dict(base, audio=round(aud, 2), wall=round(wall, 2), speed=round(aud / wall, 2) if wall else 0, retries=tries)
                 tts_opt_log("   %s line %d take %d: %.1fs of audio in %.1fs - \u26A1 %.2fx" % (side, i + 1, k + 1, aud, wall, rec["speed"]))
             except Exception as ex:
-                rec = {"line": i + 1, "take": k + 1, "chars": len(ln["text"]), "error": tts_opt_scrub(ex)[:200]}
+                msg = tts_opt_scrub(ex)[:200]
+                rec = dict(base, error=msg)
+                time.sleep(1.2)                      # the death is seen by the status read below
+                st = tts_server_status(cfg)
+                if TTS_PROC.get("crashed") or st.get("died") or not TTS_PROC.get("pid"):
+                    stop = "the TTS server crashed at line %d - %s" % (i + 1, tts_opt_scrub(st.get("died") or "it is gone")[:300])
+                elif TTS_MEM_RX.search(msg):
+                    stop = "out of memory at line %d - %s" % (i + 1, msg)
+                rec["error"] = stop or msg
                 tts_opt_log("\u274C %s line %d take %d: %s" % (side, i + 1, k + 1, rec["error"]))
             out.append(rec)
             TTS_OPT["pct"] = min(95, TTS_OPT["pct"] + max(1, int(40 / max(1, len(lines) * takes))))
-    return out
+    return out, stop
 
 
 def _opt_median(xs):
@@ -62427,7 +62958,9 @@ def tts_opt_summary(cur, tst):
     """Current -> Test: median speed, the shortest line's, runaways, and the gain."""
     def med(side):
         return round(_opt_median([_opt_median([t.get("speed") for t in side if t.get("line") == n]) for n in {t["line"] for t in side}]), 2)
-    mc, mt = med(cur), med(tst)
+    # a side that stopped early gives no figure (v3.98 patch56, item 9): its median would be its first lines'
+    mc = 0.0 if any(t.get("error") for t in cur) else med(cur)
+    mt = 0.0 if any(t.get("error") for t in tst) else med(tst)
     short = min((t["line"] for t in cur), key=lambda n: next((t["chars"] for t in cur if t["line"] == n), 0)) if cur else 0
     sp = lambda side: round(_opt_median([t.get("speed") for t in side if t.get("line") == short]), 2)
     return {"current": mc, "test": mt, "gain": round((mt - mc) / mc, 4) if mc else 0.0, "shortCurrent": sp(cur), "shortTest": sp(tst),
@@ -62444,6 +62977,8 @@ def tts_opt_worker(cfg, fam, test_rows, lines, takes):
     os.makedirs(os.path.join(folder, "takes"), exist_ok=True)
     TTS_OPT.update(state="running", id=run_id, fam=fam, step="", pct=1, log=[], result=None, error="")
     cur_rows = dict((tts_params_read()["families"].get(fam) or {}).get("rows") or {})
+    if not tts_opt_clock_why(cfg):
+        cur_rows[TTS_OPT_CLOCK_KEY] = tts_opt_clock_now(cfg)         # Current's clock hold, said in the run's files (item 23)
     log_at = 0
     try:
         log_at = os.path.getsize(tts_server_log_path(cfg))
@@ -62452,6 +62987,8 @@ def tts_opt_worker(cfg, fam, test_rows, lines, takes):
     sess = tts_param_session(fam, cfg)
     _TTS_OPT_SEED[0] = "1234" if "seed" in tts_spec_names(fam, "request", cfg) else None
     facts, refused, starts, res = tts_opt_facts(cfg, fam), [], {}, {}
+    cur_failed = False
+    TTS_OPT["files"] = False
     try:
         tts_opt_log("\u26A1 TTS Optimizer: %s on %s - %d lines, %d take(s) each" % (TTS_PACKS[fam]["short"], facts["gpu"] or facts["build"], len(lines), takes))
         for side, rows in (("current", None), ("test", test_rows)):
@@ -62467,14 +63004,37 @@ def tts_opt_worker(cfg, fam, test_rows, lines, takes):
                     break
                 test_rows = dict(test_rows, **nxt)
                 ok, why, ready = tts_opt_start(cfg, fam, test_rows, side)
+            if not ok and side == "current":
+                # Current refused: the run stops, and the server is not started again on rows that just failed (item 8)
+                cur_failed = True
+                raise RuntimeError("Current does not start on this card: %s - Fit to this PC builds a Test that does" % tts_opt_scrub(why)[:300])
             if not ok:
                 raise RuntimeError("the %s start failed: %s" % (side, tts_opt_scrub(why)[:300]))
-            m = gpu_mem_used(0).get(tts_gpu_uuid(cfg)) or {}
+            uid = tts_gpu_uuid(cfg)
+            m = gpu_mem_used(0).get(uid) or {}
             starts[side] = {"ready": round(ready, 1), "vram": m.get("used", 0), "ram": ram_mib()[0]}
-            tts_opt_log("\u2705 %s ready in %.1fs - VRAM %s MiB used, RAM %s MiB" % (side, ready, m.get("used", "?"), ram_mib()[0]))
-            res[side] = tts_opt_side(cfg, fam, side, lines, takes, folder)
-            peak = (gpu_mem_used(0).get(tts_gpu_uuid(cfg)) or {}).get("used", 0)
-            starts[side]["vramPeak"] = max(peak, starts[side]["vram"])
+            tts_opt_log("\u2705 %s ready in %.1fs - VRAM %s MiB used, RAM %s MiB%s" % (side, ready, m.get("used", "?"), ram_mib()[0],
+                                                                               (", " + commit_say()) if commit_say() else ""))
+            # the peak sampled while the lines are spoken, every half second (v3.98 patch56, item 9) - not once at the end
+            peak, halt = [starts[side]["vram"]], threading.Event()
+            def _sample(u=uid):
+                while not halt.wait(0.5):
+                    peak[0] = max(peak[0], (gpu_mem_used(0).get(u) or {}).get("used", 0))
+            threading.Thread(target=_sample, daemon=True, name="tts-opt-peak").start()
+            try:
+                res[side], why_stop = tts_opt_side(cfg, fam, side, lines, takes, folder)
+            finally:
+                halt.set()
+            starts[side]["vramPeak"] = max(peak[0], starts[side]["vram"])
+            starts[side]["sampled"] = True
+            asked = tts_alloc_asked(cfg)
+            if asked:
+                starts[side]["refusedMiB"] = round(asked)
+            if why_stop:
+                starts[side]["stopped"] = why_stop
+            elif starts[side]["vram"]:
+                # every line spoke: the working memory above ready, kept for this file (item 9)
+                tts_measure("work", fam + "|" + facts["file"], starts[side]["vramPeak"] - starts[side]["vram"])
         summ = tts_opt_summary(res.get("current") or [], res.get("test") or [])
         summ.update(loadCurrent=starts["current"]["ready"], loadTest=starts["test"]["ready"],
                     vramCurrent=starts["current"]["vramPeak"], vramTest=starts["test"]["vramPeak"], refused=len(refused))
@@ -62486,11 +63046,7 @@ def tts_opt_worker(cfg, fam, test_rows, lines, takes):
         tts_opt_log("\u274C TTS Optimizer: %s" % TTS_OPT["error"])
     finally:
         _TTS_OPT_SEED[0] = None
-        TTS_OPT["step"] = "back on Current"
-        try:
-            tts_opt_start(cfg, fam, None, "current")        # back on Current until Apply
-        except Exception:
-            pass
+        TTS_OPT["step"] = "writing the run's files"
         run = {"id": run_id, "family": fam, "facts": facts, "spec": {k: v for k, v in sess.items()},
                "current": cur_rows, "test": test_rows, "lines": [{"text": x["text"], "voice": os.path.basename(x.get("voice") or "")} for x in lines],
                "takes": takes, "result": TTS_OPT["result"], "error": TTS_OPT["error"],
@@ -62512,6 +63068,14 @@ def tts_opt_worker(cfg, fam, test_rows, lines, takes):
                 fh.write("\n".join(tts_opt_scrub(x) for x in TTS_OPT["log"]))
         except OSError as ex:
             tts_opt_log("\u26A0\uFE0F the run's folder: %s" % tts_opt_scrub(ex))
+        # the files are there before Current's restart (v3.98 patch56, item 26): a Save in its 30 s zipped only the takes
+        TTS_OPT["files"] = True
+        TTS_OPT["step"] = "back on Current"
+        if not cur_failed:                                  # Current refused: left as it is, not started again (item 8)
+            try:
+                tts_opt_start(cfg, fam, None, "current")        # back on Current until Apply
+            except Exception:
+                pass
         TTS_OPT.update(state="done", pct=100, step="")
 
 
@@ -62526,11 +63090,98 @@ TTS_OPT_PRIMER = (
     "extra; read from disk into a small cache, nearly every frame misses and waits on a copy - pinned RAM makes that copy "
     "faster than a disk read; expert banks kept on the CPU are computed there, a few milliseconds a frame each. Options "
     "audio.cpp marks as \"may change audio\" (fused kernels, other attention paths) change a take, not its quality on "
-    "average. A runaway - a take that runs to its token cap without ending - is a failure, whatever its speed.")
+    "average. A runaway - a take that runs to its token cap without ending - is a failure, whatever its speed. With Codec "
+    "window 0 the codec decodes a whole line in one graph at the line's end - on Drama 3 ~38 MiB a second of audio, "
+    "~1.5 GB for a 41 s line - too brief for a sampled VRAM peak to show; a window of 16 frames bounds it at ~240 MiB.")
+
+
+def tts_opt_vocab(x):
+    """A row's values or bounds and its default as the PANEL takes them (v3.98 patch56, item 15): one vocabulary - Expert
+    placement is vram or disk, not audio.cpp's true or false."""
+    m = x.get("meta") or {}
+    if x.get("kind") == "place":
+        d = m.get("default")
+        return "vram, disk", ("" if d is None else ("disk" if str(d).lower() in ("true", "1") else "vram"))
+    if x.get("kind") in ("bool", "auto3") or str(m.get("type") or "") in ("bool", "boolean"):
+        d = m.get("default")
+        return "on, off", ("" if d is None else ("on" if str(d).lower() in ("true", "1") else "off"))
+    if x.get("option") == "codec_encoder_chunk_samples":
+        return "0 or a multiple of 512", str(m.get("default", ""))
+    b = ", ".join(m.get("values") or []) or ("%s to %s" % (m.get("min", "-"), m.get("max", "-"))
+                                              if m.get("min") is not None or m.get("max") is not None else m.get("type", ""))
+    return b, str(m.get("default", ""))
+
+
+TTS_OPT_ROW_NOTES = {"disk_experts": "vram keeps the expert banks in VRAM; disk reads them from the GGUF into a cache."}
+
+
+def tts_opt_names(fam, rows, cfg=None):
+    """Rows as the panel names them: "Label value", in the table's order (item 17)."""
+    sess = tts_param_session(fam, cfg)
+    lab = {tts_param_option(fam, r, sess): r[2] for r in TTS_PARAM_ROWS}
+    lab[TTS_OPT_CLOCK_KEY] = "GPU clock hold"
+    order = list(lab)
+    ks = sorted((rows or {}), key=lambda k: order.index(k) if k in order else 999)
+    return ", ".join("%s %s" % (lab.get(k, k), rows[k]) for k in ks) or "the panel's and audio.cpp's own"
+
+
+def tts_opt_outcome(side, res):
+    """How a side ended, from its run.json (items 9, 11, 13, 17): "spoke every line", or where and why it stopped."""
+    tk = ((res or {}).get("takes") or {}).get(side) or []
+    st = ((res or {}).get("starts") or {}).get(side) or {}
+    if not tk:
+        return "refused at the start" + ((": " + st["stopped"]) if st.get("stopped") else "")
+    bad = next((t for t in tk if t.get("error") and not str(t["error"]).startswith("not sent")), None)
+    if not bad:
+        return "spoke every line"
+    why = str(bad["error"])
+    word = "crashed" if "crash" in why else "refused" if TTS_MEM_RX.search(why) else "failed"
+    return "%s at line %s: %s" % (word, bad.get("line", "?"), why[:160])
+
+
+def tts_opt_tried(fam, cfg=None, n=10):
+    """SETTINGS TRIED ON THIS PC (v3.98 patch56, item 17): one row per distinct set, from each run folder's settings files -
+    the newest run's figures and outcome, how many runs (or sides) it holds and when the newest was; the newest n sets."""
+    sets = {}
+    for rid, _s in tts_opt_runs(fam):
+        d = os.path.join(tts_opt_dir(), rid)
+        try:
+            with open(os.path.join(d, "run.json"), encoding="utf-8") as fh:
+                run = json.load(fh) or {}
+        except (OSError, ValueError):
+            continue
+        res, summ = run.get("result") or {}, (run.get("summary") or {})
+        for side, nm, key in (("current", "settings-current.json", "Current"), ("test", "settings-tested.json", "Test")):
+            try:
+                with open(os.path.join(d, nm), encoding="utf-8") as fh:
+                    rows = (((json.load(fh) or {}).get("families") or {}).get(fam) or {}).get("rows")
+            except (OSError, ValueError):
+                rows = None
+            k = json.dumps(rows, sort_keys=True) if isinstance(rows, dict) else "?"
+            if k in sets:
+                sets[k]["count"] += 1
+                continue
+            sets[k] = {"rows": rows, "count": 1, "newest": "%s-%s %s:%s" % (rid[4:6], rid[6:8], rid[9:11], rid[11:13]), "median": summ.get(side), "short": summ.get("short" + key),
+                       "vram": summ.get("vram" + key), "load": summ.get("load" + key), "runaways": summ.get("runaways" + key),
+                       "outcome": tts_opt_outcome(side, res) if res else (run.get("error") or "no result")[:200]}
+    return list(sets.values())[:n]
+
+
+def tts_opt_answer(fam, rows):
+    """The request's last section - what every answer ends with, and what a reply carries again (item 19). It says what a
+    proposal is (item 30; the owner, 11:41, of "CPU expert layers 0 -> 0": "That's just stupid"): a change to Test."""
+    return "\n".join(["# Answer", "", "Each row you propose is a change to Test - the settings the next run tries, in the Test column. "
+                      "A row at its Test value is no change: leave it out. Do not propose a set of settings already listed under "
+                      "\"Settings tried on this PC\" unless your change removes what made it fail. If Test should be kept as it "
+                      "is, propose no rows and say so: Apply Test keeps it.", "",
+                      "A reading of at most 150 words, then exactly one JSON block in this format, with only the rows to change, "
+                      "every value a string:", "", "```json",
+                      json.dumps({"schema": TTS_PARAMS_SCHEMA, "version": 1, "families": {fam: {"rows": {rows[0]["option"] if rows else "option": "value"}}},
+                                  "plateau": False}), "```"])
 
 
 def tts_opt_prompt(cfg, fam, run):
-    """The default instruction for a model, and BRIEF.md: its eight sections in order (item 17)."""
+    """The default instruction for a model, and BRIEF.md: its sections in order (item 17)."""
     pk, sess = TTS_PACKS[fam], tts_param_session(fam, cfg)
     fx, r = run.get("facts") or {}, run.get("result") or {}
     view = tts_param_view(fam, cfg)
@@ -62546,13 +63197,22 @@ def tts_opt_prompt(cfg, fam, run):
          "| Model file | %s, %.2f GiB, %s |" % (fx.get("file") or "?", (fx.get("size") or 0) / 1073741824.0, fx.get("quant") or "?"), "",
          "# Rows you may set", "", "| Row | Option | Values or bounds | audio.cpp default | Current | Test |", "|---|---|---|---|---|---|"]
     for x in rows:
-        m = x["meta"] or {}
-        b = ", ".join(m.get("values") or []) or ("%s to %s" % (m.get("min", "-"), m.get("max", "-")) if m.get("min") is not None or m.get("max") is not None else m.get("type", ""))
+        b, dflt = tts_opt_vocab(x)                     # the values the panel takes (item 15)
         cur = (run.get("current") or {}).get(x["option"]) or (x["panel"] or ["", ""])[0]
-        L.append("| %s | %s | %s | %s | %s | %s |" % (x["label"], x["option"], b, m.get("default", ""), cur or "-", (run.get("test") or {}).get(x["option"], "-")))
+        if x.get("kind") == "place" and cur in ("true", "false"):
+            cur = "disk" if cur == "true" else "vram"
+        L.append("| %s | %s | %s | %s | %s | %s |" % (x["label"], x["option"], b, dflt, cur or "-", (run.get("test") or {}).get(x["option"], "-")))
+    _ck = not tts_opt_clock_why(cfg)
+    if _ck:                                    # the panel's own row (item 23)
+        L.append("| GPU clock hold | %s | off, on | off (the panel's) | %s | %s |" % (TTS_OPT_CLOCK_KEY, (run.get("current") or {}).get(TTS_OPT_CLOCK_KEY) or tts_opt_clock_now(cfg),
+                                                                           (run.get("test") or {}).get(TTS_OPT_CLOCK_KEY, "-")))
     L.append("")
     for x in rows:
-        L.append("- **%s** (%s): %s" % (x["label"], x["option"], (x["meta"] or {}).get("desc") or ""))
+        L.append("- **%s** (%s): %s" % (x["label"], x["option"], TTS_OPT_ROW_NOTES.get(x["option"]) or (x["meta"] or {}).get("desc") or ""))
+    if _ck:
+        L.append("- **GPU clock hold** (%s): the panel's, not audio.cpp's - while the TTS server runs, the card's graphics clock is "
+                 "locked at its maximum (nvidia-smi -lgc), so a line after a pause does not start on an idling card. Costs idle "
+                 "watts while held." % TTS_OPT_CLOCK_KEY)
     L += ["", "# Results", ""]
     if r.get("takes"):
         L += ["| Line | Voice | Characters | Audio s | Current s | Current x | Test s | Test x |", "|---|---|---|---|---|---|---|---|"]
@@ -62567,37 +63227,55 @@ def tts_opt_prompt(cfg, fam, run):
                                              s.get("vramCurrent"), s.get("vramTest"), s.get("runawaysCurrent"), s.get("runawaysTest"), s.get("refused"))]
     else:
         L.append("No run yet.")
-    L += ["", "# Earlier runs of this TTS on this PC", ""]
-    for rid, s in tts_opt_runs(fam)[:10]:
-        L.append("- %s: median %s x -> %s x (gain %+.1f%%), VRAM %s MiB, runaways %s" % (rid[:15], s.get("current"), s.get("test"),
-                                                                                       (s.get("gain") or 0) * 100, s.get("vramTest"), s.get("runawaysTest")))
+    # each set of settings once, with what it did on this PC (item 17), then what was proposed before (item 18)
+    L += ["", "# Settings tried on this PC", "", "| Settings | Median | Shortest | VRAM peak | Load | Runaways | Outcome | Runs |",
+          "|---|---|---|---|---|---|---|---|"]
+    _x = lambda v, f="%sx": (f % v) if v else "-"
+    for t in tts_opt_tried(fam, cfg):
+        L.append("| %s | %s | %s | %s | %s | %s | %s | %d, newest %s |" % (
+            "settings not recorded" if t["rows"] is None else tts_opt_names(fam, t["rows"], cfg), _x(t["median"]), _x(t["short"]),
+            _x(t["vram"], "%s MiB"), _x(t["load"], "%s s"), t["runaways"] if t["runaways"] is not None else "-", t["outcome"],
+            t["count"], t["newest"]))
+    L += ["", "# Proposed before", ""]
+    _pb = tts_opt_proposed(fam, cfg)
+    L += _pb or ["Nothing yet."]
     L += ["", "Runs since a 5%% gain: %d." % tts_opt_since_gain(fam), "", "# Plateau", "",
           "A gain is substantial at 5%% or more in median speed. When there have been %d or more runs without one, and you see no "
           "row left to change that would help, report as usual, then add \"Plateau likely reached: <why>\" and set \"plateau\": true."
           % TTS_OPT_PLATEAU,
-          "", "# Answer", "", "A reading of at most 150 words, then exactly one JSON block in this format, with only the rows to change, "
-          "every value a string:", "", "```json",
-          json.dumps({"schema": TTS_PARAMS_SCHEMA, "version": 1, "families": {fam: {"rows": {rows[0]["option"] if rows else "option": "value"}}},
-                      "plateau": False}), "```"]
+          "", tts_opt_answer(fam, rows)]
     return "\n".join(L)
 
 
 _TTS_OPT_JSON_RX = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.S)
 
 
-def tts_opt_parse(fam, said, cfg):
-    """A model's answer: (rows that passed, refused, plateau) from its one JSON block - or an error for a reply with none."""
+def tts_opt_parse(fam, said, cfg, test=None):
+    """A model's answer: (rows that passed, refused, plateau, left out) from its one JSON block - or an error for a reply with
+    none. A row at Test's own value is no change and is left out, said; a proposal that makes Test a set already tried is
+    said with what that set did (item 30)."""
     m = _TTS_OPT_JSON_RX.findall(str(said or ""))
     if not m:
-        return None, ["the reply holds no settings file - one JSON block was asked for"], False
+        return None, ["the reply holds no settings file - one JSON block was asked for"], False, []
     try:
         d = json.loads(m[-1])
     except ValueError as ex:
-        return None, ["its JSON does not read: %s" % ex], False
+        return None, ["its JSON does not read: %s" % ex], False, []
     fr = ((d.get("families") or {}).get(fam) or {}).get("rows") if isinstance(d.get("families"), dict) else d.get("rows")
     others = [f for f in (d.get("families") or {}) if f != fam] if isinstance(d.get("families"), dict) else []
-    ok, bad = tts_param_check(fam, fr if isinstance(fr, dict) else {}, cfg)
-    return ok, bad + ["rows for %s left out" % f for f in others], bool(d.get("plateau"))
+    ok, bad = tts_opt_check(fam, fr if isinstance(fr, dict) else {}, cfg, "the model")
+    left = []
+    if isinstance(test, dict):
+        names = dict((tts_param_option(fam, r, tts_param_session(fam, cfg)), r[2]) for r in TTS_PARAM_ROWS)
+        names[TTS_OPT_CLOCK_KEY] = "GPU clock hold"
+        for k in [k for k, v in ok.items() if str(test.get(k, "")) == str(v)]:
+            left.append("%s %s: Test's value already - no change, left out" % (names.get(k, k), ok.pop(k)))
+        if ok:
+            want = dict({k: str(v) for k, v in test.items() if str(v) != ""}, **ok)
+            hit = next((t for t in tts_opt_tried(fam, cfg) if isinstance(t["rows"], dict) and t["rows"] == want), None)
+            if hit:
+                left.append("tried before, newest %s: %s%s" % (hit["newest"], hit["outcome"], (", median %sx" % hit["median"]) if hit["median"] else ""))
+    return ok, bad + ["rows for %s left out" % f for f in others], bool(d.get("plateau")), left
 
 
 def api_tts_opt(body):
@@ -62610,7 +63288,9 @@ def api_tts_opt(body):
     act = str(b.get("action") or "facts")
     if act == "facts":
         f = tts_params_read()["families"].get(fam) or {}
+        _ak = tts_opt_asks(fam, 1)                      # the newest ask, shown again at open (item 18)
         return {"ok": True, "facts": tts_opt_facts(cfg, fam), "view": tts_param_view(fam, cfg), "lines": tts_opt_lines(fam, cfg),
+                "ask": _ak[0] if _ak else None,
                 "panelLines": [{"text": t} for t in TTS_OPT_LINES], "sinceGain": tts_opt_since_gain(fam),
                 "runs": [{"id": i, "summary": s} for i, s in tts_opt_runs(fam)[:10]], "setBy": f.get("setBy") or {},
                 "job": {k: TTS_OPT[k] for k in ("state", "id", "fam", "step", "pct", "error")}, "inUse": tts_pack(cfg)["fam"] == fam}
@@ -62626,7 +63306,7 @@ def api_tts_opt(body):
         fams = d.get("families") if isinstance(d, dict) and isinstance(d.get("families"), dict) else {}
         if d.get("schema") != TTS_PARAMS_SCHEMA:
             return {"error": "not a %s file" % TTS_PARAMS_SCHEMA}
-        ok, bad = tts_param_check(fam, (fams.get(fam) or {}).get("rows") or {}, cfg)
+        ok, bad = tts_opt_check(fam, (fams.get(fam) or {}).get("rows") or {}, cfg)
         return {"ok": True, "rows": ok, "refused": bad, "others": [f for f in fams if f != fam]}
     if act == "lines":
         lines = [{"text": str(x.get("text") or "")[:2000], "voice": str(x.get("voice") or "")} for x in (b.get("lines") or []) if isinstance(x, dict)][:12]
@@ -62640,7 +63320,7 @@ def api_tts_opt(body):
             return {"error": "a run is under way"}
         if tts_pack(cfg)["fam"] != fam:
             return {"error": "%s is not the TTS in use - choose it on the TTS page first" % TTS_PACKS[fam]["short"]}
-        ok, bad = tts_param_check(fam, b.get("test") or {}, cfg)
+        ok, bad = tts_opt_check(fam, b.get("test") or {}, cfg)
         if bad:
             return {"error": bad[0]}
         lines = tts_opt_lines(fam, cfg)
@@ -62648,10 +63328,21 @@ def api_tts_opt(body):
         threading.Thread(target=tts_opt_worker, args=(cfg, fam, ok, lines, takes), daemon=True).start()
         return {"ok": True}
     if act == "status":
-        return {"ok": True, "job": {k: TTS_OPT[k] for k in ("state", "id", "fam", "step", "pct", "error")}, "log": TTS_OPT["log"][-200:],
+        return {"ok": True, "job": dict({k: TTS_OPT[k] for k in ("state", "id", "fam", "step", "pct", "error")}, files=bool(TTS_OPT.get("files"))),
+                "log": TTS_OPT["log"][-200:], "logN": len(TTS_OPT["log"]),
                 "result": TTS_OPT["result"]}
     if act == "apply":
-        ok, bad = tts_param_put(fam, b.get("test") or {}, "optimizer", cfg)
+        rows = dict(b.get("test") or {}) if isinstance(b.get("test"), dict) else {}
+        clk = rows.pop(TTS_OPT_CLOCK_KEY, None)
+        ok, bad = tts_param_put(fam, rows, "optimizer", cfg)
+        if clk is not None:                              # GPU clock hold: the TTS Server field's own setting (item 23)
+            _ok, _bad = tts_opt_check(fam, {TTS_OPT_CLOCK_KEY: clk}, cfg)
+            if _bad:
+                bad = list(bad) + _bad
+            elif _ok.get(TTS_OPT_CLOCK_KEY) != tts_opt_clock_now(cfg):
+                cfg["settings"]["ttsGpuClockHold"] = _ok[TTS_OPT_CLOCK_KEY]
+                save_config(cfg)
+                ok = dict(ok, **_ok)
         if tts_pack(cfg)["fam"] == fam and tts_server_up(cfg):
             threading.Thread(target=lambda: tts_opt_start(cfg, fam, None, "applied"), daemon=True).start()
         return {"ok": True, "rows": ok, "refused": bad}
@@ -62660,7 +63351,8 @@ def api_tts_opt(body):
         if not _TTS_OPT_ID_RX.match(rid):
             return {"error": "no such run"}
         d = os.path.join(tts_opt_dir(), rid)
-        with _zipfile.ZipFile(os.path.join(d, "run.zip"), "w", _zipfile.ZIP_DEFLATED) as z:
+
+        def _fill(z):
             for nm in ("run.json", "settings-current.json", "settings-tested.json", "server.log", "BRIEF.md", "run-log.txt"):
                 if os.path.isfile(os.path.join(d, nm)):
                     z.write(os.path.join(d, nm), nm)
@@ -62668,43 +63360,68 @@ def api_tts_opt(body):
                 for nm in sorted(os.listdir(os.path.join(d, "takes"))):
                     if _TTS_OPT_FILE_RX.match("takes/" + nm):
                         z.write(os.path.join(d, "takes", nm), "takes/" + nm)
-        return {"ok": True, "file": "run.zip", "id": rid}
+        return {"ok": True, "file": tts_opt_zip(d, "run-takes" if b.get("takes") else "run", _fill), "id": rid}
     if act == "prompt":
-        run = {"facts": tts_opt_facts(cfg, fam), "current": (tts_params_read()["families"].get(fam) or {}).get("rows") or {},
-               "test": b.get("test") or {}, "result": TTS_OPT["result"] if TTS_OPT["fam"] == fam else None}
-        return {"ok": True, "prompt": tts_opt_prompt(cfg, fam, run)}
-    if act == "ask":
+        rid, nr = tts_opt_run_newest(fam)               # Results from the newest run's folder after a restart (item 18)
+        cur = dict((tts_params_read()["families"].get(fam) or {}).get("rows") or {})
+        if not tts_opt_clock_why(cfg):
+            cur[TTS_OPT_CLOCK_KEY] = tts_opt_clock_now(cfg)
+        run = {"facts": tts_opt_facts(cfg, fam), "current": cur, "test": b.get("test") or {}, "result": nr.get("result")}
+        return {"ok": True, "prompt": tts_opt_prompt(cfg, fam, run),
+                "run": {"id": rid, "at": ("%s:%s" % (rid[9:11], rid[11:13])) if rid else ""}}       # the run it names (item 7)
+    if act in ("ask", "reply"):
+        # ASK starts a conversation, REPLY continues one (items 18, 19): kept as ask-<time>.json in the folder of the run
+        # it is about, every turn in it
         try:
             port = int(b.get("port") or 0)
         except (TypeError, ValueError):
             port = 0
         if not port:
             return {"error": "choose a server to ask"}
-        prompt = str(b.get("prompt") or "")[:60000]
-        t0 = time.time()
-        said, reason, _tm, _u = panel_chat("optim", port, cfg, bool(b.get("thinking")),
-                                           "You tune an audio.cpp TTS for speed. Answer exactly as the user's last section asks.", prompt,
-                                           cfg_max=1500, timeout=600.0)
-        ok, bad, plateau = tts_opt_parse(fam, said, cfg)
-        out = {"ok": True, "said": said or "", "reason": reason or "", "secs": round(time.time() - t0, 1), "who": diag_route_label(port, cfg),
-               "at": time.strftime("%H:%M:%S"), "rows": ok or {}, "refused": bad, "plateau": plateau}
-        if b.get("save") and TTS_OPT["id"]:
-            d = os.path.join(tts_opt_dir(), TTS_OPT["id"])
-            with _zipfile.ZipFile(os.path.join(d, "ask.zip"), "w", _zipfile.ZIP_DEFLATED) as z:
-                z.writestr("request.md", tts_opt_scrub(prompt))
-                z.writestr("response.md", tts_opt_scrub(said or ""))
-                z.writestr("settings.json", json.dumps(tts_opt_settings_file(fam, ok or {}, "proposed by %s" % out["who"]), indent=1))
-                for nm in ("run.json", "BRIEF.md"):
-                    if os.path.isfile(os.path.join(d, nm)):
-                        z.write(os.path.join(d, nm), nm)
-            out["zip"] = {"id": TTS_OPT["id"], "file": "ask.zip"}
-        return out
+        if act == "ask":
+            stamp = time.strftime("%Y%m%d-%H%M%S")
+            path = os.path.join(tts_opt_dir(), tts_opt_ask_folder(fam), "ask-%s.json" % stamp)
+            rec = {"family": fam, "thinking": bool(b.get("thinking")), "run": tts_opt_ask_folder(fam), "applied": False,
+                   "turns": [{"role": "user", "text": str(b.get("prompt") or "")[:60000], "at": time.strftime("%H:%M:%S"),
+                              "builtFrom": str(b.get("builtFrom") or "")[:40]}]}
+        else:
+            path, rec = tts_opt_ask_load(b.get("ask"))
+            if not rec:
+                return {"error": "that conversation is not kept - Ask starts a new one"}
+            if not str(b.get("text") or "").strip():
+                return {"error": "write a reply first"}
+        tts_opt_converse(fam, port, cfg, bool(b.get("thinking")), rec, str(b.get("text") or "").strip() if act == "reply" else "",
+                         b.get("test") if isinstance(b.get("test"), dict) else None)
+        tts_opt_ask_save(path, rec)
+        return dict(tts_opt_ask_load(os.path.basename(os.path.dirname(path)) + "/" + os.path.basename(path))[1] or rec, ok=True)
+    if act == "askApplied":
+        path, rec = tts_opt_ask_load(b.get("ask"))
+        if rec:
+            rec["applied"] = True
+            tts_opt_ask_save(path, rec)
+        return {"ok": True}
+    if act == "askZip":
+        # SAVE AS .ZIP SAVES WHAT IS SHOWN (item 18): the kept conversation and its run's files - no second request
+        path, rec = tts_opt_ask_load(b.get("ask"))
+        if not rec:
+            return {"error": "that conversation is not kept"}
+        d = os.path.dirname(path)
+
+        def _fill(z):
+            z.write(path, os.path.basename(path))
+            z.writestr("request.md", tts_opt_scrub(rec["turns"][0]["text"]))
+            z.writestr("conversation.md", tts_opt_scrub(tts_opt_conversation_md(rec)))
+            z.writestr("settings.json", json.dumps(tts_opt_settings_file(fam, tts_opt_last_rows(rec), "proposed in %s" % rec["key"]), indent=1))
+            for nm in ("run.json", "BRIEF.md"):
+                if os.path.isfile(os.path.join(d, nm)):
+                    z.write(os.path.join(d, nm), nm)
+        return {"ok": True, "zip": {"id": os.path.basename(d), "file": tts_opt_zip(d, os.path.basename(path)[:-5], _fill)}}
     return {"error": "unknown action"}
 
 
 def tts_opt_file(rid, name):
     """A run's file, by its run id and a name the run writes - None for anything else."""
-    if not _TTS_OPT_ID_RX.match(str(rid or "")) or not _TTS_OPT_FILE_RX.match(str(name or "")):
+    if not _TTS_OPT_DIR_RX.match(str(rid or "")) or not _TTS_OPT_FILE_RX.match(str(name or "")):
         return None
     p = os.path.join(tts_opt_dir(), rid, *str(name).split("/"))
     return p if os.path.isfile(p) else None
@@ -63412,6 +64129,20 @@ def tts_err(kind, detail="", uuid_=""):
         v = tts_vram_line(uuid_, "card")
         if v:
             out += "  |  %s" % v
+        # the sums (v3.98 patch56, items 8, 13 and 22): what was asked against what was free, and which limit said no
+        used, total, _pr = tts_vram_probe(uuid_)
+        asked = tts_alloc_asked()
+        if total and asked:
+            free = total - used
+            c, lim = commit_mib()
+            if asked > free:
+                out += "  |  %d MiB asked with %d free: the card is full" % (asked, free)
+            elif lim and lim - c < asked:
+                out += "  |  %d MiB asked with %d free on the card: Windows' commit limit refused it (%s)" % (asked, free, commit_say())
+            else:
+                out += ("  |  %d MiB asked with %d free on the card: Windows keeps at least %d MiB of it for itself"
+                        % (asked, free, free - asked))
+                tts_measure("share", uuid_, free - asked)
     return out
 
 
@@ -63665,6 +64396,11 @@ def tts_launch_banner(cfg, args, uuid_=""):
         lines.append("  cpu    %s - %d threads, every GPU hidden from it" % (_ci["name"], _ci["cores"]))
     else:
         lines.append("  gpu    %s" % (uuid_ or "(not pinned - every visible card)"))
+    _wa, _ga = asr_place(cfg)
+    if _wa == "card":
+        lines.append("  asr    on %s (%s) - device 1" % (gpu_label(_ga), (_ga or {}).get("uuid") or "?"))
+    elif _wa == "cpu":
+        lines.append("  asr    on the CPU - its own server on :%d" % asr_server_port(cfg))
     v = tts_vram_line(uuid_, "  vram  ")
     if v:
         lines.append(v)
@@ -63715,12 +64451,18 @@ def tts_server_status(cfg=None):
     proc = TTS_PROC.get("proc")
     if proc is not None and proc.poll() is not None and not TTS_PROC.get("stopping"):
         code = proc.returncode
+        served = TTS_PROC.get("served") == TTS_PROC.get("pid")
         TTS_PROC["pid"], TTS_PROC["proc"] = None, None
         tts_own_clear()              # gone: nothing left to adopt (patch5)
         hint = (acpp_illegal_said(TTS_PROC.get("backend") or "cuda") if code in ILLEGAL_INSTRUCTION
                 else tts_diagnose(cfg, TTS_PROC.get("log_at")))
-        TTS_PROC["died"] = ("the server stopped while starting (exit %s)%s"
-                            % (code, (" - " + hint) if hint else ""))
+        # a server that had served and died is a crash, said with its last line (v3.98 patch56, item 11)
+        last = tts_last_words(cfg or load_config()) if served else ""
+        TTS_PROC["died"] = ("%s (exit %s%s)%s%s"
+                            % ("the server crashed while serving" if served else "the server stopped while starting", code,
+                               (": " + EXIT_SAY[code]) if code in EXIT_SAY else "", (" - its last line: " + last) if last else "",
+                               (" - " + hint) if hint else ""))
+        TTS_PROC["crashed"] = served
         log_error("tts", TTS_PROC["died"])
         stack_event("tts", "\u274C TTS server: %s" % TTS_PROC["died"])
         try:
@@ -63737,9 +64479,10 @@ def tts_server_status(cfg=None):
     if out.get("state") == "loading" and TTS_PROC.get("pid"):
         out["load"] = tts_load_progress(cfg)
     if out.get("state") == "serving" and TTS_PROC.get("pid") and TTS_PROC.get("fitDone") != TTS_PROC.get("pid"):
-        TTS_PROC["fitDone"] = TTS_PROC.get("pid")
+        TTS_PROC["fitDone"] = TTS_PROC["served"] = TTS_PROC.get("pid")
         try:
             tts_fit_done(cfg or load_config())        # the first start's rung kept (v3.98 patch55, item 16)
+            tts_loaded_record(cfg or load_config())   # the recogniser's buffer as audio.cpp logged it (v3.98 patch56, item 8)
         except Exception:
             pass
     return out
@@ -68213,6 +68956,60 @@ def a2f_upload(query, rfile, n, remote=False):
     return {"error": why} if why else {"ok": True}
 
 
+ASR_PROC = {"proc": None, "pid": None}
+
+
+def asr_cpu_config(cfg):
+    """server.json for the recogniser alone, on the CPU (item 20)."""
+    st = cfg.get("settings", {}) or {}
+    a = asr_chosen(cfg)
+    return json.dumps({"host": "127.0.0.1", "port": asr_server_port(cfg), "backend": "cpu", "device": 0,
+                       "threads": cpu_info()["cores"],
+                       "models": [{"id": "asr", "family": a[0]["fam"], "path": a[1].replace("\\", "/"), "task": "asr",
+                                   "mode": "offline", "busy_timeout_ms": 30000,
+                                   "default_request_options": asr_request_options(a[0], st)}]}, indent=2)
+
+
+def asr_cpu_start(cfg, exe, env):
+    """The CPU recogniser's server, beside a TTS server the panel started - its cards hidden, its log of its own, ended
+    with the panel (job_take)."""
+    if asr_place(cfg)[0] != "cpu" or (ASR_PROC.get("proc") and ASR_PROC["proc"].poll() is None):
+        return
+    cfgp = os.path.join(log_dir(cfg), "tts-asr-server.json")          # its own config and log, both of the TTS's category
+    try:
+        with open(cfgp, "wb") as f:
+            f.write(asr_cpu_config(cfg).encode("utf-8"))
+        e2 = dict(env)
+        e2["CUDA_VISIBLE_DEVICES"] = "-1"
+        e2["GGML_VK_VISIBLE_DEVICES"] = ""
+        cx = find_acpp_exe(engine_dir(cfg, "acpp", "cpu")) or exe     # audio.cpp's CPU build when installed
+        if cx != exe:
+            e2["PATH"] = engine_dir(cfg, "acpp", "cpu") + os.pathsep + e2.get("PATH", "")
+        logf = open(os.path.join(log_dir(cfg), "%s_tts-asr-server.log" % SESSION_STAMP), "ab")
+        p = subprocess.Popen([cx, "--config", cfgp, "--log"], env=e2, stdout=logf, stderr=subprocess.STDOUT,
+                             cwd=os.path.dirname(cx) or None, creationflags=(0x08000000 | 0x00000200) if os.name == "nt" else 0)
+        logf.close()
+        job_take(p)
+        ASR_PROC.update(proc=p, pid=p.pid)
+        stack_event("tts", "\u25B6 Audio Transcription on the CPU - its own server on :%d (pid %s)" % (asr_server_port(cfg), p.pid))
+    except Exception as ex:
+        log_error("tts", "Audio Transcription's CPU server did not start: %s" % ex)
+
+
+def asr_cpu_stop():
+    p = ASR_PROC.get("proc")
+    ASR_PROC.update(proc=None, pid=None)
+    if p and p.poll() is None:
+        try:
+            if os.name == "nt":
+                subprocess.run(["taskkill", "/PID", str(p.pid), "/T", "/F"], capture_output=True, **NOWIN)
+            else:
+                p.terminate()
+            p.wait(timeout=6)
+        except Exception:
+            pass
+
+
 def stop_tts_server(reason="", wait=True):
     """Stop the TTS server IF THE PANEL STARTED IT.
 
@@ -68225,6 +69022,7 @@ def stop_tts_server(reason="", wait=True):
     response that would have told the page anything was happening - so the shutdown was
     real but unobservable. The exit path still waits, since the process is about to end.
     """
+    asr_cpu_stop()                          # its CPU recogniser goes with it (item 20)
     p = TTS_PROC.get("proc")
     pid = TTS_PROC.get("pid")
     if not p and not pid:
@@ -68390,6 +69188,7 @@ def _api_tts_server(body, _retry=False):
         p = subprocess.Popen(args, env=env, stdout=_thin36.stdin if _thin36 else logf, stderr=subprocess.STDOUT,
                              cwd=os.path.dirname(exe) or None, creationflags=flags)
         job_take(p)                          # the TTS server ends with the panel (v3.98 patch36)
+        asr_cpu_start(cfg, exe, env)         # Audio Transcription on the CPU, beside it (v3.98 patch56, item 20)
     except Exception as e:
         try: logf.close()
         except Exception: pass
@@ -68484,7 +69283,8 @@ def _api_tts_server(body, _retry=False):
     TTS_PROC["run"] = {"id": st.get("ttsAcppModelId") or "higgs", "file": str(st.get("ttsAcppModel") or ""),
                        "fam": str(st.get("ttsAcppFamily") or "higgs_audio_tts"), "clean": _cl25}
     tts_own_write(p.pid, port, exe, TTS_PROC["run"])   # so a restarted panel still knows (patch5)
-    tts_clock_hold(uuid_ if be == "cuda" else "", st)   # a CPU run has no card to hold, a Vulkan one no nvidia-smi
+    tts_clock_hold(uuid_ if be == "cuda" else "",       # a CPU run has no card to hold, a Vulkan one no nvidia-smi
+                   dict(st, ttsGpuClockHold=_TTS_OPT_CLOCK[0]) if _TTS_OPT_CLOCK[0] else st)   # an Optimizer side's own (item 23)
     with _ST_LOCK:
         _ST_CACHE.pop(port, None)
     TTSW.log("\U0001F527 Using device: %s" % (("cpu (%s, %d threads)" % (cpu_info()["name"], cpu_info()["cores"]))
@@ -74141,7 +74941,7 @@ RELAY_AUDIO_KEYS = {
     "tts": frozenset((
         # the server: its TTS and model, its ports, its card, what it runs with
         "ttsAcppFamily", "ttsAcppModel", "ttsAcppModelId", "ttsServerPort", "ttsWrapperPort",
-        "ttsGpuId", "ttsAcppCpu", "ttsGpuClockHold", "acppVkSysmem", "acppVkNoIntDot", "ttsChunkChars",
+        "ttsGpuId", "asrGpuId", "ttsAcppCpu", "ttsGpuClockHold", "acppVkSysmem", "acppVkNoIntDot", "ttsChunkChars",
         "ttsRunawayMode", "ttsRunawayRatio", "ttsAcppBusyMs",
         # the TTS page's other settings: Proxy TTS, SkyrimNet Ping, Audio Tags and their boards, thoughts, the player,
         # PTI and PME (not their prompts), the recogniser, the calibration's settings
@@ -76190,7 +76990,7 @@ PAGE = """<!doctype html>
               padding-bottom:5px; border-bottom:1px solid var(--line, rgba(255,255,255,.12)); }
   button.ttsprm-reset { font-size:19px; line-height:1; padding:4px 10px; min-width:0; }
   /* THE TTS OPTIMIZER (v3.98 patch55, item 17): the approved showcase's own styles */
-  .optbox{background:var(--card);border-radius:14px;padding:20px 24px;box-shadow:0 18px 60px rgba(0,0,0,.5);max-width:1180px}
+  .optbox{min-width:0}          /* the window's own frame is its only one (v3.98 patch56, item 6) */
   .optpick{max-width:560px}
   .opt-top{gap:12px;align-items:center;flex-wrap:wrap}
   .opt-title{font-size:18px;font-weight:800;letter-spacing:.3px}
@@ -76206,11 +77006,28 @@ PAGE = """<!doctype html>
   .opt-a{color:var(--dim)}
   .opt-b{color:#fff}
   .opt-b.ok,.opt-good{color:var(--ok)}
-  .opt-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px}
-  .opt-col{min-width:0}
+  .opt-pairw{overflow-x:auto}
+  .opt-pair{display:grid;grid-template-columns:repeat(2,minmax(380px,1fr));column-gap:22px;align-items:stretch}
+  .opt-pair > *{min-width:0}
+  .opt-pair > .pgrp{grid-column:auto}
+  .opt-pair > .pgrp.opt-g1{margin-top:4px;padding-top:0;border-top:0}
+  .opt-pair > .pgrp.opt-g1::before{display:none}
+  .opt-pair > .opt-pdrop{grid-column:2}
+  .opt-pair .pcell{min-height:38px;box-sizing:border-box}
+  .opt-mine{box-shadow:inset 3px 0 0 var(--acc)}
+  .opt-fmt{margin-top:6px;font-size:11.5px;color:var(--dim)}
+  .opt-fmt summary{cursor:pointer}
+  .opt-fmt pre{white-space:pre-wrap;max-height:240px;overflow:auto;background:#0a0c10;border-radius:8px;padding:8px 10px;margin:6px 0 0}
+  .opt-need{color:var(--warn);margin:-2px 0 6px 12px}
+  .opt-err{color:var(--err)}
+  .opt-left{color:var(--dim);margin-top:4px}
+  .opt-prompt.opt-replytx{min-height:70px}
+  .opt-pair .opt-ro .pctl input:disabled{color:var(--txt);cursor:default}
+  .opt-pair .opt-ro .selbtn.off{opacity:1}
+  .opt-pair .opt-ro .selwrap:hover .selbtn{box-shadow:var(--restglow)}
+  .opt-pair .opt-ro .sw input:disabled + span{opacity:1}
   .optbox .ttsprm .pcell{box-shadow:none;padding-left:0}
   .optbox .ttsprm .pcell.optchg{box-shadow:inset 3px 0 0 var(--ok);padding-left:8px}
-  .opt-v{font-size:13px;color:#fff;gap:8px}
   .opt-takes .selwrap,.opt-takes select,.opt-takes .selbtn{width:84px!important;min-width:0!important}
   .opt-src{font-size:10.5px;padding:1px 7px}
   .opt-src.opt-you{color:var(--acc)}
@@ -76218,7 +77035,6 @@ PAGE = """<!doctype html>
   .opt-src.opt-audiocpp{color:var(--dim)}
   .opt-was{color:var(--dim);font-size:11px;margin-left:6px}
   .opt-drop{border:1.5px dashed color-mix(in srgb,var(--acc) 45%,transparent);border-radius:10px;padding:14px;margin:14px 0 4px;text-align:center}
-  .opt-cols .ttsprm .pcell{min-height:38px;box-sizing:border-box}
   .opt-h{min-height:34px;box-sizing:border-box}
   .opt-dropin{color:var(--dim);font-size:12.5px;line-height:1.9}
   .opt-dropic{font-size:16px;color:var(--acc)}
@@ -76263,7 +77079,6 @@ PAGE = """<!doctype html>
   .opt-plat{margin-top:14px;font-size:12.5px;line-height:1.55;color:var(--warn);background:#16130a;border-radius:9px;padding:8px 12px}
   .opt-log{background:#0a0c10;border-radius:10px;padding:10px 12px;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.6;max-height:220px;overflow:auto}
   .opt-lt{color:var(--dim)}
-  .ttsprm .pcell.optchg { box-shadow:inset 3px 0 0 var(--acc); }
   .ttssamp-pill { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:.04em; border:1px solid var(--edge); color:var(--dim); }
   .ttssamp-pill.on { border-color:var(--ok); color:var(--ok); background:color-mix(in srgb, var(--ok) 12%, transparent); }
   .pg-tts-tblwrap { overflow-x:auto; margin:8px 0 14px; border:1px solid var(--edge); border-radius:8px; }
@@ -77365,6 +78180,9 @@ PAGE = """<!doctype html>
             color:var(--dim); white-space:nowrap; cursor:default; user-select:none; }
   .setnote { min-height:1.1em; margin:4px 0 2px; font-size:12px; font-weight:600; }
   .pref { color:#4da3ff; cursor:pointer; font-size:inherit; margin-left:6px; transition:text-shadow .15s, color .15s; }
+  /* a row back to its unset value (v3.98 patch56, item 12): a button, not a link - blue stays the Sampler Guide's */
+  .punset { color:var(--dim); cursor:pointer; margin-left:6px; transition:color .15s; }
+  .punset:hover { color:var(--acc); }
   /* THE SONG GENERATOR'S SERVER FIELD (patch45): the bridge line in white, its endpoint in the
      links' blue and its model in green, each with a faint glow of its own colour; the MP3 switch
      on a row of its own, the swlab flex restored over .hint; the allocator box and the song
@@ -79329,7 +80147,8 @@ const PERM_TREE = {
       "Song Generator: its server, the song vault and the voice extractor",
       "Lip Sync: its server for the BFA Remote Bridge, and the import of your own BFA download into Models\\\\LipSync - an archive, a folder or files chosen on this PC or dropped on the page, read, never changed; nothing downloaded; with a Remote IP set its port takes the gaming PC's calls",
       "Clear TTS calibration data; revert TTS settings to defaults",
-      "TTS Parameters, the first-start fit and the TTS Optimizer: each TTS's rows in tts-parameters.json in the panel's folder, sent to audio.cpp only where its installed spec names them; the Optimizer restarts the TTS server with each side, keeps every run in tts-optimizer in the log folder - takes, settings and its brief, with no path, name or LAN address of this PC - and Ask a model sends that brief to a server of this fleet only"]],
+      "TTS Parameters, the first-start fit and the TTS Optimizer: each TTS's rows in tts-parameters.json in the panel's folder, sent to audio.cpp only where its installed spec names them; the Optimizer restarts the TTS server with each side, keeps every run in tts-optimizer in the log folder - takes, settings and its brief, with no path, name or LAN address of this PC - and Ask a model sends that brief to a server of this fleet only, each conversation kept beside its run; Apply Test writes the GPU Clock Hold setting when Test changes it",
+      "Audio Transcription on its own card - the TTS server pins both cards - or on the CPU as a second audio.cpp server of the panel's own, on the TTS server's port + 1, local only, started and stopped with the TTS server"]],
     ["HUB", [
       "Hub: reads huggingface.co only when you press Search, open a model or open Calibration's Texts - its lists, ggml-org's collection of decision models, config.json, a safetensors index, the first MiB of a file, the first few MiB of a decision model's GGUF for its keys, the general sets' file lists - and downloads the GGUF you pick or the general set you Get; a card's pictures come through the panel from huggingface.co, one hosted elsewhere is a link",
       "Converter's Build page: reads the model's repo and its quantization repos on huggingface.co for the imatrix files they hold (each by its header) when a model's Build page opens and on Look again - nothing downloads",
@@ -80147,7 +80966,9 @@ function ptLeft() {
     const prs = d.prompts || [];
     const curPr = prs.find(function (p) { return p.id === s.promptId; }) || prs[0] || null;
     h += '<div class="tst-row">' + ptLab("Request", "Recent SkyrimNet speech requests from this session (newest first).")
-      + ptSel("promptId", prs.length ? [["", "Newest · " + prs[0].label]].concat(prs.map(function (p) { return [p.id, p.label]; })) : [["", "no SkyrimNet speech request in this session yet"]], s.promptId || "") + '</div>';
+      + '<select class="tst-sel" data-ptsel="promptId">' + menuOpts(prs.map(function (p) { return [p.id, p.label]; }), s.promptId || "",
+          prs.length ? { value: prs[0].id, by: "newest" } : { label: "no SkyrimNet speech request in this session yet" }) + '</select>'   // (v3.98 patch56, item 12)
+      + (s.promptId ? ' <span class="punset" data-act="ptstNewest" title="back to the newest request, as each arrives">↺</span>' : "") + '</div>';
     if (curPr) h += '<div class="hint" style="margin:-2px 0 8px 86px;width:auto">Picked: <b>' + esc(curPr.label) + '</b></div>';
   }
   if (mode !== "model") {
@@ -80441,6 +81262,7 @@ function ptstAct(d, el) {
   const s = PTS.sel;
   const flip = function (arr, v) { const i = arr.indexOf(v); if (i >= 0) arr.splice(i, 1); else arr.push(v); };
   if (d.act === "ptstMode") { PTS.mode = d.v; PTS.err = ""; renderPerfTest(false); return true; }
+  if (d.act === "ptstNewest") { s.promptId = ""; renderPerfTest(false); return true; }   // follow the newest request (v3.98 patch56, item 12)
   if (d.act === "ptstEngine") { s.engine = d.v; ptPaint(); return true; }
   if (d.act === "ptstSize") { flip(s.sizes, d.v); ptPaint(); return true; }
   if (d.act === "ptstStage") { flip(s.stages, d.v); ptPaint(); return true; }
@@ -82818,7 +83640,7 @@ function renderConvGuide() {
               + 'here; one you choose by hand stays until the next Test of the model.']))
         + hgStep(4, "Plan", 'One field:'
           + ugList(['The file&#39;s name, <code>&lt;repo name&gt;.[i1-]&lt;TYPE&gt;[-hb16].gguf</code> - XL as Q5_K_XL, a target as T4.85BPW or T20GiB - '
-              + 'yours to change. A name the Models Folder already has is said under it, where you change it; ' + B("Its own name") + ' puts the panel&#39;s back. '
+              + 'yours to change. A name the Models Folder already has is said when Build is pressed, never before - a finished Build&#39;s own file is no fault; ' + B("Its own name") + ' puts the panel&#39;s back. '
               + 'With Vision on, the projector&#39;s name under it.',
             'The selections, and the projected result: the size and bits per weight, against a plain file of the type; the tensors you set and what they '
               + 'add; what HB16 and XL add.',
@@ -84176,7 +84998,6 @@ function renderBGguf(pane, S, g, busy) {
   const sel = function (k, opts) { return '<select class="msel" data-act="hubBgForm" data-id="' + k + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[2] || "") + (o[0] === F[k] ? " selected" : "") + '>' + esc(o[1]) + '</option>'; }).join("") + '</select>'; };     // labelled and coloured (item 4)
   const inp = function (k, w, ph, fit) { return '<input class="edit" data-act="hubBgForm" data-id="' + k + '" style="' + (fit ? bcvFitWidth(F[k], w) : ("width:" + w + "px")) + '"' + (fit ? ' oninput="bcvInputFit(this,' + w + ')"' : "") + ' value="' + esc(F[k]) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + '>'; };
   const packs = rd ? G.packs.filter(function (p) { return rd.packs.indexOf(p.arch) >= 0; }) : [];
-  const out = String(F.out || "").trim().toLowerCase(), here = !!out && G.packs.some(function (p) { return p.top && p.name.toLowerCase() === out; });
   let rows = bconvRow("Source", "gguf", sel("gguf", [["", "— pick a GGUF —"]].concat(G.sources.map(function (x) { return [x.path, x.name + " \u00b7 " + (x.arch || "no architecture") + ", " + hubGb(x.bytes), modelOptAttrs(x.path, !!x.reader, x.why)]; }))),
       "A split GGUF is named by its first part; the converter finds the others beside it")
     + bconvRow("Architecture", "", s ? '<span class="chip"' + (rd ? "" : ' style="color:var(--err)"') + '>' + esc(s.arch || "-") + '</span> <span class="hint">'
@@ -84198,8 +85019,8 @@ function renderBGguf(pane, S, g, busy) {
     if (rd.bf16) rows += bconvRow("Floats as BF16", "compat-bf16", swToggle(F.bf16 === "on", 'data-act="hubBgSwitch" data-id="bf16"'),
         "Basalt's converter's own words: “convert small projections stored in another form to BF16 (rounds)” - an F32 that is not exactly BF16, an F16 or a quantized one where the engine reads BF16");
     rows += '<div style="grid-column:1/-1">' + bconvRow("Name", "name", inp("name", 300, "", true), "The name the pack carries") + '</div>'
-      + '<div style="grid-column:1/-1">' + bconvRow("Pack file", "out", inp("out", 300, "a name ending in .basalt", true) + (here ? ' <span class="hint" style="color:var(--warn)">in the Models Folder already - not overwritten</span>' : ""),
-        "Written into the Models Folder. A file already there is not overwritten; Verify reads it back against this GGUF") + '</div>';
+      + '<div style="grid-column:1/-1">' + bconvRow("Pack file", "out", inp("out", 300, "a name ending in .basalt", true),
+        "Written into the Models Folder. A file already there is not overwritten - Convert says so; Verify reads it back against this GGUF") + '</div>';
   }
   h += '<div class="card set"><h3 class="hubh3">Model</h3><div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr));gap:14px 28px;margin-top:10px">' + rows + '</div>';
   if (rd) {
@@ -85391,7 +86212,7 @@ function hubAct(d, el, ev) {
   if (d.act === "hubBcBuild") { bconvGo(); return true; }
   if (d.act === "hubBcFetchBuild") {
     BCONV.autoBuild = { hf: (BCV.sel && BCV.sel.hf) || "" };
-    post("/api/basalt-conv", { action: "get", repos: id.split("|") }).then(function (r) {
+    post("/api/basalt-conv", { action: "get", repos: id.split("|"), out: String(BCONV.form.out || "") }).then(function (r) {
       if (r && r.error) { BCONV.autoBuild = null; uiAlert(r.error); }
       else { installSet("bconv", { running: true, what: "bconv", page: "bconv", parts: id, pct: 0, step: "fetching before build...", error: "", done: false }); higgsPoll(); }
       renderBConv();
@@ -87963,6 +88784,7 @@ function convBuildOn() {
 function convBuildStart(s, k) {
   const pv = CONVB.pv[k];
   if (!s || !pv || pv.why || CONVB.pvSig[k] !== convBuildAskSig(k)) { convRepaint(); return; }    // a preview of what is sent (the review)
+  if (pv.inFolder) { uiAlert(pv.inFolder); return; }      // a name the Models Folder has: said at the press alone (patch55 hotfix1)
   const n = (pv.outputs || []).length;
   runAsk({ title: "Build", of: n + " output" + (n === 1 ? "" : "s") + " of", model: convSrcName(s), pv: pv, okLabel: "Build",
            rules: ["One Build at a time, while the panel runs.", "Stop ends it; so does closing the panel's page.", "Resume picks it up where it stopped."] }).then(function (ok) {
@@ -91059,12 +91881,7 @@ async function logSave(view, pics, fmt) {
     logSavePaint();
   }
   if (logSaveSt && logSaveSt.ready) {
-    const a = document.createElement("a");
-    a.href = "/api/logs-save-file";
-    a.download = logSaveSt.name || "";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    saveFile("/api/logs-save-file", logSaveSt.name || "");       // (v3.98 patch56, item 10)
     LOGVW.made = "made: " + (logSaveSt.name || "") + (logSaveSt.size ? ", " + logMb(logSaveSt.size) : "") + " - in your browser" + String.fromCharCode(0x2019) + "s downloads";
     logSaveSt = null;
     logViewerPaint();
@@ -98117,13 +98934,23 @@ function gpuText(g, sep) {
   const s = sep === undefined ? "  " : sep;
   return "#" + (g.index === undefined || g.index === null ? "?" : g.index) + s + (g.brand ? g.brand + s : "") + (g.name || g.id);
 }
-function gpuAutoLabel() {
+// A GPU MENU: each card once (v3.98 patch56, item 12). While none is pinned, the card the driver reports first is marked
+// "(automatic)" on its own option and chosen; menuVal reads it as "", so saving another field does not pin it. With no
+// card read, "Automatic" keeps an entry of its own. ↺ takes a pinned card back to automatic.
+function gpuMenuOpts(cur) {
   const g = (state && state.gpus) || [];
-  if (!g.length) return "Automatic - the first card the driver reports";
-  const name = gpuText(g[0]);
-  return g.length === 1
-    ? "Automatic - " + name + " (your only card)"
-    : "Automatic - the first card, " + name;
+  return menuOpts(g.map(function (x) { return [x.id, gpuText(x) + (x.uuid ? "   " + x.uuid : "")]; }), cur,
+                  g.length ? { value: g[0].id, by: "automatic" } : { label: "Automatic - the first card the driver reports" });
+}
+// AUDIO TRANSCRIPTION'S CARD (v3.98 patch56, item 20): the TTS's card first, marked, then the others, then the CPU
+function asrGpuOpts(st) {
+  const g = ((state && state.gpus) || []).filter(x => x.enabled !== false), tid = (st || {}).ttsGpuId || (g[0] || {}).id || "";
+  const t = g.filter(x => x.id === tid);
+  return menuOpts(t.concat(g.filter(x => x.id !== tid)).map(x => [x.id, gpuText(x)]).concat([["cpu", "CPU - its own small audio.cpp server"]]),
+                  (st || {}).asrGpuId || "", tid ? { value: tid, by: "same as the TTS" } : { label: "Same as the TTS" });
+}
+function gpuAutoBtn(k, cur) {
+  return cur ? '<span class="punset" data-act="gpuAuto" data-k="' + k + '" title="back to automatic: the first card the driver reports">↺</span>' : "";
 }
 
 // The player types their line, so nothing tags it - every NPC around them is delivered
@@ -99774,10 +100601,7 @@ function songServerSect() {
     + '</div>'
     + ttsTitle("GPU for the song server", "Pinned by UUID, so a reboot cannot move it.")
     + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="song-songGpuId" onchange="saveSong()">'
-    + '<option value="">' + esc(gpuAutoLabel()) + '</option>'
-    + (state.gpus || []).map(g => '<option value="' + esc(g.id) + '"' + (String((state.settings || {}).songGpuId || "") === String(g.id) ? " selected" : "") + '>'
-        + esc(gpuText(g) + (g.uuid ? "   " + g.uuid : "")) + '</option>').join("")
-    + '</select></div>'
+    + gpuMenuOpts(String((state.settings || {}).songGpuId || "")) + '</select>' + gpuAutoBtn("song", (state.settings || {}).songGpuId) + '</div>'
     + '<label>SG Server Port</label><div class="row" style="flex-wrap:nowrap">'
     + '<input class="txt" id="song-songPort" onchange="saveSong()" value="' + esc(s.port || "7861") + '" style="max-width:120px"></div>'
     + '<div class="row" style="gap:10px;align-items:center;margin-top:10px">'
@@ -99864,7 +100688,7 @@ function songPlayersRestore(kept) {
 async function saveSong() {
   const body = {};
   ["songDir", "songModelsDir", "songOutDir", "songVoiceDir", "songPort", "songBridgePort", "songMix", "songModel", "songGpuId"].forEach(k => {
-    const el = $("song-" + k); if (el) body[k] = el.value;
+    const el = $("song-" + k); if (el) body[k] = k === "songGpuId" ? menuVal(el) : el.value;   // (v3.98 patch56, item 12)
   });
   await post("/api/settings", body);
   await load();
@@ -100492,9 +101316,7 @@ function renderTts(force) {
   const clkOff = onCpu ? cpuOff : (ttsBe !== "cuda" ? ' disabled title="Clock Hold is NVIDIA\\'s alone (nvidia-smi -lgc) - this card runs ' + (BACKEND_NAME[ttsBe] || ttsBe) + '"' : '');
   const vkOff = ttsBe === "vulkan" ? '' : ' disabled title="for a card on audio.cpp\\'s Vulkan build - the TTS runs ' + (BACKEND_NAME[ttsBe] || ttsBe) + ' now"';   // (v3.98 patch16)
   // same reading as Live Network: index, board partner, then the card
-  const gsel = (state.gpus || []).map(g =>
-      '<option value="' + esc(g.id) + '"' + (st.ttsGpuId === g.id ? " selected" : "") + '>'
-      + esc(gpuText(g) + (g.uuid ? "   " + g.uuid : "")) + '</option>').join("");
+  const gsel = gpuMenuOpts(String(st.ttsGpuId || ""));   // each card once, the automatic one marked (v3.98 patch56, item 12)
   pane.innerHTML = '<div class="card set" style="max-width:860px">'
     // Choose the TTS, not the engine: the engine follows from it. Kept keyed on the
     // engine value so no existing config needs migrating - a second TTS on the same
@@ -100539,7 +101361,12 @@ function renderTts(force) {
     + '<div class="ttsgpu' + (onCpu ? ' ttsgpu-off' : '') + '">'
     + ttsTitle("GPU", "Pinned by UUID, so a reboot cannot move it.")
     + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="tts-ttsGpuId" onchange="saveTts()"' + cpuOff + '>'
-    + '<option value="">' + esc(gpuAutoLabel()) + '</option>' + gsel + '</select></div>'
+    + gsel + '</select>' + gpuAutoBtn("tts", st.ttsGpuId) + '</div>'
+    + ttsTitle("GPU for Audio Transcription", "The card the transcription model runs on. Same as the TTS keeps it in the TTS server. Another card: the same server, "
+        + "the model on that card. CPU: its own small audio.cpp server on the CPU - a sample is transcribed once, so its speed costs little. "
+        + "Drama 3 always needs it, for a voice's first line.")
+    + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="tts-asrGpuId" onchange="saveTts()"' + cpuOff + '>'
+    + asrGpuOpts(st) + '</select>' + (st.asrGpuId ? '<span class="punset" data-act="gpuAuto" data-k="asr" title="back to the TTS’s card">↺</span>' : "") + '</div>'
     + ttsTitle("GPU Clock Hold",
         "Between lines the card drops to an idle power state, and the first tokens of "
         + "the next line are spent climbing back out - which reads as a slow start on "
@@ -100881,234 +101708,436 @@ function ttsSampBlock(st) {
     + '<div class="ttsprm-h">' + qmTip("Samplers", "Sent with every line: a change applies to the next one. Right-click a chip for its Sampler Guide card.") + '</div>'
     + '<div id="tts-samp-chips" style="margin-bottom:8px">' + ttsSampChips(window.__ttsDiag || window.__ttsSpecs || {}) + '</div>';
 }
+// ONE MENU, EACH VALUE ONCE (v3.98 patch56, item 12; the owner, 19 Dec 08:36 and 09:54: "stop duplicating choices"): a
+// menu's options, each value listed once. list: values, or [value, label, extra attributes]. cur: the row's own value,
+// "" while nothing is set. unset: {value, by} - what the row runs while nothing is set, and whose it is ("panel",
+// "audio.cpp", "llama.cpp", "Basalt", "model", "automatic", "newest") - is marked on that value's own option, which is the
+// one chosen while the row is empty and carries data-unset, so menuVal reads it as "". {label} alone, or a value that is not
+// one of the menu's, keeps a first entry of its own, value "".
+function menuOpts(list, cur, unset) {
+  const L = (list || []).map(function (o) { return Array.isArray(o) ? o : [o, o]; }), c = cur == null ? "" : String(cur);
+  const u = unset && unset.value != null && unset.value !== "" ? String(unset.value) : null;
+  const marked = u !== null && L.some(function (o) { return String(o[0]) === u; });
+  const first = !marked && unset && (unset.label != null || u !== null)
+    ? '<option value=""' + (c === "" ? " selected" : "") + '>' + esc(unset.label != null ? unset.label : u + " (" + unset.by + ")") + '</option>' : "";
+  return first + L.map(function (o) {
+    const v = String(o[0]), mine = marked && v === u, sel = c !== "" ? v === c : mine;
+    return '<option value="' + esc(v) + '"' + (sel ? " selected" : "") + (mine && c === "" ? ' data-unset="1"' : "") + (o[2] || "")
+      + '>' + esc(String(o[1])) + (mine ? " (" + esc(unset.by) + ")" : "") + '</option>';
+  }).join("");
+}
+// a menu's value as it is written: "" while it shows the unset row's own value (v3.98 patch56, item 12)
+function menuVal(sel) {
+  const o = sel && sel.options && sel.options[sel.selectedIndex];
+  return !o ? "" : o.getAttribute("data-unset") === "1" ? "" : o.value;
+}
 // one TTS's runtime rows, from /api/tts-specs' "params" (the installed spec's session options and tts-parameters.json);
 // over: rows to show in place of the saved ones (the Optimizer's Test side), placedAs: what auto reads
-function ttsParamRows(fam, over, sid) {
-  const P = ((window.__ttsSpecs || {}).params || {})[fam] || { rows: [], spec: false };
-  const inUse = fam === ttsPick() && !over, short = ttsPackShort(fam), grpS = sid || "ttsprm";
+// o (v3.98 patch56, items 16 and 27): {ro, src} draws the Optimizer's Current - the same rows, their controls disabled,
+// each saying who set it; {was} marks a row of Test that differs from it; {items} returns the rows as a list, so the two
+// sides pair row for row
+function ttsParamRows(fam, over, sid, o) {
+  o = o || {};
+  const P0 = ((window.__ttsSpecs || {}).params || {})[fam] || { rows: [], spec: false }, P = o.rows ? { rows: o.rows, spec: P0.spec } : P0;
+  const inUse = fam === ttsPick() && !over, short = ttsPackShort(fam), grpS = sid || "ttsprm", ro = !!o.ro, out = [];
   const val = r => over ? (over[r.option] !== undefined ? String(over[r.option]) : "") : String(r.value || "");
-  const placed = (P.rows.filter(r => r.id === "disk_experts")[0] || {});
-  const placedNow = val(placed) || (placed.panel ? (placed.panel[0] === "false" ? "vram" : "disk") : "disk");
-  const winN = Number(val(P.rows.filter(r => r.id === "codec_window_frames")[0] || {}) || 0);
+  const inert = ttsParamInert(ttsParamVals(P.rows, val));     // the rows that do nothing alone (v3.98 patch56, items 13 and 15)
   let g = "", h = "";
   P.rows.forEach(r => {
-    if (r.group !== g) { g = r.group; h += pgrpHead(grpS, g); }
+    if (r.group !== g) { g = r.group; const gh = pgrpHead(grpS, g); h += gh; out.push({ head: g, html: gh }); }
     if (pgrpShut(grpS, g)) return;
     const m = r.meta || {}, v = val(r), pv = r.panel ? r.panel[0] : "", def = m.default !== undefined && m.default !== null ? String(m.default) : "";
     let dim = !P.spec ? "No installed audio.cpp spec names this TTS's session options - a row is not sent, as an unknown option can stop the TTS from starting."
       : !r.option ? "Not taken by " + short + "." : "";
-    if (!dim && (r.id === "expert_cache_size" || r.id === "pin_experts") && placedNow === "vram")
-      dim = "Ignored while the experts are in VRAM - audio.cpp: “ignored in resident mode”.";
-    if (!dim && r.id === "codec_overlap" && !winN) dim = "Needs a Codec window above 0 - audio.cpp: “needs codec_window_frames > 0”.";
-    if (!dim && r.id === "reuse_reference_prefill" && placedNow !== "vram" && P.rows.some(x => x.id === "disk_experts" && x.option))
-      dim = "Needs the experts in VRAM - audio.cpp: “in an offline session with resident experts”.";
+    if (!dim && inert[r.id]) dim = inert[r.id];
+    if (!dim && r.dimWhy) dim = r.dimWhy;                       // a panel row's own reason (item 23)
     const kind = r.kind === "sel" && !(m.values && m.values.length) ? "text" : r.kind;
-    const at = 'data-act="ttsParam" data-id="' + esc(fam) + '" data-key="' + esc(r.option || r.id) + '"' + (over ? ' data-over="1"' : "");
+    const at = ro ? "disabled" : 'data-act="ttsParam" data-id="' + esc(fam) + '" data-key="' + esc(r.option || r.id) + '"' + (over ? ' data-over="1"' : "");
     let ctl = "";
+    // each value once, the unset row's own marked on it (v3.98 patch56, item 12)
+    // Current's row with its own value names no default on it - its chip says who set it (item 27)
+    const unset = ro && v !== "" ? null : !r.option ? { label: "—" } : pv !== "" ? { value: pv, by: r.unsetBy || "panel" } : def !== "" ? { value: def, by: "audio.cpp" } : { label: "audio.cpp’s" };
     if (kind === "sel") {
-      const first = !r.option ? "—" : pv ? pv + " (panel)" : def ? def + " (audio.cpp)" : "audio.cpp’s";
-      ctl = '<select ' + at + '><option value="">' + esc(first) + '</option>' + (m.values || []).map(x =>
-        '<option value="' + esc(x) + '"' + (v === x ? " selected" : "") + '>' + esc(x) + '</option>').join("") + '</select>';
+      ctl = '<select ' + at + '>' + menuOpts(m.values || [], v, unset) + '</select>';
     } else if (kind === "place") {
-      const auto = pv ? (pv === "false" ? "VRAM" : "disk") : "disk";
-      ctl = '<select ' + at + '><option value="">' + (r.option ? "auto: " + auto + " (panel)" : "—") + '</option>'
-        + [["vram", "VRAM"], ["disk", "disk"]].map(x => '<option value="' + x[0] + '"' + (v === x[0] ? " selected" : "") + '>' + x[1] + '</option>').join("") + '</select>';
+      const pl = !r.option ? { label: "—" } : { value: pv === "false" ? "vram" : "disk", by: "panel" };
+      ctl = '<select ' + at + '>' + menuOpts([["vram", "VRAM"], ["disk", "disk"]], v, pl) + '</select>';
     } else if (kind === "auto3") {
-      ctl = '<select ' + at + '><option value="">' + (r.option ? "auto (panel)" : "—") + '</option>'
-        + [["true", "on"], ["false", "off"]].map(x => '<option value="' + x[0] + '"' + (v === x[0] ? " selected" : "") + '>' + x[1] + '</option>').join("") + '</select>';
+      ctl = '<select ' + at + '>' + menuOpts([["true", "on"], ["false", "off"]], v, !r.option ? { label: "—" } : pv !== "" ? { value: pv, by: "panel" } : { label: "auto (panel)" }) + '</select>';
     } else if (kind === "bool") {
       ctl = swToggle(String(v !== "" ? v : pv !== "" ? pv : def) === "true", at.replace('data-act="ttsParam"', 'data-act="ttsParamSwitch"'));
     } else if (kind === "text") {
       ctl = '<input class="edit ptext" type="text" value="' + esc(v) + '" placeholder="' + esc(!r.option ? "" : r.kind === "text" ? "off" : (pv || def || "audio.cpp’s")) + '" ' + at + '>';
     } else {
       const lo = m.min !== undefined && m.min !== null ? Number(m.min) : 0, hi = m.max !== undefined && m.max !== null ? Number(m.max) : 65536;
-      ctl = numCtlHtml({ id: over ? "opt-" + fam : fam, key: r.option || r.id, v: v, sv: v || pv || def || 0, ph: r.option ? (pv || def) : "", lo: lo, hi: hi, step: 1,
-                         smin: lo, smax: Math.min(hi, 256), act: "ttsParam", ract: "ttsParamRange", dis: false, over: !!over });
+      ctl = numCtlHtml({ id: ro ? "optc-" + fam : over ? "opt-" + fam : fam, key: r.option || r.id, v: v, sv: v || pv || def || 0, ph: r.option ? (pv || def) : "", lo: lo, hi: hi, step: 1,
+                         smin: lo, smax: Math.min(hi, 256), act: ro ? "" : "ttsParam", ract: ro ? "" : "ttsParamRange", dis: ro, over: !!over && !ro });
     }
-    const rst = inUse && v !== "" ? '<span class="ttssamp-rst">(⟳ restart)</span>' : "";
+    const rst = ro ? (r.option && o.src ? " " + o.src(r) : "") : (inUse && v !== "" ? '<span class="ttssamp-rst">(⟳ restart)</span>' : "")
+      + (v !== "" && r.option && !(r.unsetBy && v === r.value) ? ' <span class="punset" data-act="ttsParamClear" data-id="' + esc(fam) + '" data-key="' + esc(r.option) + '"' + (over ? ' data-over="1"' : "")
+         + ' title="back to empty: ' + esc(pv !== "" ? pv + " (the panel’s)" : def !== "" ? def + " (audio.cpp’s)" : "audio.cpp’s own") + '">↺</span>' : "");   // (v3.98 patch56, item 12)
     const by = v !== "" && r.by && r.by !== "you" ? " Set by " + (r.by === "first-start" ? "the first-start fit" : r.by === "optimizer" ? "the TTS Optimizer" : r.by) + "." : "";
-    const tip = dim || ((m.desc ? "audio.cpp: " + m.desc + "  " : "") + "Applied when the TTS server starts." + by + (r.panel && v === "" ? "  " + r.panel[1] : ""));
-    h += '<div class="pcell ptight' + (dim ? " pdim" : "") + '" data-opt="' + esc(r.option || "") + '" title="' + esc(tip) + '">'
+    const was = o.was && r.option ? ttsOptVal(r, o.was) : null, chg = was !== null && was !== ttsOptVal(r, over || {});
+    const tip = (chg ? "was " + ttsOptShown(r, was) + " · " : "") + (dim || ((m.desc ? "audio.cpp: " + m.desc + "  " : "") + (ro ? "Read only: what runs now." : "Applied when the TTS server starts.") + by + (r.panel && v === "" ? "  " + r.panel[1] : "")));
+    const cell = '<div class="pcell ptight' + (dim ? " pdim" : "") + (chg ? " optchg" : "") + (ro ? " opt-ro" : "") + '" data-opt="' + esc(r.option || "") + '" title="' + esc(tip) + '">'
       + '<span class="plab hint">' + esc(r.label) + ' ' + pgRefSpan(r.guide, r.option || r.id.replace("*cache", "reference_cache_slots")) + rst + '</span>'
       + '<span class="pctl">' + ctl + '</span></div>';
+    h += cell; out.push({ opt: r.option || r.id, html: cell });
   });
-  return '<div class="ttsprm"><div class="pgrid">' + h + '</div></div>';
+  return o.items ? out : '<div class="ttsprm"><div class="pgrid">' + h + '</div></div>';
 }
 // THE TTS OPTIMIZER (v3.98 patch55, item 17; the owner, 19 Dec 02:19-03:14): this PC's tiles; Current (read only, who set
 // each row) beside Test (TTS Parameters' rows, editable, a changed row green with its old value), level row for row; a
 // drop zone under Test; the test lines with their voices from the Sample Vault; Optimize runs Current then Test on the
 // same lines, voices and seeds; Results, the run log, and Ask a model as Request and Response
-const OPT = { fam: "", d: null, test: {}, lines: [], takes: 1, timer: 0, job: null, log: [], res: null, ask: null, prompt: "", pick: -1, drop: null, think: false, port: "" };
+const OPT = { fam: "", d: null, test: {}, lines: [], takes: 1, timer: 0, job: null, log: [], logN: 0, res: null, ask: null, asking: false, askErr: "",
+              prompt: "", promptRun: {}, promptEdited: false, promptStale: false, ptimer: 0, reply: "", pick: -1, drop: null, think: false, port: "", goKey: "" };
 function ttsOptOpen(fam) {
-  OPT.fam = fam; OPT.ask = null; OPT.prompt = ""; OPT.pick = -1; OPT.drop = null;
+  OPT.fam = fam; OPT.pick = -1; OPT.drop = null; OPT.askErr = ""; OPT.reply = "";
+  OPT.prompt = ""; OPT.promptRun = {}; OPT.promptEdited = false; OPT.promptStale = false;
   post("/api/tts-opt", { fam: fam, action: "facts" }).then(r => {
     if (!r || r.error) { ttsCalMsg((r && r.error) || "the TTS Optimizer did not answer"); return; }
     OPT.d = r; OPT.lines = r.lines.map(x => ({ text: x.text, voice: x.voice })); OPT.test = {};
     (r.view.rows || []).forEach(x => { if (x.option && x.value !== "") OPT.test[x.option] = x.value; });
     OPT.takes = (r.view.test && r.view.test.takes) || 1; OPT.job = r.job;
-    showModal('<div class="optbox" id="opt-box"></div>', true);
-    ttsOptPaint();
+    OPT.ask = r.ask || null;                         // the newest conversation, as it was (v3.98 patch56, item 18)
+    showModal('<div class="optbox" id="opt-box"></div>', true, false, "min(1180px, 94vw)");
+    ttsOptPaint("open");
+    ttsOptPromptBuild(true);                         // the request, there at open (item 7)
     if (r.job && r.job.state === "running" && r.job.fam === fam) ttsOptPoll();
   });
 }
 function ttsOptVal(r, rows) { const v = rows[r.option]; return v !== undefined && v !== "" ? String(v) : ""; }
 function ttsOptShown(r, v) {
-  if (v === "") return r.panel ? r.panel[0] + " (panel)" : (r.meta && r.meta.default !== undefined && r.meta.default !== null ? String(r.meta.default) + " (audio.cpp)" : "audio.cpp’s");
-  return r.kind === "place" ? (v === "vram" ? "VRAM" : "disk") : ttsFmtChipVal(v);
+  // one vocabulary (item 15): a switch on or off, a placement VRAM or disk - audio.cpp's true/false never shown beside it
+  const say = x => r.kind === "place" ? (x === "vram" || x === "false" ? "VRAM" : "disk") : ttsFmtChipVal(x);
+  if (v === "") return r.panel ? say(String(r.panel[0])) + " (panel)" : (r.meta && r.meta.default !== undefined && r.meta.default !== null ? say(String(r.meta.default)) + " (audio.cpp)" : "audio.cpp’s");
+  return say(v);
 }
-function ttsOptHtml() {
-  const d = OPT.d || {}, f = d.facts || {}, V = (d.view || {}).rows || [], fam = OPT.fam, short = ttsPackShort(fam);
-  const gib = n => (Number(n || 0) / 1024).toFixed(1) + " GiB";
-  const tile = (icon, name, what, figs) => '<div class="opt-tile"><div class="opt-tn">' + icon + ' ' + esc(name) + '</div><div class="opt-tw">' + esc(what) + '</div><div class="opt-tf">' + figs + '</div></div>';
+// THE OPTIMIZER'S ROWS (v3.98 patch56, item 23): TTS Parameters' own, and the TTS Server field's GPU Clock Hold at the end
+// of Speed - Test's menu marks Current's value "(as Current)"; dim where the hold cannot run; Apply Test writes the setting
+function ttsOptRows(rows) {
+  const f = ((OPT.d || {}).facts) || {}, clk = f.clock === "on" ? "on" : "off";
+  const ck = { id: "gpu_clock_hold", option: "gpu_clock_hold", label: "GPU clock hold", group: "Speed", kind: "sel", guide: "TTS: GPU clock hold",
+    panel: [clk, "The TTS Server field's GPU Clock Hold."], unsetBy: "as Current", dimWhy: f.clockWhy || "", value: clk,
+    meta: { values: ["off", "on"], desc: "the panel's, not an audio.cpp option - while the TTS server runs, its card's graphics clock is locked at its maximum (nvidia-smi -lgc), so a line after a pause does not start on an idling card. Apply Test writes it to the TTS Server field." } };
+  const L = (rows || []).slice(); let at = -1;
+  L.forEach((r, i) => { if (r.group === "Speed") at = i; });
+  L.splice(at + 1, 0, ck);
+  return L;
+}
+function ttsOptSpecRows() { return ttsOptRows((((window.__ttsSpecs || {}).params || {})[OPT.fam] || { rows: [] }).rows); }
+// Test's values: a row Test does not set runs Current's own - the clock row's is Current's value (item 23)
+function ttsOptOver() {
+  const over = {};
+  ttsOptRows(((OPT.d || {}).view || {}).rows || []).filter(r => r.option)
+    .forEach(r => { over[r.option] = OPT.test[r.option] !== undefined ? OPT.test[r.option] : r.unsetBy ? r.value : ""; });
+  return over;
+}
+// THE WINDOW IN PARTS (v3.98 patch56, item 21; the owner, 10:00: "abruptly refreshed"): drawn whole once, at open; after
+// that each part on its own - the run log appended to, the Request kept while an answer arrives, the take player never
+// replaced - and the window's scroll kept
+const OPT_PARTS = ["top", "hw", "rows", "lines", "go", "res", "log", "ask"];
+function ttsOptPart(p) {
+  const d = OPT.d || {}, f = d.facts || {}, fam = OPT.fam, short = ttsPackShort(fam);
   const sec = (name, tip, extra) => '<div class="ttsprm-h opt-h">' + qmTip(name, tip) + (extra || "") + '</div>';
-  const hw = '<div class="opt-hw">'
-    + tile("🟩", f.gpu || "the CPU", "the TTS card, " + (f.build || "?") + " build", f.vramTotal ? gib(f.vramTotal) + " · " + gib(f.vramFree) + " free" : "no card read")
-    + tile("🧠", "RAM", "pinned experts and the voice cache", gib(f.ramTotal) + " · " + gib(f.ramFree) + " free")
-    + tile("💾", "Model file", (f.drive || "drive") + (f.drive ? " drive" : " - its kind not read"), esc(f.file || "-") + " · " + (Number(f.size || 0) / 1073741824).toFixed(2) + " GiB" + (f.quant ? " · " + esc(f.quant) : ""))
-    + tile("⚙", "CPU", "CPU expert layers run here", (f.cpus || "?") + " threads · audio.cpp " + esc(f.version || "?")) + '</div>';
-  const by = d.setBy || {};
-  const src = r => { const b = by[r.option]; return b ? '<span class="chip opt-src opt-' + (b === "you" ? "you" : "panel") + '">' + (b === "you" ? "you" : "panel") + '</span>'
-    : r.panel ? '<span class="chip opt-src opt-panel">panel</span>' : '<span class="chip opt-src opt-audiocpp">audio.cpp</span>'; };
-  const curRows = {}; V.forEach(r => { if (r.option && r.value !== "") curRows[r.option] = r.value; });
-  const taken = V.filter(r => r.option);
-  const cur = '<div class="ttsprm"><div class="pgrid">' + taken.map(r => '<div class="pcell ptight" title="' + esc((r.meta && r.meta.desc) || "") + '"><span class="plab hint">' + esc(r.label) + ' '
-    + pgRefSpan(r.guide, r.option) + '</span><span class="pctl opt-v">' + esc(ttsOptShown(r, ttsOptVal(r, curRows))) + ' ' + src(r) + '</span></div>').join("") + '</div></div>';
-  const over = {}; taken.forEach(r => { over[r.option] = OPT.test[r.option] !== undefined ? OPT.test[r.option] : ""; });
-  let test = ttsParamRows(fam, over, "ttsopt");
-  taken.forEach(r => {           // a row that differs from Current is green and says what it was
-    const a = ttsOptVal(r, curRows), b = ttsOptVal(r, over);
-    if (a !== b) test = test.replace('data-opt="' + esc(r.option) + '" title="', 'data-opt="' + esc(r.option) + '" data-chg="1" title="was ' + esc(ttsOptShown(r, a)) + ' · ');
-  });
-  test = test.replace(/data-chg="1"/g, 'data-chg="1" style="box-shadow:inset 3px 0 0 var(--ok)"');
-  const drop = '<div class="opt-drop" id="opt-drop"><div class="opt-dropin"><span class="opt-dropic">+</span> <a href="#" data-act="optFile">Add file</a> - or drop a '
-    + 'tts-parameters.json here: its rows for ' + esc(short) + ' load into Test</div>'
-    + (OPT.drop ? '<div class="hint" style="margin-top:6px">' + esc(OPT.drop) + '</div>' : "") + '<input type="file" id="opt-file" accept=".json" style="display:none"></div>';
-  const lines = OPT.lines.map((l, i) => '<div class="row opt-line"><span class="opt-n">' + (i + 1) + '</span>'
-    + '<textarea class="edit srved opt-text" data-i="' + i + '" rows="' + (l.text.length > 120 ? 3 : l.text.length > 60 ? 2 : 1) + '">' + esc(l.text) + '</textarea>'
-    + '<div class="opt-lv"><button class="stop opt-voice" data-act="optVoice" data-i="' + i + '" title="pick this line’s voice from the Sample Vault"><span>🎙 ' + esc(String(l.voice || "no voice").replace(/^samples[/]/, "")) + '</span></button>'
-    + '<span class="hint opt-len">' + l.text.length + ' chars</span></div><button class="stop opt-x" data-act="optDelLine" data-i="' + i + '" title="remove this line">✕</button></div>').join("")
-    + (OPT.pick >= 0 ? '<div class="opt-pickw">' + songPlayerHtml((state && state.songSamples) || [], "optv", "sample")
-        + '<div class="row" style="gap:10px;margin-top:8px"><button class="stop" data-act="optVoiceUse">Use this voice for line ' + (OPT.pick + 1) + '</button>'
-        + '<button class="stop" data-act="optVoiceNo">Cancel</button></div></div>' : "")
-    + '<div class="row" style="gap:12px;align-items:center;margin-top:6px;flex-wrap:wrap"><button class="stop" data-act="optAddLine">+ Add line</button>'
-    + '<span class="row opt-takes" style="gap:8px;align-items:center">' + qmTip("Takes per line", "Each line is spoken this many times on each side, and the median is kept. A warm-up line is spoken first on each side and not counted.")
-    + '<select class="txt" id="opt-takes" style="width:70px">' + [1, 2, 3].map(n => '<option' + (n === OPT.takes ? " selected" : "") + '>' + n + '</option>').join("") + '</select></span>'
-    + '<button class="stop" data-act="optPanelLines" title="the panel’s five lines and five voices from your Sample Vault">Panel’s lines</button></div>';
-  const J = OPT.job || {}, run = J.state === "running";
-  const go = '<div class="cbgo-row opt-go"><span class="cbgo"><button class="cbbuild" data-act="optRun"' + (run || !d.inUse ? " disabled" : "")
-    + ' title="' + (d.inUse ? "Runs Current, then Test, on these lines: the TTS server restarts for each, so a line SkyrimNet asks for meanwhile waits for it. After it, the server runs Current again until you press Apply."
-        : esc(short) + " is not the TTS in use - choose it on the TTS page first") + '">Optimize</button></span>'
-    + '<span class="opt-prog">' + (run ? '<span class="opt-bar"><span style="width:' + (J.pct || 0) + '%"></span></span>' + esc(J.step || "") : J.error ? '<span style="color:var(--err)">' + esc(J.error) + '</span>' : "") + '</span></div>';
-  return '<div class="row opt-top"><span class="opt-title">TTS Optimizer · ' + esc(short) + '</span><span style="margin-left:auto"></span><button class="stop ttscx" data-act="optClose">Close</button></div>'
-    + sec("This PC", "Read from Windows and the NVIDIA driver at this moment.") + hw
-    + '<div class="opt-cols"><div class="opt-col">' + sec("Current", "What runs now, read only. Each row says who set it: you, the panel (the first-start fit or its own value), or audio.cpp.") + cur + '</div>'
-    + '<div class="opt-col">' + sec("Test", "TTS Parameters' rows for this TTS, to try. A row that differs from Current is green and says what it was.",
-        '<span class="opt-hbtn"><button class="stop" data-act="optFit" title="the first-start fit’s rungs, from this PC’s facts">Fit to this PC</button><button class="stop" data-act="optSame">Same as current</button></span>')
-    + test + drop + '</div></div>'
-    + sec("Test lines", "Spoken on both sides with the same voices and seed. They go through Audio Tags as SkyrimNet's lines do.") + lines + go
-    + '<div id="opt-results">' + ttsOptResultsHtml() + '</div>';
+  if (p === "top") return '<div class="row opt-top"><span class="opt-title">TTS Optimizer · ' + esc(short) + '</span><span style="margin-left:auto"></span><button class="stop ttscx" data-act="optClose">Close</button></div>';
+  if (p === "hw") {
+    const gib = n => (Number(n || 0) / 1024).toFixed(1) + " GiB";
+    const tile = (icon, name, what, figs) => '<div class="opt-tile"><div class="opt-tn">' + icon + ' ' + esc(name) + '</div><div class="opt-tw">' + esc(what) + '</div><div class="opt-tf">' + figs + '</div></div>';
+    return sec("This PC", "Read from Windows and the NVIDIA driver at this moment.") + '<div class="opt-hw">'
+      + tile("🟩", f.gpu || "the CPU", "the TTS card, " + (f.build || "?") + " build", f.vramTotal ? gib(f.vramTotal) + " · " + gib(f.vramFree) + " free" : "no card read")
+      // Windows' commit beside the RAM: what a CUDA allocation also draws on (item 9)
+      + tile("🧠", "RAM", "pinned experts and the voice cache", gib(f.ramTotal) + " · " + gib(f.ramFree) + " free"
+          + (f.commitLimit ? '<br><span title="Windows&#39; commit: RAM plus the page file - what audio.cpp&#39;s allocations draw on">commit ' + gib(f.commitUsed) + " of " + gib(f.commitLimit) + "</span>" : ""))
+      + tile("💾", "Model file", (f.drive || "drive") + (f.drive ? " drive" : " - its kind not read"), esc(f.file || "-") + " · " + (Number(f.size || 0) / 1073741824).toFixed(2) + " GiB" + (f.quant ? " · " + esc(f.quant) : ""))
+      + tile("⚙", "CPU", "CPU expert layers run here", (f.cpus || "?") + " threads · audio.cpp " + esc(f.version || "?")) + '</div>';
+  }
+  if (p === "rows") {
+    const V = ttsOptRows((d.view || {}).rows || []);
+    const by = Object.assign({}, d.setBy || {}, f.clock === "on" ? { gpu_clock_hold: "you" } : {});
+    const src = r => { const b = by[r.option]; return b ? '<span class="chip opt-src opt-' + (b === "you" ? "you" : "panel") + '">' + (b === "you" ? "you" : "panel") + '</span>'
+      : r.panel ? '<span class="chip opt-src opt-panel">panel</span>' : '<span class="chip opt-src opt-audiocpp">audio.cpp</span>'; };
+    const curRows = {}; V.forEach(r => { if (r.option && r.value !== "") curRows[r.option] = r.value; });
+    const PR = ttsOptSpecRows();
+    // CURRENT AND TEST, ROW FOR ROW (item 27; the owner, 11:09: "identical layout ... on both sides"): one builder draws
+    // both - Current's controls disabled, each saying who set it - and each pair shares a grid row, so a taller cell on
+    // one side never moves the other. A group folds on both sides (one fold key)
+    const C = ttsParamRows(fam, curRows, "ttsopt", { ro: true, src: src, items: true, rows: PR });
+    const T = ttsParamRows(fam, ttsOptOver(), "ttsopt", { was: curRows, items: true, rows: PR });
+    let first = true;
+    const pairs = C.map((c, i) => { const t = T[i] || { html: "" };
+      if (c.head === undefined) return c.html + t.html;
+      const fx = first ? c.html.replace('class="pgrp ', 'class="pgrp opt-g1 ') + t.html.replace('class="pgrp ', 'class="pgrp opt-g1 ') : c.html + t.html;
+      first = false; return fx; }).join("");
+    const drop = '<div class="opt-drop" id="opt-drop"><div class="opt-dropin"><span class="opt-dropic">+</span> <a href="#" data-act="optFile">Add file</a> - or drop a '
+      + 'tts-parameters.json here: its rows for ' + esc(short) + ' load into Test</div>'
+      + (OPT.drop ? '<div class="hint" style="margin-top:6px">' + esc(OPT.drop) + '</div>' : "") + '<input type="file" id="opt-file" accept=".json" style="display:none"></div>';
+    return '<div class="opt-pairw"><div class="ttsprm opt-pair">' + sec("Current", "What runs now, read only. Each row says who set it: you, the panel (the first-start fit or its own value), or audio.cpp.")
+      + sec("Test", "TTS Parameters' rows for this TTS, to try. A row that differs from Current is green and says what it was.",
+          '<span class="opt-hbtn"><button class="stop" data-act="optFit" title="the first-start fit’s rungs, from this PC’s facts">Fit to this PC</button><button class="stop" data-act="optSame">Same as current</button></span>')
+      + pairs + '<div class="opt-pdrop">' + drop + '</div></div></div>';
+  }
+  if (p === "lines") {
+    return sec("Test lines", "Spoken on both sides with the same voices and seed. They go through Audio Tags as SkyrimNet's lines do.")
+      + OPT.lines.map((l, i) => '<div class="row opt-line"><span class="opt-n">' + (i + 1) + '</span>'
+        + '<textarea class="edit srved opt-text" data-i="' + i + '" rows="' + (l.text.length > 120 ? 3 : l.text.length > 60 ? 2 : 1) + '">' + esc(l.text) + '</textarea>'
+        + '<div class="opt-lv"><button class="stop opt-voice" data-act="optVoice" data-i="' + i + '" title="pick this line’s voice from the Sample Vault"><span>🎙 ' + esc(String(l.voice || "no voice").replace(/^samples[/]/, "")) + '</span></button>'
+        + '<span class="hint opt-len">' + l.text.length + ' chars</span></div><button class="stop opt-x" data-act="optDelLine" data-i="' + i + '" title="remove this line">✕</button></div>').join("")
+      + (OPT.pick >= 0 ? '<div class="opt-pickw">' + songPlayerHtml((state && state.songSamples) || [], "optv", "sample")
+          + '<div class="row" style="gap:10px;margin-top:8px"><button class="stop" data-act="optVoiceUse">Use this voice for line ' + (OPT.pick + 1) + '</button>'
+          + '<button class="stop" data-act="optVoiceNo">Cancel</button></div></div>' : "")
+      + '<div class="row" style="gap:12px;align-items:center;margin-top:6px;flex-wrap:wrap"><button class="stop" data-act="optAddLine">+ Add line</button>'
+      + '<span class="row opt-takes" style="gap:8px;align-items:center">' + qmTip("Takes per line", "Each line is spoken this many times on each side, and the median is kept. A warm-up line is spoken first on each side and not counted.")
+      + '<select class="txt" id="opt-takes" style="width:70px">' + [1, 2, 3].map(n => '<option' + (n === OPT.takes ? " selected" : "") + '>' + n + '</option>').join("") + '</select></span>'
+      + '<button class="stop" data-act="optPanelLines" title="the panel’s five lines and five voices from your Sample Vault">Panel’s lines</button></div>';
+  }
+  if (p === "go") {
+    const J = OPT.job || {}, run = J.state === "running";
+    return '<div class="cbgo-row opt-go"><span class="cbgo"><button class="cbbuild" data-act="optRun"' + (run || !d.inUse ? " disabled" : "")
+      + ' title="' + (d.inUse ? "Runs Current, then Test, on these lines: the TTS server restarts for each, so a line SkyrimNet asks for meanwhile waits for it. After it, the server runs Current again until you press Apply."
+          : esc(short) + " is not the TTS in use - choose it on the TTS page first") + '">Optimize</button></span>'
+      + '<span class="opt-prog">' + (run ? '<span class="opt-bar"><span style="width:' + (J.pct || 0) + '%"></span></span>' + esc(J.step || "") : J.error ? '<span style="color:var(--err)">' + esc(J.error) + '</span>' : "") + '</span></div>';
+  }
+  if (p === "res") return ttsOptResultsHtml();
+  if (p === "log") return OPT.log.length ? sec("Run log", "Every step in order, kept in the run's folder.") + '<div class="opt-log" id="opt-log">' + OPT.log.map(l => '<div>' + esc(l) + '</div>').join("") + '</div>' : "";
+  if (p === "ask") return '<div class="ttsprm-h opt-h">' + qmTip("Ask a model", "One of your servers reads this run and proposes settings for Test. Its answer is checked against the spec; Optimize tests it. Each conversation is kept in the run's folder.")
+    + '</div><div class="opt-asks"><div class="opt-win" id="opt-p-req">' + ttsOptReqHtml() + '</div><div class="opt-win" id="opt-p-resp">' + ttsOptRespHtml() + '</div></div>';
+  if (p === "req") return ttsOptReqHtml();
+  if (p === "resp") return ttsOptRespHtml();
+  return "";
+}
+function ttsOptPaint(which) {
+  const b = $("opt-box"); if (!b) return;
+  const sc = b.parentElement, top = sc ? sc.scrollTop : 0;
+  if (which === "open" || !b.firstChild) {
+    b.innerHTML = OPT_PARTS.map(p => '<div id="opt-p-' + p + '">' + ttsOptPart(p) + '</div>').join("") + '<audio id="opt-audio" style="display:none"></audio>';
+  } else {
+    (Array.isArray(which) ? which : OPT_PARTS).forEach(p => { const el = $("opt-p-" + p); if (el) el.innerHTML = ttsOptPart(p); });
+  }
+  if (sc) sc.scrollTop = top;
+  ttsOptWire();
 }
 function ttsOptX(v) { return v ? "⚡ " + Number(v).toFixed(2) + "x" : "-"; }
 function ttsOptResultsHtml() {
   const R = OPT.res, sec = (name, tip, extra) => '<div class="ttsprm-h opt-h">' + qmTip(name, tip) + (extra || "") + '</div>';
-  const log = OPT.log.length ? sec("Run log", "Every step in order, kept in the run's folder.") + '<div class="opt-log">' + OPT.log.map(l => '<div>' + esc(l) + '</div>').join("") + '</div>' : "";
-  if (!R) return log + ttsOptAskHtml();
-  const s = R.summary || {}, id = (OPT.job || {}).id || "";
-  const boxes = '<div class="row opt-boxes" style="gap:10px;flex-wrap:wrap">' + hbox(ttsOptX(s.current) + " → " + ttsOptX(s.test), "median speed", "x realtime, the median over the lines")
-    + hbox(ttsOptX(s.shortCurrent) + " → " + ttsOptX(s.shortTest), "shortest line") + hbox((s.vramCurrent || 0) + " → " + (s.vramTest || 0) + " MiB", "VRAM peak")
+  if (!R) return "";
+  const s = R.summary || {}, st = R.starts || {}, files = !!(OPT.job || {}).files;
+  const peak = side => (st[side] || {}).vramPeak || s["vram" + (side === "current" ? "Current" : "Test")] || 0;
+  const refusedMiB = Math.max((st.current || {}).refusedMiB || 0, (st.test || {}).refusedMiB || 0);
+  // a side that stopped shows no speed, so no gain is read from it; the VRAM peak is sampled while the lines are spoken,
+  // and the largest allocation refused stands beside it (v3.98 patch56, item 9)
+  const boxes = '<div class="row opt-boxes" style="gap:10px;flex-wrap:wrap">' + hbox(ttsOptX(s.current) + " → " + ttsOptX(s.test), "median speed", "x realtime, the median over the lines - a side that stopped has none")
+    + hbox(ttsOptX(s.shortCurrent) + " → " + ttsOptX(s.shortTest), "shortest line")
+    + hbox(peak("current") + " → " + peak("test") + " MiB", "VRAM peak, sampled", "read every half second while the lines are spoken")
+    + (refusedMiB ? hbox(refusedMiB + " MiB", "largest allocation refused", "the most audio.cpp asked for and was refused, from its own log") : "")
     + hbox((s.loadCurrent || 0) + " → " + (s.loadTest || 0) + " s", "load") + hbox((s.runawaysCurrent || 0) + " → " + (s.runawaysTest || 0), "runaways")
     + hbox(String(s.refused || 0), "refused rungs") + hbox(String(R.sinceGain || 0), "runs since a 5% gain", "the panel's own count of this TTS's runs on this PC") + '</div>';
+  const stops = ["current", "test"].filter(x => (st[x] || {}).stopped).map(x => '<div class="hint" style="color:var(--warn);margin-top:6px">' + (x === "current" ? "Current" : "Test")
+    + " stopped: " + esc(st[x].stopped) + " - the lines after it were not sent.</div>").join("");
   const cur = (R.takes || {}).current || [], tst = (R.takes || {}).test || [];
-  const play = (side, t) => '<button class="stop optplay" data-act="optPlay" data-f="takes/' + side + '-' + t.line + '-' + t.take + '.wav" title="play this take">▶</button>';
-  const rows = cur.map(t => { const o = tst.filter(y => y.line === t.line && y.take === t.take)[0] || {};
-    const g = t.speed && o.speed ? ((o.speed - t.speed) / t.speed * 100) : 0;
-    return '<tr><td>' + t.line + '</td><td>' + esc(t.voice || "") + '</td><td>' + t.chars + '</td><td>' + (t.audio || "-") + ' s</td><td>' + play("current", t) + (t.wall || "-") + ' s <span class="opt-x2">' + ttsOptX(t.speed) + '</span></td>'
-      + '<td>' + play("test", o.line ? o : t) + (o.wall || "-") + ' s <span class="opt-x2">' + ttsOptX(o.speed) + '</span></td><td class="' + (g > 0 ? "opt-good" : "") + '">' + (g ? (g > 0 ? "+" : "") + g.toFixed(0) + "%" : "-") + '</td></tr>'; }).join("");
-  return sec("Results", "Current → Test, from this run.") + boxes
+  const play = (side, t) => t.error ? "" : '<button class="stop optplay" data-act="optPlay" data-f="takes/' + side + '-' + t.line + '-' + t.take + '.wav" title="play this take">▶</button>';
+  const cell = (side, t) => t.error ? '<span class="opt-err" title="' + esc(t.error) + '">✕ ' + esc(String(t.error).indexOf("not sent") === 0 ? "not sent" : "failed") + '</span>'
+    : play(side, t) + (t.wall || "-") + ' s <span class="opt-x2">' + ttsOptX(t.speed) + '</span>';
+  const keys = cur.map(t => t.line + "-" + t.take);
+  tst.forEach(t => { if (keys.indexOf(t.line + "-" + t.take) < 0) { keys.push(t.line + "-" + t.take); } });
+  const rows = keys.map(k => { const t = cur.filter(y => y.line + "-" + y.take === k)[0] || {}, o = tst.filter(y => y.line + "-" + y.take === k)[0] || {}, a = t.line ? t : o;
+    const g = t.speed && o.speed && !t.error && !o.error ? ((o.speed - t.speed) / t.speed * 100) : 0;
+    return '<tr><td>' + a.line + '</td><td>' + esc(a.voice || t.voice || o.voice || "") + '</td><td>' + (a.chars || "-") + '</td><td>' + (t.audio || o.audio || "-") + ' s</td><td>' + (t.line ? cell("current", t) : "-") + '</td>'
+      + '<td>' + (o.line ? cell("test", o) : "-") + '</td><td class="' + (g > 0 ? "opt-good" : "") + '">' + (g ? (g > 0 ? "+" : "") + g.toFixed(0) + "%" : "-") + '</td></tr>'; }).join("");
+  const sv = files ? "" : ' disabled title="the run’s files are being written"';      // (item 9)
+  return sec("Results", "Current → Test, from this run.") + boxes + stops
     + '<div class="opt-tblw"><table class="tst-tbl"><thead><tr><th>Line</th><th>Voice</th><th>Characters</th><th>Audio</th><th>Current</th><th>Test</th><th>Gain</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
     + '<div class="row opt-after"><button class="stop" data-act="optApply">Apply Test</button><button class="stop" data-act="optKeep">Keep Current</button>'
-    + '<button class="stop" data-act="optZip" data-takes="0">Save run (.zip)</button><button class="stop" data-act="optZip" data-takes="1">Save run with takes (.zip)</button></div>'
-    + '<audio id="opt-audio" style="display:none"></audio>' + log + ttsOptAskHtml();
+    + '<button class="stop" data-act="optZip" data-takes="0"' + sv + '>Save run (.zip)</button><button class="stop" data-act="optZip" data-takes="1"' + sv + '>Save run with takes (.zip)</button></div>';
 }
-function ttsOptAskHtml() {
-  const A = OPT.ask, slots = ((state && state.slots) || []).filter(s => s.port && (s.params || {}).model);
+// ASK A MODEL - THE REQUEST (v3.98 patch56, item 7): built at open, built again a moment after Test, the lines or a run's
+// results change; one edited by hand is kept and says so; it names the run it was built from
+function ttsOptReqHtml() {
+  const slots = ((state && state.slots) || []).filter(s => s.port && (s.params || {}).model);
   const sec = (name, tip, extra) => '<div class="opt-winh"><span class="opt-wint">' + qmTip(name, tip) + '</span>' + (extra || "") + '</div>';
-  const req = '<div class="opt-win">' + sec("Request", "What the model is sent: the default instruction, filled in with this run. Edit it, or Reset prompt to build it again.",
+  return sec("Request", "What the model is sent: the default instruction, filled in with this run and kept up to date. Edit it, or Reset prompt to build it again.",
       '<span class="opt-hbtn"><button class="stop" data-act="optPromptReset">Reset prompt</button><button class="stop" data-act="optPromptCopy">Copy prompt</button></span>')
     + '<div class="row opt-ask"><select class="txt" id="opt-port" style="max-width:260px">' + slots.map(s => '<option value="' + s.port + '"' + (String(s.port) === String(OPT.port) ? " selected" : "") + '>' + esc((s.label || "server") + " :" + s.port) + '</option>').join("")
-    + '</select>' + swToggle(!!OPT.think, 'id="opt-think"', "Thinking") + '<span class="cbgo"><button class="cbbuild" data-act="optAsk">Ask</button></span></div>'
-    + '<textarea class="edit srved opt-prompt" id="opt-prompt">' + esc(OPT.prompt) + '</textarea></div>';
-  const res = '<div class="opt-win">' + sec("Response", "The model's reading, then the settings it would change - each checked against this TTS's spec before it is shown.",
-      A && A.zip ? "" : '<span class="opt-hbtn"><button class="stop" data-act="optAskSave"' + (A ? "" : " disabled") + '>Save as .zip</button></span>')
-    + (A ? '<div class="opt-reply"><div class="opt-rh">' + esc(A.who || "") + ' · ' + esc(A.at || "") + ' · ' + A.secs + ' s</div>' + esc(A.said || A.error || "") + '</div>'
-      + '<div class="opt-propw"><div class="opt-proph">Proposed</div><div class="opt-props">' + Object.keys(A.rows || {}).map(k => {
-          const r = (((OPT.d || {}).view || {}).rows || []).filter(x => x.option === k)[0] || { label: k, guide: "", option: k };
-          return '<div class="opt-prop"><span class="opt-pl">' + esc(r.label) + ' ' + pgRefSpan(r.guide, k) + '</span><span class="opt-pv">' + esc(OPT.test[k] || "-") + ' → <b>' + esc(A.rows[k]) + '</b></span></div>';
-        }).join("") + (A.refused || []).map(x => '<div class="hint" style="color:var(--warn)">' + esc(x) + '</div>').join("") + '</div>'
-      + (Object.keys(A.rows || {}).length ? '<div class="row" style="margin-top:8px"><button class="stop" data-act="optPropApply">Apply proposed settings</button></div>' : "") + '</div>'
-      + (A.plateau ? '<div class="opt-plat">Plateau likely reached - the model sees no row left that would help. ' + ((OPT.res || {}).sinceGain >= 5 ? "The panel counts " + OPT.res.sinceGain + " runs since a 5% gain." : "") + '</div>' : "")
-      : '<div class="hint">No answer yet.</div>') + '</div>';
-  return '<div class="ttsprm-h opt-h">' + qmTip("Ask a model", "One of your servers reads this run and proposes settings for Test. Its answer is checked against the spec; Optimize tests it.") + '</div><div class="opt-asks">' + req + res + '</div>';
+    + '</select>' + swToggle(!!OPT.think, 'id="opt-think"', "Thinking") + '<span class="cbgo"><button class="cbbuild" data-act="optAsk"' + (OPT.asking ? " disabled" : "") + ' title="starts a new conversation">Ask</button></span></div>'
+    + '<div class="opt-rh" id="opt-pnote">' + ttsOptPromptNoteHtml() + '</div>'
+    + '<textarea class="edit srved opt-prompt" id="opt-prompt">' + esc(OPT.prompt) + '</textarea>';
 }
-function ttsOptPaint() { const b = $("opt-box"); if (b) b.innerHTML = ttsOptHtml(); ttsOptWire(); }
+function ttsOptPromptNoteHtml() {
+  const R = OPT.promptRun || {}, newest = OPT.res ? (OPT.job || {}).id || "" : "";
+  const built = R.id ? "built from run " + R.id + (R.at ? " · " + R.at : "") : OPT.prompt ? "built with no run yet" : "building…";
+  if (!OPT.promptEdited) return esc(built);
+  return esc(built) + ' · <span style="color:var(--warn)">edited by hand - kept as written' + (OPT.promptStale ? "; the settings have changed since" : "")
+    + (newest && newest !== R.id ? "; built before run " + esc(newest) : "") + ' - Reset prompt builds it again</span>';
+}
+function ttsOptGrow(ta) { if (!ta) return; ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight + 4, Math.round(window.innerHeight * 0.7)) + "px"; }
+function ttsOptPromptSoon() { clearTimeout(OPT.ptimer); OPT.ptimer = setTimeout(() => ttsOptPromptBuild(false), 400); }
+function ttsOptPromptBuild(force) {
+  if (OPT.promptEdited && !force) { OPT.promptStale = true; const n = $("opt-pnote"); if (n) n.innerHTML = ttsOptPromptNoteHtml(); return Promise.resolve(); }
+  return post("/api/tts-opt", { fam: OPT.fam, action: "prompt", test: OPT.test }).then(r => {
+    if (!r || r.prompt === undefined || (OPT.promptEdited && !force)) return;
+    OPT.prompt = r.prompt; OPT.promptRun = r.run || {}; OPT.promptEdited = false; OPT.promptStale = false;
+    const ta = $("opt-prompt"); if (ta) { ta.value = r.prompt; ttsOptGrow(ta); }
+    const n = $("opt-pnote"); if (n) n.innerHTML = ttsOptPromptNoteHtml();
+  });
+}
+// THE ROWS THAT DO NOTHING ALONE (v3.98 patch56, items 13 and 15): tts_param_inert's rules, by each row's effective value
+// - the page dims them, and a proposal for one says what it needs
+function ttsParamVals(rows, val) {
+  const o = {};
+  (rows || []).forEach(r => {
+    if (!r.option) return;
+    const m = r.meta || {}, v = val(r), pv = r.panel ? String(r.panel[0]) : "", def = m.default !== undefined && m.default !== null ? String(m.default) : "";
+    o[r.id] = r.kind === "place" ? (v || (pv ? (pv === "false" ? "vram" : "disk") : def === "false" ? "vram" : "disk")) : (v || pv || def);
+  });
+  return o;
+}
+function ttsParamInert(vals) {
+  const out = {}, pl = String(vals.disk_experts || "");
+  if (pl === "vram" || pl === "false") out.expert_cache_size = out.pin_experts = "Ignored while the experts are in VRAM - audio.cpp: “ignored in resident mode”.";
+  else if (pl === "disk" || pl === "true") {
+    out.reuse_reference_prefill = "Needs the experts in VRAM - audio.cpp: “in an offline session with resident experts”.";
+    out.cpu_expert_mmap = "Needs CPU expert layers with the experts in VRAM.";
+  }
+  if (String(vals.cpu_expert_layers || "0") === "0") out.cpu_expert_mmap = "Needs CPU expert layers above 0.";
+  if (!Number(vals.codec_window_frames || 0)) out.codec_overlap = "Needs a Codec window above 0 - audio.cpp: “needs codec_window_frames > 0”.";
+  return out;
+}
+// ASK A MODEL - THE CONVERSATION (items 15, 18, 19): the request sent, each answer and reply in turn, the newest at the
+// bottom; Proposed and Apply follow the newest answer, an earlier proposal stays readable in its own turn; a proposal
+// equal to Test says "already set", one that would do nothing alone says what it needs; a Reply box continues it
+function ttsOptPropHtml(t, newest) {
+  const rows = t.rows || {}, keys = Object.keys(rows), bad = t.refused || [], left = t.left || [];
+  if (!keys.length && !bad.length && !left.length) return "";
+  const PR = ttsOptSpecRows(), over = ttsOptOver();
+  const inert = ttsParamInert(ttsParamVals(PR, r => rows[r.option] !== undefined ? String(rows[r.option]) : ttsOptVal(r, over)));
+  let changes = 0;
+  const items = keys.map(k => {
+    const r = PR.filter(x => x.option === k)[0] || { label: k, guide: "", option: k, id: k };
+    const cur = ttsOptVal(r, over), same = String(rows[k]) === cur;
+    if (!same) changes++;
+    return '<div class="opt-prop"><span class="opt-pl">' + esc(r.label) + ' ' + pgRefSpan(r.guide, k) + '</span><span class="opt-pv">'
+      + (same ? '<span class="hint">already set</span>' : esc(ttsOptShown(r, cur)) + ' → <b>' + esc(ttsOptShown(r, String(rows[k]))) + '</b>') + '</span></div>'
+      + (inert[r.id] ? '<div class="hint opt-need">' + esc(inert[r.id]) + '</div>' : "");
+  }).join("");
+  return '<div class="opt-propw"><div class="opt-proph">Proposed</div><div class="opt-props">' + items
+    + bad.map(x => '<div class="hint" style="color:var(--warn)">' + esc(x) + '</div>').join("")
+    // a row at Test's own value is left out, and a set already tried is said with what it did - no Apply for it (item 30)
+    + left.map(x => '<div class="hint opt-left">' + esc(x) + '</div>').join("") + '</div>'
+    + (newest && changes && !t.tried ? '<div class="row" style="margin-top:8px"><button class="stop" data-act="optPropApply">Apply proposed settings</button></div>' : "") + '</div>';
+}
+function ttsOptRespHtml() {
+  const A = OPT.ask, T = (A && A.turns) || [];
+  const sec = (name, tip, extra) => '<div class="opt-winh"><span class="opt-wint">' + qmTip(name, tip) + '</span>' + (extra || "") + '</div>';
+  const head = sec("Response", "The conversation: the request sent, each answer and each reply. Each answer's settings are checked against this TTS's spec before they are shown.",
+    '<span class="opt-hbtn"><button class="stop" data-act="optAskSave"' + (A ? "" : " disabled") + ' title="this conversation and its run’s files - the model is not asked again">Save as .zip</button></span>');
+  const err = OPT.askErr ? '<div class="hint" style="color:var(--err)">' + esc(OPT.askErr) + '</div>' : "";
+  if (!A) return head + err + '<div class="hint">' + (OPT.asking ? "asking…" : "No answer yet.") + '</div>';
+  const req = T[0] || { text: "" }, ai = req.text.lastIndexOf("# Answer"), fmt = ai >= 0 ? req.text.slice(ai) : "";
+  let last = -1; T.forEach((t, i) => { if (t.role === "assistant") last = i; });
+  const body = '<details class="opt-fmt"><summary>the request sent · ' + esc(req.at || "") + (req.builtFrom ? " · built from run " + esc(req.builtFrom) : "") + '</summary><pre>' + esc(req.text) + '</pre></details>'
+    + T.slice(1).map((t, j) => t.role === "assistant"
+      ? '<div class="opt-reply"><div class="opt-rh">' + esc(t.who || "") + ' · ' + esc(t.at || "") + (t.secs ? ' · ' + t.secs + ' s' : '') + '</div>'
+        + (t.text ? esc(t.text) : '<span style="color:var(--err)">' + esc(t.error || "no answer") + '</span>') + '</div>' + ttsOptPropHtml(t, j + 1 === last)
+        + (t.plateau && j + 1 === last ? '<div class="opt-plat">Plateau likely reached - the model sees no row left that would help. ' + ((OPT.res || {}).sinceGain >= 5 ? "The panel counts " + OPT.res.sinceGain + " runs since a 5% gain." : "") + '</div>' : "")
+      : '<div class="opt-reply opt-mine"><div class="opt-rh">You · ' + esc(t.at || "") + '</div>' + esc(t.text)
+        + '<details class="opt-fmt"><summary>+ the answer format</summary><pre>' + esc(fmt) + '</pre></details></div>').join("")
+    + (A.applied ? '<div class="hint" style="margin-top:6px">The newest proposal was applied to Test.</div>' : "");
+  const reply = last > 0 ? '<div class="opt-propw"><div class="opt-proph">Reply</div><textarea class="edit srved opt-prompt opt-replytx" id="opt-reply" placeholder="Answer the model - an opinion, or what it should know">' + esc(OPT.reply) + '</textarea>'
+    + '<div class="row" style="margin-top:8px;justify-content:flex-end"><span class="cbgo"><button class="cbbuild" data-act="optReply"' + (OPT.asking ? " disabled" : "") + ' title="continues this conversation">Send</button></span></div></div>' : "";
+  return head + body + err + (OPT.asking ? '<div class="hint">asking…</div>' : "") + reply;
+}
 function ttsOptWire() {
   const dz = $("opt-drop"), fi = $("opt-file");
   const take = txt => post("/api/tts-opt", { fam: OPT.fam, action: "check", text: txt }).then(r => {
-    if (!r || r.error) { OPT.drop = (r && r.error) || "the file was not read"; ttsOptPaint(); return; }
+    if (!r || r.error) { OPT.drop = (r && r.error) || "the file was not read"; ttsOptPaint(["rows"]); return; }
     Object.assign(OPT.test, r.rows);
     OPT.drop = Object.keys(r.rows).length + " row(s) loaded" + (r.refused.length ? " · refused: " + r.refused.join("; ") : "") + (r.others.length ? " · left out: rows for " + r.others.join(", ") : "");
-    ttsOptPaint();
+    ttsOptTestChanged();
   });
   const read = file => { if (!file) return; const fr = new FileReader(); fr.onload = () => take(String(fr.result || "")); fr.readAsText(file); };
   if (dz) { dz.ondragover = ev => { ev.preventDefault(); }; dz.ondrop = ev => { ev.preventDefault(); read(ev.dataTransfer.files[0]); }; }
   if (fi) fi.onchange = () => read(fi.files[0]);
   document.querySelectorAll("#opt-box .opt-text").forEach(t => { t.oninput = () => { const l = OPT.lines[Number(t.dataset.i)]; if (l) l.text = t.value; }; });
-  const tk = $("opt-takes"); if (tk) tk.onchange = () => { OPT.takes = Number(tk.value) || 1; };
-  const pr = $("opt-prompt"); if (pr) pr.oninput = () => { OPT.prompt = pr.value; };
+  const tk = $("opt-takes"); if (tk) tk.onchange = () => { OPT.takes = Number(tk.value) || 1; ttsOptPromptSoon(); };
+  const pr = $("opt-prompt");
+  if (pr) { ttsOptGrow(pr); pr.oninput = () => { OPT.prompt = pr.value; OPT.promptEdited = true; ttsOptGrow(pr); const n = $("opt-pnote"); if (n) n.innerHTML = ttsOptPromptNoteHtml(); }; }
+  const rp = $("opt-reply"); if (rp) rp.oninput = () => { OPT.reply = rp.value; };
   const po = $("opt-port"); if (po) { OPT.port = po.value; po.onchange = () => { OPT.port = po.value; }; }
   const th = $("opt-think"); if (th) th.onchange = () => { OPT.think = th.checked; };
   document.querySelectorAll('#opt-box [data-over="1"]').forEach(el => {
-    el.onchange = () => { OPT.test[el.dataset.key] = el.dataset.act === "ttsParamSwitch" ? (el.checked ? "true" : "false") : String(el.value || "").trim();
-      if (OPT.test[el.dataset.key] === "") delete OPT.test[el.dataset.key]; ttsOptPaint(); };
+    el.onchange = () => { OPT.test[el.dataset.key] = el.dataset.act === "ttsParamSwitch" ? (el.checked ? "true" : "false") : String(el.tagName === "SELECT" ? menuVal(el) : el.value || "").trim();
+      if (OPT.test[el.dataset.key] === "") delete OPT.test[el.dataset.key]; ttsOptTestChanged(); };
   });
 }
+// a Test row changed: its rows drawn again, the request built again a moment later (items 7 and 21)
+function ttsOptTestChanged() { ttsOptPaint(["rows"]); ttsOptPromptSoon(); }
+// THE POLL WRITES ONLY WHAT CHANGED (item 21): the progress when its figures move, the log's new lines appended - kept at
+// its bottom if it was there - and the results when they differ
 function ttsOptPoll() {
   clearTimeout(OPT.timer);
   post("/api/tts-opt", { fam: OPT.fam, action: "status" }).then(r => {
-    if (!r || r.error) return;
-    OPT.job = r.job; OPT.log = r.log || []; if (r.result) OPT.res = r.result;
-    ttsOptPaint();
-    if (r.job.state === "running" && $("opt-box")) OPT.timer = setTimeout(ttsOptPoll, 1500);
+    if (!r || r.error || !$("opt-box")) return;
+    const was = OPT.job || {}, wasRes = JSON.stringify(OPT.res || null);
+    OPT.job = r.job;
+    ttsOptLogSet(r.log || [], r.logN || 0);
+    if (r.result) OPT.res = r.result;
+    const gk = JSON.stringify([r.job.state, r.job.pct, r.job.step, r.job.error]);
+    if (gk !== OPT.goKey) { OPT.goKey = gk; ttsOptPaint(["go"]); }
+    if (JSON.stringify(OPT.res || null) !== wasRes || !!was.files !== !!r.job.files) ttsOptPaint(["res"]);
+    if (was.state === "running" && r.job.state !== "running") ttsOptPromptSoon();       // a run's results arrived (item 7)
+    if (r.job.state === "running") OPT.timer = setTimeout(ttsOptPoll, 1500);
   });
 }
+function ttsOptLogSet(lines, n) {
+  const fresh = n - OPT.logN, box = $("opt-log");
+  if (n < OPT.logN || !box || fresh > lines.length) { OPT.log = lines.slice(); OPT.logN = n; ttsOptPaint(["log"]); return; }
+  if (fresh <= 0) return;
+  const atEnd = box.scrollTop + box.clientHeight >= box.scrollHeight - 4;
+  lines.slice(lines.length - fresh).forEach(l => { OPT.log.push(l); const el = document.createElement("div"); el.textContent = l; box.appendChild(el); });
+  OPT.logN = n;
+  if (atEnd) box.scrollTop = box.scrollHeight;
+}
 function ttsOptSaveLines() { return post("/api/tts-opt", { fam: OPT.fam, action: "lines", lines: OPT.lines, takes: OPT.takes }); }
+function ttsOptLinesChanged() { ttsOptSaveLines(); ttsOptPaint(["lines"]); ttsOptPromptSoon(); }
+function ttsOptAskDone(r) {
+  OPT.asking = false;
+  if (r && !r.error) { OPT.ask = r; OPT.askErr = ""; OPT.reply = ""; } else OPT.askErr = (r && r.error) || "no answer";
+  ttsOptPaint(["resp"]);
+  const b = document.querySelector('#opt-p-req [data-act="optAsk"]'); if (b) b.disabled = false;
+}
 function ttsOptClick(d) {
   const id = (OPT.job || {}).id || "";
-  if (d.act === "optClose") { clearTimeout(OPT.timer); closeModal(); return true; }
-  if (d.act === "optFit") { post("/api/tts-opt", { fam: OPT.fam, action: "fit" }).then(r => { if (r && r.rows) { OPT.test = Object.assign({}, r.rows); ttsOptPaint(); } }); return true; }
-  if (d.act === "optSame") { OPT.test = {}; (((OPT.d || {}).view || {}).rows || []).forEach(x => { if (x.option && x.value !== "") OPT.test[x.option] = x.value; }); ttsOptPaint(); return true; }
+  if (d.act === "optClose") { clearTimeout(OPT.timer); clearTimeout(OPT.ptimer); closeModal(); return true; }
+  if (d.act === "optFit") { post("/api/tts-opt", { fam: OPT.fam, action: "fit" }).then(r => { if (r && r.rows) { OPT.test = Object.assign({}, r.rows); ttsOptTestChanged(); } }); return true; }
+  if (d.act === "optSame") { OPT.test = {}; (((OPT.d || {}).view || {}).rows || []).forEach(x => { if (x.option && x.value !== "") OPT.test[x.option] = x.value; }); ttsOptTestChanged(); return true; }
   if (d.act === "optFile") { const f = $("opt-file"); if (f) f.click(); return true; }
-  if (d.act === "optAddLine") { OPT.lines.push({ text: "", voice: (OPT.lines[0] || {}).voice || "" }); ttsOptSaveLines(); ttsOptPaint(); return true; }
-  if (d.act === "optDelLine") { OPT.lines.splice(Number(d.i), 1); ttsOptSaveLines(); ttsOptPaint(); return true; }
-  if (d.act === "optPanelLines") { OPT.lines = []; ttsOptSaveLines().then(() => post("/api/tts-opt", { fam: OPT.fam, action: "facts" })).then(r => { if (r && r.lines) { OPT.lines = r.lines; ttsOptPaint(); } }); return true; }
-  if (d.act === "optVoice") { OPT.pick = Number(d.i); ttsOptPaint(); return true; }
-  if (d.act === "optVoiceNo") { OPT.pick = -1; ttsOptPaint(); return true; }
+  if (d.act === "optAddLine") { OPT.lines.push({ text: "", voice: (OPT.lines[0] || {}).voice || "" }); ttsOptLinesChanged(); return true; }
+  if (d.act === "optDelLine") { OPT.lines.splice(Number(d.i), 1); ttsOptLinesChanged(); return true; }
+  if (d.act === "optPanelLines") { OPT.lines = []; ttsOptSaveLines().then(() => post("/api/tts-opt", { fam: OPT.fam, action: "facts" })).then(r => { if (r && r.lines) { OPT.lines = r.lines; ttsOptPaint(["lines"]); ttsOptPromptSoon(); } }); return true; }
+  if (d.act === "optVoice") { OPT.pick = Number(d.i); ttsOptPaint(["lines"]); return true; }
+  if (d.act === "optVoiceNo") { OPT.pick = -1; ttsOptPaint(["lines"]); return true; }
   if (d.act === "optVoiceUse") {
     const sel = document.querySelector('#opt-box .songrow.sel');
     if (sel && OPT.lines[OPT.pick]) OPT.lines[OPT.pick].voice = sel.getAttribute("data-name");
-    OPT.pick = -1; ttsOptSaveLines(); ttsOptPaint(); return true;
+    OPT.pick = -1; ttsOptLinesChanged(); return true;
   }
   if (d.act === "optRun") {
-    OPT.res = null; OPT.ask = null;
+    OPT.res = null; OPT.log = []; OPT.logN = 0;
     ttsOptSaveLines().then(() => post("/api/tts-opt", { fam: OPT.fam, action: "run", test: OPT.test, takes: OPT.takes })).then(r => {
-      if (r && r.error) { OPT.job = { state: "idle", error: r.error }; ttsOptPaint(); return; }
-      ttsOptPoll();
+      if (r && r.error) { OPT.job = { state: "idle", error: r.error }; ttsOptPaint(["go"]); return; }
+      ttsOptPaint(["res", "log"]); ttsOptPoll();
     });
     return true;
   }
   if (d.act === "optPlay") { const au = $("opt-audio"); if (au && id) { au.src = apiUrl("/api/tts-opt-file?id=" + encodeURIComponent(id) + "&f=" + encodeURIComponent(d.f)); try { au.play(); } catch (e) {} } return true; }
-  if (d.act === "optApply" || d.act === "optPropApply") {
-    if (d.act === "optPropApply") { Object.assign(OPT.test, (OPT.ask || {}).rows || {}); ttsOptPaint(); return true; }
+  if (d.act === "optPropApply") {
+    let rows = {}; ((OPT.ask || {}).turns || []).forEach(t => { if (t.role === "assistant") rows = t.rows || {}; });
+    Object.assign(OPT.test, rows); OPT.ask.applied = true;
+    post("/api/tts-opt", { fam: OPT.fam, action: "askApplied", ask: OPT.ask.key });
+    ttsOptTestChanged(); ttsOptPaint(["resp"]); return true;
+  }
+  if (d.act === "optApply") {
     post("/api/tts-opt", { fam: OPT.fam, action: "apply", test: OPT.test }).then(async r => {
       OPT.drop = r && r.refused && r.refused.length ? "refused: " + r.refused.join("; ") : ""; await loadTtsSpecs(true); renderTts(true); closeModal(); });
     return true;
@@ -101116,17 +102145,32 @@ function ttsOptClick(d) {
   if (d.act === "optKeep") { closeModal(); return true; }
   if (d.act === "optZip") {
     post("/api/tts-opt", { fam: OPT.fam, action: "zip", id: id, takes: d.takes === "1" }).then(r => {
-      if (r && r.file) window.location.href = apiUrl("/api/tts-opt-file?id=" + encodeURIComponent(r.id) + "&f=" + r.file); });
+      if (r && r.file) saveFile(apiUrl("/api/tts-opt-file?id=" + encodeURIComponent(r.id) + "&f=" + r.file), "tts-optimizer-" + r.id + ".zip"); });
     return true;
   }
-  if (d.act === "optPromptReset") { post("/api/tts-opt", { fam: OPT.fam, action: "prompt", test: OPT.test }).then(r => { if (r && r.prompt !== undefined) { OPT.prompt = r.prompt; ttsOptPaint(); } }); return true; }
+  if (d.act === "optPromptReset") { OPT.promptEdited = false; ttsOptPromptBuild(true); return true; }
   if (d.act === "optPromptCopy") { copyText(OPT.prompt); return true; }
-  if (d.act === "optAsk" || d.act === "optAskSave") {
-    const go = () => post("/api/tts-opt", { fam: OPT.fam, action: "ask", port: OPT.port, thinking: OPT.think, prompt: OPT.prompt, save: d.act === "optAskSave" }).then(r => {
-      OPT.ask = r && !r.error ? r : { error: (r && r.error) || "no answer", rows: {}, refused: [] };
-      if (r && r.zip) window.location.href = apiUrl("/api/tts-opt-file?id=" + encodeURIComponent(r.zip.id) + "&f=" + r.zip.file);
-      ttsOptPaint(); });
-    if (!OPT.prompt) post("/api/tts-opt", { fam: OPT.fam, action: "prompt", test: OPT.test }).then(r => { OPT.prompt = (r && r.prompt) || ""; go(); }); else go();
+  if (d.act === "optAsk") {
+    // a new conversation, on a request built from the newest state unless it was edited by hand (items 7 and 19)
+    OPT.asking = true; OPT.askErr = ""; ttsOptPaint(["resp"]);
+    const b = document.querySelector('#opt-p-req [data-act="optAsk"]'); if (b) b.disabled = true;
+    (OPT.promptEdited ? Promise.resolve() : ttsOptPromptBuild(true))
+      .then(() => post("/api/tts-opt", { fam: OPT.fam, action: "ask", port: OPT.port, thinking: OPT.think, prompt: OPT.prompt, builtFrom: (OPT.promptRun || {}).id || "", test: ttsOptOver() }))
+      .then(ttsOptAskDone);
+    return true;
+  }
+  if (d.act === "optReply") {
+    const text = String(OPT.reply || "").trim();
+    if (!text || !OPT.ask) return true;
+    OPT.asking = true; OPT.askErr = ""; ttsOptPaint(["resp"]);
+    post("/api/tts-opt", { fam: OPT.fam, action: "reply", ask: OPT.ask.key, text: text, port: OPT.port, thinking: OPT.think, test: ttsOptOver() }).then(ttsOptAskDone);
+    return true;
+  }
+  if (d.act === "optAskSave") {
+    // the conversation shown, saved as it is - no second request to the model (item 18)
+    if (OPT.ask) post("/api/tts-opt", { fam: OPT.fam, action: "askZip", ask: OPT.ask.key }).then(r => {
+      if (r && r.zip) saveFile(apiUrl("/api/tts-opt-file?id=" + encodeURIComponent(r.zip.id) + "&f=" + r.zip.file), "tts-optimizer-" + r.zip.file);
+      else if (r && r.error) { OPT.askErr = r.error; ttsOptPaint(["resp"]); } });
     return true;
   }
   return false;
@@ -101220,7 +102264,8 @@ function ttsSampChips(d) {
         + '" data-act="ttsSampChip" data-key="' + esc(field) + '" data-fam="' + esc(fam)
         + '" data-cur="' + esc(curStr) + '" data-guide="' + esc(pgSlug(c.guide))
         + '" data-taken="' + (taken ? "1" : "0") + '" data-type="' + esc(chipTyp)
-        + '" data-vals="' + esc(chipVals ? JSON.stringify(chipVals) : "") + '">'
+        + '" data-vals="' + esc(chipVals ? JSON.stringify(chipVals) : "")
+        + '" data-def="' + esc(meta.default !== undefined && meta.default !== null ? String(meta.default) : "") + '">'
         + emo + " " + esc(c.label) + " " + esc(disp)
         + (needRestart ? '<span class="ttssamp-rst">(\u27F3 restart)</span>' : '')
         + '</span>';
@@ -101239,11 +102284,10 @@ function ttsSampEdit(el) {
   const inp = document.createElement(isSel ? "select" : "input");
   inp.className = "edit"; inp.style.maxWidth = isSel ? "120px" : "92px";
   if (isSel) {
-    const opts = typ === "bool" ? [["", "(default)"], ["true", "on"], ["false", "off"]]
-      : [["", "(default)"]].concat(vals.map(function (v) { return [v, v]; }));
-    inp.innerHTML = opts.map(function (o) {
-      return '<option value="' + esc(o[0]) + '"' + (el.dataset.cur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
-    }).join("");
+    // each value once, audio.cpp's default marked on its own (v3.98 patch56, item 12)
+    const df = String(el.dataset.def || "");
+    inp.innerHTML = menuOpts(typ === "bool" ? [["true", "on"], ["false", "off"]] : vals, el.dataset.cur || "",
+                             df !== "" ? { value: df, by: "audio.cpp" } : { label: "(default)" });
   } else {
     inp.value = el.dataset.cur;
     inp.placeholder = "empty = clear";
@@ -101253,7 +102297,7 @@ function ttsSampEdit(el) {
   let done = false;
   const commit = async () => {
     if (done) return; done = true;
-    const r = await post("/api/tts-sampler", { fam: fam, key: key, value: String(inp.value || "").trim() });
+    const r = await post("/api/tts-sampler", { fam: fam, key: key, value: String((isSel ? menuVal(inp) : inp.value) || "").trim() });
     if (r && r.error) ttsCalMsg(r.error);
     await load();
     await loadTtsSpecs(true);
@@ -101733,7 +102777,9 @@ function saveTts() {
   const tg = $("tts-ttsTags"); if (tg) body.ttsTags = tg.value;   // not a path field
   // a <select> outside ttsFields, like the one above it: read where it is written
   const g = $("tts-ttsGpuId");
-  if (g) body.ttsGpuId = g.value;
+  if (g) body.ttsGpuId = menuVal(g);   // "" while automatic (v3.98 patch56, item 12)
+  const ag = $("tts-asrGpuId");
+  if (ag) body.asrGpuId = menuVal(ag);  // "" while the TTS's card (item 20)
   ["ttsWrapMode", "ttsAnswerPing", "ttsSkipNarration", "ttsPlayerTags", "ttsPlayerName",
    "ttsAsrMode", "ttsAsrLang",
    "ttsAsrItn", "ttsGpuClockHold", "acppVkSysmem", "acppVkNoIntDot",
@@ -102537,14 +103583,19 @@ document.addEventListener("drop", function (ev) {
   const f = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
   if (f) yamlTake(f, w.z.dataset.where);
 });
-// A FILE THE PAGE HOLDS, SAVED WHERE THE BROWSER SAVES DOWNLOADS (v3.98 patch50): the remote providers.yaml, a Payload
-// window's page
-function blobDownload(blob, name) {
+// ONE SAVE (v3.98 patch56, item 10; the owner, 08:16: the Optimizer's Save buttons asked to leave the page): a file, saved
+// where the browser saves downloads through a link's own download - the page is not navigated, so its leave guard is not
+// asked. Every save goes through it: the Logs page, a take, the Optimizer's, and a file the page holds (blobDownload)
+function saveFile(url, name) {
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
+  a.href = url; a.download = name || ""; a.style.display = "none";
   document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+}
+// A FILE THE PAGE HOLDS (v3.98 patch50): the remote providers.yaml, a Payload window's page
+function blobDownload(blob, name) {
+  const u = URL.createObjectURL(blob);
+  saveFile(u, name);
+  setTimeout(function () { URL.revokeObjectURL(u); }, 2000);
 }
 async function yamlRemDl(el) {
   el.disabled = true;
@@ -103808,14 +104859,16 @@ function basaltCtlHtml(s, d, v, off, pk) {
     // NO TWIN (v3.98 patch50, item 12; the owner 16:25: "just keep the white ones then, remove the grey options"; 16:29: "for
     // vision, drafter and plu selector menus"): these three have no unset option beside the one it means - a card with
     // nothing set shows the option Basalt runs as chosen, and nothing is written until one is picked
-    const twin = BASALT_TWIN[d.key] ? BASALT_TWIN[d.key](pk) : null;
+    // ...and every other menu whose default is one of its values (v3.98 patch56, item 12), marked whose it is
+    const twin = BASALT_TWIN[d.key] ? BASALT_TWIN[d.key](pk) : (d.opts || []).indexOf(d.def) >= 0 ? d.def : null;
     const shown = v !== "" ? v : (twin !== null ? twin : "");
     const lab = basaltOptTags(s, d.key, pk);
     return '<select class="selwide"' + at + '>' + (twin !== null ? "" : '<option value=""' + (v === "" ? " selected" : "") + '>' + esc(unset) + '</option>')
       + opts.map(function (o) {
           const t = lab[o] || null;
           return '<option value="' + esc(o) + '"' + (o === shown ? " selected" : "") + (t && t[0] ? ' data-tags="' + esc(t[0]) + '"' : "")
-            + (t && t[1] ? ' title="' + esc(t[1]) + '"' : "") + '>' + esc(o === "true" ? "on" : o) + '</option>';
+            + (t && t[1] ? ' title="' + esc(t[1]) + '"' : "") + '>' + esc(o === "true" ? "on" : o)
+            + (v === "" && o === twin ? (d.panel ? " (panel)" : " (Basalt)") : "") + '</option>';
         }).join("") + gone + '</select>';
   }
   return '<input class="edit pnum" type="' + (d.kind === "text" ? "text" : "number") + '"' + (d.kind === "num" ? ' step="any"' : "")
@@ -103942,7 +104995,7 @@ function slotBasaltLive(sid, key, val) {
   clearTimeout(basaltLiveT[k]);
   basaltLiveT[k] = setTimeout(async function () {
     const r = await post("/api/slot-basalt", { id: sid, key: key, value: val });
-    if (r && r.error) { uiAlert(r.error); return; }
+    if (r && r.error) { cornerNote("livesave", "<b>Not saved.</b> " + esc(String(r.error)), "Basalt's row was refused - the panel's log has it too"); return; }   // (v3.98 patch56, item 24)
     if (paramBusy()) { slotDirty = true; return; }
     await load(); renderSlots(true);
   }, 420);
@@ -104674,12 +105727,14 @@ function paramEditor(s) {
       ctl = swToggle(String(v) === "on",
         'data-act="slotParamSwitch" data-id="' + s.id + '" data-key="' + d.key + '"' + dis);
     } else if (d.kind === "sel") {
+      // each value once: a stored "the engine's own" is marked on the value it resolves to (v3.98 patch56, item 12)
+      const su = SEL_UNSET[d.key];
+      const list = (d.opt.opts || []).filter(function (o) { return !su || o !== su.stored; }).map(function (o) {
+        const no = kvNo(s, d.key, o);              // (v3.96 patch2)
+        return [o, o, no ? ' disabled title="' + esc(no) + '"' : ""];
+      });
       ctl = '<select data-act="slotParam" data-id="' + s.id + '" data-key="' + d.key + '"' + dis + '>'
-        + (d.opt.opts || []).map(function(o) {
-            const no = kvNo(s, d.key, o);              // (v3.96 patch2)
-            return '<option value="' + esc(o) + '"' + (String(o) === String(v) ? " selected" : "")
-              + (no ? ' disabled title="' + esc(no) + '"' : '') + '>' + esc(o) + '</option>';
-          }).join("") + '</select>';
+        + menuOpts(list, su && (String(v) === su.stored || String(v) === "") ? "" : String(v), su ? { value: su.value(p), by: su.by } : null) + '</select>';
     } else if (d.kind === "text") {
       // a sentence, not a number. The third branch below builds a spinner with a
       // range popover, which is nonsense around a phrase - and `min`/`max` would
@@ -104711,10 +105766,7 @@ function paramEditor(s) {
     // the dial this family DOES answer to, beside the one it ignores
     if (d.key === "reasoning" && wantsStrength) {
       const cs = String(p.reasonStrength || "");
-      const opts = ["", "low", "medium", "high", "xhigh"].map(function(o) {
-        return '<option value="' + esc(o) + '"' + (o === cs ? " selected" : "") + '>'
-             + (o === "" ? "model default (high)" : esc(o)) + '</option>';
-      }).join("");
+      const opts = menuOpts(["low", "medium", "high", "xhigh"], cs, { value: "high", by: "model" });   // (v3.98 patch56, item 12)
       h += '<div class="pcell' + (tight ? " ptight" : "") + '" title="how much this model'
         + ' thinks before answering - written as a chat template kwarg">'
         + '<span class="plab hint">Reasoning strength ' + pgRefSpan("Reasoning strength", "--chat-template-kwargs")
@@ -104726,10 +105778,7 @@ function paramEditor(s) {
       // Qwen 3.8: the dial above still turns thinking off; this one sets how DEEP
       // it goes when on. Off outranks effort, exactly as the launcher writes it.
       const ce = String(p.reasonEffort || "");
-      const eopts = ["", "low", "medium", "xhigh"].map(function(o) {
-        return '<option value="' + esc(o) + '"' + (o === ce ? " selected" : "") + '>'
-             + (o === "" ? "model default (xhigh)" : esc(o)) + '</option>';
-      }).join("");
+      const eopts = menuOpts(["low", "medium", "xhigh"], ce, { value: "xhigh", by: "model" });   // (v3.98 patch56, item 12)
       h += '<div class="pcell' + (tight ? " ptight" : "") + '" title="reasoning depth when'
         + ' thinking is on - written as a chat template kwarg; the Reasoning dial set to'
         + ' off outranks it">'
@@ -104785,13 +105834,10 @@ function paramEditor(s) {
         + '" placeholder="auto" data-act="slotParam" data-id="' + s.id
         + '" data-key="' + key + '">', title);
     };
-    const sel9 = function(key, opts, none, title, label, flag) {
+    const sel9 = function(key, opts, unset, title, label, flag) {
       const cur = String(p[key] || "");
       const held9 = tpHeld(key);           // draft backend sampling, while Tensor Parallelism is on
-      const o9 = [""].concat(opts).map(function(o) {
-        return '<option value="' + esc(o) + '"' + (o === cur ? " selected" : "") + '>'
-             + (o === "" ? none : esc(o)) + '</option>';
-      }).join("");
+      const o9 = menuOpts(opts, cur, unset);   // each value once, llama.cpp's own marked (v3.98 patch56, item 12)
       return cell9(key, label, flag, '<select data-act="slotParam" data-id="' + s.id
         + '" data-key="' + key + '"' + (held9 ? " disabled" : "") + '>' + o9 + '</select>', held9 || title);
     };
@@ -104818,14 +105864,14 @@ function paramEditor(s) {
       "Accept p-min", "--spec-draft-p-min");
     h += txt9("specPSplit", "split probability, 0..1", "Split p",
       "--spec-draft-p-split");
-    h += sel9("specSample", ["on", "off"], "server default",
+    h += sel9("specSample", ["on", "off"], { value: "on", by: "llama.cpp" },     // docs/speculative.md: "uses the backend by default"
       "offload draft sampling to the backend", "Backend sampling",
       "--spec-draft-backend-sampling");
     if (drFile9) {
       const kv9 = ["f16", "bf16", "q8_0", "q5_1", "q5_0", "q4_1", "q4_0", "iq4_nl"];
-      h += sel9("specCtkD", kv9, "f16 (default)", "the drafter's own K cache type",
+      h += sel9("specCtkD", kv9, { value: "f16", by: "llama.cpp" }, "the drafter's own K cache type",
         "Draft KV cache (K)", "--spec-draft-type-k");
-      h += sel9("specCtvD", kv9, "f16 (default)", "the drafter's own V cache type",
+      h += sel9("specCtvD", kv9, { value: "f16", by: "llama.cpp" }, "the drafter's own V cache type",
         "Draft KV cache (V)", "--spec-draft-type-v");
       }
     }                        // <- if (!specShut): the rows, not the heading
@@ -105203,7 +106249,7 @@ function saveSlotParamLive(sid, key, val) {
     body[key] = slotLivePend[k];
     const r = await post("/api/slot-params", body);
     slotLiveKeys[k] = false;
-    if (r && r.error) { uiAlert(r.error); return; }
+    if (r && r.error) { cornerNote("livesave", "<b>Not saved.</b> " + esc(String(r.error)), "the server card's row was refused - the panel's log has it too"); return; }   // never a window (v3.98 patch56, item 24)
     // only redraw once the user has let go, or the card would fight them mid-adjust
     if (paramBusy()) { slotDirty = true; return; }
     await load(); renderSlots();
@@ -106791,9 +107837,73 @@ function nudgeSlider(rng, delta) {
   const cell = rng.closest(".pcell");
   const num = cell && cell.querySelector(".pnum");
   if (num) num.value = v;
-  const rd = rng.dataset || {};
-  if (rd.id && rd.key) (rd.act === "slotBasaltRange" ? slotBasaltLive : saveSlotParamLive)(rd.id, rd.key, String(v));
+  rngCommit(rng, v);
 }
+// ONE COMMIT PATH FOR A ROW'S SLIDER (v3.98 patch56, item 24): an arrow key, a hold and a drag all end here, by the
+// control's data-act - a server card's row saved live as before, a TTS page row through ttsParamSave once it rests, an
+// Optimizer Test row in OPT.test only, nothing saved. A slider this does not know is sent nowhere, and logged: patch55's TTS
+// rows were not here, and their arrow keys went to the llama.cpp server-card save as an "unknown server slot".
+const rngSaveT = {};
+function rngCommit(rng, v) {
+  const rd = rng.dataset || {};
+  if (!rd.key) return;
+  if (rd.act === "slotBasaltRange") { if (rd.id) slotBasaltLive(rd.id, rd.key, String(v)); return; }
+  if (rd.act === "slotParamRange") { if (rd.id) saveSlotParamLive(rd.id, rd.key, String(v)); return; }
+  if (rd.act === "ttsParamRange") {
+    if (rd.over) { OPT.test[rd.key] = String(v); clearTimeout(rngSaveT.opt); rngSaveT.opt = setTimeout(ttsOptTestChanged, 450); return; }
+    const k = rd.id + "|" + rd.key;
+    clearTimeout(rngSaveT[k]);
+    rngSaveT[k] = setTimeout(function () { ttsParamSave(rd.id, rd.key, String(v)); }, 450);
+    return;
+  }
+  console.warn("a slider with no commit path: " + (rd.act || "?") + " " + rd.key);
+}
+// PRECISION DRAG (v3.98 patch56, item 25; the owner, 10:16: "the smallest movement I can make will still yield at least 3
+// increments"): a row's slider is 150 px over up to 256 steps or more, so the browser's own mapping moves several steps a
+// pixel. Dragging moves the value by the pointer's travel times a gain that follows its speed - one step per 4 px when slow,
+// the range's own scale when quick, so a sweep still crosses it - with fractions of a step kept between moves. A press on
+// the track jumps there first, and the drag goes on from it. Context size keeps its taps (rngCtx) and the browser's drag.
+const RNG_SLOW = 0.25, RNG_SLOW_PXS = 60, RNG_FAST_PXS = 600;
+function rngGain(steps, width, pxs) {
+  const native = steps / Math.max(1, width);
+  if (native <= RNG_SLOW) return native;
+  const t = Math.min(1, Math.max(0, (pxs - RNG_SLOW_PXS) / (RNG_FAST_PXS - RNG_SLOW_PXS)));
+  return RNG_SLOW + (native - RNG_SLOW) * t;
+}
+let rngDrag = null;
+document.addEventListener("pointerdown", function (e) {
+  const rng = e.target && e.target.classList && e.target.classList.contains("prng") ? e.target : null;
+  if (!rng || rng.disabled || e.button !== 0 || rngCtx(rng)) return;
+  const box = rng.getBoundingClientRect(), lo = parseFloat(rng.min) || 0, hi = parseFloat(rng.max) || 0, st = parseFloat(rng.step) || 1;
+  if (!(box.width > 0) || !(hi > lo)) return;
+  e.preventDefault();
+  const steps = (hi - lo) / st, at = ((parseFloat(rng.value) || 0) - lo) / (hi - lo), knob = box.left + 8 + at * (box.width - 16);
+  if (Math.abs(e.clientX - knob) > 10) {                            // on the track: there first
+    const want = lo + Math.round(Math.min(1, Math.max(0, (e.clientX - box.left - 8) / (box.width - 16))) * steps) * st;
+    nudgeSlider(rng, Math.round((want - (parseFloat(rng.value) || 0)) / st));
+  }
+  try { rng.setPointerCapture(e.pointerId); } catch (x) { /* a pointer that is gone */ }
+  rng.focus();
+  rngDrag = { rng: rng, x: e.clientX, t: e.timeStamp, acc: 0, steps: steps, width: box.width - 16, id: e.pointerId };
+}, true);
+document.addEventListener("pointermove", function (e) {
+  const d = rngDrag;
+  if (!d || e.pointerId !== d.id) return;
+  const dx = e.clientX - d.x, dt = Math.max(0.001, (e.timeStamp - d.t) / 1000);
+  d.x = e.clientX; d.t = e.timeStamp;
+  if (!dx) return;
+  d.acc += dx * rngGain(d.steps, d.width, Math.abs(dx) / dt);
+  const whole = d.acc > 0 ? Math.floor(d.acc) : Math.ceil(d.acc);
+  if (whole) { d.acc -= whole; nudgeSlider(d.rng, whole); }
+}, true);
+function rngDragEnd(e) {
+  const d = rngDrag;
+  if (!d || (e && e.pointerId !== d.id)) return;
+  rngDrag = null;
+  try { d.rng.releasePointerCapture(d.id); } catch (x) { /* already released */ }
+}
+document.addEventListener("pointerup", rngDragEnd, true);
+document.addEventListener("pointercancel", rngDragEnd, true);
 // Holding an arrow moves at a steady base rate from the outset; after a second the
 // rate climbs by 1% of this slider's range per second, topping out at 5% per second.
 // Context size is different: it steps in whole 1024s on a tap and creeps in 128s while
@@ -107352,7 +108462,8 @@ document.addEventListener("click", ev => {
     pgrpFold[key] = !pgrpFold[key];
     if (state && state.settings) state.settings.cardFold = JSON.stringify(pgrpFold);
     post("/api/settings", { cardFold: JSON.stringify(pgrpFold) });
-    renderSlots(true);
+    if (sid === "ttsopt") ttsOptPaint(["rows"]);     // the Optimizer's two sides fold together (v3.98 patch56, item 27)
+    else renderSlots(true);
     return;
   }
   if (d.act === "provSampChip") {
@@ -107362,6 +108473,13 @@ document.addEventListener("click", ev => {
   }
   if (d.act === "ttsSampChip") { ttsSampEdit(el); return; }
   if (d.act === "ttsOptOpen") { ttsOptOpen(d.fam || ttsSampViewFam()); return; }              // (v3.98 patch55, item 17)
+  // a row back to empty, and a pinned card back to automatic (v3.98 patch56, item 12)
+  if (d.act === "ttsParamClear") { if (d.over) { delete OPT.test[d.key]; ttsOptTestChanged(); } else ttsParamSave(d.id, d.key, ""); return; }
+  if (d.act === "gpuAuto") {
+    const body = {}; body[d.k === "song" ? "songGpuId" : d.k === "asr" ? "asrGpuId" : "ttsGpuId"] = "";
+    post("/api/settings", body).then(async function () { await load(); if (d.k === "song") renderSong(true); else renderTts(true); });
+    return;
+  }
   if (String(d.act || "").indexOf("opt") === 0 && ttsOptClick(d)) return;
   if (d.act === "ttsSampReset") {
     const fam = d.fam || ttsSampViewFam();
@@ -110010,7 +111128,7 @@ const PG_TTS_RT = [
         + "file. <b>native</b> keeps the file's own. A smaller type takes less VRAM and can run faster, at some cost in quality; a larger "
         + "one cannot add quality the file does not hold.</p><p>Taken by 20 of the panel's TTS. Drama 3 is not among them: its "
         + "packages set their own types. Applied when the TTS server starts.</p>" },
-    { tts: true, rt: true, name: "TTS: Expert placement", flag: "disk_experts / cpu_expert_layers / expert_cache_size / pin_experts", range: "auto \\u00B7 VRAM \\u00B7 disk",
+    { tts: true, rt: true, name: "TTS: Expert placement", flag: "disk_experts / cpu_expert_layers / cpu_expert_mmap / expert_cache_size / pin_experts", range: "auto \\u00B7 VRAM \\u00B7 disk",
       how: "<p>For a mixture-of-experts TTS (Drama 3, ZONOS2, ZONOS3): where its routed experts live. Drama 3 picks 8 of its 256 experts "
         + "a layer for every frame of audio.</p><p><b>VRAM</b> keeps them all on the GPU - the fast way. <b>disk</b> reads them from the "
         + "file as they are needed into a cache of <b>Expert cache size</b> slots a layer (8 to 256): it trades speed for memory, and a "
@@ -110018,7 +111136,10 @@ const PG_TTS_RT = [
         + "rather than a disk read. <b>auto</b>, the panel's: VRAM when the TTS card's free memory holds the file with room to spare; "
         + "otherwise disk, pinned when the free RAM holds the file.</p><p><b>CPU expert layers</b> (Drama 3): how many of its 40 expert "
         + "banks are kept and run on the CPU. audio.cpp's starting settings for a 24 GB card: 4 with Q4_K experts, 0 with its other "
-        + "packages - measured on a 96 GB card, in its words. Applied when the TTS server starts.</p>" },
+        + "packages - measured on a 96 GB card, in its words.</p><p><b>CPU expert banks from the file</b> (Drama 3, with CPU expert "
+        + "layers above 0 and the experts in VRAM): the banks the CPU runs stay mapped from the file rather than copied into RAM - they "
+        + "take no RAM or commit of their own, and the system reads them from the drive as they are used. Applied when the TTS server "
+        + "starts.</p>" },
     { tts: true, rt: true, name: "TTS: Voice cache", flag: "reference_cache_slots (each TTS its own) / reference_cache_dir", range: "slots \\u00B7 0 = off",
       how: "<p><b>Prepared voices</b>: how many NPC voices a TTS keeps encoded and ready, the least recently used dropped first; a hit "
         + "needs the very same sample. Each TTS names its own option - reference_cache_slots, voice_cache_slots, conditionals_cache_slots, "
@@ -110031,17 +111152,28 @@ const PG_TTS_RT = [
         + "prefill mode</b> (Higgs TTS 3): auto keeps the existing behaviour; audio.cpp advises exact \\"if repeated voice-cloning requests "
         + "produce excessive repetition or unexpectedly long, mostly silent output\\", at some cost in prefill time. Applied when the TTS "
         + "server starts.</p>" },
-    { tts: true, rt: true, name: "TTS: Codec and encoder", flag: "codec_backend / codec_window_frames / codec_overlap / encoder_backend", range: "by TTS",
+    { tts: true, rt: true, name: "TTS: Codec and encoder", flag: "codec_backend / codec_window_frames / codec_overlap / codec_encoder_chunk_samples / encoder_backend", range: "by TTS",
       how: "<p><b>Codec runs on</b> (Drama 3): the selected backend (same) or the CPU. <b>Codec window</b> (Fish Audio S2, Drama 3): "
         + "decodes the finished audio in windows of this many frames, bounding the codec's memory; 0 decodes the whole line in one graph, "
         + "~5 MiB of device memory a frame. audio.cpp: \\"Try 32 where the whole decode does not fit on the device.\\" <b>Codec "
-        + "overlap</b> decodes those windows while the model is still generating, and needs a window above 0.</p><p><b>Speaker encoder "
+        + "overlap</b> decodes those windows while the model is still generating, and needs a window above 0.</p><p><b>Encoder chunk</b> "
+        + "(Drama 3): encodes a voice sample in chunks of this many samples - 0 or a multiple of 512 - so the codec's encode graph is "
+        + "built for a chunk, not the whole sample; 0 encodes it in one graph, ~830 MiB on Drama 3. A cached voice skips the "
+        + "encode.</p><p><b>Speaker encoder "
         + "runs on</b> (ZONOS2, ZONOS3): the CPU, its default, or the session's backend. It only speeds a voice's first line: the voice "
         + "cache skips the encoder after that. Applied when the TTS server starts.</p>" },
-    { tts: true, rt: true, name: "TTS: Context and KV cache", flag: "context_length / kv_cache_type", range: "by TTS",
+    { tts: true, rt: true, name: "TTS: Context and KV cache", flag: "context_length / kv_cache_type / backbone_prefill_cache_mb / tower_prefill_cache_mb", range: "by TTS",
       how: "<p><b>Context length</b> (Drama 3): the cache's room for the prompt and the generated frames, the voice sample included. "
         + "audio.cpp's default is 2048; the panel sends 4096. <b>KV cache type</b> (Drama 3, Qwen3-TTS): the storage precision of the "
-        + "attention cache, f16 or f32 - not the weights'. Applied when the TTS server starts.</p>" }
+        + "attention cache, f16 or f32 - not the weights'.</p><p><b>Backbone and tower prefill cache</b> (Drama 3): the device memory "
+        + "each keeps for its prefill graphs, 256 MiB each by default. Smaller frees VRAM; a graph that no longer fits is built again "
+        + "when it is needed. Applied when the TTS server starts.</p>" },
+    { tts: true, rt: true, name: "TTS: GPU clock hold", flag: "gpu_clock_hold (the panel's)", range: "off \\u00B7 on",
+      how: "<p>The TTS Server field's <b>GPU Clock Hold</b>, as a row of the TTS Optimizer: between lines the card drops to an idle "
+        + "power state, and the next line starts on a card climbing back out. On: while the TTS server runs, its card's graphics clock "
+        + "is locked at its maximum (nvidia-smi -lgc) and released when the server stops. NVIDIA cards only, with the panel run as "
+        + "administrator; it costs idle watts while held. The Optimizer tries it per side, and Apply Test writes it to the TTS Server "
+        + "field.</p>" }
 ];
 const PG_TTS_REFS = [
   ["speech rate", "TTS: Speech Rate"],
@@ -110730,13 +111862,18 @@ const SAMP_DEFS = [
   { id:"dyntemp", title:"Dyn-temp",   args:[{ flag:"--dynatemp-range", def:"0.3" }, { flag:"--dynatemp-exp", def:"1.0" }] },
   { id:"penalties", title:"Penalties", args:[{ flag:"--frequency-penalty", def:"0.3" }, { flag:"--presence-penalty", def:"0.3" }] }
 ];
+// a server card's menu rows whose stored value means "the engine's own": what it resolves to (v3.98 patch56, item 12).
+// Unified KV cache: llama.cpp turns it on when the slot count is automatic, which the panel never writes - so off.
+const SEL_UNSET = {
+  kvunified: { stored: "engine default", by: "llama.cpp", value: function (p) { const n = String((p || {}).parallel || ""); return n === "" || n === "-1" ? "on" : "off"; } }
+};
 const SAMP_CHAINS = [
-  { value:"", label:"Disabled (use llama.cpp default order)" },
+  { value:"", label:"llama.cpp's default order - penalties;dry;top_n_sigma;top_k;typ_p;top_p;min_p;xtc;temperature" },   // once (v3.98 patch56, item 12)
   { value:"penalties;dry;top_k;top_p;min_p;temperature", label:"Standard - penalties;dry;top_k;top_p;min_p;temperature" },
   { value:"penalties;top_k;top_p;min_p;temperature", label:"No DRY - penalties;top_k;top_p;min_p;temperature" },
   { value:"penalties;dry;top_n_sigma;top_k;top_p;min_p;temperature", label:"With N-sigma - penalties;dry;top_n_sigma;top_k;top_p;min_p;temperature" },
-  { value:"penalties;dry;top_n_sigma;top_k;typ_p;top_p;min_p;xtc;temperature", label:"llama.cpp full default order" }
 ];
+const SAMP_CHAIN_DEFAULT = "penalties;dry;top_n_sigma;top_k;typ_p;top_p;min_p;xtc;temperature";   // llama.cpp's own (common.h)
 const SAMP_CONFLICTS = {
   adaptivep: { with: ["topp","topk","typ_p","nsigma","xtc"],
     why: "Adaptive-P selects the token itself and must run last as the sole truncator - only a mild Min-p is meant to run before it, so it cannot share the chain with the other truncation samplers." }
@@ -110912,7 +112049,7 @@ function crChainSync(tid) {
   const ta = $("ta-" + tid), sel = $("samchain-" + tid);
   if (!ta || !sel) return;
   const cur = crArgVal(ta.value, "--samplers");
-  const want = (cur === null) ? "" : cur;
+  const want = (cur === null || cur === SAMP_CHAIN_DEFAULT) ? "" : cur;   // llama.cpp's own order, written or not (v3.98 patch56, item 12)
   const presetVals = SAMP_CHAINS.map(c => c.value);
   const customOpt = sel.querySelector('option[data-custom="1"]');
   if (want && presetVals.indexOf(want) < 0) {
@@ -113310,12 +114447,14 @@ function acAuditionPlay(url) {
 const PRESS_AT = { el: null };
 document.addEventListener("mousedown", function (ev) { PRESS_AT.el = ev.target; }, true);
 function pressedOn(el, ev) { return !!el && !!ev && ev.target === el && PRESS_AT.el === el; }
-function modalOverlay(outside) {
-  let ov = document.getElementById("pl-modal");
+// layer: "pl-modal", the window layer, or "pl-dialog", a dialog over an open window (v3.98 patch56, item 24)
+function modalOverlay(outside, layer) {
+  const id = layer || "pl-modal";
+  let ov = document.getElementById(id);
   if (!ov) {
     ov = document.createElement("div");
-    ov.id = "pl-modal";
-    ov.style.cssText = "position:fixed;inset:0;background:rgba(4,6,10,.66);display:flex;align-items:center;justify-content:center;z-index:9999";
+    ov.id = id;
+    ov.style.cssText = "position:fixed;inset:0;background:rgba(4,6,10,.66);display:flex;align-items:center;justify-content:center;z-index:" + (id === "pl-modal" ? 9999 : 10000);
     ov.addEventListener("click", function (ev) {
       if (!pressedOn(ov, ev) || !ov.__outside) return;
       if (ov.__onOutside) ov.__onOutside(); else closeModal();      // a dialog's own end, as Escape gives it (v3.98 patch46)
@@ -113326,10 +114465,11 @@ function modalOverlay(outside) {
   ov.__onOutside = null;
   return ov;
 }
-function showModal(html, resizable, outside) {
+// width: a starting width for a resizable window - the TTS Optimizer opens at min(1180px, 94vw), whole (v3.98 patch56, item 6)
+function showModal(html, resizable, outside, width) {
   const ov = modalOverlay(outside);
   const box = resizable
-    ? 'background:var(--card);border:none;border-radius:14px;padding:22px 24px;box-shadow:0 18px 60px rgba(0,0,0,.5);width:max-content;max-width:94vw;height:auto;min-width:360px;min-height:260px;max-height:92vh;resize:both;overflow:auto;display:flex;flex-direction:column'
+    ? 'background:var(--card);border:none;border-radius:14px;padding:22px 24px;box-shadow:0 18px 60px rgba(0,0,0,.5);width:' + (width || "max-content") + ';max-width:94vw;height:auto;min-width:360px;min-height:260px;max-height:92vh;resize:both;overflow:auto;display:flex;flex-direction:column'
     : 'background:var(--card);border:none;border-radius:14px;max-width:520px;padding:22px 24px;box-shadow:0 18px 60px rgba(0,0,0,.5)';
   ov.innerHTML = '<div style="' + box + '">' + html + '</div>';
   ov.style.display = "flex";
@@ -113572,10 +114712,7 @@ function audioCacheTakes(name, meta) {
     });
     if (dl) dl.addEventListener("click", () => {
       if (!AC_TAKE.file) return;
-      const a = document.createElement("a");          // the browser saves it where it saves downloads
-      a.href = apiUrl("/api/tts-audio?take=" + encodeURIComponent(AC_TAKE.file) + "&name=" + encodeURIComponent(AC_TAKE.name));
-      a.download = AC_TAKE.file;
-      document.body.appendChild(a); a.click(); a.remove();
+      saveFile(apiUrl("/api/tts-audio?take=" + encodeURIComponent(AC_TAKE.file) + "&name=" + encodeURIComponent(AC_TAKE.name)), AC_TAKE.file);   // (item 10)
     });
   }).catch(() => {});
 }
@@ -113660,11 +114797,16 @@ function acPlayUrl(url, row) {
     });
 }
 
-function closeModal() { const ov = document.getElementById("pl-modal"); if (ov) { ov.style.display = "none"; ov.innerHTML = ""; ov.__outside = false; ov.__onOutside = null; } }
+function closeModal(layer) { const ov = document.getElementById(layer || "pl-modal"); if (ov) { ov.style.display = "none"; ov.innerHTML = ""; ov.__outside = false; ov.__onOutside = null; } }
+// a window is open in the window layer: a dialog then stacks above it (v3.98 patch56, item 24)
+function windowOpen() { const m = document.getElementById("pl-modal"); return !!(m && m.style.display !== "none" && m.innerHTML !== ""); }
 // opts.outside: a view - a press outside closes it as Escape does (v3.98 patch46); confirmations and installs leave it unset
 function uiDialog(opts) {
   return new Promise(resolve => {
-    const ov = modalOverlay(!!opts.outside);
+    // over an open window it stacks on a layer of its own, so closing it leaves the window as it was (v3.98 patch56, item 24:
+    // the arrow key's refusal replaced the TTS Optimizer)
+    const layer = windowOpen() ? "pl-dialog" : "pl-modal";
+    const ov = modalOverlay(!!opts.outside, layer);
     const boxCss = "background:var(--card);border:none;border-radius:14px;max-width:min(94vw, " + (Number(opts.maxWidth) || 480) + "px);min-width:300px;padding:20px 22px;box-shadow:0 18px 60px rgba(0,0,0,.5)";
     let h = '<div style="' + boxCss + '">';
     if (opts.title || opts.titleHtml) h += '<h2 style="margin:2px 0 10px;font-size:17px">' + (opts.titleHtml || esc(opts.title)) + '</h2>';
@@ -113682,7 +114824,7 @@ function uiDialog(opts) {
       done = true;
       const it = inp ? inp.value : null;
       if (keyH) document.removeEventListener("keydown", keyH, true);
-      closeModal();
+      closeModal(layer);
       resolve({ value: v, input: it });
     };
     const btns = opts.buttons || [];
@@ -113698,8 +114840,10 @@ function uiDialog(opts) {
       btnRow.appendChild(el);
     });
     keyH = e => {
+      if (e.key !== "Enter" && e.key !== "Escape") return;
+      if (layer !== "pl-modal") e.stopImmediatePropagation();        // the window under it does not see the key
       if (e.key === "Enter") { e.preventDefault(); if (!opts.noEnter) finish(okVal); }     // noEnter: a delete is pressed, never Entered (v3.98 patch47)
-      else if (e.key === "Escape") { e.preventDefault(); finish(opts.cancelValue !== undefined ? opts.cancelValue : false); }
+      else { e.preventDefault(); finish(opts.cancelValue !== undefined ? opts.cancelValue : false); }
     };
     document.addEventListener("keydown", keyH, true);
     if (opts.outside) ov.__onOutside = function () { finish(opts.cancelValue !== undefined ? opts.cancelValue : false); };
