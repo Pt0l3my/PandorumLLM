@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 22:40 UTC.
+Updated 2026-12-19 23:00 UTC.
 
 ## Versions
 
@@ -23,6 +23,8 @@ Updated 2026-12-19 22:40 UTC.
   own Python (python-build-standalone, patch54) as two fields - today the panel's sits under the label "llama.cpp's
   Python" with the converter's packages; the panel's Python Update, the launcher and the .bat no longer capped at the
   converter's lock's minors (a new launcher exe).
+- Item 6 (22:20): Basalt servers start first and alone - before the TTS, song and lip-sync servers too, one at a time
+  across cards, a llama.cpp server on the same card stopped and started again after it.
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
