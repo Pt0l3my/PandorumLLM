@@ -77,6 +77,9 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
     - item 15: its settings now in `tts-parameters.json`, with ↺ and Optimize;
     - item 14: the Drama 3 Q4 answer (the panel already offers two Q4 files).
     - Showcase version 2 waits for the owner's word.
+  - 19 Dec 02:36: item 18, the download dialogs' file rows as a grid with chips, an outlined chosen row, grouped by source;
+    the F32-routers Drama 3 file read as Q4_K. Showcase "Download dialog showcase" waits for the owner's word. The
+    Drama 3 label proposal is withdrawn.
 
 ## Previous closed patches
 
