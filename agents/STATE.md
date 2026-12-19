@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 13:52 UTC.
+Updated 2026-12-19 14:00 UTC.
 
 ## Versions
 
@@ -24,6 +24,9 @@ Updated 2026-12-19 13:52 UTC.
   fit the model fully on VRAM - already the first-start fit's top rung; Fish Audio S2 Pro keeps window 0.
 - Item 9 (13:46): a side that lost a line - the run log, the request's summary line and the plateau count say so instead
   of 0.00x and +0%.
+- Proposed 14:00, not items yet: ACE Music V1 Flash under Panel song control gets an empty description (no entry in
+  SONG_PANEL_PROMPTS) and audio.cpp refuses it ("ACE Music requires a caption as text"); its negative box should say it
+  reads none; its bridge length is 30 s where the switch's tip says 90; the splitter guide's step 4 omits it.
 
 ## patch56 (opened 2026-12-19 07:20; BUILT 12:55, under the owner's test)
 
