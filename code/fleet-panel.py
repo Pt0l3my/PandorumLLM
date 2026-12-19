@@ -58,8 +58,8 @@ from urllib.error import HTTPError, URLError
 
 APP_NAME    = "PandorumLLM"
 APP_VERSION = "v3.98 Beta"
-APP_RELEASE_TAG = "v3.98-beta-patch53"  # the tag this build ships under
-APP_PATCH = 53                               # patch number; 0 = none
+APP_RELEASE_TAG = "v3.98-beta-patch54"  # the tag this build ships under
+APP_PATCH = 54                               # patch number; 0 = none
 # SIZES AS THE PAGE SAYS THEM (v3.98 patch12, the owner: "let the server do what it wants but we report accurate binary
 # sizes on our UI (1 MB = 1,048,576)"): 1,024, 1,048,576 and 1,073,741,824 bytes, as Windows Explorer counts them,
 # wherever a size reaches the page - a line the server writes included; the server's own arithmetic (room checks,
@@ -3800,6 +3800,7 @@ DEF_SETTINGS = {
     # THIS PANEL AS A CLIENT: whether it lets the host at trustHostIp use what that host's Client
     # Settings switch on. Its own clients are `peers`, five of them, kept by load_config (v3.91 patch2)
     "trustHost": False, "trustHostIp": "",
+    "githubToken": "", "githubPeerCache": True,   # item 28 remainder (v3.98 patch54)
     "ttsServerPort": "1240", "ttsGpuId": "", "ttsWrapperPort": "7860",
     # requested defaults: the Proxy translates for SkyrimNet, and the startup ping
     # is sent to the engine and heard (No), out of the box
@@ -3955,6 +3956,7 @@ DEF_SETTINGS = {
     # audio.cpp's own pair for Higgs: narrower than Boson's client 50, and less prone to premature EOC
     "ttsSamplers": {"higgs_audio_tts": {"temperature": "0.8", "top_k": "30"}},
     "ttsAudioSpeed": 100,                     # WSOLA playback speed %, 50-200 step 5, 100 = off (v3.98 patch52, item 34)
+    "ttsAudioSpeedTag": False,                # show signed Audio Speed delta inside terminal realtime bracket (v3.98 patch54)
     "ttsSpeechRate": {},                      # per-TTS forced prosody speed step (v3.98 patch52, item 35)
     # OFF by default (patch21): stepping the samplers colder on each retry was
     # driving the engine toward greedy decoding, and greedy decoding is how the
@@ -11352,7 +11354,7 @@ def api_state():
             # groups by the same names, so a heading on the card names a block of flags
             # you can find in the .ps1
             "paramGroups": list(PARAM_GROUP_ORDER),
-            "elevated": is_admin(), "slots": slots, "settings": cfg.get("settings", {}),
+            "elevated": is_admin(), "slots": slots, "settings": dict(cfg.get("settings", {}), githubToken=""),
             "creatorSlots": cfg.get("creatorSlots", []), "routing": routing,
             "unallocated": [dict(p, **prov_origin(p)) for p in cfg.get("unallocatedProviders", []) or []],   # (v3.98 patch25)
             "restoreBackup": restore_backup_view(),          # what Revert would put back (v3.98 patch47, item 7)
@@ -11377,7 +11379,7 @@ def api_state():
             # the notices that stand, by server - a card's fields glow and say them; the errors the host has not
             # acknowledged open its window (v3.98 patch18)
             "serverNotes": server_notes_standing(),
-            "github": gh_view(),                     # GitHub's calls left, for the engines' "?" (v3.98 patch45, item 1)
+            "github": gh_view(cfg),                  # GitHub's calls left, for the engines' "?" (v3.98 patch45, item 1)
             "drops": drop_view(),                    # the files added on install fields' squares (v3.98 patch51, item 5)
             "modelChecks": mc_view(),                  # the checks left, for LLM and Launch All (v3.98 patch18)
             "installs": {_p: dict(_r) for _p, _r in INSTALLS.items()},   # one per page (p67)
@@ -12001,7 +12003,8 @@ def runtimes_view(cfg=None):
                    "latest": {k: _PY_LATEST.get(k) for k in ("ver", "err", "id")}, "update": py_update_plan(), "winget": bool(winget_exe()),
                    "path": sys.executable or "", "floor": "3.10", "convWhy": why, "url": PY_DOWNLOADS,
                    "minor": "%d.%d" % tuple(sys.version_info[:2]), "lines": py_lines_view(), "updated": py_update_outcome(),
-                   "conv": "%s to %s" % (conv_env_pyname(CONV_ENV_PYS[0]), conv_env_pyname(CONV_ENV_PYS[-1]))}}
+                   "conv": "%s to %s" % (conv_env_pyname(CONV_ENV_PYS[0]), conv_env_pyname(CONV_ENV_PYS[-1])),
+                   "convOwn": conv_py_state()}}
 
 
 def ps_install_worker(anyos=False, want=""):
@@ -14382,8 +14385,7 @@ def api_open_file(body):
         return {"error": str(e)}
 
 YAML_DIRNAME = "providerYAML"
-# SkyrimNet's own Providers.yaml as its current release writes it (the owner's, 30 Nov): its API providers, each with
-# api_style, upstream_order_mode and cache_ttl, and its llama.cpp example
+# SkyrimNet's built-in providers as its Actions v2 alpha seeds them (18 Dec), without any non-builtin entry
 DEFAULT_BASE_YAML = """providers:
   - id: openrouter
     name: OpenRouter
@@ -14456,19 +14458,6 @@ DEFAULT_BASE_YAML = """providers:
     upstream_order_mode: fleet
     cache_ttl: 5m
     builtin: true
-  - id: llama-cpp
-    name: llama.cpp
-    endpoint: http://localhost:8080/v1/chat/completions
-    api_key: ""
-    api_style: chat
-    use_sse: true
-    use_structured_outputs: false
-    reasoning: false
-    provider_settings: ~
-    provider_sorting: default
-    upstream_order_mode: fleet
-    cache_ttl: 5m
-    builtin: false
 """
 
 def _yaml_dir():
@@ -15517,11 +15506,16 @@ def tts_thought_make(who, text, cfg=None, origin="panel-auto"):
             # ONE sentence per request: audio.cpp ends a clip at a sentence's EOC on
             # its own schedule - the owner's field wav held sentence 1 of 2, 5.6 s of
             # a 7.5 s thought. Ask for each sentence and join the answers. (patch179)
+            _pk54 = tts_pack(st)
+            _sr54 = tts_speech_rate(st, _pk54.get("fam"))
+            _keep54 = str(st.get("ttsTags", "off")).lower() == "on"
             _parts = [p for p in re.split(r"(?<=[.!?])\s+", str(text or "").strip())
                       if p.strip()][:4] or [str(text or "")]
             _wavs = []
             for _p179 in _parts:
-                wav, _hdrs = tts_acpp_speak(base, mid, _p179, tts_ref_canonical(ref),
+                _send54 = tts_apply_tags(_p179, _keep54, dialect=_pk54.get("dialect", "higgs"),
+                                         pack=_pk54, who=who, speed_rate=_sr54) if _sr54 else _p179
+                wav, _hdrs = tts_acpp_speak(base, mid, _send54, tts_ref_canonical(ref),
                                             tts_ref_text_for(ref, cfg))
                 tts_ref_learn(ref, cfg)
                 # a voiced thought conditions the session like any spoken line: the
@@ -15532,7 +15526,10 @@ def tts_thought_make(who, text, cfg=None, origin="panel-auto"):
                 _wavs.append(wav)
             wav = _wav_join(_wavs)
             _syn = time.monotonic() - _t0m
-            _out_wav = wav_wsola_stretch(wav, tts_audio_speed(st))
+            _spd54 = tts_audio_speed(st)
+            _t_st54 = time.monotonic()
+            _out_wav = wav_wsola_stretch(wav, _spd54)
+            _stretch54 = (time.monotonic() - _t_st54) if _spd54 != 100 else 0.0
             with open(out, "wb") as f:
                 f.write(_out_wav)
             tts_echo_wav(out)
@@ -15558,6 +15555,9 @@ def tts_thought_make(who, text, cfg=None, origin="panel-auto"):
                     _rt0 = (_sec0 / _syn) if _syn else 0.0
                     TTSW.log("\u26A1 %.2fx realtime (%.2fs \u2192 %.1fs audio)" % (_rt0, _syn, _sec0))
                     tts_rt_note(_rt0, _sec0)         # the TTS menu's label (v3.97 patch8 hotfix2)
+                    if _spd54 != 100 or _stretch54 >= 0.0005:
+                        TTSW.log("   %-9s%6.0f ms   (%+d%% audio speed)"
+                                 % ("stretch:", _stretch54 * 1000.0, _spd54 - 100))
                     TTSW.log("   %-9s%6.0f ms   (synthesis)" % ("server:", _syn * 1000.0))
                     TTSW.log("   %-9s%13d samples @ %d Hz" % ("audio:", _nf0, _fr0))
                     TTSW.log("\U0001F4BE Saved: %s (%.1f KiB)   voice: %s"
@@ -18391,6 +18391,12 @@ def api_settings(body):
             st["ttsAudioSpeed"] = max(50, min(200, _sp52))
         except (TypeError, ValueError):
             pass
+    if "ttsAudioSpeedTag" in body:
+        st["ttsAudioSpeedTag"] = bool(body["ttsAudioSpeedTag"])
+    if "githubToken" in body:
+        st["githubToken"] = str(body.get("githubToken") or "").strip()[:256]
+    if "githubPeerCache" in body:
+        st["githubPeerCache"] = bool(body["githubPeerCache"])
     if "ttsSpeechRate" in body and isinstance(body["ttsSpeechRate"], dict):   # per-TTS forced prosody step (v3.98 patch52, item 35)
         _sr52 = dict(st.get("ttsSpeechRate") or {}) if isinstance(st.get("ttsSpeechRate"), dict) else {}
         for _rf, _rv in list(body["ttsSpeechRate"].items())[:40]:
@@ -18425,7 +18431,7 @@ def api_settings(body):
         _why = tts_cpu_refusal(cfg)                # Run on CPU only with the RAM to hold it (v3.91 patch7)
         if _why:
             return {"error": _why}
-    _HANDLED_KEYS = ("onePC", "devMode", "welcomeSeen", "termBlack", "networkMode", "themeName", "themeVars", "termScaleMode", "termFontSize", "termScaleOn", "termScales", "statsMonitoring", "customThemes", "srvEdOpen", "observerOn", "autoRefresh", "trustHost", "trustHostIp", "termAnimBox", "termAnimRows", "ttsAudioSpeed", "ttsSpeechRate")
+    _HANDLED_KEYS = ("onePC", "devMode", "welcomeSeen", "termBlack", "networkMode", "themeName", "themeVars", "termScaleMode", "termFontSize", "termScaleOn", "termScales", "statsMonitoring", "customThemes", "srvEdOpen", "observerOn", "autoRefresh", "trustHost", "trustHostIp", "termAnimBox", "termAnimRows", "ttsAudioSpeed", "ttsAudioSpeedTag", "ttsSpeechRate", "githubToken", "githubPeerCache")
     _fam47 = str(st.get("ttsAcppFamily") or "")
     for k in DEF_SETTINGS:
         if k not in body or k in _HANDLED_KEYS:
@@ -25999,7 +26005,7 @@ TTS_TAG_WORDS = {
 # for everything. Emotion wins over style, style over a sound effect - the emotion
 # colours the whole sentence while a sound is one moment in it.
 TTS_MOOD = {
-    ("emotion", "anger"): "\U0001F620", ("emotion", "fear"): "\U0001F628",
+    ("emotion", "anger"): "\U0001F4A2", ("emotion", "fear"): "\U0001F628",
     ("emotion", "sadness"): "\U0001F622", ("emotion", "elation"): "\U0001F604",
     ("emotion", "amusement"): "\U0001F60F", ("emotion", "surprise"): "\U0001F632",
     ("emotion", "disgust"): "\U0001F922", ("emotion", "affection"): "\U0001F60D",
@@ -27584,9 +27590,9 @@ class TtsWrapper:
                         _bits.append("panel %.0f" % _left)
                     self.log("   %-9s%6.0f ms   (%s)"
                              % ("prep:", (prep + est_s) * 1000.0, " + ".join(_bits)))
-                if stretch_s >= 0.0005:
-                    self.log("   %-9s%6.0f ms   (%d%% audio speed)"
-                             % ("stretch:", stretch_s * 1000.0, _spd53))
+                if _spd53 != 100 or stretch_s >= 0.0005:
+                    self.log("   %-9s%6.0f ms   (%+d%% audio speed)"
+                             % ("stretch:", stretch_s * 1000.0, _spd53 - 100))
                 _ran = tts_runaway_note(processed, secs)
                 if _ran:
                     self.log("   %s" % _ran)
@@ -34895,10 +34901,146 @@ def gh_trim(data):
     return [rel(r) for r in data] if isinstance(data, list) else rel(data)
 
 
+_GH_REL_API_RX = re.compile(r"^https://api\.github\.com/repos/([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/releases(?:/(latest)|/tags/([^/?#]+))?(?:\?.*)?$")
+_GH_EXP_HREF_RX = re.compile(r'href="(/[^"]+/releases/download/([^/"]+)/([^"]+))"')
+_GH_SHA256_RX = re.compile(r"sha256:([0-9a-fA-F]{64})")
+
+
+def _gh_parse_expanded_assets(repo, tag, html_text):
+    """Parse GitHub releases/expanded_assets/<tag> HTML into standard release assets with sha256 digests (v3.98 patch54)."""
+    assets, seen = [], set()
+    matches = list(_GH_EXP_HREF_RX.finditer(html_text or ""))
+    for idx, m in enumerate(matches):
+        href, t_seg, name = m.group(1), m.group(2), m.group(3)
+        name = name.split("?", 1)[0]
+        if not name or name in seen:
+            continue
+        seen.add(name)
+        end_pos = matches[idx + 1].start() if idx + 1 < len(matches) else len(html_text)
+        chunk = html_text[m.end():min(end_pos, m.end() + 2400)]
+        dm = _GH_SHA256_RX.search(chunk)
+        a = {"name": name, "browser_download_url": "https://github.com" + href, "state": "uploaded", "size": 0}
+        if dm:
+            a["digest"] = "sha256:" + dm.group(1).lower()
+        assets.append(a)
+    return assets
+
+
+def _gh_parse_atom(atom_bytes):
+    """Parse GitHub releases.atom feed into [(tag_name, title, updated)] (v3.98 patch54)."""
+    import xml.etree.ElementTree as _ET
+    root = _ET.fromstring(atom_bytes)
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    out = []
+    for ent in root.findall("a:entry", ns) or root.findall("entry"):
+        tag = ""
+        for lk in ent.findall("a:link", ns) or ent.findall("link"):
+            h = str(lk.attrib.get("href") or "")
+            if "/releases/tag/" in h:
+                tag = h.rsplit("/releases/tag/", 1)[1].split("?", 1)[0]
+                break
+        if not tag:
+            id_el = ent.find("a:id", ns) if ent.find("a:id", ns) is not None else ent.find("id")
+            if id_el is not None and id_el.text and "/" in id_el.text:
+                tag = id_el.text.strip().rsplit("/", 1)[-1]
+        if not tag:
+            continue
+        t_el = ent.find("a:title", ns) if ent.find("a:title", ns) is not None else ent.find("title")
+        u_el = ent.find("a:updated", ns) if ent.find("a:updated", ns) is not None else ent.find("updated")
+        out.append((tag, (t_el.text or tag).strip() if t_el is not None else tag,
+                    (u_el.text or "").strip() if u_el is not None else ""))
+    return out
+
+
+def gh_release_fallback(url):
+    """Fallback for GitHub release API URLs when API quota is exhausted: read releases.atom + expanded_assets (v3.98 patch54)."""
+    m = _GH_REL_API_RX.match(str(url or ""))
+    if not m:
+        return None
+    repo, is_latest, want_tag = m.group(1), bool(m.group(2)), m.group(3) or ""
+    tags = []
+    if want_tag:
+        tags = [(want_tag, want_tag, "")]
+    else:
+        r = _hi_get("https://github.com/%s/releases.atom" % repo, headers={"Accept": "application/atom+xml"})
+        try:
+            atom = r.read(4 << 20)
+        finally:
+            r.close()
+        tags = _gh_parse_atom(atom)
+        if not tags:
+            return None
+        tags = tags[:1] if is_latest else tags[:6]
+    rels = []
+    for tag, title, upd in tags:
+        assets = []
+        try:
+            r2 = _hi_get("https://github.com/%s/releases/expanded_assets/%s" % (repo, quote(tag, safe="")),
+                         headers={"Accept": "text/html"})
+            try:
+                html_txt = r2.read(4 << 20).decode("utf-8", "replace")
+            finally:
+                r2.close()
+            assets = _gh_parse_expanded_assets(repo, tag, html_txt)
+        except Exception:
+            assets = []
+        rels.append({"tag_name": tag, "name": title, "draft": False, "prerelease": False,
+                     "html_url": "https://github.com/%s/releases/tag/%s" % (repo, quote(tag, safe="")),
+                     "published_at": upd, "body": "", "assets": assets})
+    return rels[0] if (is_latest or want_tag) else rels
+
+
+def gh_cache_export(url=""):
+    """Read-only export of cached GitHub release answers for a secondary PC panel (/api/github-cache, v3.98 patch54)."""
+    _gh_load()
+    with _GH_LOCK:
+        if url:
+            hit = GH["answers"].get(url)
+            return {"ok": bool(hit), "url": url, "at": hit[0], "data": hit[1]} if hit else {"ok": False, "url": url}
+        return {"ok": True, "answers": {k: {"at": v[0], "data": v[1]} for k, v in GH["answers"].items()
+                                        if str(k).startswith("https://api.github.com/")}}
+
+
+def _gh_cfg(cfg=None):
+    """Read settings from CONFIG without creating fleet-config.json on disk (safe for read-only/gate contexts)."""
+    if isinstance(cfg, dict):
+        return cfg
+    try:
+        if os.path.isfile(CONFIG):
+            with open(CONFIG, encoding="utf-8") as f:
+                d = json.load(f)
+            if isinstance(d, dict):
+                return d
+    except (OSError, ValueError):
+        pass   # unreadable or absent config: fall back to defaults
+    return {"settings": {}}
+
+
+def gh_peer_fetch(url, cfg=None):
+    """Ask the configured AI PC panel (trustHostIp) for its cached GitHub release answer (v3.98 patch54, item 28c)."""
+    try:
+        st = _gh_cfg(cfg).get("settings", {}) or {}
+        if not st.get("githubPeerCache", True):
+            return None
+        ip = str(st.get("trustHostIp") or "").strip()
+        if not ip or ip in ("127.0.0.1", "localhost", "::1"):
+            return None
+        peer_url = "http://%s:%d/api/github-cache?url=%s" % (ip, PORT, quote(url, safe=""))
+        req = Request(peer_url, headers={"Accept": "application/json"})
+        with urlopen(req, timeout=2.5) as resp:
+            ans = json.loads(resp.read(8 << 20).decode("utf-8"))
+        if isinstance(ans, dict) and ans.get("ok") and "data" in ans:
+            panel_log("[github] %s - served from AI PC panel cache (%s)" % (url.replace("https://api.github.com/", ""), ip))
+            return ans["data"]
+    except Exception:
+        return None
+    return None
+
+
 def gh_json(url, keep_s=GH_KEEP_S, force=False, keep=True, headers=None):
-    """GitHub's API answer to url, parsed: the kept answer while it is younger than keep_s (force asks now); while the
-    limit is used up nothing is asked - the kept answer, however old, unless force, else GhLimit in its one wording.
-    keep: a releases answer, kept on disk."""
+    """GitHub's API answer to url, parsed: the kept answer while it is younger than keep_s (force asks now); tries
+    AI PC peer cache when configured, optional GitHub token (5,000/hr), and releases.atom + expanded_assets fallback
+    when the API limit is used up (v3.98 patch54, item 28 a-c)."""
     _gh_load()
     now = time.time()
     with _GH_LOCK:
@@ -34906,11 +35048,34 @@ def gh_json(url, keep_s=GH_KEEP_S, force=False, keep=True, headers=None):
         spent = GH["left"] == 0 and GH["reset"] > now and now - (GH["at"] or 0) < GH_RECHECK_S
     if hit and not force and now - hit[0] < keep_s:
         return hit[1]
-    if spent:
+    cfg = _gh_cfg()
+    tok = str((cfg.get("settings", {}) or {}).get("githubToken") or "").strip()
+    if not force:
+        peer_data = gh_peer_fetch(url, cfg)
+        if peer_data is not None:
+            if keep:
+                with _GH_LOCK:
+                    GH["answers"][url] = [now, gh_trim(peer_data)]
+                _gh_save()
+            return peer_data
+    if spent and not tok:
+        try:
+            fb = gh_release_fallback(url)
+            if fb is not None:
+                panel_log("[github] %s - API limit active; read from releases.atom + expanded_assets" % url.replace("https://api.github.com/", ""))
+                if keep:
+                    with _GH_LOCK:
+                        GH["answers"][url] = [now, gh_trim(fb)]
+                    _gh_save()
+                return fb
+        except Exception:
+            pass   # fallback unavailable; return stale cache or GhLimit below
         if hit and not force:
             return hit[1]
         raise GhLimit(gh_limit_said())
     h = {"Accept": "application/vnd.github+json"}
+    if tok:
+        h["Authorization"] = "Bearer " + tok
     h.update(headers or {})
     what = url.replace("https://api.github.com/repos/", "").replace("https://api.github.com/", "")
     try:
@@ -34928,6 +35093,17 @@ def gh_json(url, keep_s=GH_KEEP_S, force=False, keep=True, headers=None):
                 if GH["reset"] <= now:
                     GH["reset"] = now + 3600        # no reset said: an hour, GitHub's window
             _gh_save()
+            try:
+                fb = gh_release_fallback(url)
+                if fb is not None:
+                    panel_log("[github] %s - API limit hit; read from releases.atom + expanded_assets" % what)
+                    if keep:
+                        with _GH_LOCK:
+                            GH["answers"][url] = [now, gh_trim(fb)]
+                        _gh_save()
+                    return fb
+            except Exception:
+                pass   # fallback unavailable; return stale cache or GhLimit below
             if hit and not force:
                 return hit[1]
             raise GhLimit(gh_limit_said())
@@ -34947,12 +35123,17 @@ def gh_json(url, keep_s=GH_KEEP_S, force=False, keep=True, headers=None):
     return data
 
 
-def gh_view():
-    """GitHub's calls left as its last answer said them, for the engines' "?" - {} before any answer."""
+def gh_view(cfg=None):
+    """GitHub's calls left as its last answer said them, plus token/peer-cache status (v3.98 patch54)."""
     _gh_load()
-    if GH["left"] is None:
-        return {}
-    return {"left": GH["left"], "limit": GH["limit"] or 60, "reset": GH["reset"], "spent": GH["left"] == 0 and GH["reset"] > time.time()}
+    st = (_gh_cfg(cfg).get("settings", {}) or {})
+    out = {"tokenSet": bool(str(st.get("githubToken") or "").strip()),
+           "peerCache": bool(st.get("githubPeerCache", True)),
+           "peerIp": str(st.get("trustHostIp") or "").strip()}
+    if GH["left"] is not None:
+        out.update(left=GH["left"], limit=GH["limit"] or 60, reset=GH["reset"],
+                   spent=GH["left"] == 0 and GH["reset"] > time.time())
+    return out
 
 
 # What a pack's repository actually holds, so a download is a choice rather than
@@ -35245,11 +35426,12 @@ HUB_UNTAGGED = ("untagged", "Untagged RP models")
 # sophosympatheia and trashpanda-org - then the known RP makers not on these bases yet. FrenzyBiscuit publishes as
 # ReadyArt and BeaverAI. Left out: quantizers and abliterators, Doctor-Shotgun (quantizations now), Hastagaras (dozens
 # of untagged experiments), DavidAU (his RP models carry tags; his untagged coder and distill variants would come too)
-HUB_MAKERS = ("Ateron", "AuriAetherwiing", "aifeifei798", "allura-org", "BeaverAI", "Blazed-Forge", "Casual-Autopsy", "ConicCat",
-              "Cyclone-Labs", "Darkhn", "Gryphe", "hiwaifu-research", "LatitudeGames", "maldv", "Naphula", "nbeerbower", "Nimbz",
-              "ReadyArt", "sophosympatheia", "SubMaroon", "TheDrummer", "trashpanda-org", "Vortex5", "zerofata",
-              "anthracite-org", "ArliAI", "crestf411", "Delta-Vector", "EVA-UNIT-01", "inflatebot", "invisietch",
-              "MarinaraSpaghetti", "NeverSleep", "Nitral-AI", "PocketDoc", "Sao10K", "SicariusSicariiStuff", "Steelskull", "Undi95")
+HUB_MAKERS = ("Ateron", "AuriAetherwiing", "aifeifei798", "allura-org", "BeaverAI", "Blazed-Forge", "Casual-Autopsy", "concedo",
+              "ConicCat", "Cyclone-Labs", "Darkhn", "Epiculous", "Geechan", "Gryphe", "hiwaifu-research", "LatitudeGames",
+              "maldv", "Naphula", "nbeerbower", "Nimbz", "ReadyArt", "RicardoEstep", "sophosympatheia", "SubMaroon",
+              "TheDrummer", "trashpanda-org", "Vortex5", "zerofata", "anthracite-org", "ArliAI", "crestf411", "Delta-Vector",
+              "EVA-UNIT-01", "inflatebot", "invisietch", "MarinaraSpaghetti", "NeverSleep", "Nitral-AI", "PocketDoc",
+              "Sao10K", "SicariusSicariiStuff", "Steelskull", "Undi95")
 HUB_MAKERS_MAX = 64
 HUB_MAKER_RX = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")      # a Hugging Face user or organisation
 # ENGLISH, OR NO LANGUAGE NAMED (v3.96). v3.95 asked every list for language=en, and dropped every model
@@ -35406,12 +35588,14 @@ def hub_info(repo, ttl=HUB_TTL):
     return _hub_json("https://huggingface.co/api/models/%s?blobs=true" % repo, 16 << 20, ttl) or {}
 
 
-def _hub_list(filters, sort="downloads", limit=HUB_LIST_MAX, expand=HUB_ROW_EXPAND, search="", page=0, ttl=HUB_TTL):
+def _hub_list(filters, sort="downloads", limit=HUB_LIST_MAX, expand=HUB_ROW_EXPAND, search="", page=0, ttl=HUB_TTL, author=""):
     """One list from the API: the models whose tags hold every filter - and whose id holds search, when one is given
-    (Hub > Converter's name box, v3.98 patch7) - best first. page: asked that many at a time, each answer's next page
-    followed, up to limit - a list of a thousand, each repo's files and config with it, is past the reader's cap whole
-    (v3.98 patch13). ttl: how long an answer is kept - 0 asks anew (Plan's Look again, v3.98 patch20)."""
-    q = ["filter=" + quote(f, safe=":/") for f in filters] + (["search=" + quote(search, safe="")] if search else [])
+    (Hub > Converter's name box, v3.98 patch7) - and optionally by author (v3.98 patch54) - best first. page: asked
+    that many at a time, each answer's next page followed, up to limit - a list of a thousand, each repo's files and
+    config with it, is past the reader's cap whole (v3.98 patch13). ttl: how long an answer is kept - 0 asks anew."""
+    q = (["author=" + quote(author, safe="")] if author else []) + ["filter=" + quote(f, safe=":/") for f in filters]
+    if search:
+        q.append("search=" + quote(search, safe=""))
     q += ["sort=" + (sort if sort in HUB_SORTS else "downloads"), "direction=-1", "limit=%d" % (min(page, limit) if page else limit)]
     q += ["expand=" + e for e in expand]
     url, out = "https://huggingface.co/api/models?" + "&".join(q), []
@@ -35424,6 +35608,59 @@ def _hub_list(filters, sort="downloads", limit=HUB_LIST_MAX, expand=HUB_ROW_EXPA
         if not page:
             break
     return out[:limit]
+
+
+HUB_NON_LLM_TAGS = frozenset((
+    "diffusers", "text-to-image", "image-to-image", "text-to-video", "image-to-video", "text-to-speech",
+    "text-to-audio", "audio-to-audio", "automatic-speech-recognition", "audio-classification",
+    "voice-activity-detection", "object-detection", "image-classification", "image-segmentation",
+    "depth-estimation", "zero-shot-image-classification", "sentence-similarity", "feature-extraction",
+    "stable-diffusion", "flux", "controlnet", "whisper", "tts", "asr",
+))
+HUB_UNMATCHED_BASE = "Other / Unmatched"
+HUB_MAKER_LIMIT = 40
+
+
+def _hub_is_non_llm(it):
+    """True for bare LoRA/PEFT adapters or obvious non-LLM utility/ASR/image/audio repos (v3.98 patch54)."""
+    tg = {str(t).lower() for t in (it.get("tags") or [])}
+    pt = str(it.get("pipeline_tag") or "").strip().lower()
+    if pt and pt in HUB_NON_LLM_TAGS:
+        return True
+    if tg & HUB_NON_LLM_TAGS:
+        return True
+    sib = {str(s.get("rfilename") or "") for s in (it.get("siblings") or [])}
+    if "adapter_config.json" in sib and "config.json" not in sib:
+        return True
+    st, gg = it.get("safetensors") or {}, it.get("gguf") or {}
+    if ("peft" in tg or "lora" in tg) and not (st.get("total") or gg.get("total")):
+        return True
+    return False
+
+
+def _hub_maker_items(makers, filters=(), sort="downloads", limit=HUB_MAKER_LIMIT, expand=HUB_ROW_EXPAND, search="", ttl=HUB_TTL):
+    """Fetch repos directly by author=<maker> across makers with bounded concurrency and _hub_read TTL cache (v3.98 patch54)."""
+    if not makers:
+        return [], []
+    out, seen, errs = [], set(), []
+
+    def _one(mk):
+        return _hub_list(list(filters), sort, limit, expand, search=search, ttl=ttl, author=mk)
+
+    with ThreadPoolExecutor(max_workers=6) as ex:
+        for mk, fu in [(m, ex.submit(_one, m)) for m in makers]:
+            try:
+                items = fu.result()
+            except Exception as e:
+                errs.append("%s: %s" % (mk, _hub_why(e)))
+                continue
+            for it in items:
+                rid = str(it.get("id") or it.get("modelId") or "")
+                if not rid or rid in seen or not hub_lang_ok(it.get("tags")):
+                    continue
+                seen.add(rid)
+                out.append(it)
+    return out, errs
 
 
 def _hub_tags_of(repo):
@@ -35746,6 +35983,38 @@ def hub_search(body):
             rows[row["repo"]] = row
             return True
         hub_kin_keep(set(rows), kinned, makers, tags, _take)
+    # Direct author=<maker> discovery when Untagged RP models is on (v3.98 patch54): finds untagged repos lacking
+    # base_model YAML or upscaled/unmatched parameter sizes, placing unmatched ones under Other / Unmatched.
+    if untagged and makers:
+        m_items, m_errs = _hub_maker_items(makers, sort=sort, expand=HUB_ROW_EXPAND + ("siblings", "config"))
+        errs += m_errs[:2]
+        for it in m_items:
+            rid = str(it.get("id") or "")
+            if not rid or rid in rows or _hub_is_non_llm(it):
+                continue
+            tg = [str(t) for t in it.get("tags") or []]
+            rels = {t.split(":")[1] for t in tg if t.startswith("base_model:") and t.count(":") == 2}
+            if "quantized" in rels:
+                continue
+            kind = _hub_kind(tg)
+            if not kind:
+                kind = "merge" if ("merge" in tg or "mergekit" in tg) else "finetune"
+            if kind not in kinds:
+                continue
+            c = it.get("config") if isinstance(it.get("config"), dict) else {}
+            ctc = c.get("text_config") if isinstance(c.get("text_config"), dict) else {}
+            ar = c.get("architectures") if isinstance(c.get("architectures"), list) else []
+            if c and conv_not_llm(ar, c.get("model_type") or ctc.get("model_type") or "", None, None):
+                continue
+            pars = [u["repo"] for u in _hub_bases_of(tg, rid)]
+            b_hit = next((want[p] for p in pars if p in want), None)
+            if not b_hit:
+                near = _hub_fits(it, on, tagged=False)
+                b_hit = near[0] if near else None
+            base_id = b_hit["id"] if b_hit else HUB_UNMATCHED_BASE
+            row = _hub_row(it, base_id, kind, "maker")
+            row["by"] = rid.split("/")[0]
+            rows[rid] = row
     key = HUB_SORT_KEY[sort]
     out = sorted(rows.values(), key=lambda r: r[key], reverse=True)
     return {"rows": out, "bases": list(res.values()), "full": full, "errors": sorted(set(errs))[:3],
@@ -35793,10 +36062,12 @@ def hub_dec_search(body):
     runs a row is read later, for the rows in view (hub_dec_facts)."""
     b = body or {}
     tags = [t for t in (b.get("tags") or []) if t in HUB_DEC_TAGS]
+    untagged = HUB_UNTAGGED[0] in (b.get("tags") or [])
+    makers = hub_makers(body=b) if untagged else []
     kinds = [k for k in (b.get("kinds") or []) if k in HUB_DEC_KINDS]
     sort = b.get("sort") if b.get("sort") in HUB_SORTS else HUB_SORT_DEFAULT
     name = str(b.get("name") or "").strip()[:96]     # asked of Hugging Face with each list (update 10)
-    if not tags or not kinds:
+    if not (tags or untagged) or not kinds:
         return {"error": "switch on at least one tag and one kind"}
     on = {a for t in tags for a in _hub_asks(t)}
     found, listed, full, errs, coll = collections.OrderedDict(), set(), [], [], []
@@ -35830,6 +36101,24 @@ def hub_dec_search(body):
                     found[r] = dict(fu.result(), id=r)
                 except Exception as e:
                     errs.append("%s: %s" % (r, _hub_why(e)))
+    # Direct author=<maker> discovery in Decision mode when Untagged RP models is on (v3.98 patch54):
+    # filtered to decision-tagged / decision-capable repos so Decision mode is not flooded with plain RP models.
+    maker_dec = set()
+    if untagged and makers:
+        m_items, m_errs = _hub_maker_items(makers, sort=sort, search=name)
+        errs += m_errs[:2]
+        dec_asks = {a.lower() for t in HUB_DEC_TAGS for a in _hub_asks(t)} | set(HUB_DEC_TAGS)
+        for it in m_items:
+            rid = str(it.get("id") or "")
+            if not rid or rid in found or _hub_is_non_llm(it):
+                continue
+            tg = {str(t).lower() for t in (it.get("tags") or [])}
+            rl = rid.lower()
+            par_hit = any(u["repo"] in found for u in _hub_bases_of(it.get("tags"), rid))
+            if (tg & dec_asks) or par_hit or "decision" in rl or "systemone" in rl or "system-one" in rl:
+                found[rid] = it
+                listed.add(rid)
+                maker_dec.add(rid)
     ggml = set(coll)
     cand = [r for r in found if (r in listed or r in ggml) and hub_lang_ok(found[r].get("tags"))]
     of = {}                                       # a quantization -> the model it is of
@@ -36920,11 +37209,23 @@ def basalt_hub_search(b):
     sources = {x[1].lower() for x in HUB_BASES} | {x[0].lower() for x in BASALT_CONV_BASES}
     name = re.sub(r"[^\w .-]", "", str(b.get("name") or "")).strip()[:80]
     sort = b.get("sort") if b.get("sort") in HUB_SORTS else "createdAt"
+    untagged = (HUB_UNTAGGED[0] in (b.get("tags") or [])) if ("tags" in b) else True
+    makers = hub_makers(body=b) if untagged else []
+    maker_set = {x.lower() for x in makers}
     try:
         got = _hub_list([], sort, HUB_LIST_MAX, HUB_ROW_EXPAND + ("siblings",), search=name or "basalt",
                         ttl=0 if b.get("again") else HUB_TTL)
     except Exception as e:
         return {"error": "Hugging Face did not answer: " + _hub_why(e)}
+    seen_ids = {str(m.get("id") or m.get("modelId") or "") for m in got}
+    if untagged and makers:
+        m_items, _m_errs = _hub_maker_items(makers, sort=sort, expand=HUB_ROW_EXPAND + ("siblings",),
+                                            search=name, ttl=0 if b.get("again") else HUB_TTL)
+        for it in m_items:
+            rid = str(it.get("id") or it.get("modelId") or "")
+            if rid and rid not in seen_ids:
+                seen_ids.add(rid)
+                got.append(it)
     rows = []
     for m in got:
         repo = str(m.get("id") or m.get("modelId") or "")
@@ -36939,10 +37240,12 @@ def basalt_hub_search(b):
         tags = [str(t) for t in m.get("tags") or []]
         kind, via = basalt_pack_kind(tags, repo, official, sources)
         src = next((u["repo"] for u in _hub_bases_of(tags, repo)), "")
-        rows.append({"repo": repo, "bases": ids, "fileBases": fb, "kind": kind, "via": via, "src": src,
+        is_mk = repo.split("/")[0].lower() in maker_set
+        rows.append({"repo": repo, "bases": ids, "fileBases": fb, "kind": kind, "via": via or ("maker" if is_mk else ""), "src": src,
+                     "maker": is_mk,
                      "created": str(m.get("createdAt") or "")[:10], "updated": str(m.get("lastModified") or "")[:10],
                      "downloads": int(m.get("downloads") or 0), "likes": int(m.get("likes") or 0), "files": files,
-                     "tags": [t for t in tags if t in HUB_TAGS]})
+                     "tags": _hub_tag_labels(tags)})
     return {"rows": rows, "full": ["the search for %s" % (name or "basalt")] if len(got) >= HUB_LIST_MAX else []}
 
 
@@ -37475,6 +37778,148 @@ def basalt_conv_local(cfg=None):
     return out
 
 
+_BCONV_HOLD = {"cardId": "", "card": "", "title": ""}   # active GPU card held by a Basalt Build (v3.98 patch54, item 12e)
+BCONV_HIST_MAX = 40
+
+
+def _bconv_meta_dir(cfg=None):
+    d = conv_work_dir(cfg or load_config())
+    return d if (d and os.path.isdir(d)) else STACK
+
+
+def bconv_keep_read(cfg=None):
+    """Kept Basalt Converter UI state (selected model, rows, open lines) across panel restarts (item 12a)."""
+    p = os.path.join(_bconv_meta_dir(cfg), "bconv-state.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def bconv_keep_write(data, cfg=None):
+    """Persist Basalt Converter selection, rows, and open lines atomically (item 12a)."""
+    if not isinstance(data, dict):
+        return {"error": "invalid state"}
+    d = _bconv_meta_dir(cfg)
+    os.makedirs(d, exist_ok=True)
+    p = os.path.join(d, "bconv-state.json")
+    tmp = p + ".%d.tmp" % os.getpid()
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=1)
+        os.replace(tmp, p)
+        return {"ok": True}
+    except OSError as e:
+        return {"error": str(e)}
+
+
+def bconv_hist_read(cfg=None):
+    """Read saved Basalt Build history records, newest first (item 12c)."""
+    p = os.path.join(_bconv_meta_dir(cfg), "bconv-history.json")
+    try:
+        with open(p, encoding="utf-8") as f:
+            rows = json.load(f)
+        return rows[:BCONV_HIST_MAX] if isinstance(rows, list) else []
+    except (OSError, ValueError):
+        return []
+
+
+def bconv_hist_add(rec, cfg=None):
+    """Prepend a finished/failed Basalt Build record to bconv-history.json (item 12c)."""
+    rows = bconv_hist_read(cfg)
+    rows.insert(0, rec)
+    rows = rows[:BCONV_HIST_MAX]
+    d = _bconv_meta_dir(cfg)
+    os.makedirs(d, exist_ok=True)
+    p = os.path.join(d, "bconv-history.json")
+    tmp = p + ".%d.tmp" % os.getpid()
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(rows, f, indent=1)
+        os.replace(tmp, p)
+    except OSError:
+        pass
+
+
+def basalt_disk_check(est, cfg=None):
+    """Compare estimated Basalt pack size against Models Folder free disk space (item 12d)."""
+    cfg = cfg or load_config()
+    md = str((cfg.get("settings", {}) or {}).get("modelsDir") or "")
+    free = _hi_free_bytes(md) if md else None
+    ok = (free is None) or (not est) or (free >= est)
+    why = "" if ok else ("not enough disk space in Models Folder: %s free, ~%s needed for the pack" % (_hub_gb(free), _hub_gb(est)))
+    return {"est": int(est or 0), "free": free, "ok": ok, "why": why}
+
+
+def basalt_quality_script(cfg=None):
+    """Locate Basalt's tools/quality_suite entry script if shipped with this Basalt install (item 12g)."""
+    cfg = cfg or load_config()
+    roots = [bconv_dir(), basalt_dir(cfg)]
+    for root in roots:
+        if not root:
+            continue
+        for rel in ("tools/quality_suite/run.py", "tools/quality_suite/__main__.py", "tools/quality_suite.py",
+                    "quality_suite/run.py", "quality_suite.py"):
+            cand = os.path.join(root, *rel.split("/"))
+            if os.path.isfile(cand):
+                return cand
+    return ""
+
+
+def basalt_conv_quality(pack_path, cfg=None):
+    """Run Basalt's tools/quality_suite against a built .basalt pack in the background (item 12g)."""
+    cfg = cfg or load_config()
+    script = basalt_quality_script(cfg)
+    if not script:
+        return {"error": "Basalt's tools/quality_suite was not found in this Basalt install - update Basalt or its converter first"}
+    pack_path = str(pack_path or "").strip()
+    if not pack_path or not os.path.isfile(pack_path):
+        return {"error": "built pack file not found on disk"}
+    py = conv_env_exe(basalt_env_dir(cfg))
+    if not os.path.isfile(py):
+        return {"error": "Basalt's Python is not installed - Settings > Backend Engines > Runtimes"}
+    install_bind("bconv")
+    if HIGGS_INSTALL["running"]:
+        return {"error": install_busy()}
+    HIGGS_INSTALL.update(running=True, cancel=False, step="running tools/quality_suite on " + os.path.basename(pack_path),
+                         pct=0.0, error="", done=False, title="Quality check: " + os.path.basename(pack_path),
+                         eta=None, engine="", model="", warn="", what="bconv", page="bconv", parts="", now="", at=time.time())
+    BASALT_CONV_LOG[:] = ["quality_suite: " + log_scrub(os.path.basename(pack_path))]
+    def _qrun():
+        install_bind("bconv")
+        t0 = time.time()
+        try:
+            p = subprocess.Popen([py, script, pack_path], cwd=os.path.dirname(script), stdout=subprocess.PIPE,
+                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
+                                 errors="replace", start_new_session=os.name != "nt", **NOWIN)
+            _BCONV_PROC["p"] = p
+            job_take(p)
+            for ln in p.stdout:
+                ln = ln.rstrip()
+                if ln:
+                    BASALT_CONV_LOG.append(log_scrub(ln)[:400])
+                    del BASALT_CONV_LOG[:-400]
+                    HIGGS_INSTALL.update(step=log_scrub(ln)[:160], at=time.time())
+            rc = p.wait()
+            if HIGGS_INSTALL.get("cancel"):
+                raise RuntimeError("cancelled")
+            if rc != 0:
+                tail = BASALT_CONV_LOG[-1] if BASALT_CONV_LOG else "exit %d" % rc
+                if "No module named" in tail and "vllm" in tail.lower():
+                    raise RuntimeError("tools/quality_suite requires vLLM, which is not installed in Basalt's environment")
+                raise RuntimeError("quality_suite exited with code %d: %s" % (rc, tail))
+            HIGGS_INSTALL.update(running=False, done=True, pct=100.0, step="",
+                                 model="quality_suite passed (%s)" % hub_took(t0))
+        except Exception as e:
+            HIGGS_INSTALL.update(running=False, error=str(e)[:400], step="")
+        finally:
+            _BCONV_PROC["p"] = None
+    threading.Thread(target=_qrun, daemon=True, name="basalt-quality").start()
+    return {"ok": True}
+
+
 def basalt_conv_state(cfg=None, gguf=False):
     """Hub > Converter > Basalt's page: its converter, its Python, the bases and what is here of each, the folders here, the
     run - and with gguf, the GGUF -> Basalt Converter's lists (v3.98 patch51, item 1)."""
@@ -37495,6 +37940,7 @@ def basalt_conv_state(cfg=None, gguf=False):
             "math": dict(BASALT_MATH),                                             # its math check (item 22)
             "gpuTools": basalt_conv_gpu_tools(cfg), "cards": [] if gguf else basalt_conv_cards(cfg),
             "local": loc, "log": BASALT_CONV_LOG[-40:], "running": bool(g.get("running")) and g.get("what") == "bconv",
+            "history": bconv_hist_read(cfg), "qualitySuite": bool(basalt_quality_script(cfg)),
             "gguf": basalt_gguf_state(cfg) if gguf else None}
 
 
@@ -37932,7 +38378,7 @@ def basalt_conv_device(cfg, src):
     """Where a Build of src rounds: {"src", "gpu" (its reader's path: "fp4q", "torch" or ""), "card" (the card's label, or
     ""), "env" (the run's environment - None, the panel's own), "args" (convert.py's device flags), "say" (where, a line)}."""
     kind = (BASALT_CK_READERS.get(src["type"]) or {}).get("gpu", "")
-    out = {"src": src, "gpu": kind, "card": "", "env": None, "args": [], "say": ""}
+    out = {"src": src, "gpu": kind, "card": "", "cardId": "", "env": None, "args": [], "say": ""}
     if not kind:
         out["say"] = "the CPU - convert.py rounds %s on the CPU alone" % (src.get("label") or src["type"] or "this model")
         return out
@@ -37959,7 +38405,7 @@ def basalt_conv_device(cfg, src):
     n = int(st.get("bconvBatch") or 32)
     if kind == "torch":
         out["args"] = ["--expert-device", "cuda", "--expert-batch", str(n)]
-    out.update(env=env, card=pick["label"], say="%s - %s; the rest on the CPU" % (pick["label"],
+    out.update(env=env, card=pick["label"], cardId=str(pick["id"]), say="%s - %s; the rest on the CPU" % (pick["label"],
                "fp4q_cuda.dll rounds Qwen3.6's routed experts there" if kind == "fp4q"
                else "--expert-device cuda rounds Qwen4's routed experts there, %d at once" % n))
     return out
@@ -38244,6 +38690,13 @@ def basalt_conv_run(b, cfg=None):
     title = ("Checking %s" if dry else "Verifying %s" if ver else "Converting to %s" if gguf else "Building %s") % (
         repo_leaf(out) if out else repo_leaf(args[args.index("--verify") + 1]) if ver else "the pack")
     est = basalt_conv_estimate(cfg, b, args, dev["src"] if dev else None) if out else 0
+    if out and est:
+        dc = basalt_disk_check(est, cfg)
+        if not dc["ok"]:
+            return {"error": dc["why"]}
+    _BCONV_HOLD.update(cardId=(dev.get("cardId") or "") if dev else "",
+                       card=(dev.get("card") or "") if dev else "",
+                       title=repo_leaf(out) if out else title)
     HIGGS_INSTALL.update(running=True, cancel=False, step="Checking" if dry else "Verifying the pack" if ver else "Converting" if gguf else "Building the pack",
                          pct=0.0, error="", done=False, title=title, eta=None,
                          engine="", model="", warn="", what="bconv", page="bconv", parts="", now="", at=time.time())
@@ -38341,12 +38794,35 @@ def basalt_conv_run(b, cfg=None):
                 _PACKS_LIST["t"] = 0.0
             if "--out" in args and not dry and not ver:
                 basalt_conv_final(args[args.index("--out") + 1])
+            _dur = hub_took(t0)
             HIGGS_INSTALL.update(running=False, done=True, step="", pct=100.0,
                                  model=("checked - nothing written" if dry else "%s read back against its GGUF - nothing written" % repo_leaf(args[1]) if ver
-                                        else "%s written (%s)" % (repo_leaf(args[args.index("--out") + 1]), hub_took(t0))), eta=None)
+                                        else "%s written (%s)" % (repo_leaf(args[args.index("--out") + 1]), _dur)), eta=None)
+            if not dry and not ver:
+                bconv_hist_add({
+                    "id": "%s-%d" % (time.strftime("%Y%m%d-%H%M%S"), int(time.time() * 1000) % 1000),
+                    "at": time.strftime("%Y-%m-%d %H:%M:%S"), "ok": True, "error": "",
+                    "from": "gguf" if gguf else "build", "name": str(b.get("name") or ""),
+                    "out": repo_leaf(out) if out else "", "card": (dev.get("card") or "CPU") if dev else "CPU",
+                    "duration": _dur, "imatrix": os.path.basename(str(b.get("expertStats") or "")),
+                    "form": {k: v for k, v in (b or {}).items() if k != "action"},
+                    "final": dict(BASALT_CONV_FINAL), "log": list(BASALT_CONV_LOG[-60:]),
+                }, cfg)
         except Exception as e:
-            HIGGS_INSTALL.update(running=False, error="cancelled" if str(e) == "cancelled" else str(e)[:400], step="", eta=None)
+            _err54 = "cancelled" if str(e) == "cancelled" else str(e)[:400]
+            HIGGS_INSTALL.update(running=False, error=_err54, step="", eta=None)
+            if not dry and not ver:
+                bconv_hist_add({
+                    "id": "%s-%d" % (time.strftime("%Y%m%d-%H%M%S"), int(time.time() * 1000) % 1000),
+                    "at": time.strftime("%Y-%m-%d %H:%M:%S"), "ok": False, "error": _err54,
+                    "from": "gguf" if gguf else "build", "name": str(b.get("name") or ""),
+                    "out": repo_leaf(out) if out else "", "card": (dev.get("card") or "CPU") if dev else "CPU",
+                    "duration": hub_took(t0), "imatrix": os.path.basename(str(b.get("expertStats") or "")),
+                    "form": {k: v for k, v in (b or {}).items() if k != "action"},
+                    "final": {}, "log": list(BASALT_CONV_LOG[-60:]),
+                }, cfg)
         finally:
+            _BCONV_HOLD.update(cardId="", card="", title="")
             stop.set()
             if ahead[0]:
                 ahead[0].set()
@@ -38375,8 +38851,20 @@ def api_basalt_conv(body=None):
             n = 16
         return basalt_math_check(n, 60, b.get("wide") is not False)
     if act == "plan":                        # the Build's convert.py command, by the rows - its own rule (basalt_conv_args)
-        args, why, dev = basalt_conv_plan(b, load_config())
-        return {"why": why} if why else {"cmd": "python convert.py " + subprocess.list2cmdline(args), "where": dev["say"]}
+        cfg = load_config()
+        args, why, dev = basalt_conv_plan(b, cfg)
+        if why:
+            return {"why": why}
+        est = basalt_conv_estimate(cfg, b, args, dev["src"] if dev else None)
+        dc = basalt_disk_check(est, cfg)
+        return {"cmd": "python convert.py " + subprocess.list2cmdline(args), "where": dev["say"],
+                "est": dc["est"], "free": dc["free"], "diskOk": dc["ok"], "diskWhy": dc["why"]}
+    if act == "keep_read":
+        return {"ok": True, "state": bconv_keep_read()}
+    if act == "keep_write":
+        return bconv_keep_write(b.get("state") or {})
+    if act == "quality":
+        return basalt_conv_quality(b.get("pack") or "")
     if act == "facts":
         return basalt_conv_facts(b.get("rows"))
     if act == "local":
@@ -38425,7 +38913,8 @@ def hub_basalt(b, act, repo):
     files, download, and the card (item 18) - llama.cpp's card, its files the packs; its tree is Models' own door."""
     if act == "bases":
         bases, why = basalt_hub_bases()
-        out = {"bases": bases, "tags": [[t, t.replace("-", " ").title(), False] for t in HUB_TAGS],      # none on (the owner)
+        out = {"bases": bases, "tags": [[t, t.replace("-", " ").title(), False] for t in HUB_TAGS]
+               + [[HUB_UNTAGGED[0], HUB_UNTAGGED[1], True]],      # Untagged RP models on by default (v3.98 patch54)
                "kinds": [[k, k.title()] for k in HUB_DEC_KINDS], "cols": [list(c) for c in BASALT_HUB_COLS]}
         return dict(out, error=why) if why else out
     if act == "card" and not hub_repo_ok(repo):
@@ -38476,7 +38965,8 @@ def api_hub_llm(body):
                 + [[HUB_UNTAGGED[0], HUB_UNTAGGED[1], True]],                        # (v3.98 patch19)
                 "kinds": [[k, k.title()] for k in HUB_KINDS], "cols": [list(c) for c in HUB_COLS],
                 "makers": list(HUB_MAKERS),                                           # (v3.98 patch18)
-                "dec": {"tags": [[t, t.replace("-", " ").title(), True] for t in HUB_DEC_TAGS],
+                "dec": {"tags": [[t, t.replace("-", " ").title(), True] for t in HUB_DEC_TAGS]
+                        + [[HUB_UNTAGGED[0], HUB_UNTAGGED[1], True]],
                         "kinds": [[k, k.title()] for k in HUB_DEC_KINDS], "cols": [list(c) for c in HUB_DEC_COLS]}}
     dec = b.get("mode") == "decision"
     if act == "search":
@@ -39215,6 +39705,43 @@ CONV_ENV_DEEP = 126
 WIN_MAX_PATH = 259
 
 
+CONV_PY_DIRNAME = "llama.cpp-convert-py"   # llama.cpp Converter's own standalone CPython (v3.98 patch54, item 23)
+CONV_PY_REC = "pandorum-python.json"
+
+
+def conv_py_dir():
+    """llama.cpp Converter's own standalone Python folder, decoupled from the panel's Python and Basalt's."""
+    return os.path.join(STACK, CONV_PY_DIRNAME)
+
+
+def conv_py_minor():
+    """The newest Python 3 minor covered by CONV_ENV_LOCK that python-build-standalone ships (e.g. '314')."""
+    cands = [x for x in CONV_ENV_PYS if int(x) <= 314]
+    return cands[-1] if cands else (CONV_ENV_PYS[-1] if CONV_ENV_PYS else "314")
+
+
+def conv_py_state():
+    """llama.cpp Converter's own standalone Python as the panel left it: {dir, exe, version, file, tag, xy}."""
+    d = conv_py_dir()
+    exe = os.path.join(d, "python.exe" if os.name == "nt" else os.path.join("bin", "python3"))
+    try:
+        with open(os.path.join(d, CONV_PY_REC), encoding="utf-8") as f:
+            rec = json.load(f)
+    except (OSError, ValueError):
+        rec = {}
+    rec = rec if isinstance(rec, dict) else {}
+    ver = str(rec.get("version") or "")
+    m = re.match(r"^(\d+)\.(\d+)", ver)
+    xy = ("%s%s" % (m.group(1), m.group(2))) if m else conv_py_minor()
+    return {"dir": d, "exe": exe if os.path.isfile(exe) else "", "version": ver,
+            "file": str(rec.get("file") or ""), "tag": str(rec.get("tag") or ""), "xy": xy}
+
+
+def conv_py_fetch(xy=None):
+    """Download and unpack llama.cpp Converter's own standalone CPython via python-build-standalone (v3.98 patch54)."""
+    return pbs_py_fetch(conv_py_dir(), xy or conv_py_minor(), "llama.cpp's converter", CONV_PY_REC)
+
+
 def conv_env_dir():
     """The converter's own Python environment: the panel's folder, never a setting."""
     return os.path.join(STACK, CONV_ENV_DIRNAME)
@@ -39232,9 +39759,16 @@ def env_sites(d):
 
 
 def conv_env_xy(v=None):
-    """A Python's minor version as the lock names it: 3.14 is "314"."""
-    v = v or sys.version_info
-    return "%d%d" % (int(v[0]), int(v[1]))
+    """A Python's minor version as the lock names it: 3.14 is "314". On Windows (or when llama.cpp-convert-py is
+    installed), defaults to llama.cpp Converter's own standalone minor (v3.98 patch54); off Windows without it, uses sys.version_info."""
+    if v is not None:
+        return "%d%d" % (int(v[0]), int(v[1]))
+    ps = conv_py_state()
+    if ps["exe"] and ps["xy"] in CONV_ENV_PYS:
+        return ps["xy"]
+    if os.name == "nt":
+        return conv_py_minor()
+    return "%d%d" % (int(sys.version_info[0]), int(sys.version_info[1]))
 
 
 def conv_env_pyname(xy):
@@ -39296,20 +39830,19 @@ def conv_env_deep_why(d, nt=None, long_ok=None):
 
 
 def conv_env_base():
-    """(the python that makes the environment, why it cannot - "" when it can): the Python the panel runs on - its
-    python.exe beside a pythonw.exe - at a version the lock covers, the standard build for 64-bit Windows on x64, at a
-    release every package's Requires-Python takes, with venv and ensurepip, which an embedded Python lacks, in a folder
-    shallow enough for the paths its packages write - each said on the field, and before the pop-up opens. The drive's
-    room is the plan's and the install's alone (conv_env_room_why): it changes with every install, and a working
-    environment's field says nothing of it (the third look)."""
-    import importlib.util
-    import platform
-    import sysconfig
-    exe = sys.executable or ""
-    if os.name == "nt" and os.path.basename(exe).lower() == "pythonw.exe":
-        c = os.path.join(os.path.dirname(exe), "python.exe")
-        exe = c if os.path.isfile(c) else exe
+    """(the standalone Python that makes llama.cpp Converter's venv, why it cannot - "" when it can): decoupled from
+    the panel's Python and Basalt's Python on Windows (v3.98 patch54, item 23). When not yet fetched on Windows,
+    returns a standalone:<xy> marker so conv_env_worker downloads python-build-standalone CPython first; off Windows
+    without llama.cpp-convert-py, validates sys.executable."""
+    ps = conv_py_state()
     xy = conv_env_xy()
+    if ps["exe"] or os.name == "nt":
+        if xy not in CONV_ENV_PYS:
+            return "", "the converter's packages are locked for Python %s to %s" % (
+                conv_env_pyname(CONV_ENV_PYS[0]), conv_env_pyname(CONV_ENV_PYS[-1]))
+        return (ps["exe"] or ("standalone:" + xy)), conv_env_deep_why(conv_env_dir())
+    import importlib.util, platform, sysconfig
+    exe = sys.executable or ""
     if not exe:
         return "", "the panel cannot tell which Python it runs on"
     if xy not in CONV_ENV_PYS:
@@ -39319,8 +39852,7 @@ def conv_env_base():
         return exe, ("the panel runs on a free-threaded Python - the converter's packages are for the standard build: "
                      "start the panel with python.org's standard Python")
     if os.name == "nt" and sysconfig.get_platform() != "win-amd64":
-        return exe, ("the converter's packages are for 64-bit Windows on x64 - the panel runs on a %s Python: start it "
-                     "with python.org's 64-bit Python" % sysconfig.get_platform())
+        return exe, "the converter's packages are built for 64-bit Windows (x64) - this Python is %s" % sysconfig.get_platform()
     ver = platform.python_version()
     for r in conv_env_set(xy):
         if r["requires"] and not conv_spec_ok(ver, r["requires"]):
@@ -39356,18 +39888,21 @@ def conv_env_state():
     xy = conv_env_xy()
     mine = conv_env_set(xy)
     have = rec.get("pkgs") if isinstance(rec.get("pkgs"), dict) else {}
+    ps = conv_py_state()
     out = {"dir": d, "lock": str(rec.get("lock") or ""), "want": CONV_ENV_LOCK_ID, "python": str(rec.get("python") or ""),
-           "base": "%d.%d.%d" % tuple(sys.version_info[:3]), "why": why, "broken": "",
+           "base": ps["version"] or ("Python %s (standalone)" % conv_env_pyname(xy)), "ownPython": ps, "why": why, "broken": "",
            "pys": [conv_env_pyname(x) for x in CONV_ENV_PYS], "count": len(mine), "bytes": sum(r["size"] for r in mine),
            "installed": sum(r["installed"] for r in mine),
            "pkgs": [[r["name"], r["version"], str(have.get(r["name"]) or "")] for r in conv_env_set(rec.get("xy") or xy)]}
     home = conv_env_home(d)
+    py_home = os.path.normcase(os.path.abspath(conv_py_dir()))
+    from_own = bool(home) and os.path.normcase(os.path.abspath(home)).startswith(py_home)
     if not rec:
         out["state"] = "absent"
     elif not os.path.isfile(conv_env_exe(d)) or (home and not os.path.isdir(home)):
         out["state"] = "broken"
         out["broken"] = "python" if not os.path.isfile(conv_env_exe(d)) else "home"
-    elif rec.get("lock") != CONV_ENV_LOCK_ID:
+    elif rec.get("lock") != CONV_ENV_LOCK_ID or (os.name == "nt" and not rec.get("standalone") and not from_own):
         out["state"] = "update"
     else:
         out["state"] = "ok"
@@ -39513,10 +40048,17 @@ def conv_env_worker(base, xy, rows):
     install_bind("converter")
     d = conv_env_dir()
     stage, old, cache = d + ".staging", d + ".old", d + ".wheels"
-    ver = "%d.%d.%d" % tuple(sys.version_info[:3])
+    ps = conv_py_state()
+    ver = ps["version"] or conv_env_pyname(xy)
     t0 = time.time()
     try:
-        hub_log("converter", "the converter's Python: %d packages for Python %s (~%s to download)"
+        if not base or not os.path.isfile(base):
+            HIGGS_INSTALL.update(step="fetching standalone Python %s for llama.cpp's converter" % conv_env_pyname(xy), at=time.time())
+            ver = conv_py_fetch(xy)
+            base = conv_py_state()["exe"]
+            if not base or not os.path.isfile(base):
+                raise RuntimeError("standalone Python for llama.cpp's converter did not unpack cleanly")
+        hub_log("converter", "the converter's Python: %d packages for standalone Python %s (~%s to download)"
                 % (len(rows), ver, _hub_gb(sum(r["size"] for r in rows))))
         shutil.rmtree(stage, ignore_errors=True)
         os.makedirs(cache, exist_ok=True)
@@ -39562,7 +40104,7 @@ def conv_env_worker(base, xy, rows):
         if bad:
             raise RuntimeError("the new environment did not pass its test: " + bad)
         with open(os.path.join(stage, CONV_ENV_REC), "w", encoding="utf-8") as f:
-            json.dump({"lock": CONV_ENV_LOCK_ID, "xy": xy, "python": ver, "at": int(time.time()),
+            json.dump({"lock": CONV_ENV_LOCK_ID, "xy": xy, "python": ver, "standalone": True, "at": int(time.time()),
                        "pkgs": {r["name"]: r["version"] for r in rows}}, f, indent=1, sort_keys=True)
         with _CONV_RUN_LOCK:                                # no check or probe running it while it moves
             conv_swap(stage, d, old)
@@ -41405,16 +41947,16 @@ def conv_hf_search(body):
     if not kinds:
         return {"error": "switch on Safetensors, BF16 GGUF or both"}
     dec = bool(b.get("decision"))                       # the Decision models box (30 Nov, the owner)
-    if not bases and not dec and len(name) < 3:
-        return {"error": "name a model - three letters or more - or switch on a base or Decision models"}
+    untagged = HUB_UNTAGGED[0] in (b.get("tags") or [])
+    makers = hub_makers(body=b) if untagged else []
+    if not bases and not dec and not untagged and len(name) < 3:
+        return {"error": "name a model - three letters or more - or switch on a base, Untagged RP models or Decision models"}
     res = {x["repo"]: x for x in hub_bases(set(bases))} if bases else {}
     on = [res[r] for r in bases if res[r]["found"]]
     if bases and not on:
         why = next((res[r]["why"] for r in bases if res[r].get("why")), "")
         hub_log("converter", "search: no base switched on could be read" + (": " + why if why else ""))
         return {"error": "no base switched on could be read" + (" - " + why if why else "")}
-    untagged = HUB_UNTAGGED[0] in (b.get("tags") or []) and bool(on)
-    makers = hub_makers() if untagged else []
     exp = HUB_ROW_EXPAND + ("siblings", "config")       # architectures, model_type, quantization_config (v3.98 patch8)
     asks = [a for t in tags for a in _hub_asks(t)] or ([] if untagged else [""])
     types = sorted({t for x in on for t in x.get("types") or []})
@@ -41465,17 +42007,19 @@ def conv_hf_search(body):
     def add(it, how, k, x, via="", by=""):
         """One model of a list as the Converter's rows - none when it is no full-precision LLM of a base's size."""
         rid = str(it.get("id") or "")
-        near = ([] if how == "dec" else _hub_fits(it, on) if how == "line" and on
-                else _hub_fits(it, [x], tagged=False) if how != "line" else [])
-        if not rid or (on and not near and how != "dec"):        # a decision model is listed on any base
+        near = ([] if how == "dec" else _hub_fits(it, on, tagged=False) if how == "maker" and on
+                else _hub_fits(it, on) if how == "line" and on
+                else _hub_fits(it, [x], tagged=False) if how not in ("line", "maker") and x else [])
+        if not rid or (on and not near and how not in ("dec", "maker")):   # decision and maker repos kept under Other / Unmatched
             return False
         n0 = len(rows)
         tg = [str(t) for t in it.get("tags") or []]
         sib = {str(s.get("rfilename") or "") for s in it.get("siblings") or []}
         st, gg = it.get("safetensors") or {}, it.get("gguf") or {}
+        base_lbl = near[0]["id"] if near else (HUB_UNMATCHED_BASE if how == "maker" else "")
         base = {"repo": rid, "updated": str(it.get("lastModified") or "")[:10], "downloads": int(it.get("downloads") or 0),
                 "likes": int(it.get("likes") or 0), "created": str(it.get("createdAt") or "")[:10],
-                "base": near[0]["id"] if near else "", "arch": str(gg.get("architecture") or ""), "tags": _hub_tag_labels(tg)}
+                "base": base_lbl, "arch": str(gg.get("architecture") or ""), "tags": _hub_tag_labels(tg)}
         if via:
             base.update(via=via, by=by)                 # how a model with none of the tags was found (v3.98 patch19)
         if how == "dec" or any(t in HUB_DEC_TAGS for t in tg):
@@ -41516,6 +42060,18 @@ def conv_hf_search(body):
             kept.setdefault(str(z[0].get("id")), z)
             return True
         hub_kin_keep({r[0] for r in rows}, kinned, makers, tags, _take, rels=HUB_RELS + ("",))
+    # Direct author=<maker> discovery in Converter (llama.cpp & Basalt) when Untagged RP models is on (v3.98 patch54)
+    if untagged and makers:
+        m_items, m_errs = _hub_maker_items(makers, sort=sort, expand=exp, search=name)
+        errs += m_errs[:2]
+        for it in m_items:
+            rid = str(it.get("id") or "")
+            if not rid or _hub_is_non_llm(it):
+                continue
+            who = rid.split("/")[0]
+            for k in kinds:
+                if add(it, "maker", k, None, "maker", who):
+                    kept.setdefault(rid, (it, k, None))
     if kept and "gguf" in kinds:
         have = {r[0] for r in rows}
         top = sorted(kept.items(), key=lambda kv: -int(kv[1][0].get("downloads") or 0))[:HUB_LINE_ASK]
@@ -43705,19 +44261,24 @@ def conv_hardware(cfg, b):
 # starts) are the run's; a server on one - pinned to it or pooling it - is not started by any Start, and the page asks
 # first, so the owner sees the run and the servers before anything starts. The panel stops nothing.
 def conv_hold():
-    """The cards the running Converter step holds - {"job", "cards"} - or None: no run, or a step on the CPU."""
+    """The cards the running Converter step (llama.cpp or Basalt GPU Build, item 12e) holds - {"job", "cards"} - or None."""
     g = INSTALLS["converter"]          # a handler's thread: the Converter's own record, not HIGGS_INSTALL's view
     with _CONV_JOB_LOCK:
         j = _CONV_JOB.get("job")
-    if not j or not g.get("running") or g.get("what") != "convbuild" or not j.get("cardsNow"):
-        return None
-    return {"job": j, "cards": [str(x) for x in j["cardsNow"]]}
+    if j and g.get("running") and g.get("what") == "convbuild" and j.get("cardsNow"):
+        return {"job": j, "cards": [str(x) for x in j["cardsNow"]]}
+    bg = INSTALLS["bconv"]
+    if bg.get("running") and bg.get("what") == "bconv" and _BCONV_HOLD.get("cardId"):
+        bj = {"id": "basalt-build", "type": "bconv", "srcName": _BCONV_HOLD.get("title") or "Basalt pack",
+              "steps": [{"state": "running", "label": "Basalt pack build", "on": _BCONV_HOLD.get("card") or ""}], "t": {}}
+        return {"job": bj, "cards": [str(_BCONV_HOLD["cardId"])]}
+    return None
 
 
 def conv_run_public(j):
     """A running Converter job as the Start pop-up draws it: what it is, its model, its step, its bar and time, and where
     the page finds its card."""
-    g = INSTALLS["converter"]
+    g = INSTALLS["bconv"] if j.get("type") == "bconv" else INSTALLS["converter"]
     st = next((s for s in j.get("steps") or [] if s.get("state") == "running"), {})
     t = j.get("t") or {}
     return {"id": j["id"], "kind": "Calibration test" if j.get("type") == "ctest" else "Build",
@@ -53118,12 +53679,9 @@ def basalt_py_state(cfg=None):
             "file": str(rec.get("file") or ""), "tag": str(rec.get("tag") or "")}
 
 
-def basalt_py_fetch(xy, cfg=None):
-    """Basalt's own Python: python-build-standalone's newest release's newest CPython 3.<xy> for 64-bit Windows
-    (install_only), from github.com, checked against the sha256 its release's SHA256SUMS states, unpacked beside .python
-    and moved in. Its version."""
+def pbs_py_fetch(dest_dir, xy, label, rec_name=BASALT_PY_REC):
+    """Shared python-build-standalone CPython 3.<xy> installer for isolated runtimes (Basalt & llama.cpp Converter, v3.98 patch54)."""
     import tarfile
-    cfg = cfg or load_config()
     rel = gh_json("https://api.github.com/repos/%s/releases/latest" % PBS_REPO, force=True, keep=False)
     tag = str(rel.get("tag_name") or "")
     if not re.match(r"^\d{8}$", tag):
@@ -53138,13 +53696,13 @@ def basalt_py_fetch(xy, cfg=None):
     if not best:
         raise RuntimeError("python-build-standalone %s holds no Python 3.%s for 64-bit Windows" % (tag, xy[1:]))
     name, sha, _patch, ver = best
-    tmp = os.path.join(STACK, "logs", "_basalt-download")
+    tmp = os.path.join(STACK, "logs", "_py-download")
     os.makedirs(tmp, exist_ok=True)
     tp = os.path.join(tmp, name)
     if not archive_kept(tp, sha):
-        _hi_log("\u2B07 %s - Python %s for Basalt, python-build-standalone %s" % (name, ver, tag))
+        _hi_log("\u2B07 %s - Python %s for %s, python-build-standalone %s" % (name, ver, label, tag))
         _hi_download(base + quote(name), tp, "Python %s" % ver, sha)
-    d = basalt_py_dir(cfg)
+    d = dest_dir
     stage = d + ".staging"
     shutil.rmtree(stage, ignore_errors=True)
     HIGGS_INSTALL.update(step="unpacking Python %s" % ver, at=time.time())
@@ -53154,20 +53712,25 @@ def basalt_py_fetch(xy, cfg=None):
     if not os.path.isfile(os.path.join(top, "python.exe" if os.name == "nt" else os.path.join("bin", "python3"))):
         shutil.rmtree(stage, ignore_errors=True)
         raise RuntimeError("unpacked, but %s holds no python/python.exe" % name)
-    with open(os.path.join(top, BASALT_PY_REC), "w", encoding="utf-8") as f:
+    with open(os.path.join(top, rec_name), "w", encoding="utf-8") as f:
         json.dump({"version": ver, "file": name, "sha": sha, "tag": tag, "at": int(time.time())}, f, indent=1)
     try:
         conv_swap(top, d, d + ".old")
     except OSError as x:
-        raise RuntimeError("Basalt's Python could not be put in place - %s; a Basalt server or Build running on it holds it" % x)
+        raise RuntimeError("%s's Python could not be put in place - %s; a running process holds it" % (label, x))
     finally:
         shutil.rmtree(stage, ignore_errors=True)
     try:
         os.remove(tp)
     except OSError:
         pass
-    _hi_log("\u2705 Python %s for Basalt in %s" % (ver, d))
+    _hi_log("\u2705 Python %s for %s in %s" % (ver, label, d))
     return ver
+
+
+def basalt_py_fetch(xy, cfg=None):
+    """Basalt's own Python via shared python-build-standalone fetcher."""
+    return pbs_py_fetch(basalt_py_dir(cfg or load_config()), xy, "Basalt", BASALT_PY_REC)
 
 
 def basalt_cuda_fetch(want=""):
@@ -53697,7 +54260,8 @@ def basalt_vram(rep):
     xp = G["experts"] / 1048576.0 if G.get("experts") else E.get("experts")
     w = E["weights"] if E.get("weights") else sum(E.get(k) or 0.0 for k in BASALT_WEIGHT_PARTS)
     kv = G["kv"] / 1048576.0 if G.get("kv") else (S.get("kvNow") if S.get("kvNow") is not None else S.get("kv") or 0.0) * 1024.0
-    kv = kv or E.get("kvPool") or 0.0                       # a dense pack's, from engine.log (item 30)
+    # Dense packs' KV pool is an elastic ceiling (room left on the card), not VRAM committed at load -
+    # kept out of Total and out of srv_proc_mem(asked=...) so healthy dense packs never show a false spill (v3.98 patch54)
     for k, v in (("experts", xp), ("weights", w), ("draft", E.get("draft")), ("kv", kv), ("compute", E.get("compute"))):
         if v:
             out[k] = v
@@ -53717,6 +54281,8 @@ def basalt_alloc_record(sid, s, rep, cfg):
     for part in ("experts", "weights", "draft", "kv", "compute", "total"):        # the report's rows (v3.98 patch48, item 9)
         if V.get(part):
             out.append("   %-14s %10.2f GiB on the card" % ({"draft": "draft head"}.get(part, part), V[part] / 1024.0))
+    if not V.get("kv") and E.get("kvPool"):
+        out.append("   %-14s up to %7.2f GiB ceiling (Basalt's engine log)" % ("kv pool", E["kvPool"] / 1024.0))
     for part, lab in (("ramExperts", "ram experts"), ("checkpoints", "checkpoints"), ("embRam", "ram embedding"),
                       ("codebooks", "codebooks")):
         if E.get(part) and not (part == "ramExperts" and (P.get("ram") or {}).get("experts")):     # /metrics' figure below
@@ -60399,7 +60965,7 @@ TTS_SAMPLER_GROUPS = (
 TTS_SPEECH_RATE_PACKS = frozenset(("higgs_audio_tts", "dramabox", "breeze_tts", "voxcpm2"))
 TTS_SPEECH_RATE_OWN = {
     "omnivoice": "speed", "cosyvoice3": "speed", "reverb": "speed",
-    "index_tts2": "duration", "zonos3": "rate", "zonos2": "rate",
+    "ming_omni": "speed", "index_tts2": "duration", "zonos3": "rate", "zonos2": "rate",
 }
 
 
@@ -60647,6 +61213,7 @@ def _parse_tts_spec_file(path):
             entry["max"] = item["max"]
         if isinstance(item.get("values"), list) and item["values"]:
             entry["values"] = [str(v) for v in item["values"]]
+            entry["type"] = "enum"
         parsed[name] = entry
     _TTS_SPEC_CACHE[path] = (sig[0], sig[1], parsed)
     return parsed
@@ -60687,7 +61254,7 @@ def _tts_cast_sampler(field, val, spec_entry=None):
         if sl in ("0", "false", "off", "no"):
             return False
         raise ValueError("must be on or off (true/false)")
-    if typ == "enum":
+    if typ in ("enum", "string") or bool((spec_entry or {}).get("values")):
         vals = (spec_entry or {}).get("values") or []
         if vals and sv not in vals:
             raise ValueError("must be one of: " + ", ".join(vals))
@@ -66541,14 +67108,14 @@ def api_logs(want=""):
     sess = log_sessions(ld)
     sessions = []
     for s in sess:
-        sz = 0
+        log_sz = 0
         for p in s["paths"]:
             try:
-                sz += os.path.getsize(p)
+                log_sz += os.path.getsize(p)
             except OSError:
                 pass            # a file gone between the listing and its size
         pb = pics_size(s["key"], ld)[1]               # its pictures (v3.98 patch36)
-        sz += pb
+        sz = log_sz + pb
         last = 0
         for p in s["paths"]:
             try:
@@ -66556,6 +67123,7 @@ def api_logs(want=""):
             except OSError:
                 pass
         sessions.append({"name": s["name"], "key": s["key"], "label": s["label"], "files": len(s["paths"]), "size": _hub_gb(sz),
+                         "logSize": _hub_gb(log_sz), "picsSize": _hub_gb(pb),
                          "current": s["name"] == cur,
                          # the list of sessions (v3.98 patch38): when it was last written, its hours with play in them,
                          # its bytes, its pictures', and about what its file for the viewer will be
@@ -66847,6 +67415,50 @@ def save7z_write(out, paths, ld, progress=None):
     return entries
 
 
+def savezip_write(out, paths, ld, progress=None):
+    """The same cleaned session/picture/viewer archive written as standard .zip (v3.98 patch54)."""
+    import zipfile
+    roots = log_roots()
+    paths = list(paths)
+    if not all(isinstance(p, tuple) for p in paths):
+        _SAVE7Z_LAN.clear()
+    entries = []
+    with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        for p in paths:
+            _as38 = isinstance(p, tuple)
+            name = p[0] if _as38 else log_rel(p, ld).replace("/", "_")
+            if _as38:
+                p = p[1]
+            _mem38 = isinstance(p, (bytes, bytearray))
+            _pay36 = not _as38 and p.endswith("_payloads.jsonl")
+            try:
+                src = io.BytesIO(p) if _mem38 else pay_open(p) if _pay36 else open(p, "rb")
+            except OSError:
+                continue
+            size, crc, mt = 0, 0, time.time()
+            try:
+                with src:
+                    n = len(p) if _mem38 else pay_size(p) if _pay36 else os.fstat(src.fileno()).st_size
+                    if not _mem38:
+                        mt = os.path.getmtime(p)
+                    lt = time.localtime(max(mt, 315532800))
+                    zi = zipfile.ZipInfo(name, date_time=(max(1980, lt.tm_year), lt.tm_mon, lt.tm_mday,
+                                                          lt.tm_hour, lt.tm_min, lt.tm_sec))
+                    zi.compress_type = zipfile.ZIP_DEFLATED
+                    with zf.open(zi, "w") as dst:
+                        for data in (iter(lambda: src.read(1 << 20), b"") if _as38 else _save7z_blocks(src, name, n, roots)):
+                            if data:
+                                dst.write(data)
+                                crc = _zlib.crc32(data, crc)
+                                size += len(data)
+            except OSError:
+                pass
+            entries.append((name, size, crc & 0xFFFFFFFF, mt))
+            if progress:
+                progress(len(entries), size)
+    return entries
+
+
 def save_sessions(body, ld):
     """The sessions a Save names, newest first, and the name that is none of the folder's - or None. `sessions` is the
     Log page's ticked ones (v3.98 patch38), `session` one of them by itself (patch35); a name is looked up among the
@@ -66935,8 +67547,13 @@ BASALT_ENG_PARTS = (
     # "KV pool: 4.15 GiB for the running slots' logits ..." (src/models/gemma4, src/dense), made for the context its
     # weights line names, "context 20000 x 1 sessions" (a count of tokens, not MiB)
     ("kvPool", 1024.0, re.compile(r"\bKV pool: ([\d.]+) GiB for the running slots'")),
+    ("kvPoolPos", 1.0, re.compile(r"\bKV pool:.*?\b(\d+)\s+positions in all")),
     ("kvCtx", 1.0, re.compile(r"\bcontext (\d+) x \d+ sessions")),
+    ("kvSessions", 1.0, re.compile(r"\bcontext \d+ x (\d+) sessions")),
+    ("reserve", 1.0, re.compile(r"\bVRAM reserve:\s*(\d+)\s*MiB")),
 )
+BASALT_ENG_RESERVE_WHY_RX = re.compile(r"\bVRAM reserve:\s*\d+\s*MiB\s*\(([^)]+)\)")
+BASALT_ENG_KVPREC_RX = re.compile(r"\bcontext \d+ x \d+ sessions,\s*([A-Za-z0-9._-]+)\s+KV")
 BASALT_ENG_DRAFT_RX = re.compile(r"\bdflash2: lane \d+: .*?([\d.]+) MiB on the device")
 BASALT_ENG_PLE_RX = re.compile(r"\bPLE on, table \d+ rows(.*)$")     # read from the pack; "RAM" said after the pack's name: held there
 BASALT_ENG_PLAN = "basalt load: planning"
@@ -67000,6 +67617,12 @@ def basalt_engine_start(path, t0, pack):
                     m = rx.search(ln)
                     if m:
                         parts[k] = float(m.group(1)) * mult
+            m = BASALT_ENG_RESERVE_WHY_RX.search(ln)
+            if m and "reserveWhy" not in parts:
+                parts["reserveWhy"] = m.group(1).strip()
+            m = BASALT_ENG_KVPREC_RX.search(ln)
+            if m and "kvPrec" not in parts:
+                parts["kvPrec"] = m.group(1).strip()
             m = BASALT_ENG_DRAFT_RX.search(ln)
             if m:
                 parts["draft"] = parts.get("draft", 0.0) + float(m.group(1))
@@ -67142,11 +67765,12 @@ def api_logs_save(body=None):
                     paths += basalt_engine_items(ld, _sel)        # Basalt's engine.log, the sessions' part (v3.98 patch44)
                 except Exception:
                     pass                # the logs are the session whole without it
-            fd, out = tempfile.mkstemp(prefix="pandorum-logs-", suffix=".7z")
+            _fmt = "zip" if str((body or {}).get("format") or "7z").strip().lower() == "zip" else "7z"
+            fd, out = tempfile.mkstemp(prefix="pandorum-logs-", suffix="." + _fmt)
             os.close(fd)
             _what = "viewer" if isinstance(_view, dict) else "pictures" if _pics else "logs"
             SAVE7Z.update(busy=True, done=0, total=len(paths), bytes=0, file="", err="", say="",
-                          name="PandorumLLM-%s-%s.7z" % (_what, _sel[0]["key"] if _one else "%d-sessions" % len(_sel)))
+                          name="PandorumLLM-%s-%s.%s" % (_what, _sel[0]["key"] if _one else "%d-sessions" % len(_sel), _fmt))
 
             def _run():
                 def _step(k, nb):
@@ -67163,7 +67787,7 @@ def api_logs_save(body=None):
                         items = viewer_pack(_sel, ld, _view, made, _say)
                         with _SAVE7Z_LOCK:
                             SAVE7Z.update(done=0, total=len(items), bytes=0, say="writing the archive")
-                    save7z_write(out, items, ld, _step)
+                    (savezip_write if _fmt == "zip" else save7z_write)(out, items, ld, _step)
                     with _SAVE7Z_LOCK:
                         SAVE7Z.update(busy=False, file=out, say="")
                 except Exception as e:
@@ -68543,6 +69167,7 @@ class PtJob:
         self.cancel = False
         self.pid = None
         self.rows = []                  # the Running list: [mark, label, note]
+        self.rounds = {}                # stage row index -> [{size, run, runs, pp, tg, ft}] (v3.98 patch54, item 25)
         self.done = False
         self.err = ""
         self.at = time.time()
@@ -68553,7 +69178,8 @@ class PtJob:
 
     # ---- the page's view while it runs
     def view(self):
-        return {"rows": [list(r) for r in self.rows], "done": self.done, "err": self.err, "id": (self.res or {}).get("id"),
+        return {"rows": [list(r) for r in self.rows], "rounds": {str(k): list(v) for k, v in self.rounds.items()},
+                "done": self.done, "err": self.err, "id": (self.res or {}).get("id"),
                 "left": round(self.left), "running": not self.done}
 
     def say(self, mark, label, note=""):
@@ -68775,7 +69401,7 @@ class PtJob:
         return out
 
     # ---- a measured point: runs, their median
-    def point(self, port, size, cap, runs, **kw):
+    def point(self, port, size, cap, runs, stage_row=None, **kw):
         pts = []
         for i in range(runs):
             if self.cancel:
@@ -68783,9 +69409,16 @@ class PtJob:
             text = self.text(port, size, "%d-%d-%d" % (size, i, int(time.time() * 1000) % 100000))
             a = self.ask(port, text, cap, **kw)
             t = a["timings"] or {}
-            pts.append({"pp": t.get("prompt_per_second"), "tg": t.get("predicted_per_second"), "ft": a["ft"],
-                        "n": t.get("predicted_n"), "drafts": [t.get("draft_n"), t.get("draft_n_accepted")],
-                        "watts": a["watts"], "think_s": a["think_s"], "answer": a["answer"][:4000], "tgTotal": a.get("tg_total")})
+            rec = {"pp": t.get("prompt_per_second"), "tg": t.get("predicted_per_second"), "ft": a["ft"],
+                   "n": t.get("predicted_n"), "drafts": [t.get("draft_n"), t.get("draft_n_accepted")],
+                   "watts": a["watts"], "think_s": a["think_s"], "answer": a["answer"][:4000], "tgTotal": a.get("tg_total")}
+            pts.append(rec)
+            if stage_row is not None:
+                self.rounds.setdefault(stage_row, []).append({
+                    "size": size, "run": i + 1, "runs": runs,
+                    "pp": rec["pp"], "tg": rec["tgTotal"] if rec.get("tgTotal") else rec["tg"], "ft": rec["ft"],
+                })
+                sse_notify("perftest")
         med = lambda k: (sorted(x[k] for x in pts if x[k] is not None)[len([x for x in pts if x[k] is not None]) // 2]
                          if any(x[k] is not None for x in pts) else None)
         d = [x["drafts"] for x in pts if x["drafts"][0]]
@@ -68908,24 +69541,30 @@ class PtJob:
                                     if sz > opt["ctx"] - cap - 64:
                                         st["stages"]["plain"]["sizes"][str(sz)] = {"skip": "over the context the server holds"}
                                         continue
-                                    st["stages"]["plain"]["sizes"][str(sz)] = self.point(port, sz, cap, runs)
+                                    st["stages"]["plain"]["sizes"][str(sz)] = self.point(port, sz, cap, runs, stage_row=j)
                                     self.left = max(0, total - (time.time() - t_begin))
                                 if PT_STAGE_SIZE not in sizes and q["mode"] != "model":
-                                    st["stages"]["plain"]["at10k"] = self.point(port, PT_STAGE_SIZE, cap, runs)
+                                    st["stages"]["plain"]["at10k"] = self.point(port, PT_STAGE_SIZE, cap, runs, stage_row=j)
                             elif sid == "cache":
                                 text = self.text(port, PT_STAGE_SIZE, "cache")
                                 self.ask(port, text, 8)
                                 a = self.ask(port, text, cap)
                                 st["stages"]["cache"] = {"ft": a["ft"], "tg": (a["timings"] or {}).get("predicted_per_second"),
                                                          "cached": (a["timings"] or {}).get("cache_n")}
+                                self.rounds.setdefault(j, []).append({
+                                    "size": PT_STAGE_SIZE, "run": 1, "runs": 1,
+                                    "pp": (a["timings"] or {}).get("prompt_per_second"),
+                                    "tg": (a["timings"] or {}).get("predicted_per_second"), "ft": a["ft"],
+                                })
+                                sse_notify("perftest")
                             elif sid == "vision":
-                                st["stages"]["vision"] = self.point(port, 1000, cap, max(1, runs), pic=pic)
+                                st["stages"]["vision"] = self.point(port, 1000, cap, max(1, runs), stage_row=j, pic=pic)
                             elif sid == "reasoning":
-                                st["stages"]["reasoning"] = self.point(port, PT_STAGE_SIZE, cap * 4, runs, think=True)
+                                st["stages"]["reasoning"] = self.point(port, PT_STAGE_SIZE, cap * 4, runs, stage_row=j, think=True)
                             elif sid == "answers":
-                                st["stages"]["answers"] = self.point(port, PT_STAGE_SIZE, cap, 1)
+                                st["stages"]["answers"] = self.point(port, PT_STAGE_SIZE, cap, 1, stage_row=j)
                             else:
-                                st["stages"][sid] = self.point(port, PT_STAGE_SIZE, cap, runs, n=so.get("n") or 1)
+                                st["stages"][sid] = self.point(port, PT_STAGE_SIZE, cap, runs, stage_row=j, n=so.get("n") or 1)
                             self.mark(j, "✓", "")
                         except _PtStop as x:
                             if str(x) == "stopped":
@@ -69011,9 +69650,10 @@ class PtJob:
             return {"engine": eng, "err": str(x)[:200]}
 
 
-def pt_src_text():
-    """The newest SkyrimNet speech request of this session, its messages' text - the prompts the fleet really reads."""
+def pt_recent_prompts(limit=12, with_text=False):
+    """Recent SkyrimNet speech requests of this session (newest first) with time, provider, and token size (v3.98 patch54, item 25)."""
     files = sorted(log_files("*_payloads.jsonl"), key=os.path.basename, reverse=True)
+    out, seen = [], set()
     for p in files[:2]:
         if pay_part(p):
             continue
@@ -69022,17 +69662,43 @@ def pt_src_text():
                 lines = f.read().decode("utf-8", "replace").splitlines()
         except OSError:
             continue
-        for ln in reversed(lines[-400:]):
+        base = os.path.basename(p)
+        tail = lines[-400:]
+        off = len(lines) - len(tail)
+        for k_rev, ln in enumerate(reversed(tail)):
             try:
                 r = json.loads(ln)
                 if r.get("title") in SPEECH_TITLES:
                     msgs = json.loads(r.get("req") or "{}").get("messages") or []
                     t = "\n".join(m.get("content") if isinstance(m.get("content"), str) else "" for m in msgs)
                     if len(t) > 400:
-                        return t
+                        pid = str(r.get("id") or ("%s#%d" % (base, off + len(tail) - 1 - k_rev)))
+                        if pid in seen:
+                            continue
+                        seen.add(pid)
+                        at = str(r.get("ts") or r.get("at") or r.get("time") or "")[:19]
+                        prov = str(r.get("title") or r.get("provider") or "Dialogue")
+                        toks = int(r.get("prompt_tokens") or r.get("promptTokens") or max(1, round(len(t) / 4.0)))
+                        rec = {"id": pid, "at": at, "provider": prov, "tokens": toks, "chars": len(t),
+                               "label": "%s · %s · ~%s tok" % (at or "this session", prov, f"{toks:,}")}
+                        if with_text:
+                            rec["text"] = t
+                        out.append(rec)
+                        if len(out) >= limit:
+                            return out
             except (ValueError, AttributeError):
                 continue
-    return ""
+    return out
+
+
+def pt_src_text(pick_id="", with_meta=False):
+    """Pick a SkyrimNet speech request by id (or newest when empty). Returns text, or (text, meta) when with_meta=True."""
+    items = pt_recent_prompts(limit=16, with_text=True)
+    if not items:
+        return ("", None) if with_meta else ""
+    chosen = next((x for x in items if pick_id and x["id"] == pick_id), items[0])
+    meta = {k: chosen[k] for k in ("id", "at", "provider", "tokens", "chars", "label")}
+    return (chosen["text"], meta) if with_meta else chosen["text"]
 
 
 PT_READ_ACTS = ("state", "poll", "result", "match")
@@ -69066,7 +69732,8 @@ def _pt_door(b, act, scope):
                 "packs": [{"path": x["path"], "name": x["name"], "ok": x["ok"], "ctx": x.get("ctx") or 0, "vision": x.get("vision"),
                            "drafters": x.get("drafters") or []} for x in list_packs(cfg, False)],
                 "mmproj": [{"path": m["path"], "name": os.path.basename(m["path"])} for m in models_ready(cfg)["items"]
-                           if m.get("kind") == "vision"]}
+                           if m.get("kind") == "vision"],
+                "prompts": pt_recent_prompts(12, with_text=False)}
     if act == "poll":
         job = PT.get("job")
         return {"ok": True, "job": job.view() if job else None}
@@ -69097,7 +69764,7 @@ def _pt_door(b, act, scope):
             return {"error": "a test is running - one at a time"}
         cfg = load_config()
         q = {k: str(b.get(k) or "") for k in ("mode", "card", "engine", "gguf", "pack", "mmproj", "sizes", "cap", "runs", "text",
-                                               "stages", "kv", "par", "ctx")}
+                                               "promptId", "stages", "kv", "par", "ctx")}
         mine = {m["path"] for m in models_ready(cfg)["items"]} | {x["path"] for x in list_packs(cfg, False)}
         for k in ("gguf", "pack", "mmproj"):
             if q[k] and q[k] not in mine:
@@ -69105,7 +69772,9 @@ def _pt_door(b, act, scope):
         if mode == "backends" and not (q["gguf"] and q["pack"]):
             return {"error": "Backends tests a GGUF and a pack of the same model"}
         if q["text"] == "session":
-            q["srcText"] = pt_src_text()
+            _pt_txt, _pt_meta = pt_src_text(q.get("promptId") or "", with_meta=True)
+            q["srcText"] = _pt_txt
+            q["promptMeta"] = _pt_meta
             if not q["srcText"]:
                 return {"error": "this session holds no SkyrimNet speech request yet - use the neutral text"}
         card = next((c for c in pt_cards(cfg) if c["id"] == q["card"]), None)
@@ -71884,6 +72553,7 @@ REMOTE_READ_OK = {
     # which panel this is and whether it trusts the caller - what a host reads every five seconds
     # (v3.91 patch2)
     "/api/peer-hello",
+    "/api/github-cache",
     # A MODEL CARD'S PICTURES AND VIDEOS (v3.97 patch5): Hub > LLM is offered to a viewer read-only, and its card's
     # frame loads them through the panel - from Hugging Face only, a picture by its first bytes, as on the host
     "/api/hub-image", "/api/hub-media",
@@ -71960,7 +72630,7 @@ RELAY_AUDIO_KEYS = {
         "ttsThoughtDelayS", "ttsAuditionTarget", "ttsMoodEval", "ttsMoodHistory", "ttsMoodCount", "ttsMoodEvery",
         "ttsMoodPostpone", "ttsPtiTimeout", "ttsPmeTimeout", "ttsPtiBudget", "ttsPmeBudget", "ttsAsrMode",
         "ttsAsrLang", "ttsAsrItn", "ttsAsrHotwords", "ttsDict", "ttsDictIgnore", "ttsClean", "ttsAutoCal", "ttsAutoCalEvery", "ttsCalibThink", "ttsCalibThinkBudget",
-        "ttsFixedTokPerChar", "ttsSamplers", "ttsAudioSpeed", "ttsSpeechRate", "ttsCalTermOpen")),
+        "ttsFixedTokPerChar", "ttsSamplers", "ttsAudioSpeed", "ttsAudioSpeedTag", "ttsSpeechRate", "ttsCalTermOpen")),
     "sg": frozenset(("songFamily", "songModel", "songMix", "songPort", "songGpuId", "songBridgeOn", "songBridgePort",
                      "songBridgeMime", "songBridgeVoice")),
     "lips": frozenset(("a2fPort", "a2fGpuId", "a2fCpu", "a2fAuto", "a2fHeld")),
@@ -72355,6 +73025,8 @@ def redact_state(st):
                     _ir[_k] = _mask_paths_in(str(_ir[_k]))
             if isinstance(_ir.get("job"), dict):     # Hub > Converter's Build, read only (v3.98 patch9, D7)
                 conv_job_redact(_ir["job"])
+    if isinstance(st.get("settings"), dict):
+        st["settings"].pop("githubToken", None)
     st["scope"] = "remote"
     return st
 
@@ -72438,7 +73110,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_response(404); self.end_headers(); return
             try:
                 self.send_response(200)
-                self.send_header("Content-Type", "application/x-7z-compressed")
+                self.send_header("Content-Type", "application/zip" if str(name).lower().endswith(".zip") else "application/x-7z-compressed")
                 self.send_header("Content-Disposition", "attachment; filename=%s" % name)
                 self.send_header("Content-Length", str(os.path.getsize(src)))
                 self.end_headers()
@@ -72526,6 +73198,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, "application/json", json.dumps(_st))
         elif u.path == "/api/peer-hello":
             self._send(200, "application/json", json.dumps(api_peer_hello(self, getattr(self, "_scope", "host"))))
+        elif u.path == "/api/github-cache":
+            _q54 = parse_qs(u.query)
+            _u54 = (_q54.get("url") or [""])[0]
+            self._send(200, "application/json", json.dumps(gh_cache_export(_u54)))
         elif u.path == "/api/higgs-progress":
             # Deliberately NOT part of /api/state. A progress bar has to move while
             # the panel is busy, and "is anything busy?" is exactly what gates a
@@ -75032,6 +75708,11 @@ PAGE = """<!doctype html>
             white-space:nowrap; }
   .selopt:hover { background:rgba(255,255,255,.07); }
   .tslname.sliding { text-overflow:clip; }      /* a name on the move shows its letters, not "..." (v3.98 patch31) */
+  /* Model selector menus (v3.98 patch54, item 15): full title fits and pushes trailing labels right;
+     hold and drag any overflowing row sideways to peek, snapping back to start on release */
+  .selwrap.msel .sellist .selopt { overflow-x:hidden; touch-action:pan-y; user-select:none; }
+  .selwrap.msel .sellist .selopt > span { flex-shrink:0; overflow:visible; text-overflow:clip; }
+  .selwrap.msel .sellist .selopt.msel-drag { cursor:grabbing; }
   .selopt.on { background:color-mix(in srgb, var(--acc) 18%, transparent); }
   .selopt.off { opacity:.4; cursor:default; }
   /* a group's heading in a drawn list (v3.98 patch22): the page's section voice, not a row to choose */
@@ -76153,8 +76834,19 @@ body.tmaxidle #navfly { display: none; }
   .qmtip > .swlab { display:inline-flex; vertical-align:middle; margin:0; }
   .qmtip > .swlab + .qm { vertical-align:middle; }
   .logbtns { display:flex; flex-wrap:wrap; gap:8px 34px; align-items:center; }
-  .logbtn { display:inline-flex; align-items:center; }
+  .logbtn { display:inline-flex; align-items:center; position:relative; }
   .logbtn > .qmtip { margin-left:-9px; }   /* the button's own side padding is not a gap: its "?" stands as near as a title's */
+  .logszbrk { color:var(--dim); font-size:11.5px; margin-left:6px; white-space:nowrap; }
+  .logfmtwrap { position:relative; display:inline-flex; align-items:center; }
+  .logfmtmenu { position:absolute; top:calc(100% + 5px); right:0; z-index:450; min-width:146px;
+                background:#11151d; border:1px solid rgba(255,255,255,.16); border-radius:8px;
+                padding:5px; box-shadow:0 10px 28px rgba(0,0,0,.78); display:flex; flex-direction:column; gap:3px; }
+  .logfmtmenu.up { top:auto; bottom:calc(100% + 5px); left:0; right:auto; }
+  .logfmtmenu button { width:100%; text-align:left; padding:6px 10px; font-size:12.5px; border-radius:6px;
+                       background:transparent; border:0; color:var(--txt); cursor:pointer; white-space:nowrap; }
+  .logfmtmenu button:hover { background:rgba(181,243,32,.14); color:var(--acc); }
+  #dpane-tts .calrow.ttsspdrow { gap:28px; }
+  .tts-spdtag.on { color:var(--acc); border-color:rgba(181,243,32,.55); box-shadow:0 0 8px rgba(181,243,32,.25); }
   /* a character's takes (v3.98 patch42): the columns apart, the page's rows, the chosen one marked */
   .actk2 { width:100%; border-collapse:collapse; font-size:13px; }
   .actk2 th { padding:6px 18px 8px 12px; text-align:left; font-weight:600; color:var(--dim); font-size:11.5px; letter-spacing:.06em;
@@ -77583,8 +78275,15 @@ function ptLeft() {
     + ptSel("cap", (d.caps || [256]).map(function (c) { return [String(c), c + " tokens"]; }), s.cap) + '</div>';
   h += '<div class="tst-row">' + ptLab("Runs", "Each point is the median of these runs; a warm-up after each start is not counted.")
     + ptSel("runs", (d.runs || [3]).map(function (r) { return [String(r), r > 1 ? r + " - the median" : "1"]; }), s.runs) + '</div>';
-  h += '<div class="tst-row">' + ptLab("Text", "Neutral text: the panel's own, the same words on every engine. A SkyrimNet request: this session's newest speech request, cut to each size - the prompts the fleet really reads.")
+  h += '<div class="tst-row">' + ptLab("Text", "Neutral text: the panel's own, the same words on every engine. A SkyrimNet request: a speech request of this session (newest by default), cut to each size - the prompts the fleet really reads.")
     + ptSel("text", [["neutral", "Neutral text"], ["session", "A SkyrimNet request of this session"]], s.text) + '</div>';
+  if (s.text === "session") {
+    const prs = d.prompts || [];
+    const curPr = prs.find(function (p) { return p.id === s.promptId; }) || prs[0] || null;
+    h += '<div class="tst-row">' + ptLab("Request", "Recent SkyrimNet speech requests from this session (newest first).")
+      + ptSel("promptId", prs.length ? [["", "Newest · " + prs[0].label]].concat(prs.map(function (p) { return [p.id, p.label]; })) : [["", "no SkyrimNet speech request in this session yet"]], s.promptId || "") + '</div>';
+    if (curPr) h += '<div class="hint" style="margin:-2px 0 8px 86px;width:auto">Picked: <b>' + esc(curPr.label) + '</b></div>';
+  }
   if (mode !== "model") {
     h += '<div class="hubsect-h tst-sect">STAGES' + ptq(mode === "backends" ? "Each stage is set the same on both engines. A stage one engine cannot match is greyed, its reason on its ?. Own drafter is the one stage that differs on purpose, and says so." : "Each stage changes one thing from Plain, and is drawn against it.") + '</div>';
     h += '<div class="tst-sgrid">';
@@ -77650,13 +78349,27 @@ function ptRight() {
   if (job && (job.running || (job.rows || []).length && !vid)) h += ptRunning(job);
   if (!R) return h + (job && job.running ? "" : '<div class="card"><span class="hint">No result of this mode yet - set up the left side and press Run test.</span></div>') + '</div>';
   if (R.err) h += '<div class="card"><span class="hint" style="color:var(--warn)">This run stopped: ' + esc(R.err) + '</span></div>';
+  if (R.req && R.req.text === "session" && R.req.promptMeta) {
+    const pm = R.req.promptMeta;
+    h += '<div class="card" style="padding:10px 14px"><span class="hint" style="width:auto">SkyrimNet prompt: <b>' + esc(pm.label || ((pm.at || "") + " · " + (pm.provider || "") + " · ~" + (pm.tokens || 0) + " tok")) + '</b></span></div>';
+  }
   h += mode === "model" ? ptModelCharts(R, C) : mode === "features" ? ptFeatCharts(R, C) : ptBackCharts(R, C);
   return h + '</div>';
 }
 function ptRunning(job) {
-  const row = function (r) {
+  const rnds = job.rounds || {};
+  const row = function (r, idx) {
     const cls = r[0] === "✓" ? "ready" : r[0] === "●" ? "working" : r[0] === "✖" ? "failed" : "";
-    return '<div class="bootrow ' + cls + '"><span class="bootmark">' + esc(r[0]) + '</span><span class="bootlab">' + esc(r[1]) + '</span><span class="bootnote">' + esc(r[2] || "") + '</span></div>';
+    let out = '<div class="bootrow ' + cls + '"><span class="bootmark">' + esc(r[0]) + '</span><span class="bootlab">' + esc(r[1]) + '</span><span class="bootnote">' + esc(r[2] || "") + '</span></div>';
+    (rnds[String(idx)] || []).forEach(function (x) {
+      const bits = [];
+      if (x.pp != null) bits.push(Math.round(x.pp).toLocaleString("en-US") + " t/s prompt");
+      if (x.tg != null) bits.push(Number(x.tg).toFixed(1) + " t/s gen");
+      if (x.ft != null) bits.push(ptSec(x.ft) + " first");
+      out += '<div class="bootrow pt-rnd" style="padding-left:22px;font-size:12px;opacity:.92"><span class="bootmark" style="color:var(--acc)">↳</span><span class="bootlab">'
+        + esc(ptSz(x.size) + ", run " + x.run + " of " + x.runs) + '</span><span class="bootnote">' + esc(bits.join(" · ")) + '</span></div>';
+    });
+    return out;
   };
   return ptCard(job.running ? "Running" : "The last run", "Each stage's server is started by the panel on the card chosen, with a port of its own, and stopped by its pid when the stage ends - the next starts once the card's memory is back at its baseline. A stage that fails says the engine's words and the run goes on.",
     (job.rows || []).map(row).join("") + (job.err ? '<div class="tst-warn" style="margin-top:8px">' + esc(job.err) + '</div>' : ""));
@@ -77874,7 +78587,7 @@ function ptstAct(d, el) {
     const sizeOrder = (PTS.d.sizes || []);
     post("/api/perftest", { action: "run", mode: PTS.mode, card: s.card, engine: PTS.mode === "backends" ? "" : s.engine, gguf: s.gguf, pack: s.pack,
                             mmproj: s.mmproj, sizes: sizeOrder.filter(function (z) { return s.sizes.indexOf(z) >= 0; }).join(","), cap: s.cap, runs: s.runs,
-                            text: s.text, stages: PTS.mode === "model" ? "plain" : s.stages.join(","), kv: s.kv.join(","), par: s.par.join(","), ctx: s.ctx })
+                            text: s.text, promptId: s.promptId || "", stages: PTS.mode === "model" ? "plain" : s.stages.join(","), kv: s.kv.join(","), par: s.par.join(","), ctx: s.ctx })
       .then(function (r) {
         if (r && r.error) { PTS.err = r.error; ptPaint(); return; }
         PTS.d.job = { running: true, rows: [], left: (r && r.estimate) || 0 };
@@ -81156,6 +81869,16 @@ function bcvPlanWant() {
   post("/api/basalt-conv", Object.assign({ action: "plan" }, BCONV.form)).then(function (r) { BCV.plan = r || null; })
     .finally(function () { BCV.planBusy = false; renderBConv(); });
 }
+function bcvFitWidth(val, minPx) {
+  const ch = Math.max(24, String(val || "").length + 3);
+  return "width:min(100%, max(" + (minPx || 300) + "px, " + ch + "ch));max-width:100%";
+}
+function bcvInputFit(el, minPx) {
+  if (!el) return;
+  const ch = Math.max(24, String(el.value || "").length + 3);
+  el.style.width = "min(100%, max(" + (minPx || 300) + "px, " + ch + "ch))";
+  el.style.maxWidth = "100%";
+}
 function bcvModelHtml(S, g, busy) {
   const s = BCV.sel, F = BCONV.form;
   // its header as llama.cpp's Model card's: the title, and Clean at its right (v3.98 patch51; the owner 15 Dec 21:10)
@@ -81185,6 +81908,9 @@ function bcvModelHtml(S, g, busy) {
           "The drafter Basalt's docs pack beside this model's base, fetched with it and packed in - the server then drafts with it") : "")
       + '</div><div class="row" style="gap:10px;margin-top:12px"><button class="mandybtn" data-act="hubBcGet" data-id="' + esc(want.join("|")) + '"'
       + (g.running || (f && f.verdict === "bad") ? " disabled" : "") + '>Get ' + (want.length > 1 ? "checkpoint and drafter" : "checkpoint") + '</button>'
+      + '<button class="stop" data-act="hubBcFetchBuild" data-id="' + esc(want.join("|")) + '"'
+      + (g.running || !S.converter || !S.python.ok || (f && f.verdict === "bad") ? " disabled" : "")
+      + ' title="Fetch this checkpoint first, then start Build pack automatically once downloaded">Fetch &amp; Build pack</button>'
       + qmTip("", "From Hugging Face into the Converter Work Folder: " + want.join(" and ") + " - its weights, config and tokenizer, each file checked against the sha256 Hugging Face publishes, or its git id for a small one. Its config.json is read first: nothing is fetched that Basalt's converter would not build.")
       + '</div>';
     if (g.what === "bconv" && g.running && String(g.parts || "")) h += '<div style="margin-top:10px">' + installProgressHtml(g, "Fetching " + String(g.parts).split("|").join(" and "), "hubBcCancel") + '</div>';
@@ -81197,7 +81923,7 @@ function bcvModelHtml(S, g, busy) {
   bcvAutoName(l, F);                                  // its precision in its name, as the rows set it (item 13)
   const rd = (S.readers || {})[l.type] || { flags: [] }, fl = rd.flags || [], has = function (k) { return fl.indexOf(k) >= 0; };
   const sel = function (k, opts) { return '<select' + (k === "drafter" ? ' class="msel"' : "") + ' data-act="hubBcForm" data-id="' + k + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[2] || "") + (o[0] === F[k] ? " selected" : "") + '>' + esc(o[1]) + '</option>'; }).join("") + '</select>'; };
-  const inp = function (k, w, ph) { return '<input class="edit" data-act="hubBcForm" data-id="' + k + '" style="width:' + w + 'px" value="' + esc(F[k]) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + '>'; };
+  const inp = function (k, w, ph, fit) { return '<input class="edit" data-act="hubBcForm" data-id="' + k + '" style="' + (fit ? bcvFitWidth(F[k], w) : ("width:" + w + "px")) + '"' + (fit ? ' oninput="bcvInputFit(this,' + w + ')"' : "") + ' value="' + esc(F[k]) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + '>'; };
   const sw = function (k) { return swToggle(F[k] === "on", 'data-act="hubBcSwitch" data-id="' + k + '"'); };
   const dr = (S.local || []).filter(function (x) { return x.drafter; });
   h += '<div class="hint" style="width:auto;margin-top:4px">' + esc(l.path) + ' \\u00b7 ' + esc(l.type) + ' \\u00b7 ' + hubGb(l.bytes) + (l.layers ? ' \\u00b7 ' + l.layers + ' layers' : "")
@@ -81233,7 +81959,8 @@ function bcvModelHtml(S, g, busy) {
     h += '<div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr));gap:14px 28px;margin-top:6px">'
       + bconvRow("Expert statistics from", "expert-stats", sel("expertStats", [["", ims.length ? "none - rounded without calibration data" : "no imatrix in the work folder's imatrix folder"]]
           .concat(ims.map(function (x) { return [x.path, x.name + " \\u00b7 " + x.layers + " layers, " + x.experts + " experts", ' style="color:' + (fits(x) ? "var(--ok)" : "var(--err)") + '"'
-            + (fits(x) ? "" : ' title="another model' + "’" + 's - ' + x.layers + ' layers of ' + x.experts + ' experts, ' + x.hidden + ' and ' + x.ff + ' wide"')]; }))),
+            + (fits(x) ? "" : ' title="another model' + "’" + 's - ' + x.layers + ' layers of ' + x.experts + ' experts, ' + x.hidden + ' and ' + x.ff + ' wide"')]; })))
+          + ' <button class="stop" data-act="hubBcImatrix" data-id="' + esc(s.hf || convLeaf(l.path)) + '" title="Open llama.cpp Converter to compute an imatrix on a GGUF of this model for Qwen4 expert statistics">Compute imatrix in llama.cpp Converter</button>',
           "A llama.cpp imatrix of this model, from the Converter Work Folder's imatrix folder: each expert's sums of its inputs' squares and its tokens, written as the "
           + "statistics file convert.py's --expert-stats reads. The rounding then weighs each column by its mean square; the second moments Basalt's own tool adds are not in an imatrix.")
       + '</div>';
@@ -81241,16 +81968,19 @@ function bcvModelHtml(S, g, busy) {
   // 4 Plan
   bcvPlanWant();
   const P = BCV.plan;
-  h += '<h4 class="hubh3" style="margin-top:16px">4 &middot; Plan</h4><div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr));gap:14px 28px;margin-top:6px">'
-    + bconvRow("Name", "name", inp("name", 300, ""), "The name the pack carries - its precision added as the rows set it, until you type one; emptied, it is filled again")
-    + bconvRow("Pack file", "out", inp("out", 300, "a name ending in .basalt"), "Written into the Models Folder, named as a GGUF is: model.[i1-]TYPE.basalt - the main format, "
+  h += '<h4 class="hubh3" style="margin-top:16px">4 &middot; Plan</h4><div class="pgrid" style="grid-template-columns:1fr;gap:12px;margin-top:6px">'
+    + bconvRow("Name", "name", inp("name", 300, "", true), "The name the pack carries - its precision added as the rows set it, until you type one; emptied, it is filled again")
+    + bconvRow("Pack file", "out", inp("out", 300, "a name ending in .basalt", true), "Written into the Models Folder, named as a GGUF is: model.[i1-]TYPE.basalt - the main format, "
         + "then each part set apart from it. F8: FP8 (Gemma 4's attention, head and drafter). -MLP-NVFP4: the MLP in NVFP4. -EXP-NVFP4 / -EXP-MXFP8: the routed experts; "
         + "-MX8x4: 4 layers' experts in MXFP8. -DQ6_K / -DQ8: Qwen4's dense projections. -hf8, -hq8, -hi8: the head held above the main format - FP8 rows, Q8_0, int8 rows - "
         + "as -hb16 marks a GGUF's BF16 head. i1-: an imatrix weighed the rounding. -PLE-IQ4_NL: Qwen4's n-gram table in IQ4_NL. A typed name is kept; emptied, it is filled again")
     + '</div>' + (P && P.why ? convMark("bad", esc(P.why)) : P && P.cmd ? '<div class="bcvcmd" style="margin-top:10px">' + esc(P.cmd) + '</div>'
       // where it rounds - the card Options chooses, where its reader can use one (item 11)
-      + '<div class="hint" style="width:auto;margin-top:6px"><b>Rounds on</b> ' + esc(P.where || "") + '</div>' : '<div class="hint">reading the plan...</div>')
-    + '<div class="row" style="gap:10px;margin-top:14px"><button class="mandybtn" data-act="hubBcBuild"' + (busy || !S.converter || !S.python.ok || !P || P.why ? " disabled" : "") + '>Build pack</button>'
+      + '<div class="hint" style="width:auto;margin-top:6px"><b>Rounds on</b> ' + esc(P.where || "")
+      + (P.est ? ' &middot; <b>Est. pack</b> <span style="color:' + (P.diskOk === false ? "var(--err)" : "var(--txt)") + '">' + hubGb(P.est) + '</span>' + (P.free != null ? " (" + hubGb(P.free) + " free in Models Folder)" : "") : "")
+      + (P.diskOk === false && P.diskWhy ? '<div style="color:var(--err);margin-top:3px">' + esc(P.diskWhy) + '</div>' : "")
+      + '</div>' : '<div class="hint">reading the plan...</div>')
+    + '<div class="row" style="gap:10px;margin-top:14px"><button class="mandybtn" data-act="hubBcBuild"' + (busy || !S.converter || !S.python.ok || !P || P.why || P.diskOk === false ? " disabled" : "") + '>Build pack</button>'
     // why it waits, said beside it - never a greyed button alone (the owner 15 Dec 20:30)
     + (!S.converter ? '<span class="hint" style="color:var(--warn)">install Basalt’s converter above first</span>' : !S.python.ok ? '<span class="hint" style="color:var(--warn)">install Basalt’s Python first</span>'
       : busy ? '<span class="hint" style="color:var(--warn)">' + esc(g.what === "bconvget" ? "Basalt’s converter is being installed" : String(g.parts || "") ? "a Get is running - Build once it is in" : "a build is running") + '</span>'
@@ -81263,7 +81993,8 @@ function bcvModelHtml(S, g, busy) {
       ? convMark("ok", esc(fc.name) + " read back: a version " + fc.version + " pack, " + fc.sections + " sections, " + hubGb(fc.bytes) + (fc.parts > 1 ? " in " + fc.parts + " parts" : "")
           + (fc.arch ? " - " + esc(fc.arch) + (fc.ctx ? ", " + fc.ctx.toLocaleString("en-US") + " context" : "") : "") + ". Drafters: " + esc((fc.drafters || []).join(", ") || "none")
           + "; vision: " + (fc.vision ? "in it" : "none") + ". It is on the Model menu of a card on Basalt.")
-      : convMark("bad", esc(fc.name) + ": " + esc(fc.why))) + '</div>';
+      : convMark("bad", esc(fc.name) + ": " + esc(fc.why))) + '</div>'
+      + (fc.ok && fc.path ? '<div class="row" style="gap:8px;margin-top:8px"><button class="stop" data-act="hubBcQuality" data-id="' + esc(fc.path) + '"' + (busy ? " disabled" : "") + ' title="' + esc(S.qualitySuite ? "Run Basalt's tools/quality_suite against this built pack (may require vLLM if the suite uses it)" : "Run Basalt's tools/quality_suite against this built pack (not found in current Basalt install)") + '">Quality check</button></div>' : "");
   return head(h);
 }
 // BASALT'S CONVERTER'S FIELD (v3.98 patch46): llama.cpp's converter's - Install, Update when Basalt has moved past it, or
@@ -81420,7 +82151,7 @@ function renderBConv() {
   // BUILD IN THE LLAMA.CPP CONVERTER'S LAYOUT (v3.98 patch51, item 7): its converter, Sources and Found - llama.cpp's own -
   // then the selected model's Build: 1 Quant, 2 Tensors, 3 Imatrix, 4 Plan, the run and its Final Check
   if (pane.__built !== "build") {
-    pane.innerHTML = '<div id="bcv-top"></div><div class="card hubsect" id="bcv-pick"></div><div class="card hubsect" id="bcv-found"></div><div id="bcv-model"></div>';
+    pane.innerHTML = '<div id="bcv-top"></div><div class="card hubsect" id="bcv-pick"></div><div class="card hubsect" id="bcv-found"></div><div id="bcv-model"></div><div id="bcv-hist"></div>';
     pane.__built = "build"; pane.__painted = null;
   }
   if (!HUBL.bases && !HUBL.loading && !HUBL.err) hubBasesLoad();
@@ -81435,6 +82166,62 @@ function renderBConv() {
   if (hubPaint("bcv-found", convFoundHtml("basalt"))) convFactsWatch("basalt"); else convFactsWant("basalt");
   const md = $("bcv-model");
   if (!(typing && md && md.contains(ae))) hubPaint("bcv-model", bcvModelHtml(S, g, busy));
+  hubPaint("bcv-hist", bcvHistHtml(S, busy));
+  if (!BCONV.keepRead) bconvKeepRead();
+  bconvKeepTick();
+  if (BCONV.autoBuild && !busy && g.done && !g.error && BCV.sel && BCV.sel.hf === BCONV.autoBuild.hf) {
+    const locNow = bcvLoc(S, BCV.sel);
+    if (locNow && !locNow.missing) {
+      const ab = BCONV.autoBuild; BCONV.autoBuild = null;
+      BCONV.form.checkpoint = locNow.path;
+      bconvGo();
+    }
+  }
+}
+function bconvKeepRead() {
+  BCONV.keepRead = true;
+  post("/api/basalt-conv", { action: "keep_read" }).then(function (r) {
+    const st = (r && r.state) || {};
+    if (st.sel && !BCV.sel) BCV.sel = st.sel;
+    if (st.form && typeof st.form === "object") Object.assign(BCONV.form, st.form);
+    if (st.open && typeof st.open === "object") Object.assign(BCV.open, st.open);
+    BCONV.keepSig = JSON.stringify({ sel: BCV.sel, form: BCONV.form, open: BCV.open });
+    renderBConv();
+  }).catch(function () {});
+}
+function bconvKeepTick() {
+  if (!BCONV.keepRead || pageIsRemote()) return;
+  const snap = { sel: BCV.sel, form: BCONV.form, open: BCV.open };
+  const sig = JSON.stringify(snap);
+  if (sig === BCONV.keepSig) return;
+  clearTimeout(BCONV.keepT);
+  BCONV.keepT = setTimeout(function () {
+    BCONV.keepSig = sig;
+    post("/api/basalt-conv", { action: "keep_write", state: snap }).catch(function () {});
+  }, 1000);
+}
+function bcvHistHtml(S, busy) {
+  const rows = (S && S.history) || [];
+  if (!rows.length) return "";
+  const openMap = BCONV.histOpen || (BCONV.histOpen = {});
+  return '<div class="card set" style="margin-top:12px"><div class="hubhead2"><h3 class="hubh3">Build History</h3><span class="hint" style="width:auto">' + rows.length + ' recent build' + (rows.length === 1 ? "" : "s") + '</span></div>'
+    + rows.map(function (r, idx) {
+        const open = !!openMap[r.id];
+        const fc = r.final || {};
+        const fcTxt = fc.ok ? ("Final Check OK · " + hubGb(fc.bytes)) : (r.error ? r.error : "");
+        return '<div class="hubrowx" style="padding:8px 10px;border-radius:8px;margin-top:6px;background:rgba(255,255,255,.025)">'
+          + '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">'
+          + '<span style="color:' + (r.ok ? "var(--ok)" : "var(--err)") + ';font-weight:700">' + (r.ok ? "✓" : "✖") + '</span>'
+          + '<b>' + esc(r.out || r.name || "Basalt pack") + '</b>'
+          + '<span class="hint" style="width:auto">' + esc([r.at, r.card, r.duration, r.imatrix ? "imatrix: " + r.imatrix : ""].filter(Boolean).join(" · ")) + '</span>'
+          + '<span style="margin-left:auto" class="row" style="gap:6px">'
+          + '<button class="stop" data-act="hubBcHistToggle" data-id="' + esc(r.id) + '">' + (open ? "Hide log" : "Log") + '</button>'
+          + '<button class="stop" data-act="hubBcAgain" data-id="' + String(idx) + '"' + (busy ? " disabled" : "") + '>Build again</button>'
+          + '</span></div>'
+          + (fcTxt ? '<div class="hint" style="width:auto;margin-top:4px;color:' + (r.ok ? "var(--dim)" : "var(--err)") + '">' + esc(fcTxt) + '</div>' : "")
+          + (open && (r.log || []).length ? '<pre class="log" style="display:block;margin-top:6px;max-height:220px;overflow:auto">' + esc(r.log.join(String.fromCharCode(10))) + '</pre>' : "")
+          + '</div>';
+      }).join("") + '</div>';
 }
 // HUB > CONVERTER > BASALT > GGUF → BASALT CONVERTER (v3.98 patch51, item 1; the owner 14 Dec 21:11: "can you add that tool
 // to the basalt converter?", 21:12: "call it "gguf → basalt converter""): convert.py --gguf, drawn as Build is - its
@@ -81480,7 +82267,7 @@ function renderBGguf(pane, S, g, busy) {
   // the rows: each one of convert.py's flags, where the GGUF's reader takes it
   const s = G.sources.filter(function (x) { return x.path === F.gguf; })[0], rd = s && s.reader ? G.readers[s.reader] : null;
   const sel = function (k, opts) { return '<select class="msel" data-act="hubBgForm" data-id="' + k + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[2] || "") + (o[0] === F[k] ? " selected" : "") + '>' + esc(o[1]) + '</option>'; }).join("") + '</select>'; };     // labelled and coloured (item 4)
-  const inp = function (k, w, ph) { return '<input class="edit" data-act="hubBgForm" data-id="' + k + '" style="width:' + w + 'px" value="' + esc(F[k]) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + '>'; };
+  const inp = function (k, w, ph, fit) { return '<input class="edit" data-act="hubBgForm" data-id="' + k + '" style="' + (fit ? bcvFitWidth(F[k], w) : ("width:" + w + "px")) + '"' + (fit ? ' oninput="bcvInputFit(this,' + w + ')"' : "") + ' value="' + esc(F[k]) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + '>'; };
   const packs = rd ? G.packs.filter(function (p) { return rd.packs.indexOf(p.arch) >= 0; }) : [];
   const out = String(F.out || "").trim().toLowerCase(), here = !!out && G.packs.some(function (p) { return p.top && p.name.toLowerCase() === out; });
   let rows = bconvRow("Source", "gguf", sel("gguf", [["", "— pick a GGUF —"]].concat(G.sources.map(function (x) { return [x.path, x.name + " \u00b7 " + (x.arch || "no architecture") + ", " + hubGb(x.bytes), modelOptAttrs(x.path, !!x.reader, x.why)]; }))),
@@ -81503,9 +82290,9 @@ function renderBGguf(pane, S, g, busy) {
         "The folder of tencent/Hy4-flash with its LICENSE and config.json - a Hy4-flash pack needs it");
     if (rd.bf16) rows += bconvRow("Floats as BF16", "compat-bf16", swToggle(F.bf16 === "on", 'data-act="hubBgSwitch" data-id="bf16"'),
         "Basalt's converter's own words: “convert small projections stored in another form to BF16 (rounds)” - an F32 that is not exactly BF16, an F16 or a quantized one where the engine reads BF16");
-    rows += bconvRow("Name", "name", inp("name", 300, ""), "The name the pack carries")
-      + bconvRow("Pack file", "out", inp("out", 300, "a name ending in .basalt") + (here ? ' <span class="hint" style="color:var(--warn)">in the Models Folder already - not overwritten</span>' : ""),
-        "Written into the Models Folder. A file already there is not overwritten; Verify reads it back against this GGUF");
+    rows += '<div style="grid-column:1/-1">' + bconvRow("Name", "name", inp("name", 300, "", true), "The name the pack carries") + '</div>'
+      + '<div style="grid-column:1/-1">' + bconvRow("Pack file", "out", inp("out", 300, "a name ending in .basalt", true) + (here ? ' <span class="hint" style="color:var(--warn)">in the Models Folder already - not overwritten</span>' : ""),
+        "Written into the Models Folder. A file already there is not overwritten; Verify reads it back against this GGUF") + '</div>';
   }
   h += '<div class="card set"><h3 class="hubh3">Model</h3><div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr));gap:14px 28px;margin-top:10px">' + rows + '</div>';
   if (rd) {
@@ -81591,7 +82378,9 @@ function renderBHub() {
 }
 function bhubSearch() {
   BHUB.busy = true; BHUB.err = ""; BHUB.gen++; renderBHub();
-  bhubPost({ action: "search", name: BHUB.name, sort: BHUB.sort })
+  const tags = Object.keys(BHUB.tags).filter(function (k) { return BHUB.tags[k]; });
+  bhubPost(Object.assign({ action: "search", name: BHUB.name, sort: BHUB.sort, tags: tags },
+                         pageIsRemote() && HUBL.makersMine ? { makers: HUBL.makersMine } : {}))
     .then(function (r) {
       if (r && r.rows) { BHUB.rows = r.rows; BHUB.full = r.full || []; BHUB.errors = []; BHUB.at = Date.now(); hubSortRows(BHUB); }
       else BHUB.err = (r && r.error) || "the panel did not answer";
@@ -81601,11 +82390,14 @@ function bhubSearch() {
 // a row the bases, tags and kinds switched on keep: any tag on - one it carries; none on - every one. A row whose name
 // names no base shows while every base is on
 function bhubKept(r) {
-  const tags = Object.keys(BHUB.tags).filter(function (t) { return BHUB.tags[t]; });
-  if (tags.length && !(r.tags || []).some(function (t) { return tags.indexOf(t) >= 0; })) return false;
+  const untagged = !!BHUB.tags.untagged;
+  const tags = Object.keys(BHUB.tags).filter(function (t) { return t !== "untagged" && BHUB.tags[t]; });
+  const isMaker = !!(r.maker || r.via === "maker");
+  if (tags.length && !(r.tags || []).some(function (t) { return tags.indexOf(t) >= 0; }) && !(untagged && isMaker)) return false;
   if (BHUB.kinds[r.kind] === false) return false;
   const ids = (BHUB.bases || []).map(function (b) { return b.id; });
-  return (r.bases || []).length ? r.bases.some(function (i) { return BHUB.on[i]; }) : ids.every(function (i) { return BHUB.on[i]; });
+  if ((r.bases || []).length) return r.bases.some(function (i) { return BHUB.on[i]; });
+  return (untagged && isMaker) || ids.every(function (i) { return BHUB.on[i]; });
 }
 function bhubLabels(ids) {
   const lab = {};
@@ -82237,9 +83029,9 @@ async function hubSearch() {
   M.busy = true; M.err = ""; M.gen++;
   renderHub();
   // decision mode asks across every base (v3.98 patch5)
-  const r = await post("/api/hub-llm", dec ? { action: "search", mode: "decision", tags: tags, kinds: kinds, sort: M.sort, name: M.name.trim() }
-                                           : Object.assign({ action: "search", bases: bases, tags: tags, kinds: kinds, sort: M.sort },
-                                                           pageIsRemote() && HUBL.makersMine ? { makers: HUBL.makersMine } : {}));
+  const r = await post("/api/hub-llm", Object.assign(dec ? { action: "search", mode: "decision", tags: tags, kinds: kinds, sort: M.sort, name: M.name.trim() }
+                                                         : { action: "search", bases: bases, tags: tags, kinds: kinds, sort: M.sort },
+                                                     pageIsRemote() && HUBL.makersMine ? { makers: HUBL.makersMine } : {}));
   M.busy = false;
   if (!r || r.error || !r.rows) M.err = (r && r.error) || "Hugging Face did not answer";
   else {
@@ -82689,6 +83481,45 @@ function hubAct(d, el, ev) {
   if (d.act === "hubBgSwitch") { BCONV.g[id] = BCONV.g[id] === "on" ? "off" : "on"; renderBConv(); return true; }
   if (d.act === "hubBgGo") { bggufGo(id); return true; }
   if (d.act === "hubBcBuild") { bconvGo(); return true; }
+  if (d.act === "hubBcFetchBuild") {
+    BCONV.autoBuild = { hf: (BCV.sel && BCV.sel.hf) || "", form: Object.assign({}, BCONV.form) };
+    post("/api/basalt-conv", { action: "get", repos: id.split("|") }).then(function (r) {
+      if (r && r.error) { BCONV.autoBuild = null; uiAlert(r.error); }
+      else { installSet("bconv", { running: true, what: "bconv", page: "bconv", parts: id, pct: 0, step: "fetching before build...", error: "", done: false }); higgsPoll(); }
+      renderBConv();
+    });
+    return true;
+  }
+  if (d.act === "hubBcHistToggle") {
+    BCONV.histOpen = BCONV.histOpen || {};
+    BCONV.histOpen[id] = !BCONV.histOpen[id];
+    renderBConv();
+    return true;
+  }
+  if (d.act === "hubBcAgain") {
+    const h = (((BCONV.st || {}).history) || [])[parseInt(id, 10)];
+    if (h && h.form) {
+      if (h.from === "gguf") { BCONV.tab = "gguf"; Object.assign(BCONV.g, h.form); }
+      else { BCONV.tab = "build"; Object.assign(BCONV.form, h.form); }
+      BCV.plan = null; BCV.planKey = "";
+      renderBConv();
+      const md = $("bcv-model"); if (md && md.scrollIntoView) md.scrollIntoView({ behavior: "smooth" });
+    }
+    return true;
+  }
+  if (d.act === "hubBcImatrix") {
+    HB_ENG.converter = "llama";
+    if (typeof CONV === "object" && CONV) CONV.name = String(id || "").split("/").pop();
+    showHbSub("converter");
+    return true;
+  }
+  if (d.act === "hubBcQuality") {
+    post("/api/basalt-conv", { action: "quality", pack: id }).then(function (r) {
+      if (r && r.error) uiAlert(r.error);
+      else { installSet("bconv", { running: true, what: "bconv", page: "bconv", parts: "", pct: 0, step: "running quality_suite...", error: "", done: false }); higgsPoll(); bconvAsk(); }
+    });
+    return true;
+  }
   if (d.act === "hubBcCancel") { post("/api/basalt-conv", { action: "cancel" }); return true; }
   if (d.act === "hubBcFetch") { bconvFetch(); return true; }        // its Install / Update (v3.98 patch46)
   if (d.act === "hubBcDismiss") { post("/api/basalt-conv", { action: "dismiss" }).then(function () { return load(); }).then(function () { bconvAsk(); }); return true; }
@@ -83443,10 +84274,11 @@ async function convSearch(e) {
   if (el) C.name = el.value;
   C.busy = true; C.err = "";
   E.draw();
-  const r = await post(E.api, { action: "search", name: C.name, sort: C.sort,
+  const r = await post(E.api, Object.assign({ action: "search", name: C.name, sort: C.sort,
     kinds: Object.keys(C.kinds).filter(function (k) { return C.kinds[k]; }),
     tags: Object.keys(C.tags).filter(function (k) { return C.tags[k]; }),
-    bases: Object.keys(C.on).filter(function (k) { return C.on[k]; }), decision: E.dec && !!C.dec });
+    bases: Object.keys(C.on).filter(function (k) { return C.on[k]; }), decision: E.dec && !!C.dec },
+    pageIsRemote() && HUBL.makersMine ? { makers: HUBL.makersMine } : {}));
   C.busy = false;
   if (!r || r.error || r.__refused) C.err = (r && r.error) || "the panel did not answer";
   else { C.rows = r.rows || []; C.errors = r.errors || []; C.full = r.full || []; C.vis = {}; C.left = r.left || 0; }
@@ -88125,16 +88957,16 @@ function logTicked(r) {
   if (!window.__logTicks) { window.__logTicks = {}; if (r.current) window.__logTicks[r.current] = true; }
   return (r.sessions || []).filter(function (x) { return window.__logTicks[x.name]; });
 }
-function logSaveName(n) { return n ? "Save " + n + " session" + (n === 1 ? "" : "s") + " (.7z)" : "Save sessions (.7z)"; }
-function logPicsName(n) { return n ? "Save " + n + " session" + (n === 1 ? String.fromCharCode(0x2019) + "s" : "s" + String.fromCharCode(0x2019)) + " pictures (.7z)" : "Save sessions" + String.fromCharCode(0x2019) + " pictures (.7z)"; }
+function logSaveName(n) { return n ? "Save " + n + " session" + (n === 1 ? "" : "s") : "Save sessions"; }
+function logPicsName(n) { return n ? "Save " + n + " session" + (n === 1 ? String.fromCharCode(0x2019) + "s" : "s" + String.fromCharCode(0x2019)) + " pictures" : "Save sessions" + String.fromCharCode(0x2019) + " pictures"; }
 // THE SESSIONS' BUTTONS (v3.98 patch42, the owner: "put more space between the buttons and bring their "?" closer (same
 // distance between text and "?" as other UI pages)"): each button and its "?" are one group - the "?" beside its
 // button, never inside it (a disabled button passes no click on, gotcha 954) - and the groups stand apart; a greyed
 // button says why in its own tooltip; logBtnSet writes one as the ticks and a Save move
 const LOG_BTN_TIPS = {
   "lognew-btn": "A new session from now: fresh log files begin, named by this moment, with no restart. The session before it stays in the list, to view and to save. A server that is running keeps writing its own log under the session it was started in until it is next started",
-  "logsave-btn": "The logs of the ticked sessions and every file kept across sessions, as they are now, in one .7z - paths and names of yours cleaned out - saved where your browser saves downloads. Their pictures are the next button's",
-  "logpics-btn": "The kept pictures of the ticked sessions - what SkyrimNet sent with its Vision requests - in one .7z of their own, saved where your browser saves downloads",
+  "logsave-btn": "The logs of the ticked sessions and every file kept across sessions, as they are now, in one archive (.7z or .zip) - paths and names of yours cleaned out - saved where your browser saves downloads. Their pictures are the next button's",
+  "logpics-btn": "The kept pictures of the ticked sessions - what SkyrimNet sent with its Vision requests - in one archive (.7z or .zip) of their own, saved where your browser saves downloads",
   "logviewer-btn": "One page that opens in any browser, on a PC or a phone, and a file for each ticked session: the Proxy terminal with its rows and Payload viewer, the Thinking terminal, JEV Diagnostics, Repeat Watch and Scene Reactions, drawn as here. It asks no panel anything. It holds the sessions' prompts and replies in full."
 };
 function logBtnHtml(id, act, cls, label, why) {
@@ -88153,7 +88985,21 @@ function logPicsWhy(r) {           // why the pictures' button is greyed, or ""
   if (!t.length) return "tick a session first";
   return t.some(function (x) { return Number(x.pics || 0) > 0; }) ? "" : "the ticked sessions hold no pictures";
 }
-function logViewerName(n) { return n ? "Viewer for " + n + " session" + (n === 1 ? "" : "s") + " (.7z)" : "Viewer for sessions (.7z)"; }
+function logViewerName(n) { return n ? "Viewer for " + n + " session" + (n === 1 ? "" : "s") : "Viewer for sessions"; }
+function logFmtMenuClose() { document.querySelectorAll(".logfmtmenu").forEach(function (m) { m.remove(); }); }
+function logFmtMenuOpen(btn, kind, up) {
+  const host = btn && btn.parentNode;
+  if (!host) return;
+  const was = host.querySelector('.logfmtmenu[data-kind="' + kind + '"]');
+  logFmtMenuClose();
+  if (was) return;
+  const m = document.createElement("div");
+  m.className = "logfmtmenu" + (up ? " up" : "");
+  m.dataset.kind = kind;
+  m.innerHTML = '<button type="button" data-act="logFmtPick" data-kind="' + esc(kind) + '" data-fmt="7z">Save as .7z</button>'
+    + '<button type="button" data-act="logFmtPick" data-kind="' + esc(kind) + '" data-fmt="zip">Save as .zip</button>';
+  host.appendChild(m);
+}
 function logSessWhen(x) {
   const a = vwWhen(x.label), z = x.current ? "" : vwWhen(x.until);
   return a ? a + (z && z !== a ? " - " + z : "") : String(x.label);
@@ -88166,15 +89012,19 @@ function logSessHtml(r) {
       + '<td style="width:30px"><input type="checkbox" data-hostonly data-act="logSessTick" data-s="' + esc(x.name) + '"'
       + (window.__logTicks[x.name] ? " checked" : "") + ' title="take this session into Save and into the viewer"></td>'
       + '<td>' + esc(logSessWhen(x)) + (x.current ? ' <span class="pill serving">running</span>' : "") + '</td>'
-      + '<td class="logsn">' + x.hours + '</td><td class="logsn">' + x.files + '</td><td class="logsn">' + esc(x.size) + '</td></tr>';
+      + '<td class="logsn">' + x.hours + '</td><td class="logsn">' + x.files + '</td><td class="logsn">' + esc(x.size)
+      + (Number(x.pics || 0) > 0 && x.logSize && x.picsSize
+         ? ' <span class="logszbrk">(' + String.fromCodePoint(0x1F4C4) + ' ' + esc(x.logSize) + ' + ' + String.fromCodePoint(0x1F5BC, 0xFE0F) + ' ' + esc(x.picsSize) + ')</span>'
+         : "")
+      + '</td></tr>';
   }).join("");
   return '<div class="card"><div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">'
     + qmTip('<b class="hint" style="width:auto">SESSIONS</b>', "A row shows that session's files below. A tick takes the session into Save and "
       + "into the viewer - several at once. Hours of play: the hours with a request in them.")
     + '<span style="margin-left:auto"></span>'
     + '<span class="logbtns">' + logBtnHtml("lognew-btn", "logNewSession", "", "Begin a new session", "")
-    + logBtnHtml("logsave-btn", "logSave", "", logSaveName(n), n ? "" : none)
-    + logBtnHtml("logpics-btn", "logSavePics", "", logPicsName(n), logPicsWhy(r))
+    + logBtnHtml("logsave-btn", "logSaveMenu", "", logSaveName(n) + " ▾", n ? "" : none)
+    + logBtnHtml("logpics-btn", "logPicsMenu", "", logPicsName(n) + " ▾", logPicsWhy(r))
     + logBtnHtml("logviewer-btn", "logViewerWin", " bluebtn", logViewerName(n), n ? "" : none) + '</span>'
     + '</div><div class="hint" id="logsave-st" style="width:auto;text-align:right;min-height:1.2em">' + esc(logSaveWords()) + '</div>'
     + '<div class="logsessbox"><table class="logsesst"><thead><tr><th></th><th>Session</th><th class="logsn">Hours of play</th>'
@@ -88186,8 +89036,8 @@ function logSessTick(name, on) {
   logTicked();
   if (on) window.__logTicks[name] = true; else delete window.__logTicks[name];
   const n = logTicked().length, busy = !!(logSaveSt && logSaveSt.busy), none = "tick a session first";
-  logBtnSet("logsave-btn", logSaveName(n), !n ? none : busy ? "an archive is being made" : "");
-  logBtnSet("logpics-btn", logPicsName(n), logPicsWhy() || (busy ? "an archive is being made" : ""));
+  logBtnSet("logsave-btn", logSaveName(n) + " ▾", !n ? none : busy ? "an archive is being made" : "");
+  logBtnSet("logpics-btn", logPicsName(n) + " ▾", logPicsWhy() || (busy ? "an archive is being made" : ""));
   logBtnSet("logviewer-btn", logViewerName(n), n ? "" : none);
 }
 // THE VIEWER'S WINDOW (v3.98 patch38): what the archive will hold - its listing, the pages, the pictures, about its size,
@@ -88195,7 +89045,7 @@ function logSessTick(name, on) {
 const LOGVW = { parts: { term: true, jev: true, rep: true, sre: true }, pics: true, made: "" };
 function logViewerHtml() {
   const sel = logTicked(), n = sel.length, busy = !!(logSaveSt && logSaveSt.busy), s = logSaveSt || {};
-  const arc = "PandorumLLM-viewer-" + (n === 1 ? sel[0].key : n + "-sessions") + ".7z";
+  const arc = "PandorumLLM-viewer-" + (n === 1 ? sel[0].key : n + "-sessions") + ".7z / .zip";
   const about = Number((window.__logData || {}).viewerPage || 0) + sel.reduce(function (a, x) { return a + x.viewer + (LOGVW.pics ? x.pics : 0); }, 0);
   const logs = sel.reduce(function (a, x) { return a + x.bytes; }, 0);
   const tree = ["PandorumLLM-viewer.html"].concat(sel.map(function (x) { return "session-" + x.key + ".pls"; }));
@@ -88218,7 +89068,7 @@ function logViewerHtml() {
     + '<div style="margin-top:10px;color:var(--warn)">It holds ' + (n === 1 ? "this session&#39;s" : "these sessions&#39;") + ' prompts and replies in full.</div>'
     + '<div style="color:var(--dim)">Folders, your Windows user name and LAN addresses are removed.</div>'
     + '<div class="row" style="margin-top:14px;align-items:center;flex-wrap:nowrap">'
-    + '<button class="stop bluebtn" data-act="logViewerMake"' + (busy || !n || !VW_PAGES.some(function (p) { return LOGVW.parts[p[0]]; }) ? " disabled" : "") + '>Make the file</button>'
+    + '<span class="logfmtwrap"><button class="stop bluebtn" id="logvw-make-btn" data-act="logViewerMenu"' + (busy || !n || !VW_PAGES.some(function (p) { return LOGVW.parts[p[0]]; }) ? " disabled" : "") + '>Make the file ▾</button></span>'
     + '<span class="logvwbar"' + (pct ? "" : ' style="visibility:hidden"') + '><span style="width:' + pct + '%"></span></span>'
     + '<span class="hint" style="width:auto;flex:1;min-width:0">' + esc(logSaveWords() || LOGVW.made) + '</span>'
     + '<button class="stop" data-act="logViewerClose">Close</button></div>';
@@ -88242,14 +89092,14 @@ function logViewerWin() {
 }
 function logViewerClose() { const w = $("logvwwin"); if (w) w.remove(); }
 function logViewerPics(v) { LOGVW.pics = v === "1"; logViewerPaint(); }
-function logViewerMake() {
+function logViewerMake(fmt) {
   LOGVW.made = "";
-  logSave({ parts: VW_PAGES.map(function (p) { return p[0]; }).filter(function (k) { return LOGVW.parts[k]; }), pics: LOGVW.pics });
+  logSave({ parts: VW_PAGES.map(function (p) { return p[0]; }).filter(function (k) { return LOGVW.parts[k]; }), pics: LOGVW.pics }, false, fmt);
 }
 // Save's start: the ticked sessions' logs - or, with view, the viewer and a file a session (v3.98 patch38)
-async function logSave(view, pics) {
+async function logSave(view, pics, fmt) {
   if (logSaveSt && logSaveSt.busy) return;
-  const body = { start: true, sessions: logTicked().map(function (x) { return x.name; }) };
+  const body = { start: true, sessions: logTicked().map(function (x) { return x.name; }), format: fmt === "zip" ? "zip" : "7z" };
   if (!body.sessions.length) return;
   if (view) body.viewer = view;
   else if (pics) body.pictures = true;       // the sessions' pictures, an archive of their own (v3.98 patch42)
@@ -89809,7 +90659,7 @@ function ttsSpokenLines() {
   for (let i = 0; i < lines.length; i++) {
     if (lines[i].indexOf(SAID) < 0) continue;
     const at = clk[i];
-    let rt = "", holdS = 0;
+    let rt = "", holdS = 0, spdD = 0;
     let inThought = false;
     for (let j = i + 1, n = 0; j < lines.length && n < 14; j++) {
       if (lines[j].indexOf(SAID) >= 0) break;         // the next request started
@@ -89823,6 +90673,11 @@ function ttsSpokenLines() {
       if (hm) holdS = parseInt(hm[1], 10) / 1000.0;
       const m = lines[j].match(/([0-9.]+)x realtime/);
       if (m && !rt) rt = m[1];
+      const sm2 = lines[j].match(/stretch:.*\\(([+-]?[0-9]+)% audio speed\\)/);
+      if (sm2 && !spdD) {
+        const rawS = sm2[1];
+        spdD = (rawS[0] === "+" || rawS[0] === "-") ? parseInt(rawS, 10) : (parseInt(rawS, 10) - 100);
+      }
     }
     const raw = lines[i].trim();
     const sm = raw.match(TSTAMP_RX);
@@ -89844,7 +90699,7 @@ function ttsSpokenLines() {
                // the hook to the same payload - a second one is the action-branch
                // mistake again. Stripped with the reader rather than a second regex,
                // and with no term, so it registers nothing. (v3.76 patch15)
-               body: rf.line + (rt ? ("  (" + BOLT + " " + rt + "x)") : "") });
+               body: rf.line + (rt ? ("  (" + BOLT + " " + rt + "x" + (typeof state !== "undefined" && state && state.settings && state.settings.ttsAudioSpeedTag && spdD ? (", ⏩ " + (spdD > 0 ? "+" : "") + spdD + "%") : "") + ")") : "") });
   }
   return out;
 }
@@ -89914,22 +90769,37 @@ function ttsBursts() {
 // thought under its reply - so the ratio the TTS log records for it never
 // reached the terminal. Read the ratio from the thought's own block and write
 // it onto the dashboard's line, matched by speaker and opening words. (p148)
+function ttsRtBracket(rt, spdDelta) {
+  if (!rt) return "";
+  const show = !!(typeof state !== "undefined" && state && state.settings && state.settings.ttsAudioSpeedTag);
+  const d = parseInt(spdDelta || 0, 10) || 0;
+  if (show && d !== 0) return "  (" + BOLT + " " + rt + "x, ⏩ " + (d > 0 ? "+" : "") + d + "%)";
+  return "  (" + BOLT + " " + rt + "x)";
+}
 function ttsThoughtRatios() {
   const NL = String.fromCharCode(10);
   const lines = String(lastTtsTail || "").split(NL);
   const THOUGHT = String.fromCodePoint(0x1F4AD);
   const WAVE = String.fromCharCode(12336);
   const out = new Map();
+  out.spd = new Map();
   for (let i = 0; i < lines.length; i++) {
     const m = lines[i].match(/\\] (?:\\S+ )?(.+?) \\(thought\\): (.+)$/);
     if (!m || lines[i].indexOf(THOUGHT) < 0) continue;
     // the whole text: seven thoughts of one speaker shared their first 40 characters (v3.97 patch7)
     const key = m[1].trim() + "|" + m[2].split(WAVE).join("").split(String.fromCharCode(0xFE0F)).join("").trim();
+    let rt = "", spdD = 0;
     for (let j = i + 1; j < lines.length && j < i + 12; j++) {
       if (lines[j].indexOf(SAID) >= 0 || lines[j].indexOf("(thought):") >= 0) break;
       const r = lines[j].match(/([0-9.]+)x realtime/);
-      if (r) { out.set(key, r[1]); break; }
+      if (r && !rt) rt = r[1];
+      const sm2 = lines[j].match(/stretch:.*\\(([+-]?[0-9]+)% audio speed\\)/);
+      if (sm2 && !spdD) {
+        const rawS = sm2[1];
+        spdD = (rawS[0] === "+" || rawS[0] === "-") ? parseInt(rawS, 10) : (parseInt(rawS, 10) - 100);
+      }
     }
+    if (rt) { out.set(key, rt); if (spdD) out.spd.set(key, spdD); }
   }
   return out;
 }
@@ -89942,11 +90812,12 @@ function annotateThoughts(text) {
   const SEL = String.fromCharCode(0xFE0F);
   const clean = s => s.split(WAVE).join("").split(SEL).join("").trim();
   return String(text).split(NL).map(function (l) {
-    if (l.indexOf(THOUGHT) < 0 || l.indexOf("x)") >= 0) return l;
+    if (l.indexOf(THOUGHT) < 0 || l.indexOf("(" + BOLT + " ") >= 0) return l;
     const m = l.match(new RegExp(THOUGHT + " (.+?): (.*)$"));
     if (!m) return l;
-    const rt = ratios.get(m[1].trim() + "|" + clean(m[2]));
-    return rt ? l + "  (" + BOLT + " " + rt + "x)" : l;
+    const k = m[1].trim() + "|" + clean(m[2]);
+    const rt = ratios.get(k), spdD = (ratios.spd && ratios.spd.get(k)) || 0;
+    return rt ? l + ttsRtBracket(rt, spdD) : l;
   }).join(NL);
 }
 // "Dialogue Text: Off" means no spoken lines at all: the rows a record writes under itself
@@ -92409,15 +93280,20 @@ const TANIM_FEED = [
 const TANIM = { t: 0, n: 0, at: 0, recs: [], feed: 0 };
 const TANIM_DEF = 100;                              // the speed as it was before the setting: the default
 // Shared 50-200% slider component: fill, grey sphere trace marker, and % readout (v3.98 patch52, item 34)
-function pctSliderRngHtml(key, val, step, onInput, tip) {
+function pctSliderFmt(v, signed) {
+  if (!signed) return v + "%";
+  const d = v - TANIM_DEF;
+  return (d > 0 ? "+" : "") + d + "%";
+}
+function pctSliderRngHtml(key, val, step, onInput, tip, signed) {
   return '<span class="tanimrng"><input type="range" min="50" max="200" step="' + step + '" value="' + val
     + '" data-k="' + esc(key) + '" oninput="' + onInput + '" title="' + esc(tip || '')
     + '"><span class="tanimghost" data-k="' + esc(key) + '" hidden></span></span>'
-    + '<b class="tanimval" data-k="' + esc(key) + '">' + val + '%</b>';
+    + '<b class="tanimval" data-k="' + esc(key) + '">' + pctSliderFmt(val, signed) + '</b>';
 }
-function pctSliderSync(rootSel, key, v, set, inst) {
+function pctSliderSync(rootSel, key, v, set, inst, signed) {
   const at = function (x) { return String((x - 50) / 150); };
-  document.querySelectorAll(rootSel + ' .tanimval[data-k="' + key + '"]').forEach(function (s) { s.textContent = v + '%'; });
+  document.querySelectorAll(rootSel + ' .tanimval[data-k="' + key + '"]').forEach(function (s) { s.textContent = pctSliderFmt(v, signed); });
   const r = document.querySelector(rootSel + ' input[data-k="' + key + '"]'), g = document.querySelector(rootSel + ' .tanimghost[data-k="' + key + '"]');
   if (r) r.style.setProperty("--f", "calc(8px + (100% - 16px) * " + at(v) + ")");
   if (r) r.disabled = !!inst;
@@ -94361,11 +95237,29 @@ function engFolderTip(engine) {
     + (engine === "acpp" ? ", and Run on CPU the CPU build" : "")
     + " - the panel picks from the card. Each folder is inside the panel's own; Settings › Folder Settings shows where.";
 }
+function ghQuotaCardHtml() {
+  if (pageIsRemote()) return "";
+  const gh = (state && state.github) || {}, st = (state && state.settings) || {};
+  const limTxt = gh.left != null
+    ? (gh.left + " of " + (gh.limit || 60) + " calls left" + (gh.reset ? " until " + new Date(gh.reset * 1000).toTimeString().slice(0, 5) : ""))
+    : (gh.tokenSet ? "Token saved (5,000 calls/hr)" : "Unauthenticated (60 calls/hr per public IP)");
+  return '<div class="card set" style="max-width:860px;margin-top:14px">'
+    + tsectTip("GitHub API & Quota", "GitHub gives 60 unauthenticated API calls/hour per public IP. Set an optional fine-grained read-only token (public repositories, zero permissions) for 5,000 calls/hour. When the API limit runs out, the panel falls back to releases.atom + expanded_assets automatically, and secondary PCs can read cached answers from the AI PC panel.")
+    + '<div class="hint" style="width:auto;margin-bottom:10px">Status: <b>' + esc(limTxt) + '</b></div>'
+    + '<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap">'
+    + '<input class="txt" type="password" id="gh-tok-inp" autocomplete="off" style="max-width:340px" placeholder="' + (gh.tokenSet ? "Token saved (enter new token to replace)" : "Optional fine-grained read-only GitHub token") + '">'
+    + '<button class="stop" data-act="ghTokSave" data-hostonly>Save token</button>'
+    + (gh.tokenSet ? '<button class="stop" data-act="ghTokClear" data-hostonly>Clear</button>' : "")
+    + '</div>'
+    + '<div class="swrow" style="margin-top:10px">' + swToggle(st.githubPeerCache !== false,
+        'data-act="ghPeerCache" data-hostonly title="When this PC has an AI PC host configured (trustHostIp), ask that panel for its cached GitHub release answers first instead of spending calls from the shared IP."',
+        "Ask AI PC’s panel for cached GitHub releases") + '</div></div>';
+}
 function renderEngLlama() {
   const pane = $("engpane-llama");
   if (!pane || !state) return;
   paint(pane, '<div class="card set" style="max-width:860px">' + tsectTip("llama.cpp", engFolderTip("llama"))
-    + '<div id="llstat">' + llStatHtml() + '</div>' + llamaUpdateRow() + llamaFollowNow() + llamaConvFollowRow() + '</div>');
+    + '<div id="llstat">' + llStatHtml() + '</div>' + llamaUpdateRow() + llamaFollowNow() + llamaConvFollowRow() + '</div>' + ghQuotaCardHtml());
 }
 // THE CONVERTER'S FETCH, WHERE IT WAS ASKED FOR (v3.98 patch30, the owner: "when updating the converter along normal
 // llama.cpp, can you also show the process on the llama.cpp updater page?"): the tick below starts it once llama.cpp is
@@ -97665,6 +98559,85 @@ function renderTts(force) {
     + '<div class="hint" style="margin:-4px 0 14px;line-height:1.6">' + ttsRunsHint(st, sv) + '</div>'
     + asrFamRow()                        // Audio Transcription's branches (v3.98 patch18)
     + higgsInstallRow()
+    + '<div class="tsect">TTS Server</div>'
+    + '<label>Model</label><div class="row" style="flex-wrap:nowrap">'
+    + '<select class="txt" id="tts-ttsAcppModel" data-act="ttsModelSel">'
+    + ttsModelOptions() + '</select>'
+    + '<button class="stop" data-act="ttsModelRescan" title="rescan the models folder">Rescan</button>'
+    + '<button class="stop" data-act="acppReport" title="a report on how audio.cpp has behaved this session, for an upstream issue">audio.cpp report</button></div>'
+    + '<div class="hint" id="tts-mdl" style="margin:-4px 0 12px;line-height:1.6">'
+    + ttsModelHint() + '</div>'
+    // The "Audio.cpp Build" chooser was here. audio.cpp shipped balance/ and
+    // fast/ profiles through 0.6 and dropped them at 0.7, which is now the
+    // floor - so the setting offered a choice that no longer exists. (p103)
+    + '<div class="ttsgpu' + (onCpu ? ' ttsgpu-off' : '') + '">'
+    + ttsTitle("GPU", "Pinned by UUID, so a reboot cannot move it.")
+    + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="tts-ttsGpuId" onchange="saveTts()"' + cpuOff + '>'
+    + '<option value="">' + esc(gpuAutoLabel()) + '</option>' + gsel + '</select></div>'
+    + ttsTitle("GPU Clock Hold",
+        "Between lines the card drops to an idle power state, and the first tokens of "
+        + "the next line are spent climbing back out - which reads as a slow start on "
+        + "every short line. On: while the TTS server runs, the card's graphics clock "
+        + "is locked at its maximum (nvidia-smi -lgc) and released when the server "
+        + "stops or the panel exits. Needs the panel run as administrator, and costs "
+        + "idle watts while held - both are why this is your switch, off by default.")
+    + '<div class="row" style="flex-wrap:nowrap">'
+    + '<select class="txt" id="tts-ttsGpuClockHold" onchange="saveTts()"' + clkOff + '>'
+    + '<option value="off"' + (String(st.ttsGpuClockHold || "off") === "on" ? "" : " selected") + '>Off</option>'
+    + '<option value="on"' + (String(st.ttsGpuClockHold || "off") === "on" ? " selected" : "") + '>On</option>'
+    + '</select></div>'
+    + ttsVkSwitches(st, vkOff) + '</div>'
+    + (onCpu
+        ? '<div class="hint" style="margin:-4px 0 12px;line-height:1.7">'
+          + 'Running on the CPU: the card and its Clock Hold come back into use when Run on CPU is off.</div>'
+        : !st.ttsGpuId && (state.gpus || []).length > 1
+        ? '<div class="hint" style="margin:-4px 0 12px;line-height:1.7;color:var(--warn)">'
+          + 'With more than one card, pin the one you want - otherwise the server takes '
+          + 'the first, which may be the one already running your dialogue model.</div>'
+        : "")      // pinned by UUID: the GPU label says so (v3.98 patch15, the review: the line said it again)
+    + (mode === "on"
+        ? ('<div class="card" style="margin:4px 0 16px;padding:14px 16px">'
+           + '<div class="row ttscpu">'
+           + swToggle(onCpu, 'data-act="ttsCpu"' + (ttsRamShort()
+               ? ' disabled title="Not enough free RAM for this TTS on the CPU - filling the RAM can crash the PC"'
+               : ttsCpuMissing()
+               ? ' disabled title="audio.cpp\\'s CPU build is not installed - Run on CPU runs from it"'    // (v3.96 patch2)
+               : ' title="audio.cpp on the CPU: slower than a card, and it leaves every card free"'), "Run on CPU")
+           + '<span class="ttscpu-name">' + esc((state.cpu || {}).name || "") + '</span>'
+           + '<span class="ttscpu-build">' + ttsCpuBuildHtml() + '</span>'
+           + '<span class="ttsram" id="ttsram">' + ttsRamHtml() + '</span>'
+           + ((svUp || svLoad) ? '<span class="hint" style="width:auto">takes effect at the next Start</span>' : '')
+           + '</div>'
+           + '<div class="row" style="gap:10px;align-items:center">'
+           + '<button data-act="ttsStart"' + (busy || svUp || svLoad || svGoing ? " disabled" : "")
+           + ' title="start the TTS server; the panel is already answering SkyrimNet">'
+           + (busy === "start" ? "Launching\u2026" : svLoad ? "Loading the model\u2026" : "\u25B6 Start TTS")
+           + '</button>'
+           + '<button class="stop" data-act="ttsStop"'
+           // enabled while starting too: a model that takes minutes to load, or one that
+           // is never going to answer, is precisely when you want to stop it
+           + (busy === "stop" || svGoing || !(svUp || svLoad || busy === "start") ? " disabled" : "")
+           + ' title="stop the TTS server">' + (busy === "stop" ? "Stopping\u2026" : "\u25A0 Stop") + '</button>'
+           + '<span class="pill ' + (ready ? "serving" : (busy || svLoad || svGoing) ? "loading" : "down") + '">'
+           + (ready ? "ready" : busy === "start" ? "starting" : busy === "stop" ? "shutting down"
+              : svGoing ? "shutting down" : svLoad ? "model loading" : "stopped") + '</span>'
+           + '<span class="hint" id="tts-run" style="width:auto">'
+           + (sv.died
+               ? '<span style="color:#ff5d5d">' + esc(sv.died) + '</span>'
+               : busy === "start"
+               ? "started the server - waiting for it to answer on " + esc(String(sv.port || ""))
+                 + " (the model takes a moment to load)"
+               : busy === "stop" ? "shutting the server down\u2026"
+               : ('server ' + (svUp ? "up" : svLoad ? "loading" + (sv.load && sv.load.pct != null ? " " + Number(sv.load.pct) + "%" : "")
+                                                     : svGoing ? "shutting down" : "down") + ' on ' + esc(String(sv.port || ""))
+                  + ' \u00B7 panel ' + (w.on ? "answering on " + esc(String(w.port)) : "not listening")))
+           + '</span></div></div>')
+        : '')
+    // the allocation line and what the server holds, at the field's foot - the SG field's (v3.91 patch3)
+    + '<div class="path" style="margin:8px 0 4px">' + ttsAllocLine() + '</div>'
+    + '<div id="ttsvram">' + ttsVramLine() + '</div>'
+    + ttsSpeedSection(st)
+    + ttsSampBlock(st)
     + ttsFields().filter(function(f) {
         // a row tied to a mode exists only while that mode is chosen
         if (f.length < 5 || !f[4]) return true;
@@ -97745,85 +98718,6 @@ function renderTts(force) {
     + '<button class="stop" data-act="ptmOpen">Open Player Tags &amp; Mood</button></div>'
     + ttsThoughtAudioRow(st)
     + ttsQueueSect()                     // the TTS audio queue (v3.98 patch1)
-    + '<div class="tsect">TTS Server</div>'
-    + '<label>Model</label><div class="row" style="flex-wrap:nowrap">'
-    + '<select class="txt" id="tts-ttsAcppModel" data-act="ttsModelSel">'
-    + ttsModelOptions() + '</select>'
-    + '<button class="stop" data-act="ttsModelRescan" title="rescan the models folder">Rescan</button>'
-    + '<button class="stop" data-act="acppReport" title="a report on how audio.cpp has behaved this session, for an upstream issue">audio.cpp report</button></div>'
-    + '<div class="hint" id="tts-mdl" style="margin:-4px 0 12px;line-height:1.6">'
-    + ttsModelHint() + '</div>'
-    // The "Audio.cpp Build" chooser was here. audio.cpp shipped balance/ and
-    // fast/ profiles through 0.6 and dropped them at 0.7, which is now the
-    // floor - so the setting offered a choice that no longer exists. (p103)
-    + '<div class="ttsgpu' + (onCpu ? ' ttsgpu-off' : '') + '">'
-    + ttsTitle("GPU", "Pinned by UUID, so a reboot cannot move it.")
-    + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="tts-ttsGpuId" onchange="saveTts()"' + cpuOff + '>'
-    + '<option value="">' + esc(gpuAutoLabel()) + '</option>' + gsel + '</select></div>'
-    + ttsTitle("GPU Clock Hold",
-        "Between lines the card drops to an idle power state, and the first tokens of "
-        + "the next line are spent climbing back out - which reads as a slow start on "
-        + "every short line. On: while the TTS server runs, the card's graphics clock "
-        + "is locked at its maximum (nvidia-smi -lgc) and released when the server "
-        + "stops or the panel exits. Needs the panel run as administrator, and costs "
-        + "idle watts while held - both are why this is your switch, off by default.")
-    + '<div class="row" style="flex-wrap:nowrap">'
-    + '<select class="txt" id="tts-ttsGpuClockHold" onchange="saveTts()"' + clkOff + '>'
-    + '<option value="off"' + (String(st.ttsGpuClockHold || "off") === "on" ? "" : " selected") + '>Off</option>'
-    + '<option value="on"' + (String(st.ttsGpuClockHold || "off") === "on" ? " selected" : "") + '>On</option>'
-    + '</select></div>'
-    + ttsVkSwitches(st, vkOff) + '</div>'
-    + (onCpu
-        ? '<div class="hint" style="margin:-4px 0 12px;line-height:1.7">'
-          + 'Running on the CPU: the card and its Clock Hold come back into use when Run on CPU is off.</div>'
-        : !st.ttsGpuId && (state.gpus || []).length > 1
-        ? '<div class="hint" style="margin:-4px 0 12px;line-height:1.7;color:var(--warn)">'
-          + 'With more than one card, pin the one you want - otherwise the server takes '
-          + 'the first, which may be the one already running your dialogue model.</div>'
-        : "")      // pinned by UUID: the GPU label says so (v3.98 patch15, the review: the line said it again)
-    + (mode === "on"
-        ? ('<div class="card" style="margin:4px 0 16px;padding:14px 16px">'
-           + '<div class="row ttscpu">'
-           + swToggle(onCpu, 'data-act="ttsCpu"' + (ttsRamShort()
-               ? ' disabled title="Not enough free RAM for this TTS on the CPU - filling the RAM can crash the PC"'
-               : ttsCpuMissing()
-               ? ' disabled title="audio.cpp\\'s CPU build is not installed - Run on CPU runs from it"'    // (v3.96 patch2)
-               : ' title="audio.cpp on the CPU: slower than a card, and it leaves every card free"'), "Run on CPU")
-           + '<span class="ttscpu-name">' + esc((state.cpu || {}).name || "") + '</span>'
-           + '<span class="ttscpu-build">' + ttsCpuBuildHtml() + '</span>'
-           + '<span class="ttsram" id="ttsram">' + ttsRamHtml() + '</span>'
-           + ((svUp || svLoad) ? '<span class="hint" style="width:auto">takes effect at the next Start</span>' : '')
-           + '</div>'
-           + '<div class="row" style="gap:10px;align-items:center">'
-           + '<button data-act="ttsStart"' + (busy || svUp || svLoad || svGoing ? " disabled" : "")
-           + ' title="start the TTS server; the panel is already answering SkyrimNet">'
-           + (busy === "start" ? "Launching\u2026" : svLoad ? "Loading the model\u2026" : "\u25B6 Start TTS")
-           + '</button>'
-           + '<button class="stop" data-act="ttsStop"'
-           // enabled while starting too: a model that takes minutes to load, or one that
-           // is never going to answer, is precisely when you want to stop it
-           + (busy === "stop" || svGoing || !(svUp || svLoad || busy === "start") ? " disabled" : "")
-           + ' title="stop the TTS server">' + (busy === "stop" ? "Stopping\u2026" : "\u25A0 Stop") + '</button>'
-           + '<span class="pill ' + (ready ? "serving" : (busy || svLoad || svGoing) ? "loading" : "down") + '">'
-           + (ready ? "ready" : busy === "start" ? "starting" : busy === "stop" ? "shutting down"
-              : svGoing ? "shutting down" : svLoad ? "model loading" : "stopped") + '</span>'
-           + '<span class="hint" id="tts-run" style="width:auto">'
-           + (sv.died
-               ? '<span style="color:#ff5d5d">' + esc(sv.died) + '</span>'
-               : busy === "start"
-               ? "started the server - waiting for it to answer on " + esc(String(sv.port || ""))
-                 + " (the model takes a moment to load)"
-               : busy === "stop" ? "shutting the server down\u2026"
-               : ('server ' + (svUp ? "up" : svLoad ? "loading" + (sv.load && sv.load.pct != null ? " " + Number(sv.load.pct) + "%" : "")
-                                                     : svGoing ? "shutting down" : "down") + ' on ' + esc(String(sv.port || ""))
-                  + ' \u00B7 panel ' + (w.on ? "answering on " + esc(String(w.port)) : "not listening")))
-           + '</span></div></div>')
-        : '')
-    // the allocation line and what the server holds, at the field's foot - the SG field's (v3.91 patch3)
-    + '<div class="path" style="margin:8px 0 4px">' + ttsAllocLine() + '</div>'
-    + '<div id="ttsvram">' + ttsVramLine() + '</div>'
-    + ttsSpeedSection(st)
-    + ttsSampBlock(st)
     + ttsDiagBlock()
     + '</div>';
   tsectFolds(pane.firstElementChild, "ttsFold", TTS_FOLD_OPEN);    // its sections folded as left (v3.98 patch26)
@@ -97910,10 +98804,20 @@ function ttsAudioSpeedVal() {
 function ttsSpeedSlide() {
   if (!$("tts-speed-ctl")) return;
   const v = ttsAudioSpeedVal(), set = ttsAudioSpeedPct(), diff = v !== set;
-  pctSliderSync("#tts-speed-ctl", "ttsAudioSpeed", v, set, false);
+  pctSliderSync("#tts-speed-ctl", "ttsAudioSpeed", v, set, false, true);
   const ok = $("tts-speed-ok"), rs = $("tts-speed-reset");
   if (ok) { ok.disabled = !diff; ok.classList.toggle("tanimdue", diff); }
   if (rs) rs.disabled = v === TANIM_DEF;
+}
+function ttsSpeedTagToggle() {
+  const cur = !!(state && state.settings && state.settings.ttsAudioSpeedTag);
+  const nxt = !cur;
+  if (state && state.settings) state.settings.ttsAudioSpeedTag = nxt;
+  const b = $("tts-speed-tag");
+  if (b) { b.classList.toggle("on", nxt); b.setAttribute("aria-pressed", nxt ? "true" : "false"); }
+  post("/api/settings", { ttsAudioSpeedTag: nxt }).then(function () {
+    try { refreshCurTerm(); } catch (e) {}
+  });
 }
 function ttsSpeedReset() {
   const r = document.querySelector('#tts-speed-ctl input[data-k="ttsAudioSpeed"]');
@@ -97934,8 +98838,9 @@ function ttsSpeedSection(st) {
   const hasSr = (_meta.srPacks || []).indexOf(fam) >= 0;
   const own = (_meta.srOwn || {})[fam] || "";
   const srTip = hasSr
-    ? "The TTS engine's own speed steps (per TTS, for the TTS chosen at the top). Auto leaves the line's own tags to Audio Tags. Normal strips every speed tag and adds none. Very slow to Very fast replace any existing speed tag and are sent whatever Audio Tags is set to."
-    : (own ? "Its own: TTS Samplers \u203A " + own : "Not available");
+    ? ("The TTS engine's own speed steps (per TTS, for the TTS chosen at the top). Auto leaves the line's own tags to Audio Tags. Normal strips every speed tag and adds none. Very slow to Very fast replace any existing speed tag and are sent whatever Audio Tags is set to."
+       + (fam === "dramabox" ? " DramaBox also has TTS Samplers \u203A duration (duration_scale) - both affect pacing." : ""))
+    : (own ? "Its own: TTS Samplers \u203A " + own + (fam === "ming_omni" ? " (3-step enum, basic template only)" : "") : "Not available");
   const srOptsHtml = hasSr
     ? TTS_SR_OPTS.map(function (o) {
         return '<option value="' + esc(o[0]) + '"' + (srCur === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>';
@@ -97945,15 +98850,18 @@ function ttsSpeedSection(st) {
     + '<select class="txt" id="tts-speech-rate" data-act="ttsSpeechRateSel"'
     + (hasSr ? '' : ' disabled title="' + esc(srTip) + '"')
     + ' style="width:100%;max-width:240px">' + srOptsHtml + '</select>';
+  const tagOn = !!(st && st.ttsAudioSpeedTag);
   const spdCell = ttsTitle("Audio Speed",
-        "Pitch-kept time-stretch (WSOLA) applied to every finished line before SkyrimNet, lip sync and kept takes. 100% is off (audio untouched). Calibration and runaway checks read each take before stretching. 50% is half speed, 200% is twice speed.")
+        "Pitch-kept time-stretch (WSOLA) applied to every finished line before SkyrimNet, lip sync and kept takes. 0% is off (audio untouched). Calibration and runaway checks read each take before stretching. -50% is half speed, +100% is twice speed.")
     + '<div class="row tanimrow" id="tts-speed-ctl" style="flex-wrap:wrap;gap:10px">'
-    + pctSliderRngHtml("ttsAudioSpeed", ttsAudioSpeedPct(), 5, "ttsSpeedSlide()", "50% is half speed, 100% is off (unchanged), 200% is twice speed")
+    + pctSliderRngHtml("ttsAudioSpeed", ttsAudioSpeedPct(), 5, "ttsSpeedSlide()", "-50% is half speed, 0% is off (unchanged), +100% is twice speed", true)
     + '<span class="row" style="gap:6px">'
     + '<button class="stop" id="tts-speed-ok" data-act="ttsSpeedOk" disabled title="apply this playback speed">OK</button>'
-    + '<button class="stop" id="tts-speed-reset" data-act="ttsSpeedReset" title="back to 100%, the default (off) - OK sets it">Reset</button>'
+    + '<button class="stop" id="tts-speed-reset" data-act="ttsSpeedReset" title="back to 0%, the default (off) - OK sets it">Reset</button>'
+    + '<button class="stop tts-spdtag' + (tagOn ? " on" : "") + '" id="tts-speed-tag" data-act="ttsSpeedTag" aria-pressed="' + (tagOn ? "true" : "false")
+    + '" title="Show signed Audio Speed delta inside the TTS realtime bracket in terminals, e.g. (⚡ 5.18x, ⏩ +10%). Omitted at 0%.">⏩ Terminals</button>'
     + '</span></div>';
-  return '<div class="tsect">Speech Speed</div>' + ttsCalRow(srCell, spdCell);
+  return '<div class="tsect">Speech Speed</div>' + ttsCalRow(srCell, spdCell).replace('class="calrow"', 'class="calrow ttsspdrow"');
 }
 async function loadTtsSpecs(force) {
   if (window.__ttsSpecsBusy) return;
@@ -98057,6 +98965,17 @@ function ttsSampChips(d) {
       else if (set) tipBits.push("Set here (" + disp + "). Click to change, empty to clear.");
       else if (obsVal !== undefined) tipBits.push("Passing through from SkyrimNet (" + obsVal + "). Click to override.");
       else tipBits.push(meta.default !== undefined ? "Using engine default (" + defVal + "). Click to set." : "No fixed default. Click to set.");
+      let chipTyp = meta.type || c.type || "float";
+      let chipVals = meta.values || null;
+      if (fam === "ming_omni" && field === "speed") {
+        if (!chipVals || !chipVals.length) chipVals = ["\u6162\u901F", "\u4E2D\u901F", "\u5FEB\u901F"];
+        chipTyp = "enum";
+        tipBits.push("Ming 3.0 TTS uses a 3-step enum (\u6162\u901F slow / \u4E2D\u901F normal / \u5FEB\u901F fast), basic template only.");
+      }
+      if (fam === "dramabox" && field === "duration_scale") {
+        tipBits.push("DramaBox also supports Speech Rate (stage directions) above - both affect pacing.");
+      }
+      if (chipVals && chipVals.length) chipTyp = "enum";
       if (prepared) tipBits.push("Captured during voice preparation \u2014 a change applies after restarting the TTS server.");
       tipBits.push("Right-click for Sampler Guide.");
       const emo = TTS_SAMP_EMO[c.label] || "🎚️";
@@ -98065,8 +98984,8 @@ function ttsSampChips(d) {
         + (set && !faint ? ';font-weight:700' : '') + '" title="' + esc(tipBits.join("  "))
         + '" data-act="ttsSampChip" data-key="' + esc(field) + '" data-fam="' + esc(fam)
         + '" data-cur="' + esc(curStr) + '" data-guide="' + esc(pgSlug(c.guide))
-        + '" data-taken="' + (taken ? "1" : "0") + '" data-type="' + esc(meta.type || c.type || "float")
-        + '" data-vals="' + esc(meta.values ? JSON.stringify(meta.values) : "") + '">'
+        + '" data-taken="' + (taken ? "1" : "0") + '" data-type="' + esc(chipTyp)
+        + '" data-vals="' + esc(chipVals ? JSON.stringify(chipVals) : "") + '">'
         + emo + " " + esc(c.label) + " " + esc(disp)
         + (needRestart ? '<span class="ttssamp-rst">(\u27F3 restart)</span>' : '')
         + '</span>';
@@ -103018,14 +103937,16 @@ function selSlideStep() {
   const still = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   lists.forEach(function (list) {
     const top = list.scrollTop, bot = top + list.clientHeight;
+    const isMsel = !!(list.parentNode && list.parentNode.classList && list.parentNode.classList.contains("msel"));
     list.querySelectorAll(".selopt").forEach(function (row) {
       const nm = row.querySelector(".tslname");
       if (!nm || row.style.display === "none") return;
-      const over = nm.scrollWidth - nm.clientWidth, seen = row.offsetTop + row.offsetHeight > top && row.offsetTop < bot;
+      const over = isMsel ? (row.scrollWidth - row.clientWidth) : (nm.scrollWidth - nm.clientWidth);
+      const seen = row.offsetTop + row.offsetHeight > top && row.offsetTop < bot;
       // the whole name on hover - a row that says why it is greyed keeps its own words
       if (over > 1 && !row.hasAttribute("data-tip")) { row.setAttribute("data-tip", nm.textContent); row.setAttribute("data-tipms", String(SEL_SLIDE_TIP_MS)); row.__nameTip = true; }
       else if (over <= 1 && row.__nameTip) { row.removeAttribute("data-tip"); row.removeAttribute("data-tipms"); row.__nameTip = false; }
-      if (over <= 1 || !seen || still) { selSlideRest(nm); return; }
+      if (isMsel || over <= 1 || !seen || still) { selSlideRest(nm); return; }
       if (!nm.__dir) { nm.__dir = 1; nm.classList.add("sliding"); return; }      // shown: from its beginning, moving at the next step
       const x = nm.scrollLeft + nm.__dir * nm.scrollWidth / Math.max(1, nm.textContent.length);
       if (x >= over) { nm.scrollLeft = over; nm.__dir = -1; }
@@ -103079,7 +104000,15 @@ document.addEventListener("pointerdown", function(e) {
   if (opt) {
     if (opt.classList.contains("off")) return;
     e.preventDefault();
-    selPick(opt.closest(".selwrap"), parseInt(opt.dataset.i, 10));
+    const wrap = opt.closest(".selwrap");
+    if (wrap && wrap.classList.contains("msel")) {
+      const maxOver = Math.max(0, opt.scrollWidth - opt.clientWidth);
+      window.__mselDrag = { row: opt, wrap: wrap, idx: parseInt(opt.dataset.i, 10),
+                            startX: e.clientX, moved: false, maxOver: maxOver, pid: e.pointerId };
+      if (opt.setPointerCapture && e.pointerId != null) { try { opt.setPointerCapture(e.pointerId); } catch (ex) {} }
+      return;
+    }
+    selPick(wrap, parseInt(opt.dataset.i, 10));
     return;
   }
   const btn = e.target.closest && e.target.closest(".selbtn");
@@ -103104,9 +104033,36 @@ document.addEventListener("pointerdown", function(e) {
     return;
   }
   if (!(e.target.closest && e.target.closest(".selwrap"))) selClose(null);
+  if (!(e.target.closest && (e.target.closest(".logfmtmenu") || e.target.closest('[data-act="logSaveMenu"],[data-act="logPicsMenu"],[data-act="logViewerMenu"]')))) logFmtMenuClose();
 });
+function mselDragEnd(e) {
+  const d = window.__mselDrag;
+  if (!d) return;
+  window.__mselDrag = null;
+  if (d.row.releasePointerCapture && d.pid != null) { try { d.row.releasePointerCapture(d.pid); } catch (ex) {} }
+  d.row.classList.remove("msel-drag");
+  if (d.moved) {
+    try { d.row.scrollTo({ left: 0, behavior: "smooth" }); } catch (ex) { d.row.scrollLeft = 0; }
+    setTimeout(function () { d.row.scrollLeft = 0; }, 220);
+  } else if (e && e.type === "pointerup") {
+    selPick(d.wrap, d.idx);
+  }
+}
+document.addEventListener("pointermove", function(e) {
+  const d = window.__mselDrag;
+  if (!d) return;
+  const dx = d.startX - e.clientX;
+  if (!d.moved && Math.abs(dx) >= 4 && d.maxOver > 1) {
+    d.moved = true;
+    d.row.classList.add("msel-drag");
+  }
+  if (d.moved) d.row.scrollLeft = Math.max(0, Math.min(d.maxOver, dx));
+});
+document.addEventListener("pointerup", mselDragEnd);
+document.addEventListener("pointercancel", mselDragEnd);
 document.addEventListener("keydown", function(e) {
   if (e.key === "Escape") { selClose(null); qmTipClose(); }
+  if (e.key === "Escape") logFmtMenuClose();
   // a "?" reached by Tab: Enter or Space shows its tip, as a click does (v3.98 patch15, the review)
   if ((e.key === "Enter" || e.key === " ") && e.target && e.target.classList && e.target.classList.contains("qm")) {
     e.preventDefault();
@@ -104062,6 +105018,17 @@ document.addEventListener("click", ev => {
   if (d.act === "slotBatchSet") { saveSlotParams(d.id, { ubatch: d.n, batch: d.n }); return; }   // (v3.96)
   if (d.act === "logSave") { logSave(); return; }                  // (v3.98 patch28)
   if (d.act === "logSavePics") { logSave(null, true); return; }    // (v3.98 patch42)
+  if (d.act === "logSaveMenu") { logFmtMenuOpen(el, "logs", false); return; }
+  if (d.act === "logPicsMenu") { logFmtMenuOpen(el, "pics", false); return; }
+  if (d.act === "logViewerMenu") { logFmtMenuOpen(el, "viewer", true); return; }
+  if (d.act === "logFmtPick") {
+    logFmtMenuClose();
+    const fmt = d.fmt === "zip" ? "zip" : "7z";
+    if (d.kind === "pics") logSave(null, true, fmt);
+    else if (d.kind === "viewer") logViewerMake(fmt);
+    else logSave(null, false, fmt);
+    return;
+  }
   if (d.act === "logNewSession") { logNewSession(); return; }      // (v3.98 patch42)
   if (d.act === "termMark") { termMark(d.kind, d.what); return; }   // a terminal's Separator or Clear (v3.98 patch28)
   if (d.act === "termSep") { termSep(d.kind); return; }             // its Separator's window (v3.98 patch29)
@@ -104129,6 +105096,21 @@ document.addEventListener("click", ev => {
   }
   if (d.act === "ttsSpeedOk") { ttsSpeedOk(); return; }
   if (d.act === "ttsSpeedReset") { ttsSpeedReset(); return; }
+  if (d.act === "ttsSpeedTag") { ttsSpeedTagToggle(); return; }
+  if (d.act === "ghTokSave") {
+    const inp = $("gh-tok-inp"), tok = inp ? inp.value.trim() : "";
+    if (!tok) return;
+    post("/api/settings", { githubToken: tok }).then(function () { if (inp) inp.value = ""; return load(); }).then(renderEngine);
+    return;
+  }
+  if (d.act === "ghTokClear") {
+    post("/api/settings", { githubToken: "" }).then(load).then(renderEngine);
+    return;
+  }
+  if (d.act === "ghPeerCache") {
+    post("/api/settings", { githubPeerCache: !!ev.target.checked }).then(load).then(renderEngine);
+    return;
+  }
   if (d.act === "ttsJobThink") {
     const key = d.key;
     const on = !(state && state.settings
@@ -108795,11 +109777,22 @@ function basaltVramModel(r) {
   const kvCap = S.kvNow != null && S.kv ? " It grows it as conversations get longer, up to " + vramVal(S.kv * 1024)
     + (S.kvTokens ? " for " + Number(S.kvTokens).toLocaleString("en-US") + " tokens" : "") + " (its start line)." : "";
   if (V.kv) row("b-kv", "KV cache", vramVal(V.kv), "", "VRAM", (G.kv ? (r.partsLast ? "What Basalt backed at " + r.partsLast + ", the last "
-    + "read while it served, from its /metrics." : "What Basalt backs now, from its /metrics.") : (S.kv || S.kvNow != null) ? "What Basalt backed "
-    + "at its start, from its start line." : said("KV pool: " + (E.kvPool / 1024).toFixed(2) + " GiB for the running slots' …"
-    + (E.kvCtx ? " for " + Number(E.kvCtx).toLocaleString("en-US") + " tokens" : "")) + " (engine.log).") + kvCap + " The drafter's K/V is inside it.");
+    + "read while it served, from its /metrics." : "What Basalt backs now, from its /metrics.") : "What Basalt backed "
+    + "at its start, from its start line.") + kvCap + " The drafter's K/V is inside it.");
   if (V.compute) row("b-compute", "Compute", vramVal(V.compute), "", "VRAM", said("verify: window up to … " + mb(V.compute) + " MiB of device buffers"));
   if (V.total) row("total", "Total", vramVal(V.total), "vt", "VRAM", "The VRAM rows above, added up, as llama.cpp's Total is");
+  if (!V.kv && E.kvPool) {
+    const kvDetail = (E.kvCtx ? Number(E.kvCtx).toLocaleString("en-US") + (E.kvSessions ? " x " + Math.round(E.kvSessions) : "") : "")
+      + (E.kvPrec ? (E.kvCtx ? ", " : "") + E.kvPrec + " KV" : (E.kvCtx ? " tokens" : ""));
+    row("b-kvPool", "KV pool", "up to " + vramVal(E.kvPool)
+      + (E.kvPoolPos ? " for " + Number(E.kvPoolPos).toLocaleString("en-US") + " positions" : ""), "vmeas", "",
+      said("KV pool: " + (E.kvPool / 1024).toFixed(2) + " GiB for the running slots' …")
+      + (kvDetail ? " (" + kvDetail + ")" : "") + ". Elastic ceiling — room available on the card, not VRAM committed at load; excluded from Total and spill checks.");
+  }
+  if (E.reserve) row("b-reserve", "VRAM reserve", vramVal(E.reserve) + (E.reserveWhy ? " (" + E.reserveWhy + ")" : ""), "vmeas", "",
+    said("VRAM reserve: " + Math.round(E.reserve) + " MiB" + (E.reserveWhy ? " (" + E.reserveWhy + ")" : "")) + " - headroom Basalt leaves free on the card.");
+  if (S.total != null && S.secs != null) row("b-loaded", "Loaded", Number(S.total).toFixed(1) + " GiB in " + Number(S.secs).toFixed(1) + " s", "vmeas", "",
+    "From Basalt's start lines in " + (r.src || "its log") + ".");
   if (E.freeLoaded != null) row("b-freeLoaded", "Free once it loaded", vramVal(E.freeLoaded), "vmeas", "",
     said(Math.round(E.freeLoaded) + " MiB of VRAM free with everything loaded") + " - the card's own figure, other servers on it included");
   const ramXp = R.experts ? mib(R.experts) : E.ramExperts;
