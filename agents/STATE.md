@@ -26,6 +26,9 @@ Updated 2026-12-19 07:40 UTC.
   edited one kept), its box as wide as its column.
 - Item 8 (08:01): the first-start fit is per family - it was Drama3-small's and sent 0 CPU layers to the 22.9 GiB
   package; fit per file, count the recogniser's real buffer, and stop the Optimizer from restarting failed rows.
+- Item 9 (08:16): Drama 3 out of memory after line 1 (4.3 GiB free at ready is not enough); the fit to count working
+  memory, offer the codec on the CPU; the Optimizer to end a side at a memory refusal and show no gain from one line.
+- Item 10 (08:16): the Optimizer's Save buttons move the page and ask to leave; one save helper for every save.
 - Recorded only (the owner, 07:35). A hotfix build begun at 07:25 on a misread "yes" was stopped: nothing was delivered,
   and the work copies are patch55's again.
 
