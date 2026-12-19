@@ -1,14 +1,30 @@
 # State
 
-Updated 2026-12-19 02:27 UTC.
+Updated 2026-12-19 06:45 UTC.
 
 ## Versions
 
 - **Public:** v3.97 Beta (`main`, tag `v3.97-beta`). v3.98 Beta was never released publicly.
-- **Latest closed (local pre-release):** v3.98 Beta patch54 - `APP_PATCH = 54`, `APP_RELEASE_TAG = "v3.98-beta-patch54"` (closed 2026-12-19; full gated release and repo zips handed to the owner locally, **not** pushed to GitHub).
-- **Latest build on this branch:** `patch54` (final, gated) - `fleet-panel.py` sha256
-  `39d1d947578e4456ad69d6728a871c4bd682acd080b70ff73aa0141d031fe6f8`, at
-  [`code/fleet-panel.py`](../code/fleet-panel.py).
+- **Latest built (local pre-release):** v3.98 Beta patch55 - `APP_PATCH = 55`, `APP_RELEASE_TAG = "v3.98-beta-patch55"`
+  (built 2026-12-19 by Claude on patch54; release and repo zips handed to the owner, **not** pushed to GitHub).
+- **Latest build on this branch:** `patch55` (final, gated) - `fleet-panel.py` sha256
+  `aa579df938ec722ce54f5f637ac59674174ef0cdabdf03cc9d89b5f2750d6599`, at [`code/fleet-panel.py`](../code/fleet-panel.py).
+
+## patch55 (built 2026-12-19, Claude)
+
+[plans/v3.98-patch55.md](plans/v3.98-patch55.md) - section "The build".
+- **Built:** items 1, 2, 4, 7-28, and 24b (the owner's Hub search report, 05:10).
+- **Not built, to patch56:** item 5 (DialogueSidon2) and item 6 (the voice check). Both wait for audio.cpp.
+- **Gate:** see the plan's build section. 29 new checks; 34 planted faults, each caught by its own check alone.
+- **The owner tests with the patch55 panel:**
+  - Higgs's retry on a build that offers it (item 1);
+  - MakoraTTS (item 12);
+  - Drama 3's speed with TTS Parameters (item 14);
+  - MoE cache fit with --fit (item 13);
+  - ACE Music (item 4);
+  - the start-up wait (item 22) and taking 50607 back (item 23);
+  - patch54's five live checks.
+- **Later, not in patch55:** the SkyrimNet Actions v2 candidates.
 
 ## patch54 closing summary
 
@@ -69,7 +85,7 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
   One fault: LongCat-AudioDiT2 and YuE2 RS-FTW are gated on v0.9.9, but the 13 Dec release carries them. The items
   wait for the owner's word: [reports/2026-12-18-upstream-check.md](reports/2026-12-18-upstream-check.md).
 
-## patch55 (opened 2026-12-18 23:17)
+## patch55 as recorded (opened 2026-12-18 23:17; built 2026-12-19 - see above)
 
 - Recording only; patch54 is being built by the Antigravity agent. [plans/v3.98-patch55.md](plans/v3.98-patch55.md):
   - item 1: Higgs's EOC retry handed to audio.cpp (`retry_on_token_limit`) once a release carries it;

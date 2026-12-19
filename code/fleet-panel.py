@@ -58,8 +58,8 @@ from urllib.error import HTTPError, URLError
 
 APP_NAME    = "PandorumLLM"
 APP_VERSION = "v3.98 Beta"
-APP_RELEASE_TAG = "v3.98-beta-patch54"  # the tag this build ships under
-APP_PATCH = 54                               # patch number; 0 = none
+APP_RELEASE_TAG = "v3.98-beta-patch55"  # the tag this build ships under
+APP_PATCH = 55                               # patch number; 0 = none
 # SIZES AS THE PAGE SAYS THEM (v3.98 patch12, the owner: "let the server do what it wants but we report accurate binary
 # sizes on our UI (1 MB = 1,048,576)"): 1,024, 1,048,576 and 1,073,741,824 bytes, as Windows Explorer counts them,
 # wherever a size reaches the page - a line the server writes included; the server's own arithmetic (room checks,
@@ -837,10 +837,24 @@ def systemone_rows(ans, req=None, names=None):
     for qid, a in dec_order(((ans or {}).get("answers") or {}).items()):
         q = qs.get(qid) if isinstance(qs.get(qid), dict) else {}
         crit, kind = q.get("criteria"), a.get("type")
-        if kind == "choice":
+        if kind == "choice" and isinstance(a.get("choices"), list):      # a choice asked as multiple (v3.98 patch55, item 8)
+            def _one(key):
+                desc = crit.get(key) if isinstance(crit, dict) else None
+                return str(desc).strip() if (desc and re.search(r"\d", key)) else key
+            said = ", ".join(_one(str(k)) for k in a["choices"]) or "none"
+        elif kind == "choice":
             key = str(a.get("choice"))
             desc = crit.get(key) if isinstance(crit, dict) else None
             said = str(desc).strip() if (desc and re.search(r"\d", key)) else key
+        elif kind == "number":
+            iv, unit = a.get("interval") or [], " %s" % a["unit"] if a.get("unit") else ""
+            said = "%s%s" % (_num_str(a.get("number")), unit) + (" (%s-%s)" % (_num_str(iv[0]), _num_str(iv[1])) if len(iv) == 2 else "")
+        elif kind == "box":
+            b = a.get("box") or {}
+            said = ("top %s, bottom %s, left %s, right %s" % tuple(_num_str(b.get(k)) for k in ("top", "bottom", "left", "right"))
+                    if b else "none found")
+        elif kind == "boxes":
+            said = "%d found%s" % (int(a.get("count") or 0), " - at least" if a.get("at_least") else "")
         elif kind == "score":
             leg = a.get("legend") or {}
             lvl = int(round(float(a.get("score") or 0)))
@@ -4072,6 +4086,7 @@ DEF_SETTINGS = {
     "songBridgeOn": True,        # the song bridge SkyrimNet's AceStep Local talks to (patch42)
     "songBridgePort": SONG_BRIDGE_PORT,
     "songBridgeMime": "mp3",     # how the bridge labels the song for SkyrimNet: "mp3" or "wav" (patch44)
+    "songMemSaver": "off",       # ACE Music's Memory saver, its session option mem_saver (v3.98 patch55, item 4)
     # the AceStep bridge for the generators SkyrimNet has no profile of its own for: off until
     # the owner switches one on; ACE-Step needs no switch (patch46)
     "songBridge_minimax_music3": True,      # on by default since patch51
@@ -7445,6 +7460,35 @@ def server_ctx_size(script, slot_id):
     return (n, "server") if n else (None, None)
 
 
+_SRV_SHARE = {}
+_SHARE_RX = re.compile(r"prompt sharing between slots is (enabled|disabled: ([^\r\n]+))")
+
+
+def server_prompt_sharing(slot_id):
+    """What a llama.cpp server said of prompt sharing at its last start (tools/server/server-context.cpp, b13487): {"on",
+    "why"} - why: its own reason when disabled - or None before it says. Read at most once per SRV_CTX_TTL (v3.98 patch55,
+    item 11)."""
+    sid, now = str(slot_id or ""), time.monotonic()
+    if not sid:
+        return None
+    with _PS1_REASON_LOCK:
+        hit = _SRV_SHARE.get(sid)
+    if hit and now - hit[0] < SRV_CTX_TTL:
+        return hit[1]
+    out = None
+    try:
+        p = _latest_srv_log(sid, log_dir(load_config_cached()))
+        with open(p, encoding="utf-8", errors="replace") as fh:
+            ms = _SHARE_RX.findall(fh.read(2 << 20)) if p else []
+        if ms:
+            out = {"on": ms[-1][0] == "enabled", "why": ms[-1][1].strip()}
+    except (OSError, TypeError):
+        out = None
+    with _PS1_REASON_LOCK:
+        _SRV_SHARE[sid] = (now, out)
+    return out
+
+
 @_by_file
 def parse_ps1_reasoning(path):
     try:
@@ -7481,7 +7525,8 @@ def _profile_snapshot(cfg):
                        "providers": json.loads(json.dumps(s.get("providers", []) or []))}
                       for s in cfg.get("slots", [])],
             "unallocatedProviders": json.loads(json.dumps(cfg.get("unallocatedProviders", []) or [])),
-            "settings": {k: cfg.get("settings", {}).get(k, "") for k in ("panelIp", "remoteIp")}}
+            "settings": {k: cfg.get("settings", {}).get(k, "") for k in ("panelIp", "remoteIp")},
+            "ttsParams": tts_params_read()["families"]}          # each TTS's runtime rows (v3.98 patch55, item 15)
 
 PROFILE_DIR = os.path.join(STACK, "profiles")
 
@@ -7570,6 +7615,11 @@ def api_profile_load(body):
     for k, v in (prof.get("settings") or {}).items():
         if v:
             cfg["settings"][k] = v
+    if isinstance(prof.get("ttsParams"), dict):           # each TTS's runtime rows, written back (v3.98 patch55, item 15)
+        with _TTS_PARAMS_LOCK:
+            d = tts_params_read()
+            d["families"].update({f: x for f, x in prof["ttsParams"].items() if f in TTS_PACKS and isinstance(x, dict)})
+            tts_params_save(d)
     cfg["settings"]["activeProfile"] = name
     save_config(cfg)
     PROXY.sync()
@@ -8506,8 +8556,10 @@ DECISION_TYPES = {
     "laya": "scores from the embeddings output", "lfm2-d1-omni": "scores from the embeddings output",
     "clef": "scores from the embeddings output", "vllm-decision2": "scores from the embeddings output",
     "openbmb-minicpm-ocr-jev": "a classifier",
+    # NVIDIA Nemotron 3.5 Decision (llama.cpp #33620, v3.98 patch55 item 8)
+    "nvidia-nemotron-decision": "option logits at the final mask of a bidirectional read",
 }
-DECISION_SRC_BUILD = 12079                  # the llama.cpp these were read from
+DECISION_SRC_BUILD = 13499                  # the llama.cpp these were read from (common/common.cpp, v3.98 patch55)
 # a head's own tensors, as each loader creates them, after the blocks it gives the head (decision_head_names): LFM2's
 # and ModernBERT's trailing blocks, clef's dec.blk layers - and the ones a loader looks for first, saying "the
 # decision head is missing" without them
@@ -9122,6 +9174,8 @@ def gguf_identity_key(k):
 # filename - a repack, a merge or a rename cannot move a model between families.
 # An architecture missing from this table is still reported, under its own name.
 MODEL_ARCH_NAMES = {
+    "nemochonk": "Mistral NemoChonk (Mistral 5 Nano)",      # llama.cpp b13487 (v3.98 patch55, item 10)
+    "aion": "Aion Instruct", "clef2": "clef-2",
     "muse-glimmer": "Muse Glimmer (Meta)",
     "gemma": "Gemma", "gemma2": "Gemma 2", "gemma3": "Gemma 3",
     "gemma3n": "Gemma 3n", "gemma4": "Gemma 4",
@@ -9373,7 +9427,8 @@ GGML_TYPE_NAMES = {0: "F32", 1: "F16", 2: "Q4_0", 3: "Q4_1", 6: "Q5_0",
                    20: "IQ4_NL", 21: "IQ3_S", 22: "IQ2_S", 23: "IQ4_XS",
                    24: "I8", 25: "I16", 26: "I32", 27: "I64", 28: "F64",
                    29: "IQ1_M", 30: "BF16", 34: "TQ1_0", 35: "TQ2_0", 39: "MXFP4",
-                   40: "NVFP4", 41: "Q1_0", 42: "Q2_0", 43: "F8_E4M3"}   # ggml.h at b12079 (v3.98 patch7)
+                   40: "NVFP4", 41: "Q1_0", 42: "Q2_0", 43: "F8_E4M3",   # ggml.h at b12079 (v3.98 patch7)
+                   143: "PTQ1_0"}                                          # b13487's ternary type (v3.98 patch55, item 9)
 
 
 def gguf_meta(path):
@@ -11302,6 +11357,7 @@ def api_state():
                 "gpuId": s.get("gpuId", ""), "gpu": s.get("gpu", ""),
                 "backend": slot_backend(cfg, s),                 # what its card runs (v3.96 patch2)
                 "lacks": slot_flags_lacking(cfg, s),             # its build's --help without a card flag (v3.98 patch27)
+                "sharing": server_prompt_sharing(s.get("id")),   # its own word on prompt sharing (v3.98 patch55, item 11)
                 "tp": (tp_view(cfg, s) if tp_on(s) else None),   # (v3.91 patch7)
                 # why it would not start, said before a press, and its files as their check stands (v3.98 patch18)
                 "refusal": slot_refusal_said(cfg, s), "check": mc_card(s),
@@ -11366,7 +11422,7 @@ def api_state():
             "gpus": [dict(g, vendor=gpu_vendor(g), backend=gpu_backend(g, cfg), acppBackend=gpu_backend(g, cfg, "acpp"))
                      for g in cfg.get("gpus", []) or []],                       # (v3.98 patch16)
             "pcBackend": pc_backend(cfg), "cpuAvx512": cpu_avx512(), "acppIllegal": sorted(ACPP_ILLEGAL),
-            "panelPort": PORT,
+            "panelPort": PORT, "panelPorts": list(PORT_CANDIDATES), "installId": INSTALL_ID,   # (v3.98 patch55, item 23)
             "profiles": _profile_names(),
             # the llama.cpp build this PC's cards run is in its folder - the Vulkan one on a PC of AMD or Intel cards
             "llamaOk": os.path.isfile(llama_exe(cfg, pc_backend(cfg))),            # (v3.96 patch2)
@@ -12327,7 +12383,9 @@ PORT_KINDS = {
     "lips": ("lips:port", "then the BFA Remote Bridge's Port, in SkyrimNet › Settings › Plugins › BFA Remote Bridge"),
     "lipsudp": ("lips:port", "then the BFA Remote Bridge's Port, in SkyrimNet › Settings › Plugins › BFA Remote Bridge"),
 }
-PORT_OWN_EXE = {"server": ("llama-server",), "ttssrv": ("audiocpp_server",), "songsrv": ("audiocpp_server",)}
+# the uses an engine of the panel's own serves: a held port is no conflict when the panel's own process holds it - known by
+# its process id, not its program's name (v3.98 patch55, item 21: a kept Basalt server is Basalt's own python.exe)
+PORT_ENGINE_KINDS = frozenset(("server", "ttssrv", "songsrv"))
 START_FAULTS = {"ports": [], "at": 0.0}     # the check at start, and the last Check again
 
 
@@ -12486,6 +12544,32 @@ def panel_holds(u):
     return False
 
 
+def panel_own_pids():
+    """The processes the panel started or took over, as strings: its jobs' members (one kept through an update is in a
+    job of its own once job_adopt_kept has matched its start time), the TTS and song servers and the lip-sync worker it
+    holds. Never the panel's own pid - that one holding an engine's port is two of its uses on one port (v3.98 patch55,
+    item 21)."""
+    out = {str(r[0]) for r in job_pids()}
+    for d in (TTS_PROC, SONG_PROC, A2F_PROC):
+        if d.get("pid"):
+            out.add(str(d["pid"]))
+    out.discard(str(os.getpid()))
+    return out
+
+
+def panel_own_path(path):
+    """A program inside one of the panel's own engine folders - llama.cpp's, audio.cpp's, Basalt's (its own Python
+    included). Read only where Windows gives the panel no job to know its processes by (v3.98 patch55, item 21)."""
+    p = os.path.normcase(os.path.abspath(path)) if path else ""
+    if not p:
+        return False
+    for eng, be in ENGINES:
+        d = engine_dir(None, eng, be)
+        if d and p.startswith(os.path.normcase(os.path.abspath(d)) + os.sep):
+            return True
+    return False
+
+
 def port_check(cfg, uses=None):
     """The taken ports among these uses (all of the panel's when None), each a row for the notice. A port the panel's
     own engine already holds - a server still running from before, the adopted TTS server - is no conflict, nor one
@@ -12507,14 +12591,15 @@ def port_check(cfg, uses=None):
                                   and u.get("proto") != "udp" for u in bad)
            else [])                                    # Windows' reserved ranges read here are TCP's
     _mine7 = {str(os.getpid()), str(A2F_PROC.get("pid") or "")} - {""}
+    _own21, _nojob21 = panel_own_pids(), job_api() is None
     rows = []
     for u in bad:
         h = (held_u if u.get("proto") == "udp" else held).get((u["port"], u["host"]))
         if h and h["pid"] in _mine7 and u["kind"] in PORT_PANEL_KINDS:
             continue                                   # this panel's own listener, or its lip-sync worker
-        if u["kind"] in PORT_OWN_EXE:
-            if h and h["name"].lower() in PORT_OWN_EXE[u["kind"]]:
-                continue
+        if u["kind"] in PORT_ENGINE_KINDS:
+            if h and (h["pid"] in _own21 or (_nojob21 and panel_own_path(h["path"]))):
+                continue                               # the panel's own engine - started, or kept and taken over
             if not h and slot_status(u["port"]).get("state") in ("serving", "loading", "wedged"):
                 continue
         rng = "" if u.get("proto") == "udp" else next(("%d-%d" % r for r in res if r[0] <= u["port"] <= r[1]), "")
@@ -13221,7 +13306,8 @@ class _WinJobs(object):
                                 ("SetInformationJobObject", B, [H, ctypes.c_int, P, D]),
                                 ("QueryInformationJobObject", B, [H, ctypes.c_int, P, D, P]),
                                 ("AssignProcessToJobObject", B, [H, H]), ("OpenProcess", H, [D, B, D]),
-                                ("GetProcessTimes", B, [H, P, P, P, P]), ("CloseHandle", B, [H])):
+                                ("GetProcessTimes", B, [H, P, P, P, P]), ("CloseHandle", B, [H]),
+                                ("WaitForSingleObject", D, [H, D]), ("TerminateProcess", B, [H, ctypes.c_uint32])):
             f = getattr(k, name)
             f.restype, f.argtypes = res, args
         self.k = k
@@ -13246,7 +13332,16 @@ class _WinJobs(object):
         return self._limit(job, 0)
 
     def open(self, pid):
-        return self.k.OpenProcess(0x0001 | 0x0100 | 0x1000, 0, int(pid)) or None     # TERMINATE | SET_QUOTA | QUERY_LIMITED_INFORMATION
+        # TERMINATE | SET_QUOTA | QUERY_LIMITED_INFORMATION | SYNCHRONIZE (whether it still runs, v3.98 patch55)
+        return self.k.OpenProcess(0x0001 | 0x0100 | 0x1000 | 0x00100000, 0, int(pid)) or None
+
+    def alive(self, proc):
+        """Whether the process still runs: its handle not yet signalled (WAIT_TIMEOUT)."""
+        return self.k.WaitForSingleObject(proc, 0) == 258
+
+    def end(self, proc):
+        """The process ended - by its own handle, opened for that process and no other."""
+        return bool(self.k.TerminateProcess(proc, 1))
 
     def close(self, h):
         self.k.CloseHandle(h)
@@ -13463,6 +13558,7 @@ def full_exit(reason, kill_servers=True):
             _th2.Thread(target=TTSW._srv.shutdown, daemon=True).start()
     except Exception: pass
     time.sleep(0.5)
+    panel_run_clear()                        # its last step: no previous session for the next start (item 22)
     os._exit(0)
 
 def watchdog_loop():
@@ -18542,6 +18638,8 @@ def api_settings(body):
             return {"error": "Keep line state is on or off"}
         if k in ("ttsThoughtDrop", "ttsThoughtCut") and v not in ("on", "off"):                # (v3.98 patch28)
             return {"error": "%s is on or off" % ("Drop" if k == "ttsThoughtDrop" else "Cut")}
+        if k == "songMemSaver" and v not in ("on", "off"):                                     # (v3.98 patch55)
+            return {"error": "Memory saver is on or off"}
         if k == "ttsSkipNarration" and v not in ("on", "off"):                                 # (v3.98 patch40)
             return {"error": "Skip Narration is on or off"}
         if k == "a2fPort" and v != str(st.get(k) or ""):
@@ -19131,7 +19229,7 @@ def _gpu_pin_value(cfg, gpu_id, engine="llama"):
 # back. They each kept their own copy, so a switch added to one was silently
 # absent from the others. --fit is deliberately NOT here: llama.cpp fits by
 # default, so its "off" has to be said out loud. (p59)
-BARE_SWITCHES = frozenset({"nocontbat", "swafull"})
+BARE_SWITCHES = frozenset({"nocontbat", "swafull", "moefit"})
 
 SERVER_PARAMS = [
     ("ctx",       "Context size",        "int",  "8192",  {"min": 512,  "max": 262144, "step": 512},  "--ctx-size",         "Context size"),
@@ -19241,10 +19339,21 @@ SERVER_PARAMS = [
     # it unset, which is the documented default and not the same as zero.
     ("kvperslot", "KV limit per slot",  "int",  "",      {"min": 0, "max": 1048576, "step": 256},
      "--kv-unified-per-slot", "KV limit per slot"),
+    # THE PROMPT CACHE (v3.98 patch55, item 11): --cache-ram, a row of its own - every launcher wrote 0 from a hidden
+    # noCache no row set, retired with it. 0 is the panel's: no host cache; blank leaves llama.cpp its own 8192; -1 has no
+    # limit. llama.cpp's disk cache (b13487, experimental) keeps what the RAM cache drops, so its rows need it above 0
+    ("pcache",   "Prompt cache (MiB)",      "int", "0",   {"min": -1, "max": 262144, "step": 256, "ph": "8192"}, "--cache-ram", "KV cache (offload)"),
+    ("cdisk",    "Disk cache folder",       "text", "",   {"max": 260, "ph": "off"}, "--cache-disk", "Disk prompt cache"),
+    ("cdiskmax", "Disk cache size (MiB)",   "int", "",    {"min": -1, "max": 1048576, "step": 1024, "ph": "no limit"}, "--cache-disk-max-size", "Disk prompt cache"),
+    ("cdiskmin", "Disk cache minimum (tokens)", "int", "", {"min": 0, "max": 262144, "step": 256, "ph": "1024"}, "--cache-disk-min-tokens", "Disk prompt cache"),
     ("cpumoe",   "Experts on CPU",          "sel", "off", {"opts": ["off", "all", "first N layers"]}, "--cpu-moe", "Experts on CPU"),
     ("ncmoe",    "Expert layers on CPU",    "int", "",    {"min": 0, "max": 999, "step": 1, "ph": "N"}, "--n-cpu-moe", "Experts on CPU"),
     ("moecache", "MoE cache (MiB)",         "int", "",    {"min": 0, "max": 262144, "step": 256, "ph": "0"}, "--moe-cache-mib", "MoE cache"),
     ("moeshare", "MoE CPU share",           "num", "",    {"min": 0, "max": 1, "step": 0.05, "ph": "0.00"}, "--moe-cache-cpu-share", "MoE cache"),
+    # llama.cpp b13487 (v3.98 patch55, item 13): "pick the MoE cache arguments that are not given from the free memory and
+    # the CPUs". The card always writes threads, batch sizes and load mode, so it picks the experts on the CPU and the
+    # MoE cache size, where those rows are blank
+    ("moefit",   "MoE cache fit",           "sel", "off", {"opts": ["off", "on"]}, "--moe-cache-fit", "MoE cache"),
     ("lazy",     "Lazy mode",               "sel", "auto", {"opts": ["auto", "on", "off"]}, "--lazy-mode", "Lazy mode"),
     ("ncffn",    "Dense FFN layers on CPU", "int", "",    {"min": 0, "max": 999, "step": 1, "ph": "N"}, "--n-cpu-ffn", "Dense FFN on CPU"),
 ]
@@ -19254,13 +19363,14 @@ SERVER_PARAMS = [
 PARAM_GROUP = {
     "ctx": "Context and cache", "cacheK": "Context and cache", "cacheV": "Context and cache",
     "kvunified": "Context and cache", "kvperslot": "Context and cache",
+    "pcache": "Context and cache", "cdisk": "Context and cache", "cdiskmax": "Context and cache", "cdiskmin": "Context and cache",
     "nothink": "Generation",
     "ngl": "GPU", "flash": "GPU", "fit": "GPU",
     "parallel": "Batching and concurrency", "batch": "Batching and concurrency",
     "ubatch": "Batching and concurrency", "nocontbat": "Batching and concurrency",
     "threads": "CPU", "loadmode": "CPU",
     "cpumoe": "Experts and memory", "ncmoe": "Experts and memory", "moecache": "Experts and memory",
-    "moeshare": "Experts and memory", "lazy": "Experts and memory", "ncffn": "Experts and memory",
+    "moeshare": "Experts and memory", "moefit": "Experts and memory", "lazy": "Experts and memory", "ncffn": "Experts and memory",
     "npredict": "Generation",
     "reasonbudget": "Generation", "reasonfmt": "Generation", "reasoning": "Generation",
     "reasonmsg": "Generation",
@@ -19561,7 +19671,9 @@ def llama_help_cached(cfg, backend="cuda"):
 LLAMA_HELP_GATED = {"ckstep": "--checkpoint-min-step",
                     # llama.cpp b12376 on (v3.98 patch41): an older build would not start with them
                     "moecache": "--moe-cache-mib", "moeshare": "--moe-cache-cpu-share", "lazy": "--lazy-mode",
-                    "ncffn": "--n-cpu-ffn"}
+                    "ncffn": "--n-cpu-ffn",
+                    "moefit": "--moe-cache-fit",             # llama.cpp b13487 on (v3.98 patch55, item 13)
+                    "cdisk": "--cache-disk", "cdiskmax": "--cache-disk-max-size", "cdiskmin": "--cache-disk-min-tokens"}   # (item 11)
 
 
 def slot_flags_lacking(cfg, s):
@@ -20049,6 +20161,10 @@ def build_param_launcher(cfg, s, dest):
             if not flag:
                 continue                   # not a setting this n-gram type has
         v = _ngtpl.get(k) or gv(k)         # the template wins while one is chosen
+        if k == "pcache" and "pcache" not in p and str(p.get("noCache", "1")) not in ("1", "true", "True"):
+            v = ""                         # a card that kept noCache "0" kept llama.cpp's own cache (v3.98 patch55)
+        if k in ("cdisk", "cdiskmax", "cdiskmin") and str(gv("pcache") or "") == "0":
+            continue                       # llama.cpp's disk cache keeps what the RAM cache drops: none without it
         if v == "":
             continue
         if k in LLAMA_HELP_GATED and flag not in (llama_help(cfg, be) or ""):
@@ -20122,8 +20238,6 @@ def build_param_launcher(cfg, s, dest):
     for _tpf, _tpv in tp_args(cfg, s).items():    # --split-mode tensor and its shares (v3.91 patch7)
         args.append(("GPU", _tpf, _tpv))
     args.append(("Logging", "-lv", "4"))          # verbose log level, kept out of the UI
-    if str(p.get("noCache", "1")) in ("1", "true", "True"):
-        args.append(("Context and cache", "--cache-ram", "0"))
     # An array can be commented and needs no line continuations, so each group of flags
     # can be labelled. The panel reads the same "--flag", "value" pairs out of it.
     L.append("$llamaArgs = @(")
@@ -20696,6 +20810,11 @@ def slot_flag_values(cfg, s, present="", force=()):
             if not flag:
                 continue      # not a setting of the n-gram type the card runs - its flag is that type's own (the review)
         v = p.get(k)
+        if k in ("cdisk", "cdiskmax", "cdiskmin") and str(p.get("pcache", "0")) == "0":
+            v = ""                            # no disk cache without the RAM cache it keeps the drops of (v3.98 patch55)
+            if '"%s"' % flag in present:
+                out[flag] = None
+                continue
         if v == "" or v is None:
             if k in force:
                 out[flag] = None              # emptied on the card: the flag goes, its default stands (v3.98 patch27)
@@ -21074,7 +21193,7 @@ def api_slot_params(body):
             return {"error": "%s %r is refused by llama.cpp at start - %s. It takes %s." % (
                 _labels.get(k, k), str(body[k])[:40], _why27, "any number" if _l27[3] == "float" else
                 "a whole number from %d to %d%s" % (_l27[0], _l27[1], (" but %d" % _l27[2]) if _l27[2] is not None else ""))}
-    for k in (["model", "vision", "draft", "ple", "noCache", "reasonStrength", "reasonEffort",
+    for k in (["model", "vision", "draft", "ple", "reasonStrength", "reasonEffort",
                "specNMax", "specNMin", "specPMin", "specPSplit", "specSample",
                "specCtkD", "specCtvD"]
               + [x[0] for x in SERVER_PARAMS]):
@@ -21346,6 +21465,9 @@ LAUNCH_FLAGS = {
     "--cpu-moe": "experts kept on the CPU", "-cmoe": "experts kept on the CPU",
     "--n-cpu-moe": "expert layers kept on the CPU", "-ncmoe": "expert layers kept on the CPU",
     "--moe-cache-mib": "the MoE cache", "--moe-cache-cpu-share": "the MoE cache's CPU share",
+    "--moe-cache-fit": "the MoE cache fit",
+    "--cache-disk": "the disk prompt cache", "--cache-disk-max-size": "the disk prompt cache's size",
+    "--cache-disk-min-tokens": "the disk prompt cache's minimum",
     "--lazy-mode": "per-layer embeddings read on demand", "-lzm": "per-layer embeddings read on demand",
     "--n-cpu-ffn": "dense FFN layers kept on the CPU", "-ncffn": "dense FFN layers kept on the CPU",
     "--spec-draft-model": "the draft model", "-md": "the draft model",
@@ -21865,6 +21987,38 @@ def _peer_read(i):
                 PEERS[i].update(err=str(e)[:140])
                 if time.time() - PEERS[i]["t"] >= 20:
                     PEERS[i]["hello"] = None      # gone, not a missed beat: the page says Not connected
+        peer_follow(i, addr)                      # moved to another of its ports? its address follows (item 23)
+
+
+PEER_FOLLOW_S = 60.0
+_PEER_FOLLOW_AT = {}
+
+
+def peer_follow(i, addr):
+    """A client that stopped answering at its address, found on another of the panel's candidate ports of the same PC:
+    the slot's address follows it, said in panel.log (v3.98 patch55, item 23). Asked at most once a PEER_FOLLOW_S."""
+    if time.time() - _PEER_FOLLOW_AT.get(i, 0.0) < PEER_FOLLOW_S:
+        return ""
+    _PEER_FOLLOW_AT[i] = time.time()
+    ip, _, was = addr.rpartition(":")
+    for p in PORT_CANDIDATES:
+        if str(p) == was:
+            continue
+        try:
+            h = _peer_get("http://%s:%d/api/peer-hello" % (ip, p))
+        except Exception:
+            continue
+        if not isinstance(h, dict) or h.get("panel") != APP_NAME:
+            continue
+        cfg = load_config()
+        raw = (cfg.setdefault("settings", {})).get("peers")
+        if not isinstance(raw, list) or i >= len(raw) or not isinstance(raw[i], dict) or peer_addr_norm(raw[i].get("addr")) != addr:
+            return ""
+        raw[i]["addr"] = "%s:%d" % (ip, p)
+        save_config(cfg)
+        panel_log("[peers] Client %d answers on %s:%d now, not %s - its address follows" % (i + 1, ip, p, addr), cfg)
+        return raw[i]["addr"]
+    return ""
 
 def _peer_loop(i):
     while True:
@@ -21896,7 +22050,8 @@ def api_peer_hello(handler, scope):
                 hit = None
             up += 1 if hit and hit[1].get("state") == "serving" else 0
     out = {"panel": APP_NAME, "version": APP_VER_UI, "tag": APP_RELEASE_TAG, "build": BUILD_ID.get("sha") or "?",
-           "embed": PEER_EMBED, "audio": PEER_AUDIO_FRAME, "trusted": scope == "relay", "slots": len(slots), "serving": up}
+           "embed": PEER_EMBED, "audio": PEER_AUDIO_FRAME, "trusted": scope == "relay", "slots": len(slots), "serving": up,
+           "install": INSTALL_ID, "port": PORT}                     # which install, on which port (v3.98 patch55, item 23)
     if scope == "relay":
         # THE HOST THIS PANEL TRUSTS (v3.97 patch6): it is told what this panel has placed, and the Remote PC
         # SkyrimNet must be for those providers to answer it; what it says of the group comes with its read
@@ -24462,9 +24617,9 @@ def _tts_drop_edge_pauses(line):
 def _tts_sentence(sentence, blocked=frozenset(), say_sfx=True):
     """One sentence -> (text with inline tokens in place, sentence-level tags).
 
-    say_sfx is Higgs-only: a bare <|sfx:..|> performs nothing there, so the word
-    is injected with it. Every other engine PERFORMS its own tag, and handing it
-    the syllable too would have it laugh and then say "Hehe". (p54)
+    say_sfx is Higgs' and MakoraTTS's (TTS_SAY_SFX): a bare <|sfx:..|> performs nothing on Higgs, and MakoraTTS
+    takes its vocal event with the spoken cue after it, so the word is injected with it. Every other engine PERFORMS
+    its own tag, and handing it the syllable too would have it laugh and then say "Hehe". (p54; v3.98 patch55)
     """
     out, level, pos = [], [], 0
     while True:
@@ -25362,12 +25517,14 @@ def apply_route_shape(d, rt):
         if _op and (d["messages"][-1] or {}).get("role") != "assistant":
             d["messages"].append({"role": "assistant", "content": _op})
             rt["_forced"] = (_op, _cl)
-    if rt.get("slot") is not None:
+    basalt = rt.get("engine") == "basalt"
+    if rt.get("slot") is not None and basalt:
+        d.setdefault("session_id", str(rt.get("id") or ""))   # Basalt keeps a provider's conversation by its session (v3.98 patch55, item 11)
+    elif rt.get("slot") is not None:
         d["id_slot"] = int(rt["slot"])
         d["cache_prompt"] = True
     # what the panel set, field by field, with where it came from: a refusal naming one says so (v3.98 patch4)
     rt["_panelSet"] = {}
-    basalt = rt.get("engine") == "basalt"
     if str(rt.get("sampSource", "server")) == "server":
         more = bool((rt.get("basaltOn") or {}).get("more-samplers"))
         kept = []
@@ -25777,6 +25934,13 @@ def tts_emit_tags(text, pack, who=""):
 
     if how == "bracket":
         return re.sub(r"\s{2,}", " ", TTS_TOKEN_RX.sub(keep_or_drop, text)).strip()
+    if how == "marked":                        # MakoraTTS's own marks, its words SkyrimNet's (v3.98 patch55, item 12)
+        def mark(m):
+            fam, val = m.group(1), m.group(2)
+            if not tts_tag_ok(pack, fam, val):
+                return ""
+            return (TTS_MARKS[fam] % val) + " "
+        return re.sub(r"\s{2,}", " ", TTS_TOKEN_RX.sub(mark, text)).strip()
     if how in ("instruction", "prefix", "emotion"):
         # The tags leave the spoken line and become its DELIVERY, which the request carries beside the text:
         # BreezeTTS 2's instruction sentence (patch66); VoxCPM2's style, in the brackets its text starts with;
@@ -25838,7 +26002,7 @@ def tts_apply_tags(text, keep, final_off=frozenset(),
     _how = ((pack or {}).get("tags") or {}).get("how", "token" if dialect == "higgs"
                                                 else ("pause" if dialect == "moss"
                                                       else "none"))
-    higgs = keep and _how in ("token", "bracket", "direction", "instruction", "prefix", "emotion")   # + Breeze (p66), VoxCPM2, IndexTTS (v3.96 patch3)
+    higgs = keep and _how in ("token", "bracket", "direction", "instruction", "prefix", "emotion", "marked")   # + Breeze (p66), VoxCPM2, IndexTTS (v3.96 patch3), MakoraTTS (v3.98 patch55)
     moss = keep and _how == "pause"
 
     # A BUDGET for the whole line, not a cap on each marker. The clamp was per
@@ -25916,7 +26080,7 @@ def tts_apply_tags(text, keep, final_off=frozenset(),
     for line in text.split("\n"):
         carried, done = [], []
         for sentence in TTS_SENT_RX.split(line):
-            body, level = _tts_sentence(sentence, _blocked, say_sfx=(_how == "token"))
+            body, level = _tts_sentence(sentence, _blocked, say_sfx=(_how in TTS_SAY_SFX))
             body = body.strip()
             tags = carried + level
             if not body:
@@ -26029,6 +26193,8 @@ TTS_MOOD_PLAIN = "\U0001F5E3\uFE0F"    # a speaking head - the variation selecto
 # The one pattern for a rendered control token. Defined here because this block sits
 # above the tag catalogue; tts_tags_display had an identical copy inline.
 TTS_TOKEN_RX = re.compile(r"<\|([a-z]+):([a-z_]+)\|>")
+TTS_MARKS = {"emotion": "[%s]", "sfx": "<%s>", "style": "|%s|"}       # MakoraTTS's (v3.98 patch55, item 12)
+TTS_SAY_SFX = ("token", "marked")      # the schemes whose sound tag is followed by its spoken cue (_tts_sentence)
 
 
 # Ordinary speech runs about 2.6 words a second. Higgs occasionally keeps decoding well
@@ -30793,6 +30959,12 @@ def list_tts_models(cfg=None):
                               "arch": str((model_facts(full, "tts") or {}).get("arch") or "")})
                 items[-1]["codecOf"] = tts_codec_of(items[-1]["fam"])   # MioCodec: a part of MioTTS (v3.96 patch3)
                 items[-1]["part"] = tts_part_word(items[-1]["fam"])      # XTTS v2's vocoder (v3.98 patch14)
+            for _fp55 in [tts_folder_pack(os.path.join(root, n)) for n in files if n == "model.safetensors"]:
+                if _fp55:                         # a folder source, selected by its first file (v3.98 patch55, item 12)
+                    _full55 = os.path.join(root, _fp55["folder"][0])
+                    items.append({"path": _full55, "name": os.path.relpath(_full55, base), "kind": "folder",
+                                  "shadows": False, "fam": _fp55["fam"], "arch": _fp55["fam"], "codecOf": "",
+                                  "part": tts_part_word(_fp55["fam"])})
             _sf60 = _tts_dir_family(root) if safetensors_dir(files) else ("", "")
             if _sf60[0]:                          # the test Hub > Converter's sources share (v3.98 patch7) - a TTS's (v3.98 patch32)
                 rel = os.path.relpath(root, base)
@@ -30946,6 +31118,8 @@ def find_acpp_exe(root):
 #              quotes and anything outside them is a performance cue, never
 #              spoken. So the line is reshaped rather than marked up.
 #   pause      MOSS performs one marker, [pause Ns], and knows nothing else.
+#   marked     MakoraTTS (v3.98 patch55): SkyrimNet's own words in three marks - [emotion], <vocal event> followed by its
+#              spoken cue, as Higgs' token is, and |style|.
 #   none       nothing is performed, so nothing is written - a tag a model does
 #              not know is SPOKEN, which is the whole reason this table exists.
 # "set" is the canonical (family, value) pairs an engine can actually perform;
@@ -31020,7 +31194,9 @@ TTS_PACKS = {
         # the listing's to say, not this note's (p66)
         "note": "<b>Q8_0 is the one to start with</b> - close to full precision by ear, "
                 "and the build audio.cpp validated Higgs against. <b>BF16</b> is cleaner and "
-                "heavier; worth it only with VRAM to spare.",
+                "heavier; worth it only with VRAM to spare. On a build whose spec names retry_on_token_limit, a line "
+                "that runs past its end is taken again by audio.cpp itself, inside the request; the panel's own retry "
+                "follows only if that one runs away too, with the cap raised and another seed.",
         "need": 8 * 1024 * 1024 * 1024,   # model plus room to unzip the engine
         "floor": 4e9,                     # "already here" only above this size
         "licence": "Boson Higgs Audio v3 Research and Non-Commercial License",
@@ -31223,6 +31399,38 @@ TTS_PACKS = {
         "samplers": {"temperature": "", "top_k": ""},
         # the English model specifically: PocketTTS picks its language at load
         # time, and this path names the one it loads
+        "task": "tts",
+    },
+    # MAKORATTS 18M SMALL (v3.98 patch55, item 12; the owner, 19 Dec 04:05: "just add it, we will test with the panel in
+    # p55"): Izahat2's English Pocket-TTS model (7 Dec), on audio.cpp's pocket_tts_small family (experimental; in its
+    # releases since v0.9.4). Published as a FOLDER, not a GGUF - model.safetensors, tokenizer.model and config.yaml,
+    # the three files the family's safetensors source loads from one folder (model_specs/pocket_tts_small.json). The
+    # panel selects its model.safetensors, as it selects a .gguf, and hands audio.cpp its folder (tts_acpp_model_arg);
+    # the folder carries no family key, so its config.yaml is read for the keys the family's loader requires
+    # (src/models/pocket_tts_small/assets.cpp: flow_lm with its flow and z_dim, mimi with its decoder_transformer).
+    # Its 33 tags are SkyrimNet's own words, each family in its own marks: [emotion], <vocal event> with the spoken cue
+    # after it, |style|. Whether audio.cpp's text frontend passes the marks through is tested on the owner's PC.
+    "pocket_tts_small": {
+        "fam": "pocket_tts_small", "id": "makora",
+        "status": "experimental",
+        "arch": ("pocket_tts_small",),
+        "langs": "English",
+        "label": "MakoraTTS 18M Small", "short": "MakoraTTS",
+        "repo": "Izahat2/MakoraTTS-18M-Small-EN",
+        "path": "model.safetensors",
+        "dir": "MakoraTTS 18M Small",
+        "folder": ("model.safetensors", "tokenizer.model", "config.yaml"),     # its source: the first selected
+        "folderConfig": ("config.yaml", ("flow_lm", "z_dim", "mimi", "decoder_transformer")),
+        "beside": ("tokenizer.model", "config.yaml"),
+        "labels": {"model.safetensors": "MakoraTTS 18M Small - safetensors, in its folder"},
+        "note": "Izahat2's English model on Kyutai's Pocket-TTS, run by audio.cpp's <b>PocketTTS Small</b> family "
+                "(experimental) from its folder: <b>model.safetensors</b>, <b>tokenizer.model</b> and <b>config.yaml</b>, "
+                "each checked against the sha256 Hugging Face states. It clones from the voice sample, and performs "
+                "SkyrimNet's 33 tags in its own marks: [emotion], &lt;vocal event&gt; and |style|.",
+        "tags": {"how": "marked", "set": _tag_set("emotion", "style", "sfx")},
+        "need": 2 * 1024 * 1024 * 1024, "floor": 2e7,
+        "licence": "CC-BY-4.0",
+        "samplers": {"temperature": "", "top_k": ""},
         "task": "tts",
     },
     # BREEZETTS 2 (patch66), from audio.cpp's own spec (model_specs/breeze_tts.json, 2026-10-05):
@@ -31473,7 +31681,9 @@ TTS_PACKS = {
         "pick": "drama-3-backbone-8bit-experts-Q4_K_S.gguf",
         "dir": os.path.join("Drama 3", "Base"), "was": "Drama-3",
         "more": ({"repo": "pentacoxian-dev/drama3-small-GGUF", "path": "drama3-small-IQ3_XXS.gguf", "dir": os.path.join("Drama 3", "Small"), "was": "Drama3-small"},),
-        "labels": {"drama-3-backbone-8bit-experts-Q4_K_S.gguf": "Q4_K experts, Q8_0 backbone - audio.cpp's default",
+        "labels": {"drama-3-backbone-8bit-experts-Q4_K_S.gguf": "Q4_K experts, Q8_0 backbone",    # "recommended" says the rest (v3.98 patch55)
+                   "drama-3-backbone-8bit-F32-routers-BF16-embed-head-experts-Q4_K_S.gguf":
+                       "Q4_K experts, Q8_0 backbone, F32 routers, BF16 embedding and head",           # audio.cpp's own table
                    "drama-3-backbone-8bit-experts-Q3_K_S.gguf": "Q3_K experts, Q8_0 backbone",
                    "drama-3-backbone-8bit-experts-Q2_K.gguf": "Q2_K experts, Q8_0 backbone",
                    "drama-3-backbone-4bit-experts-Q4_K_S.gguf": "Q4_K experts, Q4_K backbone",
@@ -31830,23 +32040,26 @@ TTS_PACKS = {
     },
     # LONGCAT-AUDIODIT2 NAR 3.5B DMDR (v3.98 patch44, the owner's word of 2026-12-11: "add those TTS and SG and other
     # audio model that we can use"), read from audio.cpp's model_specs/longcat_audiodit2.json and
-    # docs/models/longcat_audiodit2.md on its main (196f6ecc, 10 Dec) - in no release yet: v0.9.8 does not carry it.
-    # Offered and downloadable, never greyed, as Reverb-TTS was; a start on a build without the family says so
-    # ("since"). Meituan's diffusion TTS: a UMT5 text encoder, a diffusion transformer and a waveform VAE, in one GGUF.
+    # docs/models/longcat_audiodit2.md on its main (196f6ecc, 10 Dec) - first released in v0.9.8-mr3-acemusic (13 Dec,
+    # v3.98 patch55 item 2), which the build names itself. Offered and downloadable, never greyed, as Reverb-TTS was; a
+    # start on a build without the family says so ("since"). Meituan's diffusion TTS: a UMT5 text encoder, a diffusion transformer and a waveform VAE, in one GGUF.
     # A reference needs its transcript ("Transcript matching the reference audio; required with --voice-ref"): required,
     # no fallback, on the clone task as its docs run it. English and Chinese, "inferred from the text": told none. A
     # two-pass diffusion schedule: it reads neither slider ("reads"); no token unit - a chunk and its reference fit a
     # 60 s context - so no cap. Its seed is fixed, 1024: a retry asks with another ("reseed"). No voice cache option.
-    # "TN is opt-in": the panel sends audio.cpp's defaults, so numbers are read as written - a caveat. F16 is audio.cpp's
-    # default package. MIT, its UMT5 parts Apache-2.0.
+    # "TN is opt-in" before that release: the panel sends audio.cpp's defaults, so numbers were read as written - a caveat
+    # until it; from 6d912904 (12 Dec) text_normalization is on by default. F16 is audio.cpp's default package. MIT, its
+    # UMT5 parts Apache-2.0.
     "longcat_audiodit2": {
         "fam": "longcat_audiodit2", "id": "longcat",
         "status": "experimental",
-        "caveats": ({"say": "Numbers read as written",
-                     "tip": "audio.cpp: \"TN is opt-in\" - its text_normalization option (\"Expand numbers, dates and units "
-                            "using shared TN\") is off by default, and the panel sends audio.cpp's defaults."},),
+        "caveats": ({"say": "Numbers read as written", "until": "v0.9.8-mr3-acemusic",
+                     "when": "on audio.cpp before v0.9.8-mr3-acemusic",
+                     "tip": "audio.cpp before v0.9.8-mr3-acemusic: \"TN is opt-in\" - its text_normalization option (\"Expand "
+                            "numbers, dates and units using shared TN\") is off by default there, and the panel sends audio.cpp's "
+                            "defaults. From that release it is on by default."},),
         "arch": ("longcat_audiodit2", "longcat"),
-        "since": "v0.9.9", "next": "v0.9.8",         # on main since 10 Dec: "the first release after v0.9.8" (v3.98 patch45)
+        "since": "v0.9.8-mr3-acemusic",              # its first release, 13 Dec (v3.98 patch55, item 2)
         "langs": "English, Chinese",
         "label": "LongCat-AudioDiT2 3.5B", "short": "LongCat-AudioDiT2",
         "repo": "audio-cpp/LongCat-AudioDiT2-GGUF",
@@ -31862,8 +32075,8 @@ TTS_PACKS = {
                 "is not spoken. A large one: 3.5B parameters, <b>F16 %s</b> - audio.cpp's default package - and "
                 "<b>Q8_0 %s</b>, all of it on the TTS's card. 24 kHz. English and Chinese, by the line's own text. "
                 "SkyrimNet's sampler sliders are not sent: it has neither a temperature nor a top-k. No speed and no "
-                "memory figure is published. <b>In audio.cpp's main since 10 Dec, in no release yet</b> - it runs on "
-                "the first release after v0.9.8, or a build made from main." % (_hub_gb(8104133952), _hub_gb(4757110720)),
+                "memory figure is published. It runs on <b>audio.cpp v0.9.8-mr3-acemusic</b> (13 Dec) or later."
+                % (_hub_gb(8104133952), _hub_gb(4757110720)),
         "reseed": True,
         "tags": {"how": "none", "set": frozenset()},
         "cap": False,
@@ -32126,6 +32339,36 @@ def tts_model_is_asr(facts, path=""):
     return any(_arch_norm(h) in hay for h in ASR_ARCH_HINTS)
 
 
+def tts_folder_pack(path):
+    """The TTS pack a FOLDER source's file is (v3.98 patch55, item 12) - MakoraTTS's model.safetensors - or None: the
+    first of the pack's "folder" files, the others beside it, and its config naming the keys its family's loader
+    requires. A folder has no header to ask; its config is what says the family, read as the loader reads it."""
+    name = os.path.basename(str(path or ""))
+    for pk in TTS_PACKS.values():
+        fol = pk.get("folder")
+        if not fol or name != fol[0]:
+            continue
+        d = os.path.dirname(str(path))
+        if not all(os.path.isfile(os.path.join(d, f)) for f in fol):
+            continue
+        cf, keys = pk["folderConfig"]
+        try:
+            with open(os.path.join(d, cf), encoding="utf-8", errors="replace") as fh:
+                txt = fh.read(65536)
+        except OSError:
+            continue
+        if all(re.search(r"(?m)^\s*%s\s*:" % re.escape(k), txt) for k in keys):
+            return pk
+    return None
+
+
+def tts_acpp_model_arg(path):
+    """What audio.cpp's "path" gets for the TTS model selected: the file - or a folder source's folder (v3.98
+    patch55, item 12)."""
+    p = str(path or "")
+    return (os.path.dirname(p) if tts_folder_pack(p) else p).replace("\\", "/")
+
+
 def _tts_dir_family(root):
     """(family, what it said) for a safetensors folder, read from its config.
 
@@ -32162,6 +32405,9 @@ def tts_model_family(path, facts=None):
     in another pack's directory, or renamed, still answers with what its own
     header says - the same rule the LLM side has always used. (p53)
     """
+    _fp55 = tts_folder_pack(path) if path else None
+    if _fp55:                                   # a folder source: its config said (v3.98 patch55, item 12)
+        return _fp55["fam"]
     f = facts if facts is not None else (model_facts(path) or {})
     # The engine's own answer, when the file carries it: audio.cpp stamps every
     # one of its GGUFs with general.architecture "audiocpp" and puts the real
@@ -32275,9 +32521,9 @@ def tts_best_model(cfg, pack):
     try:
         for it in sorted(list_tts_models(cfg or load_config()), key=lambda it: str(it.get("path") or "")):
             p = it.get("path") or ""
-            if it.get("kind") != "gguf" or tts_model_family(p) != pack["fam"]:
+            if it.get("kind") not in TTS_RUN_KINDS or tts_model_family(p) != pack["fam"]:
                 continue
-            q = (model_facts(p, "tts") or {}).get("quant") or tts_quant_from_name(os.path.basename(p))
+            q = "" if it.get("kind") == "folder" else (model_facts(p, "tts") or {}).get("quant") or tts_quant_from_name(os.path.basename(p))
             r = tts_autopick_rank(q)
             if rank is None or r < rank:
                 best, rank = p, r
@@ -32398,6 +32644,32 @@ SONG_PACKS = {
                 "start with; <b>BF16 (%s)</b> is heavier. audio.cpp warns that lower "
                 "precision can fail on this family's planner, so nothing below Q8 is offered." % (_hub_gb(6.19e9), _hub_gb(10.1e9)),
     },
+    # ACE MUSIC V1 FLASH (v3.98 patch55, item 4; approved 19 Dec 03:19), read from audio.cpp's spec (model_specs/ace_music.json,
+    # v0.9.8-mr3-acemusic, 13 Dec - experimental): songs from a description in prose and optional lyrics - a looped LM, two
+    # text encoders, a DiT and a stereo waveform decoder. Three self-contained GGUFs; Q8_0 is its default, "the recommended
+    # package for lyrics". Its task is "music". Its Memory saver is its session option mem_saver: "Shortcut for CPU text
+    # encoding and waveform decoder tiles capped at 64 latent frames".
+    "ace_music": {
+        "fam": "ace_music", "id": "acemusic",
+        "status": "experimental",
+        "label": "ACE Music V1 Flash", "short": "ACE Music",
+        "repo": "audio-cpp/ACE-Music-V1-Flash-GGUF",
+        "path": "ace-music-v1-flash-q8_0.gguf",
+        "picks": (("ace-music-v1-flash-q8_0.gguf", _hub_gb(6.77e9)),
+                  ("ace-music-v1-flash-f16.gguf", _hub_gb(10.3e9)),
+                  ("ace-music-v1-flash-q4_0.gguf", _hub_gb(4.89e9))),
+        "dir": os.path.join("ACE Music", "V1 Flash"), "gb": _hub_gb(6.77e9), "kind": "file",
+        "need": 10 * 1024 * 1024 * 1024,
+        "floor": 3e9,
+        "since": "v0.9.8-mr3-acemusic",
+        "licence": "ACE Music v1 Flash Community License Agreement",
+        "task": "music",
+        "langs": "auto",
+        "memSaver": "ace_music.mem_saver",
+        "note": "A song from a description in prose and, if you like, lyrics. <b>Q8_0 (%s)</b> is audio.cpp's default and its "
+                "recommended package for lyrics; <b>F16 (%s)</b> is heavier, <b>Q4_0 (%s)</b> lighter." % (
+                    _hub_gb(6.77e9), _hub_gb(10.3e9), _hub_gb(4.89e9)),
+    },
     "heartmula": {
         "fam": "heartmula", "id": "heartmula",
         "label": "HeartMuLa 3B", "short": "HeartMuLa 3B",
@@ -32422,13 +32694,14 @@ SONG_PACKS = {
     # three mixes are the card's, with its figures (RTX 5090, server mode, a song of about 3 minutes): its peak VRAM
     # 8867, 7755 and 12535 MiB.
     # YUE2 RS-FTW 4.6B (v3.98 patch44, the owner's word of 2026-12-11: "add those TTS and SG and other audio model that
-    # we can use"), read from docs/models/yue2.md on audio.cpp's main (e5160a9d, 10 Dec) - in no release yet: "the same
+    # we can use"), read from docs/models/yue2.md on audio.cpp's main (e5160a9d, 10 Dec) - first released in
+    # v0.9.8-mr3-acemusic (13 Dec, v3.98 patch55 item 2): "the same
     # architecture with 38 layers instead of 28. It uses the yue2 family and the existing VAE. Each RS-FTW GGUF contains
     # the backbone, F16 VAE, tokenizer and configuration. No separate VAE or sidecar files are required." So the same
     # pack, the same request and prompts, and two mixes more, each ONE FILE ("single") in the publisher's own subfolder:
     # audio.cpp is given the file, not the folder, with no session option and none of the 3B's sidecars. Its weights
-    # are CC BY-NC-SA 4.0. No speed or memory figure is published. Each names the release it waits for ("since",
-    # "after"); a start on an older build goes ahead and says so, as a TTS's does. The pack is "YuE2" since: it holds
+    # are CC BY-NC-SA 4.0. No speed or memory figure is published. Each names the release that carries it ("since"); a
+    # start on an older build goes ahead and says so, as a TTS's does. The pack is "YuE2" since: it holds
     # both, and its mixes say which.
     "yue2": {
         "fam": "yue2", "id": "yue2",
@@ -32451,10 +32724,10 @@ SONG_PACKS = {
              "files": ("yue2-3b-bf16.gguf", "yue2-vae-f32.gguf"),
              "gb": (7.26 + 0.531) * DEC_GB, "vram": "~12.2 GB", "speed": "3.7x realtime"},
             {"id": "rsftw_q8_0", "label": "RS-FTW 4.6B Q8_0 - one file, its VAE inside",
-             "files": ("rs-ftw-4.6b/yue2-rs-ftw-4.6b-q8_0.gguf",), "single": True, "since": "v0.9.9", "after": "v0.9.8",
+             "files": ("rs-ftw-4.6b/yue2-rs-ftw-4.6b-q8_0.gguf",), "single": True, "since": "v0.9.8-mr3-acemusic",
              "gb": 5.60 * DEC_GB, "vram": "", "speed": ""},
             {"id": "rsftw_bf16", "label": "RS-FTW 4.6B BF16 - one file, its VAE inside",
-             "files": ("rs-ftw-4.6b/yue2-rs-ftw-4.6b-bf16.gguf",), "single": True, "since": "v0.9.9", "after": "v0.9.8",
+             "files": ("rs-ftw-4.6b/yue2-rs-ftw-4.6b-bf16.gguf",), "single": True, "since": "v0.9.8-mr3-acemusic",
              "gb": 9.54 * DEC_GB, "vram": "", "speed": ""},
         ],
         "need": 12 * 1024 * 1024 * 1024,   # RS-FTW's BF16 is 9.5 GB (v3.98 patch44)
@@ -32466,13 +32739,12 @@ SONG_PACKS = {
                 "<b>YuE2 3B</b>: the <b>default mix</b> downloads ~%s and needs ~8.7 GB of VRAM while it runs; the "
                 "<b>smallest</b> ~%s and ~7.6 GB; <b>BF16</b> ~%s and ~12.2 GB - speeds and VRAM the publisher's, measured "
                 "on an RTX 5090 for a song of about three minutes. <b>RS-FTW 4.6B</b>: the same model grown from 28 "
-                "layers to 38, one file - Q8_0 ~%s, BF16 ~%s; no speed or memory figure is published. <b>In audio.cpp's "
-                "main since 10 Dec, in no release yet</b> - it runs on the first release after v0.9.8, or a build made "
-                "from main." % (_hub_gb((4.26 + 0.265) * 1e9), _hub_gb((2.67 + 0.265) * 1e9), _hub_gb((7.26 + 0.531) * 1e9),
+                "layers to 38, one file - Q8_0 ~%s, BF16 ~%s; no speed or memory figure is published - it runs on "
+                "<b>audio.cpp v0.9.8-mr3-acemusic</b> (13 Dec) or later." % (_hub_gb((4.26 + 0.265) * 1e9), _hub_gb((2.67 + 0.265) * 1e9), _hub_gb((7.26 + 0.531) * 1e9),
                                 _hub_gb(5.60 * 1e9), _hub_gb(9.54 * 1e9)),
     },
 }
-SONG_ORDER = ("minimax_music3", "ace_step", "heartmula", "yue2")
+SONG_ORDER = ("minimax_music3", "ace_step", "ace_music", "heartmula", "yue2")
 
 # THE SONG SERVER'S SECOND MODEL (v3.80 patch30): Seed-VC re-sings a song in the voice
 # of a sample. It is not a generator and never appears in the generator list, but it
@@ -32638,7 +32910,7 @@ SONG_AUDIO_IN = {
 # a blank length: auto (-1) for ACE-Step, which ends a song at its own end-of-audio token; a
 # number for the others - audio.cpp 0.8 refuses -1 for MiniMax ("duration_sec must be
 # positive"), and SkyrimNet never sends a length (patch46)
-SONG_SECONDS_DEFAULT = {"minimax_music3": 90, "heartmula": 90}
+SONG_SECONDS_DEFAULT = {"minimax_music3": 90, "heartmula": 90, "ace_music": 30}   # ACE Music: 0.08 to 600, its default 30
 # the field each generator reads its negative/avoid tags from - what SkyrimNet's Negative Tags
 # feed, so a bardic song avoids modern instruments (patch47)
 # PANEL SONG CONTROL (v3.98 patch17, the owner: "limited to one instrument, make it less studio/modern sounding"). Off,
@@ -32875,12 +33147,18 @@ SONG_REQ = {
     # its spec's names: a style and lyrics, its NAR steps and its guidance - and no duration (v3.98 patch14)
     "yue2":           {"caption": "style", "lyrics": "lyrics", "steps": "num_inference_steps", "seed": "seed",
                        "guidance": "guidance_scale"},
+    # its spec's names (v3.98 patch55, item 4): a description, lyrics (empty: instrumental), its seconds, steps and seed, and
+    # its own vocal language, sampler, loop depth and score first
+    "ace_music":      {"caption": "text", "lyrics": "lyrics", "seconds": "duration_sec", "steps": "num_inference_steps",
+                       "seed": "seed", "lang": "language", "sampler": "sampler_mode", "loop": "loop_depth",
+                       "score": "generate_score"},
 }
 # how each field is typed, and the defaults the publishers name
 SONG_FIELD_TYPES = {"seconds": int, "steps": int, "seed": int, "bpm": int, "topk": int,
                     "strength": float,
                     "guidance": float, "shift": float, "temperature": float, "cfg": float,
-                    "key": str, "timesig": str, "lang": str}
+                    "key": str, "timesig": str, "lang": str,
+                    "sampler": str, "loop": int, "score": lambda v: v == "on"}      # ACE Music's (v3.98 patch55)
 
 # THE TAG BOARD. Two kinds of tag: LYRIC tags go into the lyrics on their own line
 # (every generator here reads [Verse] / [Chorus] markers); CAPTION tags describe the
@@ -33105,6 +33383,7 @@ def song_state(cfg=None):
         "tags": SONG_TAGS,                                       # the tag board (v3.80 patch9)
         "disk": song_on_disk(cfg),                               # what the server may run
         "langs": pack.get("langs", ""), "licence": pack.get("licence", ""), "note": pack.get("note", ""),
+        "memSaver": bool(pack.get("memSaver")), "status": pack.get("status", ""),     # ACE Music's (v3.98 patch55, item 4)
         "packs": [{"fam": SONG_PACKS[f]["fam"], "label": SONG_PACKS[f]["label"],
                    **song_pack_label_facts(SONG_PACKS[f], cfg)}      # any variant here; a size range (patch46)
                   for f in sorted(SONG_ORDER, key=lambda f: SONG_PACKS[f]["label"].casefold())],   # (v3.97 patch8)
@@ -33119,6 +33398,9 @@ def song_state(cfg=None):
     }
 
 
+TTS_RUN_KINDS = ("gguf", "folder")      # the TTS models a server runs: a .gguf, a folder source's file (v3.98 patch55)
+
+
 def tts_packs_present(cfg=None):
     """Which packs have a model anywhere in the folder - the SAME question the
     installation line asks, so the dropdown cannot say "not downloaded" over a
@@ -33129,7 +33411,7 @@ def tts_packs_present(cfg=None):
     out = dict((fam, False) for fam in TTS_PACKS)
     try:
         for it in list_tts_models(cfg or load_config()):
-            if it.get("kind") != "gguf":
+            if it.get("kind") not in TTS_RUN_KINDS:
                 continue
             fam = it.get("fam") or ""
             if fam in out:
@@ -33159,7 +33441,7 @@ def tts_model_verdict(cfg=None, fam=None):
     else:
         for it in list_tts_models(cfg):
             p = it.get("path") or ""
-            if it.get("kind") == "gguf" and tts_model_family(p) == pack["fam"]:
+            if it.get("kind") in TTS_RUN_KINDS and tts_model_family(p) == pack["fam"]:
                 path, where = p, "found"
                 break
         if not path:
@@ -33180,9 +33462,10 @@ def tts_model_verdict(cfg=None, fam=None):
         return {"state": "absent", "want": pack["label"], "gb": tts_size_range(pack),
                 "path": tts_model_path(pack, cfg), "where": "install", "arch": "",
                 "says": "", "quant": "", "selected": ""}
-    _f56 = model_facts(path) or {}
+    _fp55 = tts_folder_pack(path)
+    _f56 = {"spec_family": _fp55["fam"]} if _fp55 else (model_facts(path) or {})      # a folder source (v3.98 patch55)
     arch = str(_f56.get("spec_family") or _f56.get("arch") or "")
-    quant = str((gguf_tensor_scan(path) or {}).get("quant") or "")
+    quant = "safetensors" if _fp55 else str((gguf_tensor_scan(path) or {}).get("quant") or "")
     if not arch and not quant:
         return {"state": "unreadable", "want": pack["label"], "gb": tts_size_range(pack),
                 "path": path, "where": where, "arch": "", "says": "", "quant": ""}
@@ -33198,9 +33481,9 @@ def tts_model_verdict(cfg=None, fam=None):
         try:
             for _it77 in list_tts_models(cfg):
                 _p77 = _it77.get("path") or ""
-                if (_it77.get("kind") == "gguf"
+                if (_it77.get("kind") in TTS_RUN_KINDS
                         and tts_model_family(_p77) == pack["fam"]):
-                    _q77 = (model_facts(_p77, "tts") or {}).get("quant") or ""
+                    _q77 = "safetensors" if _it77.get("kind") == "folder" else (model_facts(_p77, "tts") or {}).get("quant") or ""
                     _qs77.append(_q77)
                     if tts_obsolete(pack, _p77):       # its publisher replaced it under its name (v3.98 patch25)
                         _ob25.setdefault(str(_q77).upper(), []).append(os.path.basename(_p77))
@@ -34783,8 +35066,12 @@ class _DLRedirect(HTTPRedirectHandler):
         if not _dl_host_ok(newurl, self.extra):
             raise URLError("refused a redirect to %s - not a download host the "
                            "panel knows" % (urlparse(newurl).hostname or newurl))
-        return HTTPRedirectHandler.redirect_request(
-            self, req, fp, code, msg, headers, newurl)
+        new = HTTPRedirectHandler.redirect_request(self, req, fp, code, msg, headers, newurl)
+        # urllib copies every header to the new address: a GitHub token goes no further than the host it was for
+        # (v3.98 patch55, item 28)
+        if new is not None and urlparse(newurl).hostname != urlparse(req.full_url).hostname:
+            new.remove_header("Authorization")
+        return new
 
 
 _DL_OPENER = build_opener(_DLRedirect())
@@ -34901,29 +35188,41 @@ def gh_trim(data):
     return [rel(r) for r in data] if isinstance(data, list) else rel(data)
 
 
-_GH_REL_API_RX = re.compile(r"^https://api\.github\.com/repos/([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/releases(?:/(latest)|/tags/([^/?#]+))?(?:\?.*)?$")
+_GH_REL_API_RX = re.compile(r"^https://api\.github\.com/repos/([A-Za-z0-9._-]+/[A-Za-z0-9._-]+)/releases(?:/(latest)|/tags/([^/?#]+))?(?:\?(.*))?$")
 _GH_EXP_HREF_RX = re.compile(r'href="(/[^"]+/releases/download/([^/"]+)/([^"]+))"')
 _GH_SHA256_RX = re.compile(r"sha256:([0-9a-fA-F]{64})")
+_GH_SIZE_RX = re.compile(r">\s*([\d.]+)\s*(Bytes|KB|MB|GB)\s*<")
+_GH_SIZE_MULT = {"Bytes": 1, "KB": 1024, "MB": 1024 ** 2, "GB": 1024 ** 3}
 
 
-def _gh_parse_expanded_assets(repo, tag, html_text):
-    """Parse GitHub releases/expanded_assets/<tag> HTML into standard release assets with sha256 digests (v3.98 patch54)."""
+def _gh_parse_expanded_assets(html_text):
+    """GitHub's releases/expanded_assets/<tag> page as the API's assets: each file's address, its sha256 digest and its
+    size as the page writes it (v3.98 patch54; its size, v3.98 patch55 item 28)."""
     assets, seen = [], set()
     matches = list(_GH_EXP_HREF_RX.finditer(html_text or ""))
     for idx, m in enumerate(matches):
-        href, t_seg, name = m.group(1), m.group(2), m.group(3)
-        name = name.split("?", 1)[0]
+        href, name = m.group(1), m.group(3).split("?", 1)[0]
         if not name or name in seen:
             continue
         seen.add(name)
         end_pos = matches[idx + 1].start() if idx + 1 < len(matches) else len(html_text)
         chunk = html_text[m.end():min(end_pos, m.end() + 2400)]
-        dm = _GH_SHA256_RX.search(chunk)
-        a = {"name": name, "browser_download_url": "https://github.com" + href, "state": "uploaded", "size": 0}
+        dm, sm = _GH_SHA256_RX.search(chunk), _GH_SIZE_RX.search(chunk)
+        a = {"name": name, "browser_download_url": "https://github.com" + href, "state": "uploaded",
+             "size": int(float(sm.group(1)) * _GH_SIZE_MULT[sm.group(2)]) if sm else 0}
         if dm:
             a["digest"] = "sha256:" + dm.group(1).lower()
         assets.append(a)
     return assets
+
+
+def _gh_page(url):
+    """A github.com page's text, up to 4 MiB - outside the API and its limit."""
+    r = _hi_get(url, headers={"Accept": "text/html"})
+    try:
+        return r.read(4 << 20).decode("utf-8", "replace")
+    finally:
+        r.close()
 
 
 def _gh_parse_atom(atom_bytes):
@@ -34953,41 +35252,49 @@ def _gh_parse_atom(atom_bytes):
 
 
 def gh_release_fallback(url):
-    """Fallback for GitHub release API URLs when API quota is exhausted: read releases.atom + expanded_assets (v3.98 patch54)."""
+    """A releases answer of GitHub's API, read from github.com's own pages while the API's limit is used up: the release
+    feed (releases.atom - its newest releases, ten at most), each release's expanded_assets for its files, and its page
+    for whether it is a pre-release (v3.98 patch54; pre-releases, sizes and the feed's length, v3.98 patch55 item 28).
+    /releases/latest is the newest that is not a pre-release, as the API's is. A list's page 2 on is empty: the feed has
+    no pages."""
     m = _GH_REL_API_RX.match(str(url or ""))
     if not m:
         return None
     repo, is_latest, want_tag = m.group(1), bool(m.group(2)), m.group(3) or ""
-    tags = []
+    q = parse_qs(m.group(4) or "")
+    if not (is_latest or want_tag) and int((q.get("page") or ["1"])[0] or 1) > 1:
+        return []
     if want_tag:
         tags = [(want_tag, want_tag, "")]
     else:
         r = _hi_get("https://github.com/%s/releases.atom" % repo, headers={"Accept": "application/atom+xml"})
         try:
-            atom = r.read(4 << 20)
+            tags = _gh_parse_atom(r.read(4 << 20))
         finally:
             r.close()
-        tags = _gh_parse_atom(atom)
         if not tags:
             return None
-        tags = tags[:1] if is_latest else tags[:6]
+        tags = tags[:int((q.get("per_page") or ["30"])[0] or 30)]
     rels = []
     for tag, title, upd in tags:
-        assets = []
+        page = "https://github.com/%s/releases/tag/%s" % (repo, quote(tag, safe=""))
         try:
-            r2 = _hi_get("https://github.com/%s/releases/expanded_assets/%s" % (repo, quote(tag, safe="")),
-                         headers={"Accept": "text/html"})
-            try:
-                html_txt = r2.read(4 << 20).decode("utf-8", "replace")
-            finally:
-                r2.close()
-            assets = _gh_parse_expanded_assets(repo, tag, html_txt)
+            pre = ">Pre-release<" in _gh_page(page)
+        except Exception:
+            pre = False
+        if is_latest and pre:
+            continue
+        try:
+            assets = _gh_parse_expanded_assets(_gh_page("https://github.com/%s/releases/expanded_assets/%s" % (repo, quote(tag, safe=""))))
         except Exception:
             assets = []
-        rels.append({"tag_name": tag, "name": title, "draft": False, "prerelease": False,
-                     "html_url": "https://github.com/%s/releases/tag/%s" % (repo, quote(tag, safe="")),
+        rels.append({"tag_name": tag, "name": title, "draft": False, "prerelease": pre, "html_url": page,
                      "published_at": upd, "body": "", "assets": assets})
-    return rels[0] if (is_latest or want_tag) else rels
+        if is_latest:
+            break
+    if is_latest or want_tag:
+        return rels[0] if rels else None
+    return rels
 
 
 def gh_cache_export(url=""):
@@ -35016,25 +35323,63 @@ def _gh_cfg(cfg=None):
     return {"settings": {}}
 
 
-def gh_peer_fetch(url, cfg=None):
-    """Ask the configured AI PC panel (trustHostIp) for its cached GitHub release answer (v3.98 patch54, item 28c)."""
-    try:
-        st = _gh_cfg(cfg).get("settings", {}) or {}
-        if not st.get("githubPeerCache", True):
-            return None
-        ip = str(st.get("trustHostIp") or "").strip()
-        if not ip or ip in ("127.0.0.1", "localhost", "::1"):
-            return None
-        peer_url = "http://%s:%d/api/github-cache?url=%s" % (ip, PORT, quote(url, safe=""))
-        req = Request(peer_url, headers={"Accept": "application/json"})
-        with urlopen(req, timeout=2.5) as resp:
-            ans = json.loads(resp.read(8 << 20).decode("utf-8"))
-        if isinstance(ans, dict) and ans.get("ok") and "data" in ans:
-            panel_log("[github] %s - served from AI PC panel cache (%s)" % (url.replace("https://api.github.com/", ""), ip))
-            return ans["data"]
-    except Exception:
+_GH_HOST_AT = {"port": 0, "down": 0.0}        # the host's port that answered last, and when none did (v3.98 patch55)
+GH_PEER_DOWN_S = 60.0
+
+
+def gh_peer_fetch(url, cfg=None, keep_s=GH_KEEP_S):
+    """The AI PC's panel's kept answer for url (trustHostIp), as (data, the time it was asked) - or None: no host, none
+    kept there, or one older than keep_s (v3.98 patch54, item 28c; its age, v3.98 patch55 item 27). The host is asked
+    at the port that answered last, then at the panel's other candidate ports - it may have moved (item 23); a host
+    that answers on none is not asked again for GH_PEER_DOWN_S."""
+    st = _gh_cfg(cfg).get("settings", {}) or {}
+    ip = str(st.get("trustHostIp") or "").strip()
+    if not st.get("githubPeerCache", True) or not ip or ip in ("127.0.0.1", "localhost", "::1"):
         return None
+    if time.time() - _GH_HOST_AT["down"] < GH_PEER_DOWN_S:
+        return None
+    ports = []
+    for p in [_GH_HOST_AT["port"], PORT] + list(PORT_CANDIDATES):
+        if p and p not in ports:
+            ports.append(p)
+    for p in ports:
+        try:
+            with urlopen(Request("http://%s:%d/api/github-cache?url=%s" % (ip, p, quote(url, safe="")),
+                                 headers={"Accept": "application/json"}), timeout=1.5) as resp:
+                ans = json.loads(resp.read(8 << 20).decode("utf-8"))
+        except Exception:
+            continue
+        _GH_HOST_AT["port"] = p
+        if not (isinstance(ans, dict) and ans.get("ok") and "data" in ans):
+            return None
+        at = float(ans.get("at") or 0)
+        if time.time() - at >= keep_s:
+            return None                                       # older than this panel keeps one: GitHub is asked
+        panel_log("[github] %s - the AI PC's panel's answer of %s (%s:%d)" % (
+            url.replace("https://api.github.com/", ""), time.strftime("%H:%M", time.localtime(at)), ip, p))
+        return ans["data"], at
+    _GH_HOST_AT["down"] = time.time()
     return None
+
+
+def _gh_keep(url, data, at):
+    """An answer kept under url with the time it was asked, and written down."""
+    with _GH_LOCK:
+        GH["answers"][url] = [at, gh_trim(data)]
+    _gh_save()
+
+
+def _gh_fallback(url, keep, why):
+    """The API's limit used up: url read from github.com's pages instead (gh_release_fallback), or None."""
+    try:
+        fb = gh_release_fallback(url)
+    except Exception:
+        return None                                           # fallback unavailable: the kept answer or GhLimit
+    if fb is not None:
+        panel_log("[github] %s - %s; read from releases.atom + expanded_assets" % (url.replace("https://api.github.com/", ""), why))
+        if keep:
+            _gh_keep(url, fb, time.time())
+    return fb
 
 
 def gh_json(url, keep_s=GH_KEEP_S, force=False, keep=True, headers=None):
@@ -35051,25 +35396,15 @@ def gh_json(url, keep_s=GH_KEEP_S, force=False, keep=True, headers=None):
     cfg = _gh_cfg()
     tok = str((cfg.get("settings", {}) or {}).get("githubToken") or "").strip()
     if not force:
-        peer_data = gh_peer_fetch(url, cfg)
-        if peer_data is not None:
+        peer = gh_peer_fetch(url, cfg, keep_s)
+        if peer is not None:
             if keep:
-                with _GH_LOCK:
-                    GH["answers"][url] = [now, gh_trim(peer_data)]
-                _gh_save()
-            return peer_data
+                _gh_keep(url, peer[0], peer[1])               # with the time the AI PC asked it (item 27)
+            return peer[0]
     if spent and not tok:
-        try:
-            fb = gh_release_fallback(url)
-            if fb is not None:
-                panel_log("[github] %s - API limit active; read from releases.atom + expanded_assets" % url.replace("https://api.github.com/", ""))
-                if keep:
-                    with _GH_LOCK:
-                        GH["answers"][url] = [now, gh_trim(fb)]
-                    _gh_save()
-                return fb
-        except Exception:
-            pass   # fallback unavailable; return stale cache or GhLimit below
+        fb = _gh_fallback(url, keep, "API limit active")
+        if fb is not None:
+            return fb
         if hit and not force:
             return hit[1]
         raise GhLimit(gh_limit_said())
@@ -35093,17 +35428,9 @@ def gh_json(url, keep_s=GH_KEEP_S, force=False, keep=True, headers=None):
                 if GH["reset"] <= now:
                     GH["reset"] = now + 3600        # no reset said: an hour, GitHub's window
             _gh_save()
-            try:
-                fb = gh_release_fallback(url)
-                if fb is not None:
-                    panel_log("[github] %s - API limit hit; read from releases.atom + expanded_assets" % what)
-                    if keep:
-                        with _GH_LOCK:
-                            GH["answers"][url] = [now, gh_trim(fb)]
-                        _gh_save()
-                    return fb
-            except Exception:
-                pass   # fallback unavailable; return stale cache or GhLimit below
+            fb = _gh_fallback(url, keep, "API limit hit")
+            if fb is not None:
+                return fb
             if hit and not force:
                 return hit[1]
             raise GhLimit(gh_limit_said())
@@ -35239,7 +35566,8 @@ def tts_repo_files(pack, ttl=900.0):
                                   "blob": "" if it.get("lfs") else str(it.get("oid") or "").lower()})
             for it in _its:
                 name = str(it.get("path") or "").split("/")[-1]
-                if not name.lower().endswith(".gguf") or name in _bes or (_off and name not in _off):
+                if (not (name.lower().endswith(".gguf") or name == (pack.get("folder") or ("",))[0]) or name in _bes
+                        or (_off and name not in _off)):          # a folder source's model.safetensors (v3.98 patch55)
                     continue
                 out.append({"name": name, "with": list(_with),
                             "bytes": int(it.get("size") or 0),
@@ -35305,7 +35633,9 @@ def tts_quant_from_name(name, full=False):
         if re.search(r"(?i)(?<![a-z0-9])hb16(?![a-z0-9])", str(name)) or (q not in fl and "BF16" in fl):
             return q + " HB16"
         return q + " " + fl[0] if fl and q not in fl else q
-    return got[0]
+    # the first type that is not a float, as the LLM reading takes (v3.98 patch55, item 18): Drama 3's
+    # "...-8bit-F32-routers-BF16-embed-head-experts-Q4_K_S.gguf" is Q4_K, not F32
+    return ([x for x in got if x not in ("BF16", "F16", "F32")] or got)[0]
 
 
 # ============================================================ DECISION MODELS (v3.80 patch58)
@@ -35462,6 +35792,10 @@ HUB_COLS = (("head", "LM head", True), ("tie", "tie_word_embeddings", True), ("s
 # collection of them, converted for llama.cpp, asked on every search. Only what llama.cpp runs stays: a model one of
 # whose GGUFs - its own, or a quantization's - carries llama.cpp's decision keys in its header (hub_dec_facts).
 HUB_DEC_TAGS = ("decision-model", "system-one")
+# DECISION MODELS LLAMA.CPP CONVERTS THAT CARRY NO DECISION TAG (v3.98 patch55, item 8): asked by their maker and name in
+# the Converter's Decision models list. NVIDIA Nemotron 3.5 Decision 8B (15 Dec; BF16 - its NVFP4 sibling is no source):
+# llama.cpp converts it (conversion/mistral3.py, #33620) to its nvidia-nemotron-decision type; no GGUF is published.
+HUB_DEC_SOURCES = (("nvidia", "Nemotron-3.5-Decision-8B-BF16"),)
 HUB_DEC_KINDS = ("original", "finetune", "merge")
 HUB_DEC_COLS = (("type", "Type", True), ("encoder", "Attention", True), ("size", "Size", True), ("base", "Base", True),      # "Encoder" until v3.98 patch31; its id is kept in settings
                 ("langs", "Languages", True), ("images", "Images", True), ("license", "License", True),
@@ -35636,6 +35970,38 @@ def _hub_is_non_llm(it):
     if ("peft" in tg or "lora" in tg) and not (st.get("total") or gg.get("total")):
         return True
     return False
+
+
+def _hub_maker_base(it, rid, on, want, known):
+    """The base a maker's repo is listed under (v3.98 patch55, item 24): the switched-on base it names (want: a repo ->
+    its base); None - dropped - when it names a base the panel lists that is switched off (known["repos"]), or when its
+    architecture is a listed base's and none switched on has it (the owner, 19 Dec 05:10: Qwen 4 35B searched, Gemma 4
+    26B and 31B listed - a maker's Gemma 4 fine-tune naming a base the panel does not list); by size only with its
+    architecture the base's; else Other / Unmatched (an upscaled model, or one whose architecture is not read)."""
+    pars = [u["repo"] for u in _hub_bases_of(it.get("tags"), rid)]
+    hit = next((want[p] for p in pars if p in want), None)
+    if hit:
+        return hit
+    if any(p in known["repos"] for p in pars):
+        return None
+    c = it.get("config") if isinstance(it.get("config"), dict) else {}
+    types = {str(t).lower() for t in it.get("tags") or []} | set(_hub_types(c) if c else [])
+    on_types = {str(t) for b in on for t in b.get("types") or []}
+    arch = types & known["types"]
+    if on and arch and not arch & on_types:
+        return None
+    near = [b for b in _hub_fits(it, on, tagged=False) if types & set(b.get("types") or [])]
+    return near[0] if near else {"id": HUB_UNMATCHED_BASE}
+
+
+def hub_known_bases():
+    """Every repo a listed base is known by - its own, the id the API gives it, its pretrained twins - and every
+    architecture a listed base has: {"repos", "types"} (each base's answer kept a day)."""
+    out = {"repos": set(), "types": set()}
+    for b in hub_bases({r for _l, r in HUB_BASES}):
+        out["repos"].update([b["repo"], b["id"]] + list(b.get("ups") or []))
+        out["types"].update(str(t) for t in b.get("types") or [])
+    return out
 
 
 def _hub_maker_items(makers, filters=(), sort="downloads", limit=HUB_MAKER_LIMIT, expand=HUB_ROW_EXPAND, search="", ttl=HUB_TTL):
@@ -35988,6 +36354,7 @@ def hub_search(body):
     if untagged and makers:
         m_items, m_errs = _hub_maker_items(makers, sort=sort, expand=HUB_ROW_EXPAND + ("siblings", "config"))
         errs += m_errs[:2]
+        known = hub_known_bases()
         for it in m_items:
             rid = str(it.get("id") or "")
             if not rid or rid in rows or _hub_is_non_llm(it):
@@ -36006,13 +36373,10 @@ def hub_search(body):
             ar = c.get("architectures") if isinstance(c.get("architectures"), list) else []
             if c and conv_not_llm(ar, c.get("model_type") or ctc.get("model_type") or "", None, None):
                 continue
-            pars = [u["repo"] for u in _hub_bases_of(tg, rid)]
-            b_hit = next((want[p] for p in pars if p in want), None)
-            if not b_hit:
-                near = _hub_fits(it, on, tagged=False)
-                b_hit = near[0] if near else None
-            base_id = b_hit["id"] if b_hit else HUB_UNMATCHED_BASE
-            row = _hub_row(it, base_id, kind, "maker")
+            b_hit = _hub_maker_base(it, rid, on, want, known)      # the base switches kept (v3.98 patch55, item 24)
+            if b_hit is None:
+                continue
+            row = _hub_row(it, b_hit["id"], kind, "maker")
             row["by"] = rid.split("/")[0]
             rows[rid] = row
     key = HUB_SORT_KEY[sort]
@@ -37830,6 +38194,23 @@ def bconv_hist_add(rec, cfg=None):
     """Prepend a finished/failed Basalt Build record to bconv-history.json (item 12c)."""
     rows = bconv_hist_read(cfg)
     rows.insert(0, rec)
+    bconv_hist_write(rows, cfg)
+
+
+def bconv_hist_rec(b, gguf, out, dev, took, err):
+    """A Build's record for its history: what was asked, where it ran, how long, its Final Check and its log's end - err
+    "" for one that finished (one builder for both, v3.98 patch55 item 28)."""
+    return {"id": "%s-%d" % (time.strftime("%Y%m%d-%H%M%S"), int(time.time() * 1000) % 1000),
+            "at": time.strftime("%Y-%m-%d %H:%M:%S"), "ok": not err, "error": err,
+            "from": "gguf" if gguf else "build", "name": str(b.get("name") or ""),
+            "out": repo_leaf(out) if out else "", "card": (dev.get("card") or "CPU") if dev else "CPU",
+            "duration": took, "imatrix": os.path.basename(str(b.get("expertStats") or "")),
+            "form": {k: v for k, v in (b or {}).items() if k != "action"},
+            "final": {} if err else dict(BASALT_CONV_FINAL), "log": list(BASALT_CONV_LOG[-60:])}
+
+
+def bconv_hist_write(rows, cfg=None):
+    """bconv-history.json written whole, the newest BCONV_HIST_MAX."""
     rows = rows[:BCONV_HIST_MAX]
     d = _bconv_meta_dir(cfg)
     os.makedirs(d, exist_ok=True)
@@ -37853,71 +38234,132 @@ def basalt_disk_check(est, cfg=None):
     return {"est": int(est or 0), "free": free, "ok": ok, "why": why}
 
 
-def basalt_quality_script(cfg=None):
-    """Locate Basalt's tools/quality_suite entry script if shipped with this Basalt install (item 12g)."""
-    cfg = cfg or load_config()
-    roots = [bconv_dir(), basalt_dir(cfg)]
-    for root in roots:
-        if not root:
-            continue
-        for rel in ("tools/quality_suite/run.py", "tools/quality_suite/__main__.py", "tools/quality_suite.py",
-                    "quality_suite/run.py", "quality_suite.py"):
-            cand = os.path.join(root, *rel.split("/"))
-            if os.path.isfile(cand):
-                return cand
-    return ""
+# QUALITY CHECK (v3.98 patch55, item 26 - patch54's ran a script Basalt does not have). Basalt scores a pack with its own
+# basalt-bench: --quality <reference.safetensors> runs the pack over the reference's conversations through the path that
+# serves requests and compares each answer with the reference's - mean KLD, how often the top token is the reference's, the
+# ratio of the perplexities, each with an error bar from whole conversations (docs/precision/quality-suite.md). The
+# reference is built once per model from its BF16 checkpoint with vLLM (tools/quality_suite: gen.py, extract.py,
+# slim_ref.py); Basalt ships none and the panel installs nothing for it - the user picks the file. The run holds its card
+# as a Build does (item 12e), on the card Options names.
+BASALT_QUALITY_KEYS = ("rows", "conversations", "conversations_skipped", "kld_mean", "kld_se", "kld_median", "kld_p99",
+                       "kld_max", "top1_pct", "top1_pct_se", "dp_mean_pct", "dp_rms_pct", "ppl_q", "ppl_base", "ppl_ratio",
+                       "ppl_ratio_se", "load_s", "run_s", "ref_model", "smoke")
 
 
-def basalt_conv_quality(pack_path, cfg=None):
-    """Run Basalt's tools/quality_suite against a built .basalt pack in the background (item 12g)."""
+def basalt_bench_path(cfg=None):
+    """basalt-bench beside basalt.exe in Basalt's release."""
+    return os.path.join(basalt_dir(cfg), "bin", "basalt-bench.exe" if os.name == "nt" else "basalt-bench")
+
+
+def basalt_quality_args(exe, pack, ref, smoke):
+    """basalt-bench's own words for a quality run, json out."""
+    return [exe, "--model", pack, "--quality", ref] + (["--smoke"] if smoke else []) + ["-o", "json"]
+
+
+def basalt_quality_read(text):
+    """basalt-bench's json: its "quality" object - {} when it wrote none."""
+    t = str(text or "")
+    i = t.find("{")
+    if i < 0:
+        return {}
+    try:
+        j = json.loads(t[i:t.rfind("}") + 1])
+    except ValueError:
+        return {}
+    q = j.get("quality") if isinstance(j, dict) else None
+    return q if isinstance(q, dict) else {}
+
+
+def basalt_quality_card(cfg):
+    """The card a quality run takes: the one Options names, or the first NVIDIA card no server runs on - (card, why)."""
+    v, cards = str((cfg.get("settings") or {}).get("bconvGpu") or "auto"), basalt_conv_cards(cfg)
+    if v == "cpu":
+        return None, "Options names the CPU - basalt-bench runs a pack on a card"
+    if v != "auto":
+        c = next((c for c in cards if c["id"] == v), None)
+        if not c:
+            return None, "the card Options names is not one of this PC's NVIDIA cards now"
+        return (None, "%s runs %s" % (c["label"], ", ".join(c["busy"]))) if c["busy"] else (c, "")
+    c = next((c for c in cards if not c["busy"]), None)
+    return (c, "") if c else (None, "no NVIDIA card is here" if not cards else "every NVIDIA card runs a server")
+
+
+def basalt_conv_quality(pack, ref, smoke=True, cfg=None):
+    """Run basalt-bench --quality on a built pack against the reference picked, in the background."""
     cfg = cfg or load_config()
-    script = basalt_quality_script(cfg)
-    if not script:
-        return {"error": "Basalt's tools/quality_suite was not found in this Basalt install - update Basalt or its converter first"}
-    pack_path = str(pack_path or "").strip()
-    if not pack_path or not os.path.isfile(pack_path):
-        return {"error": "built pack file not found on disk"}
-    py = conv_env_exe(basalt_env_dir(cfg))
-    if not os.path.isfile(py):
-        return {"error": "Basalt's Python is not installed - Settings > Backend Engines > Runtimes"}
+    exe, pack, ref = basalt_bench_path(cfg), str(pack or "").strip(), str(ref or "").strip()
+    if not os.path.isfile(exe):
+        return {"error": "basalt-bench is not in this Basalt install - Settings > Backend Engines installs Basalt"}
+    if not pack.lower().endswith(BASALT_PACK_EXT) or not os.path.isfile(pack):
+        return {"error": "the built pack is not on disk"}
+    if not ref.lower().endswith(".safetensors") or not os.path.isfile(ref):
+        return {"error": "pick a reference .safetensors first"}
+    card, why = basalt_quality_card(cfg)
+    if not card:
+        return {"error": "no card for it: " + why}
     install_bind("bconv")
     if HIGGS_INSTALL["running"]:
         return {"error": install_busy()}
-    HIGGS_INSTALL.update(running=True, cancel=False, step="running tools/quality_suite on " + os.path.basename(pack_path),
-                         pct=0.0, error="", done=False, title="Quality check: " + os.path.basename(pack_path),
-                         eta=None, engine="", model="", warn="", what="bconv", page="bconv", parts="", now="", at=time.time())
-    BASALT_CONV_LOG[:] = ["quality_suite: " + log_scrub(os.path.basename(pack_path))]
-    def _qrun():
+    title = "Quality check: " + os.path.basename(pack)
+    HIGGS_INSTALL.update(running=True, cancel=False, step="loading the pack on " + card["label"], pct=0.0, error="", done=False,
+                         title=title, eta=None, engine="", model="", warn="", what="bconv", page="bconv", parts="", now="",
+                         at=time.time())
+    _BCONV_HOLD.update(cardId=card["id"], card=card["label"], title=title)
+    BASALT_CONV_FINAL.pop("quality", None)
+    BASALT_CONV_LOG[:] = ["basalt-bench --quality " + os.path.basename(ref) + (" --smoke" if smoke else "")]
+    env = dict(os.environ, CUDA_VISIBLE_DEVICES=_gpu_pin_value(cfg, card["id"]))
+    if basalt_cuda_dir(cfg):
+        env["PATH"] = basalt_cuda_dir(cfg) + os.pathsep + env.get("PATH", "")
+
+    def _run():
         install_bind("bconv")
         t0 = time.time()
         try:
-            p = subprocess.Popen([py, script, pack_path], cwd=os.path.dirname(script), stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
-                                 errors="replace", start_new_session=os.name != "nt", **NOWIN)
+            p = subprocess.Popen(basalt_quality_args(exe, pack, ref, smoke), cwd=os.path.dirname(exe), stdout=subprocess.PIPE,
+                                 stderr=subprocess.PIPE, stdin=subprocess.DEVNULL, text=True, encoding="utf-8",
+                                 errors="replace", env=env, start_new_session=os.name != "nt", **NOWIN)
             _BCONV_PROC["p"] = p
             job_take(p)
-            for ln in p.stdout:
-                ln = ln.rstrip()
-                if ln:
-                    BASALT_CONV_LOG.append(log_scrub(ln)[:400])
-                    del BASALT_CONV_LOG[:-400]
-                    HIGGS_INSTALL.update(step=log_scrub(ln)[:160], at=time.time())
+
+            def _said():
+                for ln in p.stderr:
+                    ln = log_scrub(ln.rstrip())[:400]
+                    if ln:
+                        BASALT_CONV_LOG.append(ln)
+                        del BASALT_CONV_LOG[:-400]
+                        HIGGS_INSTALL.update(step=ln[:160], at=time.time())
+            th = threading.Thread(target=_said, daemon=True)
+            th.start()
+            out = p.stdout.read()
             rc = p.wait()
+            th.join(5)
             if HIGGS_INSTALL.get("cancel"):
                 raise RuntimeError("cancelled")
-            if rc != 0:
-                tail = BASALT_CONV_LOG[-1] if BASALT_CONV_LOG else "exit %d" % rc
-                if "No module named" in tail and "vllm" in tail.lower():
-                    raise RuntimeError("tools/quality_suite requires vLLM, which is not installed in Basalt's environment")
-                raise RuntimeError("quality_suite exited with code %d: %s" % (rc, tail))
-            HIGGS_INSTALL.update(running=False, done=True, pct=100.0, step="",
-                                 model="quality_suite passed (%s)" % hub_took(t0))
-        except Exception as e:
-            HIGGS_INSTALL.update(running=False, error=str(e)[:400], step="")
+            q = basalt_quality_read(out)
+            if not q.get("ran"):
+                raise RuntimeError(str(q.get("error") or (BASALT_CONV_LOG[-1] if BASALT_CONV_LOG else "basalt-bench exited %d" % rc))[:300])
+            res = {k: q.get(k) for k in BASALT_QUALITY_KEYS}
+            res.update(ref=os.path.basename(ref), pack=os.path.basename(pack), took=hub_took(t0), at=time.strftime("%Y-%m-%d %H:%M:%S"))
+            BASALT_CONV_FINAL["quality"] = res
+            bconv_hist_quality(os.path.basename(pack), res, cfg)
+            HIGGS_INSTALL.update(running=False, done=True, pct=100.0, step="", model="quality check done (%s)" % res["took"])
+        except Exception as x:
+            HIGGS_INSTALL.update(running=False, error=("cancelled" if str(x) == "cancelled" else str(x))[:400], step="")
         finally:
             _BCONV_PROC["p"] = None
-    threading.Thread(target=_qrun, daemon=True, name="basalt-quality").start()
+            _BCONV_HOLD.update(cardId="", card="", title="")
+    threading.Thread(target=_run, daemon=True, name="basalt-quality").start()
     return {"ok": True}
+
+
+def bconv_hist_quality(out, res, cfg=None):
+    """A quality run's figures, kept with the newest Build of that pack in Build History."""
+    rows = bconv_hist_read(cfg)
+    hit = next((r for r in rows if r.get("out") == out), None)
+    if not hit:
+        return
+    hit["quality"] = res
+    bconv_hist_write(rows, cfg)
 
 
 def basalt_conv_state(cfg=None, gguf=False):
@@ -37940,7 +38382,7 @@ def basalt_conv_state(cfg=None, gguf=False):
             "math": dict(BASALT_MATH),                                             # its math check (item 22)
             "gpuTools": basalt_conv_gpu_tools(cfg), "cards": [] if gguf else basalt_conv_cards(cfg),
             "local": loc, "log": BASALT_CONV_LOG[-40:], "running": bool(g.get("running")) and g.get("what") == "bconv",
-            "history": bconv_hist_read(cfg), "qualitySuite": bool(basalt_quality_script(cfg)),
+            "history": bconv_hist_read(cfg), "bench": os.path.isfile(basalt_bench_path(cfg)),
             "gguf": basalt_gguf_state(cfg) if gguf else None}
 
 
@@ -38425,6 +38867,7 @@ def basalt_conv_final(out):
     when convert.py cut it into parts (cut_into_parts)."""
     p = out if os.path.isfile(out) else out[:-len(BASALT_PACK_EXT)] + BASALT_PART_FIRST
     h = basalt_pack_head(p)
+    BASALT_CONV_FINAL.pop("quality", None)                 # a new pack: no quality run of it yet (v3.98 patch55, item 26)
     BASALT_CONV_FINAL.update(path=p, name=os.path.basename(p), ok=h["ok"], why=h["why"], version=h["version"], bytes=h["bytes"],
                              parts=h["parts"], sections=len(h["sections"]), arch=h["arch"], label=h["name"], ctx=h["ctx"],
                              drafters=h["drafters"], vision=h["vision"], at=time.time())
@@ -38799,28 +39242,12 @@ def basalt_conv_run(b, cfg=None):
                                  model=("checked - nothing written" if dry else "%s read back against its GGUF - nothing written" % repo_leaf(args[1]) if ver
                                         else "%s written (%s)" % (repo_leaf(args[args.index("--out") + 1]), _dur)), eta=None)
             if not dry and not ver:
-                bconv_hist_add({
-                    "id": "%s-%d" % (time.strftime("%Y%m%d-%H%M%S"), int(time.time() * 1000) % 1000),
-                    "at": time.strftime("%Y-%m-%d %H:%M:%S"), "ok": True, "error": "",
-                    "from": "gguf" if gguf else "build", "name": str(b.get("name") or ""),
-                    "out": repo_leaf(out) if out else "", "card": (dev.get("card") or "CPU") if dev else "CPU",
-                    "duration": _dur, "imatrix": os.path.basename(str(b.get("expertStats") or "")),
-                    "form": {k: v for k, v in (b or {}).items() if k != "action"},
-                    "final": dict(BASALT_CONV_FINAL), "log": list(BASALT_CONV_LOG[-60:]),
-                }, cfg)
+                bconv_hist_add(bconv_hist_rec(b, gguf, out, dev, _dur, ""), cfg)
         except Exception as e:
             _err54 = "cancelled" if str(e) == "cancelled" else str(e)[:400]
             HIGGS_INSTALL.update(running=False, error=_err54, step="", eta=None)
             if not dry and not ver:
-                bconv_hist_add({
-                    "id": "%s-%d" % (time.strftime("%Y%m%d-%H%M%S"), int(time.time() * 1000) % 1000),
-                    "at": time.strftime("%Y-%m-%d %H:%M:%S"), "ok": False, "error": _err54,
-                    "from": "gguf" if gguf else "build", "name": str(b.get("name") or ""),
-                    "out": repo_leaf(out) if out else "", "card": (dev.get("card") or "CPU") if dev else "CPU",
-                    "duration": hub_took(t0), "imatrix": os.path.basename(str(b.get("expertStats") or "")),
-                    "form": {k: v for k, v in (b or {}).items() if k != "action"},
-                    "final": {}, "log": list(BASALT_CONV_LOG[-60:]),
-                }, cfg)
+                bconv_hist_add(bconv_hist_rec(b, gguf, out, dev, hub_took(t0), _err54), cfg)
         finally:
             _BCONV_HOLD.update(cardId="", card="", title="")
             stop.set()
@@ -38864,7 +39291,7 @@ def api_basalt_conv(body=None):
     if act == "keep_write":
         return bconv_keep_write(b.get("state") or {})
     if act == "quality":
-        return basalt_conv_quality(b.get("pack") or "")
+        return basalt_conv_quality(b.get("pack") or "", b.get("ref") or "", b.get("smoke") is not False)
     if act == "facts":
         return basalt_conv_facts(b.get("rows"))
     if act == "local":
@@ -39904,6 +40331,8 @@ def conv_env_state():
         out["broken"] = "python" if not os.path.isfile(conv_env_exe(d)) else "home"
     elif rec.get("lock") != CONV_ENV_LOCK_ID or (os.name == "nt" and not rec.get("standalone") and not from_own):
         out["state"] = "update"
+        # why: another lock, or the panel's Python it was made from - the converter has its own now (v3.98 patch55, item 28)
+        out["updateWhy"] = "lock" if rec.get("lock") != CONV_ENV_LOCK_ID else "python"
     else:
         out["state"] = "ok"
     return out
@@ -40813,9 +41242,10 @@ GGML_TYPE_BPW = {"F32": 32.0, "F16": 16.0, "BF16": 16.0, "Q8_0": 8.5, "Q6_K": 6.
                  "Q4_K": 4.5, "Q4_1": 5.0, "Q4_0": 4.5, "Q3_K": 3.4375, "Q2_K": 2.625, "IQ4_XS": 4.25, "IQ4_NL": 4.5,
                  "IQ3_S": 3.4375, "IQ3_XXS": 3.0625, "IQ2_S": 2.5625, "IQ2_XS": 2.3125, "IQ2_XXS": 2.0625, "IQ1_M": 1.75,
                  "IQ1_S": 1.5625, "TQ2_0": 2.0625, "TQ1_0": 1.6875, "MXFP4": 4.25, "Q2_0": 2.25, "Q1_0": 1.125,
-                 "F8_E4M3": 8.0, "I8": 8.0, "I16": 16.0, "I32": 32.0, "I64": 64.0, "F64": 64.0}
+                 "PTQ1_0": 1.75, "F8_E4M3": 8.0, "I8": 8.0, "I16": 16.0, "I32": 32.0, "I64": 64.0, "F64": 64.0}
 GGML_BLOCK = {"F32": 1, "F16": 1, "BF16": 1, "F8_E4M3": 1, "I8": 1, "I16": 1, "I32": 1, "I64": 1, "F64": 1, "Q4_0": 32,
-              "Q4_1": 32, "Q5_0": 32, "Q5_1": 32, "Q8_0": 32, "IQ4_NL": 32, "MXFP4": 32, "Q2_0": 64, "NVFP4": 64, "Q1_0": 128}
+              "Q4_1": 32, "Q5_0": 32, "Q5_1": 32, "Q8_0": 32, "IQ4_NL": 32, "MXFP4": 32, "Q2_0": 64, "NVFP4": 64, "Q1_0": 128,
+              "PTQ1_0": 128}
 # the main types HB16's cost is shown at, before a plan: each with its base type (llama.cpp's mix raises some tensors)
 CONV_HB16_TYPES = (("Q8_0", "Q8_0"), ("Q6_K", "Q6_K"), ("Q5_K_M", "Q5_K"), ("Q4_K_M", "Q4_K"))
 # THE RP LABELS (the owner, 4 Nov): each tensor's main job, worded for roleplay, with what each rests on. A label decides
@@ -42007,9 +42437,9 @@ def conv_hf_search(body):
     def add(it, how, k, x, via="", by=""):
         """One model of a list as the Converter's rows - none when it is no full-precision LLM of a base's size."""
         rid = str(it.get("id") or "")
-        near = ([] if how == "dec" else _hub_fits(it, on, tagged=False) if how == "maker" and on
+        near = ([] if how == "dec" else ([x] if x and x.get("id") != HUB_UNMATCHED_BASE else []) if how == "maker"
                 else _hub_fits(it, on) if how == "line" and on
-                else _hub_fits(it, [x], tagged=False) if how not in ("line", "maker") and x else [])
+                else _hub_fits(it, [x], tagged=False) if how != "line" and x else [])
         if not rid or (on and not near and how not in ("dec", "maker")):   # decision and maker repos kept under Other / Unmatched
             return False
         n0 = len(rows)
@@ -42060,17 +42490,28 @@ def conv_hf_search(body):
             kept.setdefault(str(z[0].get("id")), z)
             return True
         hub_kin_keep({r[0] for r in rows}, kinned, makers, tags, _take, rels=HUB_RELS + ("",))
+    for au, q in (HUB_DEC_SOURCES if dec else ()):            # untagged decision models llama.cpp converts (item 8)
+        try:
+            for it in _hub_list([], sort, 20, exp, search=q, author=au):
+                for k in kinds:
+                    add(it, "dec", k, None)
+        except Exception as e:
+            errs.append("%s/%s: %s" % (au, q, _hub_why(e)))
     # Direct author=<maker> discovery in Converter (llama.cpp & Basalt) when Untagged RP models is on (v3.98 patch54)
     if untagged and makers:
         m_items, m_errs = _hub_maker_items(makers, sort=sort, expand=exp, search=name)
         errs += m_errs[:2]
+        known, want = hub_known_bases(), {r: b for b in on for r in [b["id"], b["repo"]] + list(b.get("ups") or [])}
         for it in m_items:
             rid = str(it.get("id") or "")
             if not rid or _hub_is_non_llm(it):
                 continue
+            mb = _hub_maker_base(it, rid, on, want, known)        # the base switches kept (v3.98 patch55, item 24)
+            if mb is None:
+                continue
             who = rid.split("/")[0]
             for k in kinds:
-                if add(it, "maker", k, None, "maker", who):
+                if add(it, "maker", k, mb, "maker", who):
                     kept.setdefault(rid, (it, k, None))
     if kept and "gguf" in kinds:
         have = {r[0] for r in rows}
@@ -42161,7 +42602,8 @@ CONV_FTYPE_BASE = {"Q4_0": "Q4_0", "Q4_1": "Q4_1", "Q5_0": "Q5_0", "Q5_1": "Q5_1
                    "Q4_K_S": "Q4_K", "Q4_K_M": "Q4_K", "Q5_K_S": "Q5_K", "Q5_K_M": "Q5_K", "Q6_K": "Q6_K",
                    "TQ1_0": "TQ1_0", "TQ2_0": "TQ2_0", "IQ2_XXS": "IQ2_XXS", "IQ2_XS": "IQ2_XS", "IQ2_S": "IQ2_XS",
                    "IQ2_M": "IQ2_S", "IQ3_XXS": "IQ3_XXS", "IQ1_S": "IQ1_S", "IQ1_M": "IQ1_M", "IQ4_NL": "IQ4_NL",
-                   "IQ4_XS": "IQ4_XS", "IQ3_S": "IQ3_S", "IQ3_M": "IQ3_S"}
+                   "IQ4_XS": "IQ4_XS", "IQ3_S": "IQ3_S", "IQ3_M": "IQ3_S",
+                   "PTQ1_0": "PTQ1_0"}                  # b13487's (v3.98 patch55, item 9): 1.75 bpw ternarization, group 128
 CONV_FLOAT = ("F32", "F16", "BF16")
 # b12079's llama_ftype (include/llama.h): a general.file_type's main type by its number, where the installed
 # llama-quantize's usage does not name it (v3.98 patch10)
@@ -42169,7 +42611,7 @@ CONV_FTYPES = {0: "F32", 1: "F16", 2: "Q4_0", 3: "Q4_1", 7: "Q8_0", 8: "Q5_0", 9
                12: "Q3_K_M", 13: "Q3_K_L", 14: "Q4_K_S", 15: "Q4_K_M", 16: "Q5_K_S", 17: "Q5_K_M", 18: "Q6_K",
                19: "IQ2_XXS", 20: "IQ2_XS", 21: "Q2_K_S", 22: "IQ3_XS", 23: "IQ3_XXS", 24: "IQ1_S", 25: "IQ4_NL",
                26: "IQ3_S", 27: "IQ3_M", 28: "IQ2_S", 29: "IQ2_M", 30: "IQ4_XS", 31: "IQ1_M", 32: "BF16", 36: "TQ1_0",
-               37: "TQ2_0", 38: "MXFP4_MOE", 39: "NVFP4", 40: "Q1_0", 41: "Q2_0", 42: "F8_E4M3"}
+               37: "TQ2_0", 38: "MXFP4_MOE", 39: "NVFP4", 40: "Q1_0", 41: "Q2_0", 42: "F8_E4M3", 143: "PTQ1_0"}
 CONV_FTYPE_IDS = {v: k for k, v in CONV_FTYPES.items()}
 # the types a choice may set (the map's picker, a saved plan), and XL's two
 CONV_PICK = ("BF16", "F16", "Q8_0", "Q6_K", "Q5_K", "Q5_1", "Q5_0", "Q4_K", "Q4_1", "Q4_0", "IQ4_XS", "IQ4_NL", "Q3_K",
@@ -42235,7 +42677,8 @@ def conv_qtypes(cfg):
            "say": "" if types else "its usage listed no main types",
            "maxBuf": "--max-buffer-size" in txt,               # the Build sets it where the build lists it (v3.98 patch9)
            # its target and state file (v3.98 patch40, llama.cpp b12669, #15550): offered where its usage lists them
-           "target": "--target-bpw" in txt and "--target-size" in txt and "--state-file" in txt}
+           "target": "--target-bpw" in txt and "--target-size" in txt and "--state-file" in txt,
+           "scoring": "--target-scoring" in txt}             # how its target scores each tensor (v3.98 patch55, item 9)
     if types:
         with _CONV_LOCK:
             _CONV["qtypes"] = (key, out)
@@ -42254,7 +42697,7 @@ _CONV_70B = {"llama": 80, "qwen2": 80, "deci": 80, "olmo": 80, "jais2": 68}   # 
 _CONV_IQ2F = ("IQ2_XXS", "IQ2_XS", "IQ1_S", "IQ2_S", "IQ2_M", "IQ1_M")
 _CONV_FALLBACK = {"IQ1_S": "IQ4_NL", "IQ1_M": "IQ4_NL", "IQ2_XXS": "IQ4_NL", "IQ2_XS": "IQ4_NL", "IQ2_S": "IQ4_NL",
                   "IQ3_XXS": "IQ4_NL", "IQ3_S": "IQ4_NL", "IQ4_XS": "IQ4_NL", "Q2_0": "Q4_0", "Q2_K": "Q4_0",
-                  "Q3_K": "Q4_0", "TQ1_0": "Q4_0", "TQ2_0": "Q4_0", "Q4_K": "Q5_0", "Q5_K": "Q5_1", "Q6_K": "Q8_0"}
+                  "Q3_K": "Q4_0", "TQ1_0": "Q4_0", "TQ2_0": "Q4_0", "PTQ1_0": "Q4_0", "Q4_K": "Q5_0", "Q5_K": "Q5_1", "Q6_K": "Q8_0"}
 
 
 def _conv_cat(n):
@@ -42308,7 +42751,7 @@ def _conv_mix_one(m, c, t, n, ne, ft, cat):
         t = "MXFP4" if ("_exps." in n or "_chexps." in n) else "Q8_0"
     elif cat == "TOKEN_EMBD":
         t = ("Q2_K" if ft in ("IQ2_XXS", "IQ2_XS", "IQ1_S", "IQ1_M") else "IQ3_S" if ft in ("IQ2_S", "IQ2_M", "IQ3_XXS")
-             else "Q4_K" if ft in ("TQ1_0", "TQ2_0", "Q2_0") else t)
+             else "Q4_K" if ft in ("TQ1_0", "TQ2_0", "Q2_0", "PTQ1_0") else t)
     elif ft in _CONV_IQ2F:
         lo = "IQ3_S" if ft in ("IQ2_S", "IQ2_M") else "Q2_K"
         if cat in ("V", "QKV", "KV_B"):
@@ -42726,6 +43169,15 @@ CONV_TARGET_FTYPE = ((1.5625, "IQ1_S"), (1.75, "IQ1_M"), (2.0625, "IQ2_XXS"), (2
                      (5.5, "Q5_K_M"), (6.5625, "Q6_K"), (8.5, "Q8_0"), (16.0, "F16"))
 CONV_TARGET_NEED_IM = "--target-bpw/--target-size require an imatrix but none was provided"      # llama-quant.cpp's words
 CONV_TARGET_SIZE_MAX = 4096                    # GiB
+# ITS SCORING (v3.98 patch55, item 9; llama.cpp b13487): --target-scoring, "how automatic quant type selection scores each
+# tensor" - estimated "from tensor's weights and the imatrix statistics", measured "from degrade-one dKLs (llama-imatrix
+# --dkl-probe stores them in the imatrix)", auto (llama-quantize's default, never passed) "measured if the imatrix has
+# them, estimated otherwise". llama-quantize refuses it without a target.
+CONV_TARGET_SCORING = ("estimated", "measured")
+CONV_TARGET_SC_WHY = "the installed llama-quantize does not list --target-scoring - llama.cpp b13487 and later have it"
+CONV_TARGET_DKL_WHY = "measured scoring reads the imatrix's dKL probes - %s"
+CONV_IM_PROBE_WHY = "the installed llama-imatrix does not list --dkl-probe - llama.cpp b13487 and later have it"
+CONV_IM_PROBE_CHUNKS = (2, 1, 64)              # --probe-chunks: llama-imatrix's default, and the range the page takes
 
 
 def conv_target_norm(t):
@@ -42739,14 +43191,18 @@ def conv_target_norm(t):
         return None
     if not math.isfinite(v) or v <= 0 or v > (16.0 if t["by"] == "bpw" else CONV_TARGET_SIZE_MAX):
         return None
-    return {"by": t["by"], "v": round(v, 4 if t["by"] == "bpw" else 3)}
+    out = {"by": t["by"], "v": round(v, 4 if t["by"] == "bpw" else 3)}
+    if t.get("sc") in CONV_TARGET_SCORING:     # its scoring, where chosen: auto is llama-quantize's own (item 9)
+        out["sc"] = t["sc"]
+    return out
 
 
 def conv_target_args(t, state):
     """llama-quantize's arguments for a target, its state file in the run's own folder."""
     if not t:
         return []
-    return (["--target-bpw", "%g" % t["v"]] if t["by"] == "bpw" else ["--target-size", "%gg" % t["v"]]) + ["--state-file", state]
+    return ((["--target-bpw", "%g" % t["v"]] if t["by"] == "bpw" else ["--target-size", "%gg" % t["v"]]) + ["--state-file", state]
+            + (["--target-scoring", t["sc"]] if t.get("sc") else []))
 
 
 def conv_target_ftype(t):
@@ -43010,6 +43466,20 @@ def _conv_output(work, pn, main, im):
             "fams": [[f, b] for f, b in fam_b.most_common()]}
 
 
+def conv_target_dkl_why(cfg, b):
+    """Why measured scoring cannot be had with the plan's imatrix, or "" (v3.98 patch55, item 9): Compute one without its
+    dKL probes, or a file whose header holds none. One chosen on Hugging Face is read by llama-quantize alone - it says
+    so itself when the file has none."""
+    im = str(b.get("imatrix") or "")
+    if im == CONV_IM_COMPUTE:
+        return "" if (b.get("imc") or {}).get("dkl") else CONV_TARGET_DKL_WHY % "switch dKL probes on under Compute one"
+    if not im or im.startswith("hf:"):
+        return ""
+    p = conv_im_path_ok(cfg, im)
+    rd = conv_im_local(p)[0] if p else None
+    return "" if (rd or {}).get("probes") else CONV_TARGET_DKL_WHY % "this imatrix holds none: compute one with dKL probes on"
+
+
 def conv_main_refusal(main, out, im):
     """Why a main type cannot be switched on for this plan, or "" (the design): a float main type ignores every rule;
     llama-quantize stops where no fallback is defined; a type that needs an imatrix while none is chosen."""
@@ -43059,6 +43529,7 @@ def conv_plan_eval(body, cfg=None):
     have = files_by_name(models) if models else {}
     seen = set()
     tg, qtg = pn["target"], bool(qt.get("target"))
+    dkl_why = conv_target_dkl_why(cfg, b) if tg and tg.get("sc") == "measured" else ""
     for o in outs:
         auto = conv_out_name(base, o["main"], im, o["headBF16"], o["xl"], tg)
         o["auto"], o["name"] = auto, pn["names"].get(o["main"]) or auto
@@ -43068,7 +43539,8 @@ def conv_plan_eval(body, cfg=None):
             o["tsize"] = int(tg["v"] * numel / 8.0) if tg["by"] == "bpw" else int(tg["v"] * 1073741824)
             o["tbpw"] = round(tg["v"] if tg["by"] == "bpw" else o["tsize"] * 8.0 / numel, 3)
             o["targetWhy"] = ("the installed llama-quantize does not list --target-bpw and --target-size - llama.cpp b12669 "
-                              "and later have them" if not qtg else "" if im else CONV_TARGET_NEED_IM)
+                              "and later have them" if not qtg else CONV_TARGET_NEED_IM if not im
+                              else CONV_TARGET_SC_WHY if tg.get("sc") and not qt.get("scoring") else dkl_why)
         o["nameWhy"] = ("letters, digits, . _ and - only, ending .gguf" if not CONV_OUT_RX.match(o["name"])
                         else "another output has this name" if o["name"].lower() in seen
                         else "the Models Folder has a file of this name" if o["name"].lower() in have else "")
@@ -43230,7 +43702,7 @@ def conv_check_compare(o, tens, run, plain):
 # model's own repo and its quantization repos on Hugging Face - never a base model's or a sibling's; read before
 # download where it is a GGUF, by its header alone; matched against the work file's tensors; downloaded checked into the
 # work folder's imatrix/; or dropped, or added by hand. An imatrix names no model: the panel shows what it reads.
-CONV_IM_IGNORE = ("Q8_0", "MXFP4", "NVFP4", "TQ1_0", "TQ2_0", "F8_E4M3") + CONV_FLOAT   # their quantizers ignore it
+CONV_IM_IGNORE = ("Q8_0", "MXFP4", "NVFP4", "TQ1_0", "TQ2_0", "PTQ1_0", "F8_E4M3") + CONV_FLOAT   # their quantizers ignore it
 CONV_IM_EXTS = (".gguf", ".dat", ".imatrix", ".gguf_file")
 CONV_IM_MAX = 4 << 30                       # one imatrix file
 CONV_IM_INCOMING = ".incoming"
@@ -43267,7 +43739,13 @@ def conv_im_reading(items, ts):
             "chunks": int(kv.get("imatrix.chunk_count") or 0) if isinstance(kv.get("imatrix.chunk_count"), int) else 0,
             "chunkSize": int(kv.get("imatrix.chunk_size") or 0) if isinstance(kv.get("imatrix.chunk_size"), int) else 0,
             "takes": all(k in kv for k in ("imatrix.datasets", "imatrix.chunk_count", "imatrix.chunk_size")),
+            "probes": _conv_arr_len(kv.get("imatrix.probe.dkl")),     # llama-imatrix --dkl-probe's rows (v3.98 patch55)
             "entries": {k: [v, cnts.get(k, 0)] for k, v in sums.items()}}
+
+
+def _conv_arr_len(v):
+    """A numeric array's length as the header reader gives it - ("array", n) - else 0."""
+    return int(v[1]) if isinstance(v, tuple) and len(v) == 2 and v[0] == "array" else 0
 
 
 def conv_im_legacy(path, values=False):
@@ -43372,7 +43850,7 @@ def conv_im_public(rd, work):
     if not rd:
         return None
     return {"format": rd["format"], "datasets": rd["datasets"], "chunks": rd["chunks"], "chunkSize": rd["chunkSize"],
-            "takes": rd["takes"], "entries": len(rd["entries"]), "match": conv_im_match(rd, work)}
+            "takes": rd["takes"], "entries": len(rd["entries"]), "probes": rd.get("probes") or 0, "match": conv_im_match(rd, work)}
 
 
 def conv_src_repo(src, work=None):
@@ -43533,7 +44011,8 @@ def conv_im_find(body, cfg=None):
     repo = conv_src_repo(src, work)
     out = {"repo": repo, "found": [], "more": 0, "here": conv_im_here(cfg, work), "why": "", "dir": conv_im_dir(cfg),
            "texts": conv_calib_list(cfg),                      # the calibration texts Compute one may use (v3.98 patch10)
-           "groups": calib_texts(cfg), "level": calib_level_for(cfg, work)}    # as Hub > Calibration's Texts lists them (v3.98 patch20)
+           "groups": calib_texts(cfg), "level": calib_level_for(cfg, work),    # as Hub > Calibration's Texts lists them (v3.98 patch20)
+           "probe": conv_im_probe_ok(conv_llama_tool(cfg, pc_backend(cfg), "llama-imatrix"))}   # Compute one's dKL probes (item 9)
     if not repo:
         out["why"] = "no repo is known for it - its config and header name none: drop an imatrix, or add one by hand"
         return out
@@ -47211,8 +47690,23 @@ def conv_imc_ok(cfg, imc):
     exe = conv_llama_tool(cfg, be, "llama-imatrix")
     if not os.path.isfile(exe):
         return None, "llama-imatrix is not in %s - install llama.cpp on Settings › Backend Engines" % os.path.dirname(exe)
+    dkl = c.get("dkl") is True                    # its dKL probes (v3.98 patch55, item 9)
+    if dkl and not conv_im_probe_ok(exe):
+        return None, CONV_IM_PROBE_WHY
+    try:
+        pc = int(c.get("probe") or CONV_IM_PROBE_CHUNKS[0])
+    except (TypeError, ValueError):
+        pc = 0
+    if dkl and not CONV_IM_PROBE_CHUNKS[1] <= pc <= CONV_IM_PROBE_CHUNKS[2]:
+        return None, "the dKL probe's chunks are a count from %d to %d" % CONV_IM_PROBE_CHUNKS[1:]
     return {"text": str(c.get("text")), "chunks": n, "backend": be, "cards": ids, "labels": labels,
-            "bytes": os.path.getsize(text)}, ""
+            "bytes": os.path.getsize(text), "dkl": dkl, "probe": pc if dkl else 0}, ""
+
+
+def conv_im_probe_ok(exe):
+    """Whether this llama-imatrix lists --dkl-probe and --probe-chunks in its --help (v3.98 patch55, item 9)."""
+    hlp = conv_usage(exe, ["--help"]) or ""
+    return "--dkl-probe" in hlp and "--probe-chunks" in hlp
 
 
 _CONV_FIT_RX = re.compile(r"^-c\s+\d+\s+-ngl\s+-?\d+")
@@ -47304,14 +47798,14 @@ def _cb_dev(exe, cards):
     return ["-dev", "none"] if not cards and re.search(r"(?m)(?:^|[\s,])--device(?=[\s,<]|$)", hlp) else []
 
 
-def _cb_imatrix_run(cfg, job, exe, env, cards, model, text, out, ctx, chunks, tensors, what):
+def _cb_imatrix_run(cfg, job, exe, env, cards, model, text, out, ctx, chunks, tensors, what, extra=()):
     """llama-imatrix over a text - by its bare name in the run folder, as it writes what it is handed into
     imatrix.datasets (gotcha 890), a general set's too: no folder of this PC enters it - into out; its file read and
     checked: the three keys llama-quantize needs, the text in imatrix.datasets, its chunks, its entries against the
     model's tensors. The Build's Compute one and Hub > Calibration's Test (v3.98 patch20). (its reading, the match)"""
     tname = os.path.basename(text)
     args = [exe, "-m", model, "-f", tname, "-o", out, "-c", str(ctx), "-b", str(max(CONV_IM_BATCH, ctx)), "--chunks",
-            str(chunks), "-t", str(job["opts"]["threads"])] + _cb_dev(exe, cards)
+            str(chunks), "-t", str(job["opts"]["threads"])] + _cb_dev(exe, cards) + list(extra)
     if _cb_split_path(job, "ple"):           # a work file without its table: the table's own file (v3.98 patch41)
         args += ["--ple", _cb_split_path(job, "ple")]
     tot = [0]
@@ -47336,6 +47830,8 @@ def _cb_imatrix_run(cfg, job, exe, env, cards, model, text, out, ctx, chunks, te
         bad.append("its imatrix.datasets is %s, not %s" % (", ".join(rd["datasets"] or []) or "empty", tname))
     if not rd["chunks"]:
         bad.append("it records no chunk")
+    if "--dkl-probe" in extra and not rd.get("probes"):          # (v3.98 patch55, item 9)
+        bad.append("it holds no dKL probe rows, though --dkl-probe was given")
     m = conv_im_match(rd, {"state": "ok", "tensors": tensors})
     if not m or m["verdict"] == "bad":
         bad.append(str((m or {}).get("say") or "it matches nothing here"))
@@ -47364,14 +47860,16 @@ def _cb_im_compute(cfg, job, st):
         os.makedirs(d)
         out = os.path.join(d, conv_im_link(job["imatrix"]))
         rd, m = _cb_imatrix_run(cfg, job, exe, env, c["cards"], model, text, out, CONV_IM_CTX, c["chunks"],
-                                _cb_work(job)["tensors"], "imatrix")
+                                _cb_work(job)["tensors"], "imatrix",
+                                ["--dkl-probe", "--probe-chunks", str(c["probe"])] if c.get("dkl") else ())
         os.makedirs(os.path.dirname(job["imatrix"]), exist_ok=True)
         shutil.move(out, job["imatrix"])
         job["im"] = {"entries": len(rd["entries"]), "chunks": rd["chunks"], "datasets": rd["datasets"][-1:], "say": m["say"]}
         _cb_save(job)
-        conv_im_note(cfg, job["imatrix"], "computed here: %s, %d chunks of %d tokens, from the work file, on %s - the Build %s" % (
-            c["text"], rd["chunks"], CONV_IM_CTX, ", ".join(labels) or "the CPU", job["id"]))
-        say = ["%d chunks of %s" % (rd["chunks"], c["text"]), "on " + (", ".join(labels) or "the CPU")]
+        _dk = ", with %d dKL probes" % rd.get("probes", 0) if c.get("dkl") else ""    # (v3.98 patch55, item 9)
+        conv_im_note(cfg, job["imatrix"], "computed here: %s, %d chunks of %d tokens%s, from the work file, on %s - the Build %s" % (
+            c["text"], rd["chunks"], CONV_IM_CTX, _dk, ", ".join(labels) or "the CPU", job["id"]))
+        say = ["%d chunks of %s%s" % (rd["chunks"], c["text"], _dk), "on " + (", ".join(labels) or "the CPU")]
         # A MOE'S EXPERTS (v3.98 patch20, the Calibration design): their counts read and said; a composed text keeps
         # them in its manifest, so Compose offers the next level when experts are under-fed
         cov = calib_coverage(job["imatrix"])
@@ -48424,7 +48922,7 @@ def conv_job_public(job):
             "outputs": [{k: o.get(k) for k in ("main", "name", "size", "bpw", "path", "notes", "final")} for o in job["outputs"]],
             "opts": {k: job["opts"][k] for k in ("threads", "low", "dropSt")},
             "mmproj": {k: job["mmproj"].get(k) for k in ("type", "name", "size", "path", "placed")} if job.get("mmproj") else None,
-            "imc": {k: job["imc"].get(k) for k in ("text", "chunks", "labels")} if job.get("imc") else None,
+            "imc": {k: job["imc"].get(k) for k in ("text", "chunks", "labels", "dkl", "probe")} if job.get("imc") else None,
             "made": job.get("made"),                                # what it was made with (v3.98 patch30)
             "type": job.get("type") or "build",                     # a Test's (v3.98 patch20)
             "t": calib_test_public(job) if job.get("type") == "ctest" else None,     # a Test's (v3.98 patch20)
@@ -50369,7 +50867,8 @@ def _cb_restart_body(job):
         c = job.get("imc") or None
         return kind, {"src": job["src"], "plan": job.get("plan") or {}, "dropSt": bool((job.get("opts") or {}).get("dropSt")),
                       "imatrix": CONV_IM_COMPUTE if c else job.get("imatrix") or "",
-                      "imc": {"text": c["text"], "chunks": c["chunks"]} if c else None}
+                      "imc": dict({"text": c["text"], "chunks": c["chunks"]},     # its dKL probes where they were on (v3.98 patch55)
+                                  **({"dkl": True, "probe": c.get("probe")} if c.get("dkl") else {})) if c else None}
     return kind, None
 
 
@@ -53025,12 +53524,25 @@ BASALT_PARAMS = (
      "Verify windows of at most this many drafted tokens; 0 or 1 turns drafting off."),
     ("idle-unload", "entry", "int", (1, 604800), "off", "Context and cache", "Idle unload (seconds)",
      "Unload the model after this long idle; the next request loads it again."),
+    ("conversation-idle-seconds", "entry", "int", (0, 31536000), "0 - never", "Context and cache", "Idle conversations (s)",
+     "An idle conversation leaves VRAM once it has had no turn for this long: to RAM or the disk tier when one takes it, "
+     "else it is dropped. Its cells go back to the KV pool and the expert cache. 0 is never. Basalt 0.9.0 and newer."),
+    # THE CONVERSATION CACHE (v3.98 patch55, item 11), Basalt's own words (docs/configuration/index.md at 0.9.0)
+    ("conversation-cache-mib", "entry", "int", (0, 1048576), "0 - off", "Context and cache", "Conversation cache (MiB)",
+     "RAM budget for parked conversations, including the idle slots' own, held page-locked while they stay parked."),
+    ("conversation-cache-disk-mib", "entry", "int", (0, 4194304), "0 - off", "Context and cache", "Conversation disk cache (MiB)",
+     "Disk budget for parked conversations. Conversations of at least 8192 tokens (the model's floor) are kept in the model's "
+     "cache folder and read back after a restart; the files hold the conversations."),
     ("reasoning-effort", "entry", "sel", ("none", "low", "medium", "high", "xhigh", "max"), "template's own", "Reasoning", "Reasoning effort",
      "The effort for requests that name no effort, thinking switch or budget."),
     ("reasoning-budget-tokens", "entry", "int", (0, 1048576), "0", "Reasoning", "Reasoning budget (tokens)",
      "The thinking budget for requests that name none. A request's own value wins."),
     ("answer-room", "entry", "text", r"^(auto|\d{1,7})$", "auto", "Reasoning", "Answer room",
      "Output tokens kept for closing the thinking and the answer: auto, or a fixed number."),
+    # Basalt 0.9.0's (v3.98 patch55, item 7), written only to a Basalt that takes them (BASALT_KEY_SINCE)
+    ("reasoning-wrap-up", "entry", "sel", ("model", "bare"), "model", "Reasoning", "Reasoning wrap-up",
+     "At the thinking budget, bare writes only the closing marker; model adds the model's wrap-up sentence if available and "
+     "it fits. Basalt 0.9.0 and newer."),
     # the two switches that decide which requests Basalt takes - a section of their own (v3.98 patch51, item 27); the card's
     # five sampling defaults are a report since (BASALT_PACK_SAMPLING): a provider sets its samplers
     ("more-samplers", "server", "sel", ("on", "off"), "off", "Request features", "More samplers",
@@ -53048,6 +53560,17 @@ BASALT_PARAMS = (
      "request - the proxy leaves the grammar out for this server and says so once."),
 )
 BASALT_KEYS = {r[0]: r for r in BASALT_PARAMS}
+# A KEY A BASALT TAKES FROM ITS RELEASE ON (v3.98 patch55, item 7): an unknown name stops Basalt's start, so a setting
+# newer than the Basalt installed is not written - the card keeps it, and says from which release it acts.
+BASALT_KEY_SINCE = {"reasoning-wrap-up": (0, 9, 0), "conversation-idle-seconds": (0, 9, 0)}
+
+
+def _semver(v):
+    """v0.9.0 -> (0, 9, 0); () when it names no version."""
+    m = re.search(r"(\d+)\.(\d+)(?:\.(\d+))?", str(v or ""))
+    return tuple(int(x or 0) for x in m.groups()) if m else ()
+
+
 # THE PANEL'S OWN DEFAULTS (v3.98 patch44, the owner 11 Dec 19:45: "Let's set this to 0 by default"): written into the
 # config while the card leaves the row empty. RAM reserve: Basalt's 2048 MiB guard held requests back on a PC with
 # 2 GiB free while the server's own figures were steady; 0 turns the guard off.
@@ -53058,7 +53581,8 @@ def basalt_param_defs():
     """The table as the page draws it."""
     return [{"key": k, "where": w, "kind": kind, "opts": list(o) if kind == "sel" else [],
              "lim": list(o) if kind in ("int", "num") else [], "def": d, "group": g, "label": lab, "tip": tip,
-             "panel": k in BASALT_PANEL_DEFAULT}                     # its unset option is the panel's default (v3.98 patch45)
+             "panel": k in BASALT_PANEL_DEFAULT,                     # its unset option is the panel's default (v3.98 patch45)
+             "since": "v%d.%d.%d" % BASALT_KEY_SINCE[k] if k in BASALT_KEY_SINCE else ""}     # (v3.98 patch55, item 7)
             for k, w, kind, o, d, g, lab, tip in BASALT_PARAMS]
 
 
@@ -53105,9 +53629,10 @@ def basalt_config(cfg, s):
     name stops the start - so only the table's keys are written, each where the table says, and none left empty."""
     b = slot_basalt(s)
     entry, server = {"model": str(b.get("model") or "")}, {}
+    have = _semver(basalt_version(cfg)) if cfg else ()      # no config, no version read: the newer keys are not written
     for key, where, kind, _o, _d, _g, _lab, _tip in BASALT_PARAMS:
         v, why = basalt_param_ok(key, b.get(key) if str(b.get(key) or "").strip() else BASALT_PANEL_DEFAULT.get(key, ""))
-        if why or v == "":
+        if why or v == "" or (key in BASALT_KEY_SINCE and have < BASALT_KEY_SINCE[key]):
             continue
         if kind == "sel" and v == "true":
             v = True
@@ -58573,7 +59098,7 @@ def tts_acpp_config(cfg=None, no_opts=False):
     tts = {
         "id": (st.get("ttsAcppModelId") or "higgs"),
         "family": fam,
-        "path": (st.get("ttsAcppModel") or "").replace("\\", "/"),
+        "path": tts_acpp_model_arg(st.get("ttsAcppModel")),        # a folder source's folder (v3.98 patch55)
         "task": (TTS_PACKS.get(fam, {}) or {}).get("task", "tts"),
         "mode": "offline",
         # SkyrimNet gives TTS about 15s. The server queues a second request behind
@@ -58626,6 +59151,8 @@ def tts_acpp_config(cfg=None, no_opts=False):
     _cdc = tts_codec_path(TTS_PACKS.get(fam) or {}, cfg)
     if _cdc and os.path.isfile(_cdc):
         _sess[TTS_PACKS[fam]["codec"]["option"]] = _cdc.replace("\\", "/")
+    if not no_opts:
+        _sess = tts_params_session(fam, cfg, _sess)      # the panel's values, then the rows set (v3.98 patch55, item 15)
     if _sess:
         tts["session_options"] = _sess
     # A FILE'S LANGUAGE, as audio.cpp's own load option names it (30 Nov): PocketTTS loads English unless told - a load
@@ -58750,8 +59277,18 @@ def tts_acpp_speak(url_base, model_id, text, ref_path, ref_text=""):
     _ACPP_HOLD_CAP[0] = False
     engine_wait_reset()
     TTS_TAKE.update(final_s=0.0, wasted_s=0.0, tries=0, eoc=False)
-    for _try in range(3):
+    # audio.cpp retrying inside (item 1): one request and one outer retry - each request up to two generations, the
+    # outer one with the cap raised and the seed stepped, which audio.cpp's own does not do. Three for every other.
+    _cfg1 = load_config()
+    _in1 = tts_acpp_retry_in(tts_pack(_cfg1).get("fam"), _cfg1)
+    _n1 = 2 if _in1 else 3
+    _log1 = tts_server_log_path(_cfg1) if _in1 else ""
+    for _try in range(_n1):
         _t0 = time.monotonic()
+        try:
+            _at1 = os.path.getsize(_log1) if _log1 else 0
+        except OSError:
+            _at1 = 0
         try:
             _tw19 = time.monotonic()
             with _ENGINE_LOCK:
@@ -58773,7 +59310,7 @@ def tts_acpp_speak(url_base, model_id, text, ref_path, ref_text=""):
             # release, and the same line then usually succeeds. (patch17)
             _alloc = ("allocate" in _msg or "out of memory" in _msg
                       or "bad allocation" in _msg)
-            if _alloc and _try < 2:
+            if _alloc and _try < _n1 - 1:
                 TTS_TAKE["wasted_s"] += 0.6 * (_try + 1)
                 # the AR prefill graph scales with max_tokens, so the escalation
                 # meant to help an EOC failure asked the card for a LARGER buffer
@@ -58789,7 +59326,7 @@ def tts_acpp_speak(url_base, model_id, text, ref_path, ref_text=""):
                 log_error("tts", tts_err("ALLOC", _msg, tts_gpu_uuid()))
             if "max_tokens" in _msg or "EOC" in _msg:
                 TTS_TAKE["eoc"] = True       # this line's take ran away, once at least (v3.98 patch1)
-            if _try >= 2 or not ("max_tokens" in _msg or "EOC" in _msg):
+            if _try >= _n1 - 1 or not ("max_tokens" in _msg or "EOC" in _msg):
                 if "max_tokens" in _msg or "EOC" in _msg:
                     # the final failure was invisible to the record: attempts one
                     # and two were written and the third raised past the recorder
@@ -58802,7 +59339,7 @@ def tts_acpp_speak(url_base, model_id, text, ref_path, ref_text=""):
             _cfg0 = load_config()
             _st1 = _cfg0.get("settings", {}) or {}
             eoc_record(text, AUTOCAL_CAP[0] or acpp_token_cap(text, _st1), _spent,
-                       _try + 1, settled=(_try < 2), cfg=_cfg0)
+                       _try + 1, settled=(_try < _n1 - 1), cfg=_cfg0)
             # the cap ACTUALLY sent, not the fixed guard: this line used to print the
             # guard whatever the auto calibration had chosen, and the record kept the
             # same wrong number - which is the number a calibration then reads
@@ -58814,6 +59351,15 @@ def tts_acpp_speak(url_base, model_id, text, ref_path, ref_text=""):
             continue
         TTS_TAKE["final_s"] = time.monotonic() - _t0
         TTS_TAKE["tries"] = _try + 1
+        if _in1:
+            _rs1, _lost1 = acpp_retry_seen(_log1, _at1)
+            if _rs1:                         # a runaway audio.cpp took again itself: seen, counted and recorded (item 1)
+                TTS_TAKE.update(eoc=True, tries=TTS_TAKE["tries"] + 1, wasted_s=TTS_TAKE["wasted_s"] + _lost1,
+                                final_s=max(0.0, TTS_TAKE["final_s"] - _lost1))
+                _st2 = _cfg1.get("settings", {}) or {}
+                eoc_record(text, AUTOCAL_CAP[0] or acpp_token_cap(text, _st2), _lost1, _try + 1, settled=True, cfg=_cfg1)
+                TTSW.log("   \u21BA the model ran past the end of the line - audio.cpp took it again itself, %.1fs lost "
+                         "(cap %d tokens)" % (_lost1, AUTOCAL_CAP[0] or acpp_token_cap(text, _st2)))
         return data, hdrs
     return last
 
@@ -59153,8 +59699,12 @@ def _tts_acpp_once(url_base, model_id, text, ref_path, ref_text="", attempt=1,
         body["input"] = "(%s)%s" % (_dl, said)
     elif _dl and _how == "emotion":
         opts.update(_pk.get("emotion") or {}, use_emotion_text="true", emotion_text=_dl)
+    if _TTS_OPT_SEED[0] is not None and "seed" not in body:
+        body["seed"] = int(_TTS_OPT_SEED[0])      # a TTS Optimizer run: both sides speak with one seed (v3.98 patch55)
     if attempt > 1 and _pk.get("reseed") and "seed" not in body:
         opts["seed"] = str(attempt - 1)    # its own seed is fixed: the same request is the same take (v3.98 patch14, the review)
+    if tts_acpp_retry_in(_pk.get("fam"), {"settings": _st0}):
+        opts["retry_on_token_limit"] = "true"   # a runaway chunk taken again inside audio.cpp, once (v3.98 patch55, item 1)
     if _pk.get("lang"):
         # TOLD ITS LANGUAGE (v3.98 patch25): an unset one is Chinese to M5-TTS - the Recognition language where it speaks
         # that one, else its first; the speech route reads a top-level language as the text's
@@ -61231,6 +61781,964 @@ def tts_model_spec(fam, cfg=None):
     return {}
 
 
+_TTS_SPEC_RAW = {}
+
+
+def tts_spec_raw(fam, cfg=None):
+    """A family's model_specs/<family>.json from the installed audio.cpp, as audio.cpp writes it - {} when none is
+    installed. Kept until the file changes (v3.98 patch55)."""
+    f = str(fam or "").strip()
+    if not f or "/" in f or "\\" in f or ".." in f:
+        return {}
+    for ms in tts_acpp_spec_dirs(cfg):
+        p = os.path.join(ms, f + ".json")
+        try:
+            sb = os.stat(p)
+        except OSError:
+            continue
+        hit = _TTS_SPEC_RAW.get(p)
+        if hit and hit[0] == (sb.st_mtime_ns, sb.st_size):
+            return hit[1]
+        try:
+            with open(p, encoding="utf-8", errors="replace") as fh:
+                d = json.load(fh)
+        except (OSError, ValueError):
+            d = {}
+        d = d if isinstance(d, dict) else {}
+        _TTS_SPEC_RAW[p] = ((sb.st_mtime_ns, sb.st_size), d)
+        return d
+    return {}
+
+
+def tts_spec_names(fam, section="request", cfg=None):
+    """The option names a family's installed spec lists in one section - request, session or load."""
+    items = ((tts_spec_raw(fam, cfg).get("options") or {}).get(section) or [])
+    return {str(i.get("name")) for i in items if isinstance(i, dict) and i.get("name")}
+
+
+def tts_acpp_retry_in(fam, cfg=None):
+    """Whether audio.cpp retries a runaway Higgs chunk itself: its build's own spec names retry_on_token_limit (main's
+    28f42105, 14 Dec) - read from the build, never from a release's name (v3.98 patch55, item 1)."""
+    return fam == "higgs_audio_tts" and "retry_on_token_limit" in tts_spec_names(fam, "request", cfg)
+
+
+# TTS PARAMETERS (v3.98 patch55, items 14-16; the owner, 19 Dec 01:52: "each TTS that is configurable this way could have
+# its own params and runtimes enabled, the ones that can't be used just grey them out"; 02:00: "make sure that the panel
+# will remember settings for each TTS"). Nineteen runtime rows, each sent as a session option at the TTS start under the
+# name the family's installed spec lists - the first option a TTS names is the one sent; "*cache" is the pack's own
+# prepared-voice option(s). (id, group, label, options, Sampler Guide card, control)
+TTS_PARAM_ROWS = (
+    ("perf_mode", "Speed", "Speed preset", ("perf_mode",), "TTS: Speed preset", "sel"),
+    ("attention", "Speed", "Attention", ("attention",), "TTS: Attention", "sel"),
+    ("mem_saver", "Speed", "Free graphs after each line", ("mem_saver",), "TTS: Graph memory", "bool"),
+    ("weight_type", "Weights", "Weight type", ("weight_type",), "TTS: Weight type", "sel"),
+    ("codec_weight_type", "Weights", "Codec weight type", ("codec_weight_type",), "TTS: Weight type", "sel"),
+    ("disk_experts", "Experts", "Expert placement", ("disk_experts",), "TTS: Expert placement", "place"),
+    ("cpu_expert_layers", "Experts", "CPU expert layers", ("cpu_expert_layers",), "TTS: Expert placement", "int"),
+    ("expert_cache_size", "Experts", "Expert cache size", ("expert_cache_size",), "TTS: Expert placement", "int"),
+    ("pin_experts", "Experts", "Pin experts in RAM", ("pin_experts",), "TTS: Expert placement", "auto3"),
+    ("*cache", "Voices", "Prepared voices", ("*cache",), "TTS: Voice cache", "int"),
+    ("reference_cache_dir", "Voices", "Voice cache folder", ("reference_cache_dir",), "TTS: Voice cache", "text"),
+    ("reuse_reference_prefill", "Voices", "Reuse voice prefill", ("reuse_reference_prefill",), "TTS: Reference prefill", "bool"),
+    ("reference_prefill_mode", "Voices", "Reference prefill mode", ("reference_prefill_mode",), "TTS: Reference prefill", "sel"),
+    ("encoder_backend", "Voices", "Speaker encoder runs on", ("encoder_backend",), "TTS: Codec and encoder", "sel"),
+    ("codec_backend", "Codec", "Codec runs on", ("codec_backend",), "TTS: Codec and encoder", "sel"),
+    ("codec_window_frames", "Codec", "Codec window (frames)", ("codec_window_frames",), "TTS: Codec and encoder", "int"),
+    ("codec_overlap", "Codec", "Codec overlap", ("codec_overlap",), "TTS: Codec and encoder", "bool"),
+    ("context_length", "Context", "Context length", ("context_length",), "TTS: Context and KV cache", "int"),
+    ("kv_cache_type", "Context", "KV cache type", ("kv_cache_type",), "TTS: Context and KV cache", "sel"),
+)
+# REMEMBERED FOR EACH TTS, IN A FILE OF ITS OWN (the owner, 02:19: "separate setting json ... the same file as the TTS
+# Parameters, shared between the two"): TTS Parameters, the first-start fit and the TTS Optimizer read and write it; a run's
+# export and a dropped file have its format. setBy says who set a row - a first-start fit leaves the owner's own ("you")
+def tts_params_path():
+    """tts-parameters.json beside the panel - STACK read at each call, as every file of the panel's own is."""
+    return os.path.join(STACK, "tts-parameters.json")
+
+
+TTS_PARAMS_SCHEMA = "pandorumllm.tts-parameters"
+TTS_PARAM_SETBY = ("you", "first-start", "optimizer", "file", "model")
+TTS_EXPERT_SHARE = 0.9            # Drama 3's routed experts: nearly all of the file (35B parameters, 3B active)
+TTS_EXPERT_BANKS = 40             # Drama 3's expert banks (its spec: cpu_expert_layers 0 to 40)
+TTS_VRAM_HEADROOM = 2 * 1024 ** 3     # room left on the TTS card - set from item 14's speed test on the owner's PC
+TTS_CPU_LAYERS_BY_FILE = (("8bit-experts-q4_k", 4), ("8bit-f32-routers-experts-q4_k", 4),
+                          ("8bit-f32-routers-bf16-embed-head-experts-q4_k", 4))   # audio.cpp's 24 GB starting settings
+TTS_MEM_RX = re.compile(r"(?i)out of memory|failed to allocate|cudaMalloc|cudaErrorMemoryAllocation|ErrorOutOfDeviceMemory")
+_TTS_PARAMS_LOCK = threading.Lock()
+_TTS_PLACED = {}                  # fam: (file, placement, why) - what auto read at this TTS's last start
+
+
+def tts_params_read():
+    """tts-parameters.json as a dict of its format - an empty one when it is missing or unreadable."""
+    try:
+        with open(tts_params_path(), encoding="utf-8") as fh:
+            d = json.load(fh)
+    except (OSError, ValueError):
+        d = {}
+    d = d if isinstance(d, dict) else {}
+    fams = d.get("families") if isinstance(d.get("families"), dict) else {}
+    return {"schema": TTS_PARAMS_SCHEMA, "version": 1, "families": {
+        f: {"rows": {str(k): str(v) for k, v in (x.get("rows") or {}).items()},
+            "setBy": {str(k): str(v) for k, v in (x.get("setBy") or {}).items()},
+            **{k: x[k] for k in ("firstStart", "note", "test") if k in x}}
+        for f, x in fams.items() if f in TTS_PACKS and isinstance(x, dict)}}
+
+
+def tts_params_save(d):
+    """Written as the config is: through a temporary file and a replace."""
+    save_config(d, tts_params_path())
+
+
+def tts_param_session(fam, cfg=None):
+    """A family's session options in its installed spec: {name: {type, values, default, min, max, desc}}."""
+    out = {}
+    for i in ((tts_spec_raw(fam, cfg).get("options") or {}).get("session") or []):
+        if isinstance(i, dict) and i.get("name"):
+            out[str(i["name"])] = {"type": str(i.get("type") or "string").lower(),
+                                   "values": [str(v) for v in i.get("values") or []],
+                                   "default": i.get("default"), "min": i.get("min"), "max": i.get("max"),
+                                   "desc": str(i.get("description") or "")}
+    return out
+
+
+def tts_param_option(fam, row, sess):
+    """The option a family names for a row - the first of the row's its spec lists - or ""."""
+    if row[3][0] == "*cache":
+        own = [o.split(".", 1)[1] for o, _s in (TTS_PACKS.get(fam) or {}).get("cache") or () if "." in o]
+        return next((o for o in own if o in sess), "")
+    return next((o for o in row[3] if o in sess), "")
+
+
+def tts_param_cast(meta, val, kind=""):
+    """A row's value as audio.cpp takes it - a string - or ValueError: an enum within its values, a number within its
+    bounds, a switch true or false; placement vram or disk."""
+    v = str(val).strip()
+    if kind == "place":
+        if v not in ("vram", "disk"):
+            raise ValueError("is vram or disk")
+        return v
+    t = meta.get("type") or "string"
+    if meta.get("values"):
+        if v not in meta["values"]:
+            raise ValueError("is one of %s" % ", ".join(meta["values"]))
+        return v
+    if t in ("bool", "boolean"):
+        if v.lower() not in ("true", "false", "on", "off"):
+            raise ValueError("is on or off")
+        return "true" if v.lower() in ("true", "on") else "false"
+    if t in ("int", "integer", "float", "number"):
+        try:
+            n = float(v)
+        except ValueError:
+            raise ValueError("is a number")
+        if t in ("int", "integer") and n != int(n):
+            raise ValueError("is a whole number")
+        if meta.get("min") is not None and n < float(meta["min"]):
+            raise ValueError("is at least %s" % meta["min"])
+        if meta.get("max") is not None and n > float(meta["max"]):
+            raise ValueError("is at most %s" % meta["max"])
+        return str(int(n)) if t in ("int", "integer") else _num_str(n)
+    if len(v) > 260:
+        raise ValueError("is at most 260 characters")
+    return v
+
+
+def tts_param_check(fam, rows, cfg=None):
+    """A set of rows checked against the family's spec: ({option: value} that passed, [why each refused])."""
+    sess, ok, bad = tts_param_session(fam, cfg), {}, []
+    known = {tts_param_option(fam, r, sess): r for r in TTS_PARAM_ROWS}
+    for k, v in (rows or {}).items():
+        r = known.get(str(k)) if str(k) else None
+        if not r:
+            bad.append("%s: not a row %s takes" % (k, TTS_PACKS[fam]["short"]))
+            continue
+        try:
+            ok[str(k)] = tts_param_cast(sess.get(str(k)) or {}, v, r[5])
+        except ValueError as ex:
+            bad.append("%s %s" % (k, ex))
+    return ok, bad
+
+
+def tts_param_put(fam, rows, by, cfg=None, keep_yours=False):
+    """Rows written for one family with who set them - only those the spec passes; a first-start fit (keep_yours) leaves a
+    row the owner set. Returns (written, refused)."""
+    if by not in TTS_PARAM_SETBY:
+        raise ValueError("unknown setter %r" % by)
+    ok, bad = tts_param_check(fam, rows, cfg)
+    with _TTS_PARAMS_LOCK:
+        d = tts_params_read()
+        f = d["families"].setdefault(fam, {"rows": {}, "setBy": {}})
+        for k, v in ok.items():
+            if keep_yours and f["setBy"].get(k) == "you":
+                continue
+            f["rows"][k], f["setBy"][k] = v, by
+        tts_params_save(d)
+    return ok, bad
+
+
+def tts_drama3_layers(path):
+    """Drama 3's CPU expert layers by package: audio.cpp's 24 GB starting settings - 4 for Q4_K experts with a Q8_0
+    backbone, 0 for its other packages and Drama3-small."""
+    n = os.path.basename(str(path or "")).lower()
+    return next((c for k, c in TTS_CPU_LAYERS_BY_FILE if k in n), 0)
+
+
+def tts_fit_facts(cfg, fam):
+    """What the fit and auto placement read just before a start: the TTS card's free memory, a co-hosted recogniser's
+    need, the free RAM, the model file's size and drive, the build."""
+    st = cfg.get("settings", {}) or {}
+    path = str(st.get("ttsAcppModel") or "")
+    try:
+        size = os.path.getsize(path)
+    except OSError:
+        size = 0
+    free = None
+    uid = tts_gpu_uuid(cfg) if not tts_on_cpu(cfg) else ""
+    if uid:
+        m = gpu_mem_used(0).get(uid) or {}
+        if m.get("total"):
+            free = (m["total"] - m.get("used", 0)) * 1048576
+    asr = asr_chosen(cfg) if tts_asr_mode(st) == "on" else None
+    try:
+        asr_b = os.path.getsize(asr[1]) if asr else 0
+    except OSError:
+        asr_b = 0
+    used, total = ram_mib()
+    drive = (hw_win_facts([path[:1]]).get("drives") or {}).get(path[:1].upper(), "") if os.name == "nt" and path[1:2] == ":" else ""
+    return {"file": os.path.basename(path), "size": size, "free": free, "asr": asr_b, "ramFree": max(0, total - used) * 1048576,
+            "backend": audio_backend(cfg, "tts"), "drive": drive}
+
+
+def tts_vram_need(fx, layers):
+    """VRAM a fully resident expert TTS needs: the file less the expert banks kept on the CPU, the headroom, and a
+    co-hosted recogniser's own."""
+    return fx["size"] * (1 - TTS_EXPERT_SHARE * layers / float(TTS_EXPERT_BANKS)) + TTS_VRAM_HEADROOM + fx["asr"]
+
+
+def tts_panel_params(fam, cfg, fx=None):
+    """The panel's own values, where a row is empty: {option: (value, why)} - the prepared voices at TTS_CACHE_SLOTS;
+    Drama 3's speed (item 14): cuda_perf on the CUDA build, the experts in VRAM where the card holds them, else on disk -
+    pinned when the free RAM holds the file - with its CPU expert layers by package."""
+    sess, out = tts_param_session(fam, cfg), {}
+    pk = TTS_PACKS.get(fam) or {}
+    for o, _s in pk.get("cache") or ():
+        if "." in o and o.split(".", 1)[1] in sess:
+            out[o.split(".", 1)[1]] = (str(TTS_CACHE_SLOTS), "the panel's: 16 prepared voices")
+    for o, v in (pk.get("session") or {}).items():
+        if "." in o and o.split(".", 1)[1] in sess:
+            out[o.split(".", 1)[1]] = (str(v), "the panel's own for %s" % pk.get("short", fam))
+    if fam == "fish_drama3":
+        path = str((cfg.get("settings", {}) or {}).get("ttsAcppModel") or "")
+        if "perf_mode" in sess and "cuda_perf" in sess["perf_mode"]["values"]:
+            be = audio_backend(cfg, "tts")
+            out["perf_mode"] = ("cuda_perf" if be == "cuda" else "off",
+                                "the panel's: cuda_perf on the CUDA build" if be == "cuda" else "the panel's: off on the %s build" % be)
+        hit = _TTS_PLACED.get(fam)
+        if hit and hit[0] == path:
+            place, why = hit[1], hit[2]
+        else:
+            place, why = tts_drama3_place(fx or tts_fit_facts(cfg, fam), path)
+        out["disk_experts"] = ("false" if place == "vram" else "true", why)
+        out["cpu_expert_layers"] = (str(tts_drama3_layers(path) if place == "vram" else 0),
+                                    "the panel's: by package, audio.cpp's 24 GB starting settings" if place == "vram" else "the panel's: 0 on disk")
+    return out
+
+
+def tts_drama3_place(fx, path):
+    """auto: (placement, why) - VRAM when the TTS card's free memory holds the file with headroom, else disk."""
+    need = tts_vram_need(fx, tts_drama3_layers(path))
+    gib = lambda b: "%.1f GiB" % (b / 1073741824.0)
+    if fx.get("free") and fx["size"] and fx["free"] >= need:
+        return "vram", "auto, the panel's: in VRAM - the TTS card's free memory holds the file with room to spare (%s needed, %s free)" % (gib(need), gib(fx["free"]))
+    return "disk", ("auto, the panel's: on disk - %s" % ("the TTS card's free memory could not be read" if not fx.get("free")
+                    else "the TTS card's free memory does not hold the file (%s needed, %s free)" % (gib(need), gib(fx["free"]))))
+
+
+def tts_params_session(fam, cfg, sess):
+    """The session options sent at the TTS start: the pack's own, the panel's values, then each row set - a row winning -
+    each under the family's prefix, and only options the installed spec names: an unknown one can stop the start."""
+    spec = tts_param_session(fam, cfg)
+    if not spec:
+        return sess
+    out = dict(sess)
+    rows = _TTS_OPT_OVERLAY[fam] if fam in _TTS_OPT_OVERLAY else (tts_params_read()["families"].get(fam) or {}).get("rows") or {}
+    vals = {k: v for k, (v, _w) in tts_panel_params(fam, cfg).items()}
+    vals.update(rows)
+    if rows.get("disk_experts") in ("vram", "disk"):
+        vals["disk_experts"] = "false" if rows["disk_experts"] == "vram" else "true"
+    if "pin_experts" in rows:
+        vals["pin_experts"] = rows["pin_experts"]
+    elif vals.get("disk_experts") == "false":
+        out.pop(fam + ".pin_experts", None)      # ignored in resident mode: the RAM is not taken
+    for k, v in vals.items():
+        if k in spec and str(v) != "":
+            out[fam + "." + k] = str(v)
+    return out
+
+
+def tts_param_view(fam, cfg):
+    """One family's rows as TTS Parameters draws them: each row's option, its spec, the panel's value, the row set and by
+    whom - and its reason to be dimmed."""
+    sess = tts_param_session(fam, cfg)
+    f = tts_params_read()["families"].get(fam) or {}
+    rows, set_ = [], f.get("rows") or {}
+    pv = tts_panel_params(fam, cfg) if sess else {}
+    for r in TTS_PARAM_ROWS:
+        o = tts_param_option(fam, r, sess)
+        rows.append({"id": r[0], "group": r[1], "label": r[2], "guide": r[4], "kind": r[5], "option": o,
+                     "meta": sess.get(o) or None, "panel": list(pv[o]) if o in pv else None,
+                     "value": set_.get(o, ""), "by": (f.get("setBy") or {}).get(o, "")})
+    return {"rows": rows, "spec": bool(sess), "firstStart": f.get("firstStart") or None, "test": f.get("test") or None}
+
+
+def api_tts_param(body):
+    """Set, clear or reset one TTS's runtime rows (v3.98 patch55, item 15): the option must be one of the 19 rows' its
+    spec names, its value cast and bounded by the spec - a refused one is not saved."""
+    b = body if isinstance(body, dict) else {}
+    cfg = load_config()
+    fam = str(b.get("fam") or tts_pack(cfg)["fam"]).strip()
+    if fam not in TTS_PACKS:
+        return {"error": "unknown TTS family"}
+    if str(b.get("action") or "") == "reset":
+        with _TTS_PARAMS_LOCK:
+            d = tts_params_read()
+            f = d["families"].get(fam)
+            if f:
+                f["rows"], f["setBy"] = {}, {}
+                tts_params_save(d)
+        return {"ok": True, "reset": True, "fam": fam}
+    key, val = str(b.get("key") or "").strip(), str(b.get("value") if b.get("value") is not None else "").strip()
+    if val == "":
+        with _TTS_PARAMS_LOCK:
+            d = tts_params_read()
+            f = d["families"].get(fam) or {"rows": {}, "setBy": {}}
+            f["rows"].pop(key, None)
+            f["setBy"].pop(key, None)
+            d["families"][fam] = f
+            tts_params_save(d)
+        return {"ok": True, "cleared": True, "fam": fam}
+    ok, bad = tts_param_put(fam, {key: val}, "you", cfg)
+    if bad:
+        return {"error": bad[0]}
+    return {"ok": True, "fam": fam, "value": ok[key]}
+
+
+def tts_fit_rungs(fam, cfg, fx):
+    """The first-start fit's rungs, best first (item 16): [(label, rows, fits, why)]. Every TTS: its fastest speed preset
+    for the build, graphs kept; a rung down frees them, then takes q8_0 where its spec lists it. An expert TTS: VRAM with
+    0, 4, 8, 12 and 24 CPU expert layers, then disk pinned with a cache of 32 and of 8, then disk unpinned with 8."""
+    sess = tts_param_session(fam, cfg)
+    pv = sess.get("perf_mode", {}).get("values") or []
+    fast = ("cuda_perf" if fx["backend"] == "cuda" and "cuda_perf" in pv else "flash_attention" if "flash_attention" in pv
+            else "off" if pv else "")
+    base = {"perf_mode": fast} if fast else {}
+    out = []
+    if "disk_experts" in sess:
+        top = int(sess.get("cpu_expert_layers", {}).get("max") or 0)
+        for n in [x for x in (0, 4, 8, 12, 24) if not top or x <= top]:      # a spec with no bound: every rung
+            rows = dict(base, disk_experts="vram")
+            if "cpu_expert_layers" in sess:
+                rows["cpu_expert_layers"] = str(n)
+            if "reuse_reference_prefill" in sess:
+                rows["reuse_reference_prefill"] = "true"
+            need = tts_vram_need(fx, n)
+            out.append(("VRAM, %d CPU expert layers" % n, rows, bool(fx.get("free")) and fx["free"] >= need,
+                        "needs %.1f GiB of VRAM" % (need / 1073741824.0)))
+        ram_ok = fx["ramFree"] > fx["size"] * 1.1
+        for cache, pin in ((32, True), (8, True), (8, False)):
+            rows = {"disk_experts": "disk", "expert_cache_size": str(cache)}
+            if "pin_experts" in sess:
+                rows["pin_experts"] = "true" if pin else "false"
+            if "cpu_expert_layers" in sess:
+                rows["cpu_expert_layers"] = "0"
+            out.append(("disk, %s, cache %d" % ("pinned" if pin else "unpinned", cache), rows, ram_ok or not pin,
+                        "needs the file in free RAM" if pin else "today's start"))
+        return out
+    fits = not fx.get("free") or fx["free"] >= fx["size"] * 1.3 + fx["asr"] + TTS_VRAM_HEADROOM / 2
+    out.append(("fastest", dict(base, **({"mem_saver": "false"} if "mem_saver" in sess else {})), fits, "graphs kept"))
+    if "mem_saver" in sess:
+        out.append(("graphs freed", dict(base, mem_saver="true"), True, "lower peak VRAM"))
+    if "q8_0" in (sess.get("weight_type", {}).get("values") or []):
+        out.append(("q8_0 weights", dict(base, weight_type="q8_0", **({"mem_saver": "true"} if "mem_saver" in sess else {})), True,
+                    "a smaller weight type"))
+    return out
+
+
+def tts_fit_first(cfg, fam):
+    """At a TTS's first Start on this PC (item 16): the first rung whose estimate fits, written with setBy first-start -
+    never over a row the owner set - and recorded, so it is never repeated; a terminal line says which rung and why the
+    ones above did not. Returns the line, or ""."""
+    if not tts_param_session(fam, cfg):
+        return ""                     # no installed spec: nothing is known to fit, and nothing is sent
+    f = tts_params_read()["families"].get(fam) or {}
+    if f.get("firstStart"):
+        return ""
+    fx = tts_fit_facts(cfg, fam)
+    rungs = tts_fit_rungs(fam, cfg, fx)
+    i = next((n for n, r in enumerate(rungs) if r[2]), len(rungs) - 1)
+    return tts_fit_take(cfg, fam, rungs, i, fx, "first start")
+
+
+def tts_fit_take(cfg, fam, rungs, i, fx, why):
+    """Rung i written and recorded as the first start's, pending until the server serves."""
+    tts_param_put(fam, rungs[i][1], "first-start", cfg, keep_yours=True)
+    with _TTS_PARAMS_LOCK:
+        d = tts_params_read()
+        fd = d["families"].setdefault(fam, {"rows": {}, "setBy": {}})
+        fd["firstStart"] = {"at": time.strftime("%Y-%m-%d %H:%M:%S"), "gpu": tts_gpu_label(cfg), "build": fx["backend"],
+                            "rung": rungs[i][0], "n": i, "done": False}
+        tts_params_save(d)
+    above = "; ".join("%s - %s" % (r[0], r[3]) for r in rungs[:i])
+    line = "🔧 %s's %s fit: %s%s" % (TTS_PACKS[fam]["short"], why, rungs[i][0], (" (above it: %s)" % above) if above else "")
+    TTSW.log(line)
+    return line
+
+
+def tts_fit_down(cfg, tail):
+    """A first start the server refused for memory (its last words name it): the next rung, written, and True to start
+    again - as acpp_retry_rung steps down. tail: its last words, or a function that reads them - read only while a first
+    start is pending, so a death with none reads no log."""
+    fam = tts_pack(cfg)["fam"]
+    fs = (tts_params_read()["families"].get(fam) or {}).get("firstStart") or {}
+    if not fs or fs.get("done"):
+        return False
+    if not TTS_MEM_RX.search(str((tail() if callable(tail) else tail) or "")):
+        return False
+    fx = tts_fit_facts(cfg, fam)
+    rungs = tts_fit_rungs(fam, cfg, fx)
+    n = int(fs.get("n", 0)) + 1
+    if n >= len(rungs):
+        return False
+    tts_fit_take(cfg, fam, rungs, n, fx, "first-start (a rung down: out of memory)")
+    return True
+
+
+def tts_fit_done(cfg):
+    """The first start served: its rung kept for good (firstStart.done)."""
+    fam = tts_pack(cfg)["fam"]
+    with _TTS_PARAMS_LOCK:
+        d = tts_params_read()
+        fs = (d["families"].get(fam) or {}).get("firstStart")
+        if fs and not fs.get("done"):
+            fs["done"] = True
+            tts_params_save(d)
+
+
+def tts_params_prestart(cfg):
+    """Just before a TTS start: auto placement read once from the card's free memory (kept for the run), then the
+    first-start fit."""
+    fam = tts_pack(cfg)["fam"]
+    if fam == "fish_drama3":
+        path = str((cfg.get("settings", {}) or {}).get("ttsAcppModel") or "")
+        place, why = tts_drama3_place(tts_fit_facts(cfg, fam), path)
+        _TTS_PLACED[fam] = (path, place, why)
+    try:
+        tts_fit_first(cfg, fam)
+    except Exception as ex:                 # a fit that cannot be made starts the TTS as it is
+        TTSW.log("⚠️ first-start fit skipped: %s" % str(ex)[:160])
+
+
+# THE TTS OPTIMIZER (v3.98 patch55, item 17): Current against Test on this PC - the TTS server restarted with each, the
+# same lines, voices and seeds spoken, the speeds compared; Apply writes Test's rows (setBy optimizer). Every run is a
+# folder of its own, kept until deleted, with no path or name of this PC in it.
+def tts_opt_dir(cfg=None):
+    """The Optimizer's runs: a folder of the log folder Settings names, read at each call."""
+    return os.path.join(log_dir_path(cfg), "tts-optimizer")
+
+
+# the panel's five lines: about 15, 80, 85, 170 and 300 characters; two carry a direction, one a sound
+TTS_OPT_LINES = (
+    "Stay close now.",
+    "The road north is clear for now, but the guards say wolves were seen near the old mill.",
+    "[EMOTION-AMUSEMENT] You call that a sword? I have seen farmers swing a pitchfork with more grace than that.",
+    "I lost my brother on that mountain, three winters past. We were hunting snow bears, and the storm came down "
+    "faster than either of us could run. I still hear him calling.",
+    "[STYLE-WHISPERING] Listen carefully, because I will only say this once. The Jarl's steward has been taking coin "
+    "from the Thieves Guild for months. [SFX-SIGH] If anyone learns I told you, I am a dead woman, and you will not be "
+    "far behind me. Go to the Bannered Mare after dark, ask for the red-haired bard, and give her this ring.",
+)
+TTS_OPT_GAIN = 0.05                # "substantial": a gain of 5% or more in median speed (the owner's plateau rule)
+TTS_OPT_PLATEAU = 5                # runs without one
+TTS_OPT_READY_S = 900              # the longest a start may load
+TTS_OPT = {"state": "idle", "id": "", "fam": "", "step": "", "pct": 0, "log": [], "result": None, "error": ""}
+_TTS_OPT_OVERLAY = {}              # fam: the rows a run's Test side sends in place of the saved ones
+_TTS_OPT_SEED = [None]             # the seed both sides speak with, where the family's spec takes one
+_TTS_OPT_ID_RX = re.compile(r"^\d{8}-\d{6}-[a-z0-9_]+$")
+_TTS_OPT_FILE_RX = re.compile(r"^(?:run\.json|settings-current\.json|settings-tested\.json|BRIEF\.md|server\.log|run-log\.txt|"
+                              r"run\.zip|ask\.zip|takes/(?:current|test)-\d+-\d+\.wav)$")
+PANEL_JOBS["optim"] = ("Optimize", "\u26A1")
+
+
+def tts_opt_scrub(text):
+    """Text from this PC made safe to keep and share: the panel's own folders and the model and voice folders cut from every
+    path - a folder may hold spaces - then any other path reduced to its file name, the PC's user name and LAN addresses
+    masked."""
+    t = str(text or "")
+    try:
+        st = load_config_cached().get("settings", {}) or {}
+    except Exception:
+        st = {}
+    roots = {STACK, os.path.expanduser("~"), str(st.get("ttsAcppModel") or "").replace("\\", "/").rpartition("/")[0], str(st.get("ttsAcppModelsDir") or ""),
+             str(st.get("ttsVoiceDir") or ""), str(st.get("modelsDir") or "")}
+    for r in sorted((x.rstrip("\\/") for x in roots if x and len(x) > 3), key=len, reverse=True):
+        for v in {r, r.replace("\\", "/"), r.replace("/", "\\")}:
+            t = re.sub(re.escape(v) + r"[\\/]+(?:[^\\/\r\n\"'<>|]*[\\/])*", "", t, flags=re.I)
+    t = re.sub(r"(?:[A-Za-z]:[\\/]|\\\\|/(?:home|Users|mnt|root)/)(?:[^\\/\s\"'<>|]+[\\/])*([^\\/\s\"'<>|]+)", r"\1", t)
+    who = os.environ.get("USERNAME") or os.environ.get("USER") or ""
+    if len(who) > 2:
+        t = re.sub(r"(?i)\b%s\b" % re.escape(who), "<user>", t)
+    return re.sub(r"\b(?!127\.0\.0\.1\b)(?:\d{1,3}\.){3}\d{1,3}\b", "<lan>", t)
+
+
+def tts_opt_log(line):
+    TTS_OPT["log"].append(line)
+    del TTS_OPT["log"][:-400]
+    TTSW.log(line)
+
+
+def tts_opt_facts(cfg, fam):
+    """This PC as the Optimizer's tiles show it: the TTS card, RAM, the model file's drive and the CPU."""
+    fx = tts_fit_facts(cfg, fam)
+    uid = tts_gpu_uuid(cfg) if not tts_on_cpu(cfg) else ""
+    m = gpu_mem_used(0).get(uid) or {} if uid else {}
+    used, total = ram_mib()
+    return {"gpu": tts_gpu_label(cfg), "vramTotal": m.get("total", 0), "vramFree": round((fx["free"] or 0) / 1048576),
+            "ramTotal": total, "ramFree": max(0, total - used), "drive": fx["drive"], "file": fx["file"], "size": fx["size"],
+            "quant": tts_quant_from_name(fx["file"]), "build": fx["backend"], "cpus": os.cpu_count() or 0,
+            "version": str((cfg.get("settings", {}) or {}).get(ENGINES[("acpp", fx["backend"] if ("acpp", fx["backend"]) in ENGINES else "cuda")]["ver"]) or "")}
+
+
+def tts_opt_lines(fam, cfg):
+    """The lines a run speaks: this TTS's own (kept under its "test"), else the panel's five, each with a voice - the first
+    five different voice types the Sample Vault holds."""
+    t = (tts_params_read()["families"].get(fam) or {}).get("test") or {}
+    if isinstance(t.get("lines"), list) and t["lines"]:
+        return [{"text": str(x.get("text") or "")[:2000], "voice": str(x.get("voice") or "")} for x in t["lines"][:12] if isinstance(x, dict)]
+    voices, seen = [], set()
+    for r in song_sample_list(cfg):
+        k = tts_voice_key(song_voice_path(r["name"], cfg) or r["name"])
+        if k not in seen:
+            seen.add(k)
+            voices.append(r["name"])
+    return [{"text": t, "voice": voices[i % len(voices)] if voices else ""} for i, t in enumerate(TTS_OPT_LINES)]
+
+
+def tts_opt_runs(fam):
+    """This TTS's earlier runs on this PC, newest first: (id, run.json's summary)."""
+    out = []
+    try:
+        names = sorted((n for n in os.listdir(tts_opt_dir()) if n.endswith("-" + fam) and _TTS_OPT_ID_RX.match(n)), reverse=True)
+    except OSError:
+        names = []
+    for n in names[:40]:
+        try:
+            with open(os.path.join(tts_opt_dir(), n, "run.json"), encoding="utf-8") as fh:
+                out.append((n, (json.load(fh) or {}).get("summary") or {}))
+        except (OSError, ValueError):
+            continue
+    return out
+
+
+def tts_opt_since_gain(fam):
+    """Runs since the last that gained 5% or more in median speed - the panel's own count for the plateau rule."""
+    n = 0
+    for _id, s in tts_opt_runs(fam):
+        if (s.get("gain") or 0) >= TTS_OPT_GAIN:
+            break
+        n += 1
+    return n
+
+
+def tts_opt_wait_ready(cfg, t0):
+    """Wait for the TTS server to serve: (True, seconds) - or (False, its last words) when it stopped or never came up."""
+    while time.time() - t0 < TTS_OPT_READY_S:
+        s = tts_server_status(cfg)
+        if s.get("state") == "serving":
+            return True, time.time() - t0
+        if s.get("died") or (not TTS_PROC.get("pid") and time.time() - t0 > 5):
+            return False, tts_run_tail(cfg)[-400:]
+        time.sleep(1.0)
+    return False, "it did not answer within %d s" % TTS_OPT_READY_S
+
+
+def tts_opt_start(cfg, fam, rows, side):
+    """The TTS server restarted with one side's rows: None for the saved ones (Current)."""
+    if rows is None:
+        _TTS_OPT_OVERLAY.pop(fam, None)
+    else:
+        _TTS_OPT_OVERLAY[fam] = dict(rows)
+    stop_tts_server("TTS Optimizer: %s" % side, wait=True)
+    t0 = time.time()
+    r = _api_tts_server({"action": "start"}, _retry=True)
+    if r.get("error"):
+        return False, r["error"], 0.0
+    ok, said = tts_opt_wait_ready(cfg, t0)
+    return ok, ("" if ok else said), (said if ok else 0.0)
+
+
+def tts_opt_speak(cfg, fam, line, out):
+    """One take: the line through Audio Tags as SkyrimNet's are, spoken with its voice; (wall s, audio s, retries)."""
+    st = cfg.get("settings", {}) or {}
+    pk = tts_pack(cfg, fam)
+    ref = song_voice_path(line["voice"], cfg) if line.get("voice") else ""
+    keep = str(st.get("ttsTags", "off")).lower() == "on"
+    text = tts_apply_tags(line["text"], keep, dialect=pk.get("dialect", "higgs"), pack=pk)
+    t0 = time.monotonic()
+    wav, _h = tts_acpp_speak("http://127.0.0.1:%d" % tts_server_port(cfg), tts_model_id(st), text,
+                             tts_ref_canonical(ref) if ref else "", tts_ref_text_for(ref, cfg) if ref else "")
+    wall = time.monotonic() - t0
+    if not wav:
+        raise RuntimeError("no audio returned")
+    with open(out, "wb") as fh:
+        fh.write(wav)
+    return wall, wav_secs(out) or 0.0, int(TTS_TAKE.get("tries") or 0)
+
+
+def tts_opt_side(cfg, fam, side, lines, takes, folder):
+    """One side's takes, the warm-up first and not counted: [{line, take, chars, audio, wall, speed, retries}]."""
+    out = []
+    try:
+        tts_opt_speak(cfg, fam, lines[0], os.path.join(folder, "takes", "warmup.wav"))
+    except Exception as ex:
+        tts_opt_log("\u26A0\uFE0F %s warm-up: %s" % (side, tts_opt_scrub(ex)))
+    for i, ln in enumerate(lines):
+        for k in range(takes):
+            TTS_OPT["step"] = "%s - line %d of %d, take %d" % (side, i + 1, len(lines), k + 1)
+            p = os.path.join(folder, "takes", "%s-%d-%d.wav" % (side, i + 1, k + 1))
+            try:
+                wall, aud, tries = tts_opt_speak(cfg, fam, ln, p)
+                rec = {"line": i + 1, "take": k + 1, "chars": len(ln["text"]), "voice": os.path.basename(ln.get("voice") or ""),
+                       "audio": round(aud, 2), "wall": round(wall, 2), "speed": round(aud / wall, 2) if wall else 0, "retries": tries}
+                tts_opt_log("   %s line %d take %d: %.1fs of audio in %.1fs - \u26A1 %.2fx" % (side, i + 1, k + 1, aud, wall, rec["speed"]))
+            except Exception as ex:
+                rec = {"line": i + 1, "take": k + 1, "chars": len(ln["text"]), "error": tts_opt_scrub(ex)[:200]}
+                tts_opt_log("\u274C %s line %d take %d: %s" % (side, i + 1, k + 1, rec["error"]))
+            out.append(rec)
+            TTS_OPT["pct"] = min(95, TTS_OPT["pct"] + max(1, int(40 / max(1, len(lines) * takes))))
+    return out
+
+
+def _opt_median(xs):
+    xs = sorted(x for x in xs if x)
+    return (xs[len(xs) // 2] if len(xs) % 2 else (xs[len(xs) // 2 - 1] + xs[len(xs) // 2]) / 2.0) if xs else 0.0
+
+
+def tts_opt_summary(cur, tst):
+    """Current -> Test: median speed, the shortest line's, runaways, and the gain."""
+    def med(side):
+        return round(_opt_median([_opt_median([t.get("speed") for t in side if t.get("line") == n]) for n in {t["line"] for t in side}]), 2)
+    mc, mt = med(cur), med(tst)
+    short = min((t["line"] for t in cur), key=lambda n: next((t["chars"] for t in cur if t["line"] == n), 0)) if cur else 0
+    sp = lambda side: round(_opt_median([t.get("speed") for t in side if t.get("line") == short]), 2)
+    return {"current": mc, "test": mt, "gain": round((mt - mc) / mc, 4) if mc else 0.0, "shortCurrent": sp(cur), "shortTest": sp(tst),
+            "runawaysCurrent": sum(1 for t in cur if (t.get("retries") or 0) > 1), "runawaysTest": sum(1 for t in tst if (t.get("retries") or 0) > 1)}
+
+
+def tts_opt_settings_file(fam, rows, note=""):
+    return {"schema": TTS_PARAMS_SCHEMA, "version": 1, "families": {fam: {"rows": dict(rows), "setBy": {k: "file" for k in rows}, "note": note}}}
+
+
+def tts_opt_worker(cfg, fam, test_rows, lines, takes):
+    run_id = time.strftime("%Y%m%d-%H%M%S") + "-" + fam
+    folder = os.path.join(tts_opt_dir(cfg), run_id)
+    os.makedirs(os.path.join(folder, "takes"), exist_ok=True)
+    TTS_OPT.update(state="running", id=run_id, fam=fam, step="", pct=1, log=[], result=None, error="")
+    cur_rows = dict((tts_params_read()["families"].get(fam) or {}).get("rows") or {})
+    log_at = 0
+    try:
+        log_at = os.path.getsize(tts_server_log_path(cfg))
+    except OSError:
+        pass
+    sess = tts_param_session(fam, cfg)
+    _TTS_OPT_SEED[0] = "1234" if "seed" in tts_spec_names(fam, "request", cfg) else None
+    facts, refused, starts, res = tts_opt_facts(cfg, fam), [], {}, {}
+    try:
+        tts_opt_log("\u26A1 TTS Optimizer: %s on %s - %d lines, %d take(s) each" % (TTS_PACKS[fam]["short"], facts["gpu"] or facts["build"], len(lines), takes))
+        for side, rows in (("current", None), ("test", test_rows)):
+            TTS_OPT["step"] = "%s - starting the TTS server" % side
+            ok, why, ready = tts_opt_start(cfg, fam, rows, side)
+            while not ok and side == "test":
+                # a Test start refused: down the first-start fit's rungs from the rows set there
+                refused.append({"rows": dict(_TTS_OPT_OVERLAY.get(fam) or {}), "why": tts_opt_scrub(why)[:300]})
+                tts_opt_log("\u274C Test refused: %s" % tts_opt_scrub(why)[:200])
+                rungs = tts_fit_rungs(fam, cfg, tts_fit_facts(cfg, fam))
+                nxt = next((r[1] for r in rungs if dict(test_rows, **r[1]) not in [x["rows"] for x in refused]), None)
+                if not nxt:
+                    break
+                test_rows = dict(test_rows, **nxt)
+                ok, why, ready = tts_opt_start(cfg, fam, test_rows, side)
+            if not ok:
+                raise RuntimeError("the %s start failed: %s" % (side, tts_opt_scrub(why)[:300]))
+            m = gpu_mem_used(0).get(tts_gpu_uuid(cfg)) or {}
+            starts[side] = {"ready": round(ready, 1), "vram": m.get("used", 0), "ram": ram_mib()[0]}
+            tts_opt_log("\u2705 %s ready in %.1fs - VRAM %s MiB used, RAM %s MiB" % (side, ready, m.get("used", "?"), ram_mib()[0]))
+            res[side] = tts_opt_side(cfg, fam, side, lines, takes, folder)
+            peak = (gpu_mem_used(0).get(tts_gpu_uuid(cfg)) or {}).get("used", 0)
+            starts[side]["vramPeak"] = max(peak, starts[side]["vram"])
+        summ = tts_opt_summary(res.get("current") or [], res.get("test") or [])
+        summ.update(loadCurrent=starts["current"]["ready"], loadTest=starts["test"]["ready"],
+                    vramCurrent=starts["current"]["vramPeak"], vramTest=starts["test"]["vramPeak"], refused=len(refused))
+        TTS_OPT["result"] = {"summary": summ, "takes": res, "starts": starts, "refused": refused, "test": test_rows, "current": cur_rows,
+                             "sinceGain": 0 if summ["gain"] >= TTS_OPT_GAIN else tts_opt_since_gain(fam) + 1}
+        tts_opt_log("\u26A1 result: %.2fx -> %.2fx median (%+.0f%%)" % (summ["current"], summ["test"], summ["gain"] * 100))
+    except Exception as ex:
+        TTS_OPT["error"] = tts_opt_scrub(ex)[:400]
+        tts_opt_log("\u274C TTS Optimizer: %s" % TTS_OPT["error"])
+    finally:
+        _TTS_OPT_SEED[0] = None
+        TTS_OPT["step"] = "back on Current"
+        try:
+            tts_opt_start(cfg, fam, None, "current")        # back on Current until Apply
+        except Exception:
+            pass
+        run = {"id": run_id, "family": fam, "facts": facts, "spec": {k: v for k, v in sess.items()},
+               "current": cur_rows, "test": test_rows, "lines": [{"text": x["text"], "voice": os.path.basename(x.get("voice") or "")} for x in lines],
+               "takes": takes, "result": TTS_OPT["result"], "error": TTS_OPT["error"],
+               "summary": (TTS_OPT["result"] or {}).get("summary") or {}}
+        try:
+            with open(os.path.join(folder, "run.json"), "w", encoding="utf-8") as fh:
+                json.dump(json.loads(tts_opt_scrub(json.dumps(run))), fh, indent=1)
+            for nm, rows in (("settings-current.json", cur_rows), ("settings-tested.json", test_rows)):
+                with open(os.path.join(folder, nm), "w", encoding="utf-8") as fh:
+                    json.dump(tts_opt_settings_file(fam, rows), fh, indent=1)
+            with open(tts_server_log_path(cfg), encoding="utf-8", errors="replace") as fh:
+                fh.seek(log_at)
+                srv = fh.read(8 << 20)
+            with open(os.path.join(folder, "server.log"), "w", encoding="utf-8") as fh:
+                fh.write(tts_opt_scrub(srv))
+            with open(os.path.join(folder, "BRIEF.md"), "w", encoding="utf-8") as fh:
+                fh.write(tts_opt_prompt(cfg, fam, run))
+            with open(os.path.join(folder, "run-log.txt"), "w", encoding="utf-8") as fh:
+                fh.write("\n".join(tts_opt_scrub(x) for x in TTS_OPT["log"]))
+        except OSError as ex:
+            tts_opt_log("\u26A0\uFE0F the run's folder: %s" % tts_opt_scrub(ex))
+        TTS_OPT.update(state="done", pct=100, step="")
+
+
+TTS_OPT_PRIMER = (
+    "audio.cpp loads a TTS model once, with its session options, when its server starts: a change to one needs a restart. "
+    "Each line is then spoken in four stages: prepare (the voice sample is encoded, or read from the prepared-voice cache), "
+    "prefill (the prompt and the reference go through the model once), generate (audio frames one at a time, each a full "
+    "pass of the model) and decode (the codec turns the frames into a waveform). Speed is audio seconds over wall seconds - "
+    "x realtime; above 1.0 a line is ready before it would finish playing. On a short line, prepare and prefill dominate; "
+    "on a long one, generate does, so the median speed over lines of different lengths is the figure that matters. A "
+    "mixture-of-experts model (Drama 3, ZONOS) picks a few experts a layer for every frame: kept in VRAM they cost nothing "
+    "extra; read from disk into a small cache, nearly every frame misses and waits on a copy - pinned RAM makes that copy "
+    "faster than a disk read; expert banks kept on the CPU are computed there, a few milliseconds a frame each. Options "
+    "audio.cpp marks as \"may change audio\" (fused kernels, other attention paths) change a take, not its quality on "
+    "average. A runaway - a take that runs to its token cap without ending - is a failure, whatever its speed.")
+
+
+def tts_opt_prompt(cfg, fam, run):
+    """The default instruction for a model, and BRIEF.md: its eight sections in order (item 17)."""
+    pk, sess = TTS_PACKS[fam], tts_param_session(fam, cfg)
+    fx, r = run.get("facts") or {}, run.get("result") or {}
+    view = tts_param_view(fam, cfg)
+    rows = [x for x in view["rows"] if x["option"]]
+    L = ["# Task", "", "Find the fastest speech %s can give on this PC without any loss of quality. You may set only the "
+         "rows listed under \"Rows you may set\", each within its values or bounds." % pk["label"], "",
+         "# How audio.cpp speaks a line", "", TTS_OPT_PRIMER, "", "# This PC", "",
+         "| Part | Fact |", "|---|---|",
+         "| GPU | %s - %s MiB VRAM, %s MiB free at the start |" % (fx.get("gpu") or "?", fx.get("vramTotal", "?"), fx.get("vramFree", "?")),
+         "| RAM | %s MiB, %s MiB free |" % (fx.get("ramTotal", "?"), fx.get("ramFree", "?")),
+         "| Drive | %s |" % (fx.get("drive") or "unknown"), "| CPU | %s threads |" % fx.get("cpus", "?"),
+         "| Build | audio.cpp %s, %s |" % (fx.get("version") or "?", fx.get("build") or "?"),
+         "| Model file | %s, %.2f GiB, %s |" % (fx.get("file") or "?", (fx.get("size") or 0) / 1073741824.0, fx.get("quant") or "?"), "",
+         "# Rows you may set", "", "| Row | Option | Values or bounds | audio.cpp default | Current | Test |", "|---|---|---|---|---|---|"]
+    for x in rows:
+        m = x["meta"] or {}
+        b = ", ".join(m.get("values") or []) or ("%s to %s" % (m.get("min", "-"), m.get("max", "-")) if m.get("min") is not None or m.get("max") is not None else m.get("type", ""))
+        cur = (run.get("current") or {}).get(x["option"]) or (x["panel"] or ["", ""])[0]
+        L.append("| %s | %s | %s | %s | %s | %s |" % (x["label"], x["option"], b, m.get("default", ""), cur or "-", (run.get("test") or {}).get(x["option"], "-")))
+    L.append("")
+    for x in rows:
+        L.append("- **%s** (%s): %s" % (x["label"], x["option"], (x["meta"] or {}).get("desc") or ""))
+    L += ["", "# Results", ""]
+    if r.get("takes"):
+        L += ["| Line | Voice | Characters | Audio s | Current s | Current x | Test s | Test x |", "|---|---|---|---|---|---|---|---|"]
+        cur, tst = r["takes"].get("current") or [], r["takes"].get("test") or []
+        for t in cur:
+            o = next((y for y in tst if y["line"] == t["line"] and y["take"] == t["take"]), {})
+            L.append("| %s | %s | %s | %s | %s | %s | %s | %s |" % (t["line"], t.get("voice", ""), t["chars"], t.get("audio", "-"), t.get("wall", "-"),
+                                                                  t.get("speed", "-"), o.get("wall", "-"), o.get("speed", "-")))
+        s = r.get("summary") or {}
+        L += ["", "Median x realtime: Current %s, Test %s (gain %+.1f%%). Load: %s s / %s s. VRAM peak: %s / %s MiB. Runaways: %s / %s. "
+              "Refused Test starts: %s." % (s.get("current"), s.get("test"), (s.get("gain") or 0) * 100, s.get("loadCurrent"), s.get("loadTest"),
+                                             s.get("vramCurrent"), s.get("vramTest"), s.get("runawaysCurrent"), s.get("runawaysTest"), s.get("refused"))]
+    else:
+        L.append("No run yet.")
+    L += ["", "# Earlier runs of this TTS on this PC", ""]
+    for rid, s in tts_opt_runs(fam)[:10]:
+        L.append("- %s: median %s x -> %s x (gain %+.1f%%), VRAM %s MiB, runaways %s" % (rid[:15], s.get("current"), s.get("test"),
+                                                                                       (s.get("gain") or 0) * 100, s.get("vramTest"), s.get("runawaysTest")))
+    L += ["", "Runs since a 5%% gain: %d." % tts_opt_since_gain(fam), "", "# Plateau", "",
+          "A gain is substantial at 5%% or more in median speed. When there have been %d or more runs without one, and you see no "
+          "row left to change that would help, report as usual, then add \"Plateau likely reached: <why>\" and set \"plateau\": true."
+          % TTS_OPT_PLATEAU,
+          "", "# Answer", "", "A reading of at most 150 words, then exactly one JSON block in this format, with only the rows to change, "
+          "every value a string:", "", "```json",
+          json.dumps({"schema": TTS_PARAMS_SCHEMA, "version": 1, "families": {fam: {"rows": {rows[0]["option"] if rows else "option": "value"}}},
+                      "plateau": False}), "```"]
+    return "\n".join(L)
+
+
+_TTS_OPT_JSON_RX = re.compile(r"```(?:json)?\s*(\{.*?\})\s*```", re.S)
+
+
+def tts_opt_parse(fam, said, cfg):
+    """A model's answer: (rows that passed, refused, plateau) from its one JSON block - or an error for a reply with none."""
+    m = _TTS_OPT_JSON_RX.findall(str(said or ""))
+    if not m:
+        return None, ["the reply holds no settings file - one JSON block was asked for"], False
+    try:
+        d = json.loads(m[-1])
+    except ValueError as ex:
+        return None, ["its JSON does not read: %s" % ex], False
+    fr = ((d.get("families") or {}).get(fam) or {}).get("rows") if isinstance(d.get("families"), dict) else d.get("rows")
+    others = [f for f in (d.get("families") or {}) if f != fam] if isinstance(d.get("families"), dict) else []
+    ok, bad = tts_param_check(fam, fr if isinstance(fr, dict) else {}, cfg)
+    return ok, bad + ["rows for %s left out" % f for f in others], bool(d.get("plateau"))
+
+
+def api_tts_opt(body):
+    """The TTS Optimizer's actions: facts, fit, check (a dropped file), lines, run, status, apply, zip, prompt, ask."""
+    b = body if isinstance(body, dict) else {}
+    cfg = load_config()
+    fam = str(b.get("fam") or tts_pack(cfg)["fam"])
+    if fam not in TTS_PACKS:
+        return {"error": "unknown TTS family"}
+    act = str(b.get("action") or "facts")
+    if act == "facts":
+        f = tts_params_read()["families"].get(fam) or {}
+        return {"ok": True, "facts": tts_opt_facts(cfg, fam), "view": tts_param_view(fam, cfg), "lines": tts_opt_lines(fam, cfg),
+                "panelLines": [{"text": t} for t in TTS_OPT_LINES], "sinceGain": tts_opt_since_gain(fam),
+                "runs": [{"id": i, "summary": s} for i, s in tts_opt_runs(fam)[:10]], "setBy": f.get("setBy") or {},
+                "job": {k: TTS_OPT[k] for k in ("state", "id", "fam", "step", "pct", "error")}, "inUse": tts_pack(cfg)["fam"] == fam}
+    if act == "fit":
+        rungs = tts_fit_rungs(fam, cfg, tts_fit_facts(cfg, fam))
+        r = next((x for x in rungs if x[2]), rungs[-1] if rungs else None)
+        return {"ok": True, "rows": dict(r[1]) if r else {}, "rung": r[0] if r else ""}
+    if act == "check":
+        try:
+            d = json.loads(str(b.get("text") or ""))
+        except ValueError as ex:
+            return {"error": "the file does not read as JSON: %s" % ex}
+        fams = d.get("families") if isinstance(d, dict) and isinstance(d.get("families"), dict) else {}
+        if d.get("schema") != TTS_PARAMS_SCHEMA:
+            return {"error": "not a %s file" % TTS_PARAMS_SCHEMA}
+        ok, bad = tts_param_check(fam, (fams.get(fam) or {}).get("rows") or {}, cfg)
+        return {"ok": True, "rows": ok, "refused": bad, "others": [f for f in fams if f != fam]}
+    if act == "lines":
+        lines = [{"text": str(x.get("text") or "")[:2000], "voice": str(x.get("voice") or "")} for x in (b.get("lines") or []) if isinstance(x, dict)][:12]
+        with _TTS_PARAMS_LOCK:
+            d = tts_params_read()
+            d["families"].setdefault(fam, {"rows": {}, "setBy": {}})["test"] = {"lines": lines, "takes": max(1, min(3, int(b.get("takes") or 1)))}
+            tts_params_save(d)
+        return {"ok": True}
+    if act == "run":
+        if TTS_OPT["state"] == "running":
+            return {"error": "a run is under way"}
+        if tts_pack(cfg)["fam"] != fam:
+            return {"error": "%s is not the TTS in use - choose it on the TTS page first" % TTS_PACKS[fam]["short"]}
+        ok, bad = tts_param_check(fam, b.get("test") or {}, cfg)
+        if bad:
+            return {"error": bad[0]}
+        lines = tts_opt_lines(fam, cfg)
+        takes = max(1, min(3, int(b.get("takes") or 1)))
+        threading.Thread(target=tts_opt_worker, args=(cfg, fam, ok, lines, takes), daemon=True).start()
+        return {"ok": True}
+    if act == "status":
+        return {"ok": True, "job": {k: TTS_OPT[k] for k in ("state", "id", "fam", "step", "pct", "error")}, "log": TTS_OPT["log"][-200:],
+                "result": TTS_OPT["result"]}
+    if act == "apply":
+        ok, bad = tts_param_put(fam, b.get("test") or {}, "optimizer", cfg)
+        if tts_pack(cfg)["fam"] == fam and tts_server_up(cfg):
+            threading.Thread(target=lambda: tts_opt_start(cfg, fam, None, "applied"), daemon=True).start()
+        return {"ok": True, "rows": ok, "refused": bad}
+    if act == "zip":
+        rid = str(b.get("id") or TTS_OPT["id"])
+        if not _TTS_OPT_ID_RX.match(rid):
+            return {"error": "no such run"}
+        d = os.path.join(tts_opt_dir(), rid)
+        with _zipfile.ZipFile(os.path.join(d, "run.zip"), "w", _zipfile.ZIP_DEFLATED) as z:
+            for nm in ("run.json", "settings-current.json", "settings-tested.json", "server.log", "BRIEF.md", "run-log.txt"):
+                if os.path.isfile(os.path.join(d, nm)):
+                    z.write(os.path.join(d, nm), nm)
+            if b.get("takes"):
+                for nm in sorted(os.listdir(os.path.join(d, "takes"))):
+                    if _TTS_OPT_FILE_RX.match("takes/" + nm):
+                        z.write(os.path.join(d, "takes", nm), "takes/" + nm)
+        return {"ok": True, "file": "run.zip", "id": rid}
+    if act == "prompt":
+        run = {"facts": tts_opt_facts(cfg, fam), "current": (tts_params_read()["families"].get(fam) or {}).get("rows") or {},
+               "test": b.get("test") or {}, "result": TTS_OPT["result"] if TTS_OPT["fam"] == fam else None}
+        return {"ok": True, "prompt": tts_opt_prompt(cfg, fam, run)}
+    if act == "ask":
+        try:
+            port = int(b.get("port") or 0)
+        except (TypeError, ValueError):
+            port = 0
+        if not port:
+            return {"error": "choose a server to ask"}
+        prompt = str(b.get("prompt") or "")[:60000]
+        t0 = time.time()
+        said, reason, _tm, _u = panel_chat("optim", port, cfg, bool(b.get("thinking")),
+                                           "You tune an audio.cpp TTS for speed. Answer exactly as the user's last section asks.", prompt,
+                                           cfg_max=1500, timeout=600.0)
+        ok, bad, plateau = tts_opt_parse(fam, said, cfg)
+        out = {"ok": True, "said": said or "", "reason": reason or "", "secs": round(time.time() - t0, 1), "who": diag_route_label(port, cfg),
+               "at": time.strftime("%H:%M:%S"), "rows": ok or {}, "refused": bad, "plateau": plateau}
+        if b.get("save") and TTS_OPT["id"]:
+            d = os.path.join(tts_opt_dir(), TTS_OPT["id"])
+            with _zipfile.ZipFile(os.path.join(d, "ask.zip"), "w", _zipfile.ZIP_DEFLATED) as z:
+                z.writestr("request.md", tts_opt_scrub(prompt))
+                z.writestr("response.md", tts_opt_scrub(said or ""))
+                z.writestr("settings.json", json.dumps(tts_opt_settings_file(fam, ok or {}, "proposed by %s" % out["who"]), indent=1))
+                for nm in ("run.json", "BRIEF.md"):
+                    if os.path.isfile(os.path.join(d, nm)):
+                        z.write(os.path.join(d, nm), nm)
+            out["zip"] = {"id": TTS_OPT["id"], "file": "ask.zip"}
+        return out
+    return {"error": "unknown action"}
+
+
+def tts_opt_file(rid, name):
+    """A run's file, by its run id and a name the run writes - None for anything else."""
+    if not _TTS_OPT_ID_RX.match(str(rid or "")) or not _TTS_OPT_FILE_RX.match(str(name or "")):
+        return None
+    p = os.path.join(tts_opt_dir(), rid, *str(name).split("/"))
+    return p if os.path.isfile(p) else None
+
+
+ACPP_RETRY_RX = re.compile(r"\] higgs_audio_tts\.generator\.retry_on_token_limit ")
+ACPP_GEN_MS_RX = re.compile(r"\bgenerator\.(prefill|decode)_ms\D+?([0-9]+(?:\.[0-9]+)?)")
+
+
+def acpp_retry_seen(path, at, wait_s=0.5):
+    """What audio.cpp's own retry did in the request whose log begins at byte `at` of its log: (rescued, seconds its
+    first run took). Its trace line names the retry (the thinner keeps it); the first run's prefill and decode times
+    are the time lost. Requests to Higgs are served one at a time, so what follows `at` is this request's."""
+    end = time.monotonic() + wait_s
+    text = ""
+    while True:
+        try:
+            with open(path, "rb") as f:
+                f.seek(at)
+                text = f.read(4 << 20).decode("utf-8", "replace")
+        except OSError:
+            return False, 0.0
+        if ACPP_RETRY_RX.search(text) or time.monotonic() >= end:
+            break
+        time.sleep(0.1)
+    m = ACPP_RETRY_RX.search(text)
+    if not m:
+        return False, 0.0
+    first = {}
+    for g in ACPP_GEN_MS_RX.finditer(text[:m.start()]):
+        first.setdefault(g.group(1), float(g.group(2)))
+    return True, (first.get("prefill", 0.0) + first.get("decode", 0.0)) / 1000.0
+
+
 def tts_model_specs_all(cfg=None):
     """Map of {family: parsed_spec} for every TTS pack that has a spec on disk."""
     out = {}
@@ -61564,6 +63072,7 @@ def api_tts_specs(body=None):
         "prepared": {"fam": TTS_PREP_SNAP.get("fam", ""), "vals": dict(TTS_PREP_SNAP.get("vals") or {})},
         "running": bool(tts_server_up(cfg)),
         "activeFam": tts_pack(cfg)["fam"],
+        "params": {f: tts_param_view(f, cfg) for f in TTS_PACKS},        # TTS Parameters' rows (v3.98 patch55, item 15)
         **tts_samp_view(st),
     }
 
@@ -62214,12 +63723,25 @@ def tts_server_status(cfg=None):
                             % (code, (" - " + hint) if hint else ""))
         log_error("tts", TTS_PROC["died"])
         stack_event("tts", "\u274C TTS server: %s" % TTS_PROC["died"])
+        try:
+            _c16 = cfg or load_config()
+            if tts_fit_down(_c16, lambda: tts_run_tail(_c16)):   # a first start out of memory (item 16)
+                TTS_PROC["died"] = ""
+                threading.Thread(target=lambda: _api_tts_server({"action": "start"}, _retry=True), daemon=True).start()
+        except Exception:
+            pass                  # a rung down that cannot be taken leaves the death said above
     out["pid"] = TTS_PROC.get("pid")
     out["stopping"] = bool(TTS_PROC.get("stopping"))
     out["died"] = TTS_PROC.get("died") or ""
     out["runs"] = dict(TTS_PROC.get("run") or {}) if TTS_PROC.get("pid") else {}   # what it was started with (v3.97 patch7)
     if out.get("state") == "loading" and TTS_PROC.get("pid"):
         out["load"] = tts_load_progress(cfg)
+    if out.get("state") == "serving" and TTS_PROC.get("pid") and TTS_PROC.get("fitDone") != TTS_PROC.get("pid"):
+        TTS_PROC["fitDone"] = TTS_PROC.get("pid")
+        try:
+            tts_fit_done(cfg or load_config())        # the first start's rung kept (v3.98 patch55, item 16)
+        except Exception:
+            pass
     return out
 
 
@@ -62228,6 +63750,8 @@ def tts_server_status(cfg=None):
 # store says which part. Said in the Audio Terminal at each quarter, once.
 _TTS_LOAD_RX = re.compile(r"\] (\S+)\.weights\.upload_progress ([0-9.]+)|\] server\.load\.progress ([0-9.]+)"
                           r"|\] runtime\.load\.phase (\S+)")
+# the retry audio.cpp makes inside a request (ACPP_RETRY_RX): kept in the thinned log with the load's lines (v3.98
+# patch55, item 1)
 
 
 # THE TTS SERVER'S LOG, THINNED (v3.98 patch36): the reader the server's output is piped through - a program of its own,
@@ -62245,7 +63769,7 @@ for raw in sys.stdin.buffer:
     if raw.startswith(b"[SERVER_HTTP_DEBUG]") and b" path=/health " in raw[:200]:
         continue
     out.write(raw)
-""" % _TTS_LOAD_RX.pattern.encode("ascii")
+""" % (_TTS_LOAD_RX.pattern + "|" + ACPP_RETRY_RX.pattern).encode("ascii")
 
 
 def acpp_log_thin_start(path, flags=0):
@@ -62577,6 +64101,9 @@ def song_acpp_config(cfg=None):
         # each file of the mix under the session option its package names for it (v3.98 patch14: the pack's own); a
         # one-file mix is the model itself and takes none (v3.98 patch44)
         entry["session_options"] = dict(zip(pack["mix_options"], mix["files"]))
+    if pack.get("memSaver"):                 # ACE Music's Memory saver, on the model field (v3.98 patch55, item 4)
+        entry.setdefault("session_options", {})[pack["memSaver"]] = (
+            "true" if str((cfg.get("settings", {}) or {}).get("songMemSaver") or "") == "on" else "false")
     models = [entry]
     # the second model, when its package is here - pinned to its own task (patch30) - and of the Voice Converters the one
     # chosen alone: one is all a song is re-sung with, and each holds its card's memory (v3.98 patch14)
@@ -62786,7 +64313,7 @@ def start_song_server(cfg=None):
                 % (song_server_port(cfg), pack["label"], (song_mix_of(pack, cfg) or {}).get("id", "package") + " mix", p.pid))
     # a mix an audio.cpp release has yet to carry (YuE2's RS-FTW 4.6B): started anyway, and said - in the terminal and
     # Log > Errors - so a model that does not load has its reason beside it, as a TTS's has (v3.98 patch44)
-    _m44 = song_mix_of(pack, cfg) or {}
+    _m44 = song_mix_of(pack, cfg) or (pack if pack.get("since") else {})     # a pack's own too: ACE Music's (v3.98 patch55)
     if _m44.get("since"):
         try:
             _v44 = acpp_local_version(cfg, be, live=False)
@@ -62794,7 +64321,7 @@ def start_song_server(cfg=None):
             _v44 = ""
         _old44 = tts_pack_since(_m44, cfg, ver=_v44)
         if _old44:
-            _say44 = "%s, %s: %s - started anyway: if it does not load, this is why" % (pack["label"], _m44["label"].split(" - ")[0], _old44)
+            _say44 = "%s, %s: %s - started anyway: if it does not load, this is why" % (pack["label"], str(_m44.get("label") or "").split(" - ")[0], _old44)
             stack_event("song", "\u26A0\uFE0F " + _say44)
             log_error("song", _say44)
     return {"ok": True, "pid": p.pid, "port": song_server_port(cfg)}
@@ -66824,6 +68351,8 @@ def _api_tts_server(body, _retry=False):
     # the panel owns server.json; it is rewritten on every start
     cfgp = os.path.join(log_dir(cfg), "audiocpp-server.json")
     try:
+        if not _retry:
+            tts_params_prestart(cfg)          # auto placement and the first-start fit (v3.98 patch55, items 14 and 16)
         _cf17 = tts_acpp_config(cfg)          # kept: the recogniser it names is the one loaded (v3.98 patch17)
         with open(cfgp, "wb") as f:
             f.write(_cf17.encode("utf-8"))
@@ -67363,43 +68892,53 @@ def _lzma2_prop(d):
     return 40
 
 
-def save7z_write(out, paths, ld, progress=None):
-    """The archive at out, from paths, each read as far as it was written when packing reached it and cleaned; its
-    entries (name, size, crc, mtime). A name is the file's own, an old folder's file's its folder's before it. An item
-    that is (name, path or bytes) goes in as it is, under that name - a picture, the viewer's files: nothing in it is
-    read as text (v3.98 patch38)."""
+def _save_items(paths, ld):
+    """A Save's items as each archive takes them (v3.98 patch55, item 28: the .7z's and the .zip's writers shared it):
+    (name, mtime, size, its blocks - cleaned, but for an item put in as it is), for each that can be opened. An item that
+    is (name, path or bytes) goes in as it is; a log is read as far as it was written and cleaned (_save7z_blocks)."""
     roots = log_roots()
     paths = list(paths)
     if not all(isinstance(p, tuple) for p in paths):
         _SAVE7Z_LAN.clear()             # an archive numbers its own addresses, from 1 - one of items as they are has
                                         # none, and leaves another's numbering alone: a Payload window's page saved
                                         # while Save packs a session's logs (v3.98 patch50, item 15)
+    for p in paths:
+        _as38 = isinstance(p, tuple)               # as it is: (name, path or bytes)
+        name = p[0] if _as38 else log_rel(p, ld).replace("/", "_")
+        if _as38:
+            p = p[1]
+        _mem38 = isinstance(p, (bytes, bytearray))
+        _pay36 = not _as38 and p.endswith("_payloads.jsonl")     # its sealed part and its plain part, as the one log (v3.98 patch36)
+        try:
+            src = io.BytesIO(p) if _mem38 else pay_open(p) if _pay36 else open(p, "rb")
+        except OSError:
+            continue        # gone, or held where it cannot be read: the rest is still the session
+        with src:
+            try:
+                n = len(p) if _mem38 else pay_size(p) if _pay36 else os.fstat(src.fileno()).st_size
+                mt = time.time() if _mem38 else os.path.getmtime(p)
+            except OSError:
+                continue
+            yield name, mt, n, (iter(lambda: src.read(1 << 20), b"") if _as38 else _save7z_blocks(src, name, n, roots))
+
+
+def save7z_write(out, paths, ld, progress=None):
+    """The archive at out, from paths, each read as far as it was written when packing reached it and cleaned; its
+    entries (name, size, crc, mtime). A name is the file's own, an old folder's file's its folder's before it. An item
+    that is (name, path or bytes) goes in as it is, under that name - a picture, the viewer's files: nothing in it is
+    read as text (v3.98 patch38)."""
     comp = _lzma.LZMACompressor(format=_lzma.FORMAT_RAW, filters=[{"id": _lzma.FILTER_LZMA2, "dict_size": SAVE7Z_DICT}])
     entries = []
     with open(out, "wb") as f:
         f.write(b"\x00" * 32)
-        for p in paths:
-            _as38 = isinstance(p, tuple)               # as it is: (name, path or bytes)
-            name = p[0] if _as38 else log_rel(p, ld).replace("/", "_")
-            if _as38:
-                p = p[1]
-            _mem38 = isinstance(p, (bytes, bytearray))
-            _pay36 = not _as38 and p.endswith("_payloads.jsonl")     # its sealed part and its plain part, as the one log (v3.98 patch36)
+        for name, mt, _n, blocks in _save_items(paths, ld):
+            size, crc = 0, 0
             try:
-                src = io.BytesIO(p) if _mem38 else pay_open(p) if _pay36 else open(p, "rb")
-            except OSError:
-                continue        # gone, or held where it cannot be read: the rest is still the session
-            size, crc, mt = 0, 0, time.time()
-            try:
-                with src:
-                    n = len(p) if _mem38 else pay_size(p) if _pay36 else os.fstat(src.fileno()).st_size
-                    if not _mem38:
-                        mt = os.path.getmtime(p)
-                    for data in (iter(lambda: src.read(1 << 20), b"") if _as38 else _save7z_blocks(src, name, n, roots)):
-                        if data:
-                            f.write(comp.compress(data))
-                            crc = _zlib.crc32(data, crc)
-                            size += len(data)
+                for data in blocks:
+                    if data:
+                        f.write(comp.compress(data))
+                        crc = _zlib.crc32(data, crc)
+                        size += len(data)
             except OSError:
                 pass            # cut short where it could not be read: what was packed is its entry
             entries.append((name, size, crc & 0xFFFFFFFF, mt))
@@ -67416,41 +68955,23 @@ def save7z_write(out, paths, ld, progress=None):
 
 
 def savezip_write(out, paths, ld, progress=None):
-    """The same cleaned session/picture/viewer archive written as standard .zip (v3.98 patch54)."""
+    """The same cleaned session/picture/viewer archive written as standard .zip (v3.98 patch54); an entry past zip's 4 GiB
+    in zip64 (v3.98 patch55, item 28)."""
     import zipfile
-    roots = log_roots()
-    paths = list(paths)
-    if not all(isinstance(p, tuple) for p in paths):
-        _SAVE7Z_LAN.clear()
     entries = []
     with zipfile.ZipFile(out, "w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for p in paths:
-            _as38 = isinstance(p, tuple)
-            name = p[0] if _as38 else log_rel(p, ld).replace("/", "_")
-            if _as38:
-                p = p[1]
-            _mem38 = isinstance(p, (bytes, bytearray))
-            _pay36 = not _as38 and p.endswith("_payloads.jsonl")
+        for name, mt, n, blocks in _save_items(paths, ld):
+            lt = time.localtime(max(mt, 315532800))
+            zi = zipfile.ZipInfo(name, date_time=(max(1980, lt.tm_year), lt.tm_mon, lt.tm_mday, lt.tm_hour, lt.tm_min, lt.tm_sec))
+            zi.compress_type = zipfile.ZIP_DEFLATED
+            size, crc = 0, 0
             try:
-                src = io.BytesIO(p) if _mem38 else pay_open(p) if _pay36 else open(p, "rb")
-            except OSError:
-                continue
-            size, crc, mt = 0, 0, time.time()
-            try:
-                with src:
-                    n = len(p) if _mem38 else pay_size(p) if _pay36 else os.fstat(src.fileno()).st_size
-                    if not _mem38:
-                        mt = os.path.getmtime(p)
-                    lt = time.localtime(max(mt, 315532800))
-                    zi = zipfile.ZipInfo(name, date_time=(max(1980, lt.tm_year), lt.tm_mon, lt.tm_mday,
-                                                          lt.tm_hour, lt.tm_min, lt.tm_sec))
-                    zi.compress_type = zipfile.ZIP_DEFLATED
-                    with zf.open(zi, "w") as dst:
-                        for data in (iter(lambda: src.read(1 << 20), b"") if _as38 else _save7z_blocks(src, name, n, roots)):
-                            if data:
-                                dst.write(data)
-                                crc = _zlib.crc32(data, crc)
-                                size += len(data)
+                with zf.open(zi, "w", force_zip64=n >= zipfile.ZIP64_LIMIT * 0.9) as dst:
+                    for data in blocks:
+                        if data:
+                            dst.write(data)
+                            crc = _zlib.crc32(data, crc)
+                            size += len(data)
             except OSError:
                 pass
             entries.append((name, size, crc & 0xFFFFFFFF, mt))
@@ -69676,9 +71197,9 @@ def pt_recent_prompts(limit=12, with_text=False):
                         if pid in seen:
                             continue
                         seen.add(pid)
-                        at = str(r.get("ts") or r.get("at") or r.get("time") or "")[:19]
-                        prov = str(r.get("title") or r.get("provider") or "Dialogue")
-                        toks = int(r.get("prompt_tokens") or r.get("promptTokens") or max(1, round(len(t) / 4.0)))
+                        at = str(r.get("at") or "")[:19]
+                        prov = str(r.get("title") or "Dialogue")
+                        toks = int(r.get("in") or 0) or max(1, round(len(t) / 4.0))   # the server's own count (v3.98 patch55, item 28)
                         rec = {"id": pid, "at": at, "provider": prov, "tokens": toks, "chars": len(t),
                                "label": "%s · %s · ~%s tok" % (at or "this session", prov, f"{toks:,}")}
                         if with_text:
@@ -72610,7 +74131,7 @@ RELAY_AUDIO_READ = frozenset(("/api/tts-status", "/api/tts-models", "/api/tts-me
                               "/api/song-status", "/api/song-tool-list", "/api/a2f-status", "/api/tail"))
 RELAY_TAIL_KINDS = REMOTE_TAIL_KINDS | {"ttscal"}           # the feeds those pages show
 RELAY_AUDIO_GET = frozenset(("/api/tts-audio", "/api/song-audio"))   # a sound played where it was clicked
-RELAY_AUDIO_POST = {"tts": frozenset(("/api/tts-server", "/api/tts-sampler", "/api/asr-select", "/api/asr-family",
+RELAY_AUDIO_POST = {"tts": frozenset(("/api/tts-server", "/api/tts-sampler", "/api/tts-param", "/api/asr-select", "/api/asr-family",
                                          "/api/tts-dict")),   # the Dictionary's suggestions, read where the transcripts are (v3.98 patch26)   # + the recogniser, by name (v3.98 patch17), its branch (patch18)
                     "sg": frozenset(("/api/song-server",)),
                     "lips": frozenset(("/api/a2f-server",))}
@@ -72632,7 +74153,7 @@ RELAY_AUDIO_KEYS = {
         "ttsAsrLang", "ttsAsrItn", "ttsAsrHotwords", "ttsDict", "ttsDictIgnore", "ttsClean", "ttsAutoCal", "ttsAutoCalEvery", "ttsCalibThink", "ttsCalibThinkBudget",
         "ttsFixedTokPerChar", "ttsSamplers", "ttsAudioSpeed", "ttsAudioSpeedTag", "ttsSpeechRate", "ttsCalTermOpen")),
     "sg": frozenset(("songFamily", "songModel", "songMix", "songPort", "songGpuId", "songBridgeOn", "songBridgePort",
-                     "songBridgeMime", "songBridgeVoice")),
+                     "songBridgeMime", "songBridgeVoice", "songMemSaver")),
     "lips": frozenset(("a2fPort", "a2fGpuId", "a2fCpu", "a2fAuto", "a2fHeld")),
 }
 AUDIO_PART_NAME = {"tts": "TTS control", "sg": "Song Generator control", "lips": "Lip Sync control"}
@@ -72763,14 +74284,13 @@ def relay_allowed(method, path, body, conf):
 
 def _host_allowlist():
     hosts = {"localhost", "127.0.0.1", "[::1]"}
-    try:
-        hosts.add("localhost:%d" % PORT); hosts.add("127.0.0.1:%d" % PORT)
-    except Exception:
-        pass
+    ports = {PORT} | ({PANEL_SRV["main"].server_address[1]} if PANEL_SRV.get("main") else set())   # both while it moves (item 23)
+    for p in ports:
+        hosts.add("localhost:%d" % p); hosts.add("127.0.0.1:%d" % p)
     for ip in _local_ips():
         hosts.add(ip)
-        try: hosts.add("%s:%d" % (ip, PORT))
-        except Exception: pass
+        for p in ports:
+            hosts.add("%s:%d" % (ip, p))
     return hosts
 
 def host_header_ok(handler):
@@ -73067,7 +74587,8 @@ class Handler(BaseHTTPRequestHandler):
         self._scope = scope
         if self.path.startswith("/client/"):          # a client's pages, on the host's screen (v3.91 patch2)
             self._relay("GET"); return
-        if self.path.startswith("/api/") and not origin_host_ok(self):
+        self._sib = panel_sibling_origin(self) if self.path.split("?", 1)[0] == "/api/peer-hello" else ""
+        if self.path.startswith("/api/") and not self._sib and not origin_host_ok(self):
             self._send(403, "application/json", '{"error":"origin/host rejected"}'); return
         if scope == "remote":
             base = self.path.split("?", 1)[0]
@@ -73197,7 +74718,8 @@ class Handler(BaseHTTPRequestHandler):
                 _st = relay_state(_st)
             self._send(200, "application/json", json.dumps(_st))
         elif u.path == "/api/peer-hello":
-            self._send(200, "application/json", json.dumps(api_peer_hello(self, getattr(self, "_scope", "host"))))
+            self._send(200, "application/json", json.dumps(api_peer_hello(self, getattr(self, "_scope", "host"))),
+                       {"Access-Control-Allow-Origin": self._sib, "Vary": "Origin"} if getattr(self, "_sib", "") else None)
         elif u.path == "/api/github-cache":
             _q54 = parse_qs(u.query)
             _u54 = (_q54.get("url") or [""])[0]
@@ -73291,6 +74813,17 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 panel_log("[song] audition refused: %r" % (_qs5.get("name", [""])[0],))
                 self._send(404, "text/plain", "no such song in the Song Vault")
+            return
+        elif u.path == "/api/tts-opt-file":
+            # a TTS Optimizer run's file - a take a ▶ plays, a zip saved: its run id and a name the run writes (v3.98 patch55)
+            _qo = parse_qs(u.query)
+            _po = tts_opt_file(_qo.get("id", [""])[0], _qo.get("f", [""])[0])
+            if _po:
+                _no = os.path.basename(_po)
+                self._send(200, "audio/wav" if _no.endswith(".wav") else "application/zip" if _no.endswith(".zip") else "text/plain; charset=utf-8",
+                           open(_po, "rb").read(), {"Content-Disposition": "%s; filename=\"%s\"" % ("inline" if _no.endswith(".wav") else "attachment", _no)})
+            else:
+                self._send(404, "text/plain", "no such file in the TTS Optimizer's runs")
             return
         elif u.path == "/api/tts-queue":
             self._send(200, "application/json", json.dumps(api_tts_queue(getattr(self, "_scope", "host"))))
@@ -73595,6 +75128,8 @@ class Handler(BaseHTTPRequestHandler):
             "/api/tts-autocal-info": api_tts_autocal_info,
             "/api/tts-meter": api_tts_meter,
             "/api/tts-sampler": api_tts_sampler,
+            "/api/tts-param": api_tts_param,                   # (v3.98 patch55, item 15)
+            "/api/tts-opt": api_tts_opt,                       # the TTS Optimizer (v3.98 patch55, item 17)
             "/api/tts-specs": api_tts_specs,
             "/api/tts-audition": api_tts_audition,
             "/api/tts-vault-scan": api_tts_vault_scan,
@@ -73752,7 +75287,7 @@ PAGE = """<!doctype html>
   main { flex:1; padding:4px 22px 30px 14px; min-width:0; }
   main > div { padding-left:26px; }
   main > div > .subtabs { margin-left:-26px; }
-  main .row:not(.card .row):not(.subtabs) > button:first-child { margin-left:-16px; }
+  main .row:not(.card .row):not(.subtabs):not(.songrow) > button:first-child { margin-left:-16px; }
   .subtabs { display:flex; gap:8px; margin:8px 0 14px; flex-wrap:wrap; }
   /* a <button> does not inherit font-family - the browser gives it its own -
      so every button on the page was in the UA face while the page was in Plus
@@ -74400,7 +75935,9 @@ PAGE = """<!doctype html>
   .pgrid { display:flex; flex-direction:column; gap:26px; margin-top:14px; }
   .pcell { display:flex; align-items:center; justify-content:space-between; gap:16px;
           min-height:34px; margin:0; }
-  .plab { flex:1 1 auto; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  /* clipped, not hidden (v3.98 patch55, item 19): the ellipsis stays, and a blue reference's hover glow paints 16 px past
+     the clip instead of being cut into a lit rectangle at the label's edge */
+  .plab { flex:1 1 auto; min-width:0; white-space:nowrap; overflow:clip; overflow-clip-margin:16px; text-overflow:ellipsis; }
   .pctl { flex:0 0 auto; display:flex; align-items:center; justify-content:flex-end; gap:10px; }
   .pctl select, .pctl .selwrap { width:124px; min-width:0; }
   /* A SERVER CARD'S ONE-LINE MENU (v3.98 patch50, item 11; the owner 16:15, of Basalt's: "make the selector menus for
@@ -74643,6 +76180,90 @@ PAGE = """<!doctype html>
   .ttssamp-faint { opacity:.36; cursor:default !important; }
   .ttssamp-faint.clickable { cursor:pointer !important; }
   .ttssamp-rst { font-size:11px; font-weight:600; color:var(--warn); margin-left:3px; }
+  /* TTS PARAMETERS (v3.98 patch55, item 15): a server card's rows, spaced as .slotgrid's */
+  .ttsprm .pgrid { gap:0; margin-top:0; }
+  .ttsprm .pcell { margin-bottom:12px; }
+  .ttsprm .pgrp { margin:14px 0 10px; padding-top:12px; }
+  .ttsprm .pgrp:first-child { margin-top:4px; padding-top:0; border-top:0; }
+  .ttsprm .pctl select, .ttsprm .pctl .selwrap, .ttsprm .pctl input.ptext { width:190px; }
+  .ttsprm-h { font-size:12.5px; font-weight:800; text-transform:uppercase; letter-spacing:.06em; margin:16px 0 4px;
+              padding-bottom:5px; border-bottom:1px solid var(--line, rgba(255,255,255,.12)); }
+  button.ttsprm-reset { font-size:19px; line-height:1; padding:4px 10px; min-width:0; }
+  /* THE TTS OPTIMIZER (v3.98 patch55, item 17): the approved showcase's own styles */
+  .optbox{background:var(--card);border-radius:14px;padding:20px 24px;box-shadow:0 18px 60px rgba(0,0,0,.5);max-width:1180px}
+  .optpick{max-width:560px}
+  .opt-top{gap:12px;align-items:center;flex-wrap:wrap}
+  .opt-title{font-size:18px;font-weight:800;letter-spacing:.3px}
+  .opt-h{display:flex;align-items:center;gap:12px;justify-content:space-between}
+  .opt-hbtn{display:flex;gap:8px;text-transform:none;letter-spacing:0;font-weight:600}
+  .opt-hw{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:10px;margin:8px 0 4px}
+  .opt-tile{background:#12161d;border-radius:10px;padding:10px 12px;border:1px solid color-mix(in srgb,var(--acc) 30%,transparent)}
+  .opt-tn{font-weight:800;font-size:13.5px}
+  .opt-tw{color:var(--dim);font-size:11.5px;margin:1px 0 6px}
+  .opt-tf{font-size:12.5px;margin-bottom:6px}
+  .opt-tl{font-size:12px;line-height:1.5;margin-top:4px}
+  .opt-k{display:block;color:var(--dim);font-size:10.5px;text-transform:uppercase;letter-spacing:.06em}
+  .opt-a{color:var(--dim)}
+  .opt-b{color:#fff}
+  .opt-b.ok,.opt-good{color:var(--ok)}
+  .opt-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px}
+  .opt-col{min-width:0}
+  .optbox .ttsprm .pcell{box-shadow:none;padding-left:0}
+  .optbox .ttsprm .pcell.optchg{box-shadow:inset 3px 0 0 var(--ok);padding-left:8px}
+  .opt-v{font-size:13px;color:#fff;gap:8px}
+  .opt-takes .selwrap,.opt-takes select,.opt-takes .selbtn{width:84px!important;min-width:0!important}
+  .opt-src{font-size:10.5px;padding:1px 7px}
+  .opt-src.opt-you{color:var(--acc)}
+  .opt-src.opt-panel{color:var(--ok)}
+  .opt-src.opt-audiocpp{color:var(--dim)}
+  .opt-was{color:var(--dim);font-size:11px;margin-left:6px}
+  .opt-drop{border:1.5px dashed color-mix(in srgb,var(--acc) 45%,transparent);border-radius:10px;padding:14px;margin:14px 0 4px;text-align:center}
+  .opt-cols .ttsprm .pcell{min-height:38px;box-sizing:border-box}
+  .opt-h{min-height:34px;box-sizing:border-box}
+  .opt-dropin{color:var(--dim);font-size:12.5px;line-height:1.9}
+  .opt-dropic{font-size:16px;color:var(--acc)}
+  .opt-line{gap:10px;align-items:flex-start;margin:12px 0;flex-wrap:nowrap}
+  .opt-n{width:16px;color:var(--dim);padding-top:7px;font-weight:700}
+  .opt-text{flex:1;min-width:0;resize:vertical;font:inherit;font-size:13px;line-height:1.45;padding:8px 11px!important}
+  .opt-lv{display:flex;flex-direction:column;gap:3px;width:190px;flex:none}
+  .opt-voice{text-align:left;white-space:nowrap}
+  .opt-len{font-size:11px;color:var(--dim)}
+  .opt-x{min-width:0;padding:4px 9px}
+  .opt-go{align-items:center;gap:16px;flex-wrap:wrap;margin:16px 0 6px}
+  .opt-prog{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:12.5px}
+  .opt-bar{display:inline-block;width:160px;height:6px;border-radius:3px;background:#22262e;overflow:hidden}
+  .opt-bar span{display:block;height:100%;background:var(--acc)}
+  .opt-boxes{justify-content:flex-start!important}
+  .optbox .hbox{background:#12161d;border-radius:9px;padding:5px 11px;min-width:74px;text-align:center;box-sizing:border-box;border:1px solid color-mix(in srgb,var(--acc) 45%,transparent);box-shadow:0 0 12px -3px color-mix(in srgb,var(--acc) 70%,transparent)}
+  .optbox .hbox > .hb-v{color:#fff;font-size:14px;font-weight:600;line-height:1.25}
+  .optbox .hbox .hb-l{color:var(--dim);font-size:10.5px;line-height:1.3}
+  .optbox .headnow{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}
+  .opt-tblw{overflow-x:auto}
+  .opt-x2{font-size:13px;margin-left:8px;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .optplay{min-width:0;padding:2px 8px}
+  .opt-parts{font-size:12.5px;margin:8px 0}
+  .opt-after{gap:10px;margin-top:10px;flex-wrap:wrap}
+  .opt-ask{gap:12px;align-items:center;flex-wrap:wrap}
+  .opt-reply{margin-top:10px;background:#0d0f13;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.55}
+  .opt-rh{color:var(--dim);font-size:11.5px;margin-bottom:4px}
+  .opt-rows{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+  .opt-asks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:22px;align-items:start}
+  .opt-win{min-width:0}
+  .opt-winh{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:34px;margin-bottom:6px}
+  .opt-wint{font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+  .opt-wint .qmtip{text-transform:uppercase}
+  .opt-prompt{width:100%;font-family:Consolas,ui-monospace,monospace!important;font-size:12px!important;line-height:1.5;margin-top:10px;white-space:pre-wrap;min-height:320px}
+  .opt-propw{margin-top:14px}
+  .opt-proph{font-size:12px;font-weight:700;margin-bottom:6px}
+  .opt-props{display:flex;flex-direction:column;gap:6px}
+  .opt-prop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;background:#101318;border-radius:9px;padding:7px 12px;box-shadow:0 0 16px -1px rgba(0,0,0,.9);font-size:13px}
+  .opt-pl{min-width:0}
+  .opt-pv{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--dim)}
+  .opt-pv b{color:var(--ok)}
+  .opt-plat{margin-top:14px;font-size:12.5px;line-height:1.55;color:var(--warn);background:#16130a;border-radius:9px;padding:8px 12px}
+  .opt-log{background:#0a0c10;border-radius:10px;padding:10px 12px;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.6;max-height:220px;overflow:auto}
+  .opt-lt{color:var(--dim)}
+  .ttsprm .pcell.optchg { box-shadow:inset 3px 0 0 var(--acc); }
   .ttssamp-pill { display:inline-flex; align-items:center; padding:2px 8px; border-radius:999px; font-size:11px; font-weight:700; letter-spacing:.04em; border:1px solid var(--edge); color:var(--dim); }
   .ttssamp-pill.on { border-color:var(--ok); color:var(--ok); background:color-mix(in srgb, var(--ok) 12%, transparent); }
   .pg-tts-tblwrap { overflow-x:auto; margin:8px 0 14px; border:1px solid var(--edge); border-radius:8px; }
@@ -74966,20 +76587,40 @@ PAGE = """<!doctype html>
   .cudadep { font-size:12px; margin-top:2px; }
   .cudaline.sel .cudaname { color:var(--acc);
     text-shadow:0 0 5px rgba(160,230,120,.55); }
-  /* the download list: every row lifts under the pointer, the chosen one stays
-     lit in the accent colour (p66) */
-  .ttsflist { margin-top:12px; max-height:46vh; overflow:auto; display:flex;
-              flex-direction:column; gap:6px; }
-  /* no box: the row IS the text, and the glow is what marks it (p69) */
-  .ttsfile { padding:5px 2px; cursor:pointer; }
-  .ttsfile:hover .ttsfn { text-shadow:0 0 6px rgba(255,255,255,.75),
-    0 0 16px rgba(255,255,255,.45); }
-  .ttsfile.sel .ttsfn { color:var(--acc);
-    text-shadow:0 0 6px var(--acc), 0 0 16px var(--acc); }
-  .ttsfn { color:#ffffff; }
-  .ttsfsz { color:var(--dim); font-size:11px; }
-  .ttstick { display:none; color:var(--ok); font-size:11.5px; }
-  .ttsfile.sel .ttstick { display:inline; }
+  /* THE DOWNLOAD DIALOGS' FILE ROWS (v3.98 patch55, item 18): each file a box of its own, set off by a black glow - no
+     border - 16 px apart, the list padded so no glow is cut at its edge. The chosen box takes the accent's glow and its
+     check fills; its text is never lit. Under the name: the quant and "recommended" as chips, the label as plain text,
+     the state as a chip at the right */
+  .dllist { margin-top:6px; max-height:52vh; overflow:auto; display:flex; flex-direction:column; gap:16px; padding:12px 12px 14px; }
+  .dlgrp { margin:4px 0 -6px; font-size:12px; letter-spacing:.02em; }
+  .dlgrp:first-child { margin-top:0; }
+  .dlgrp a { color:#5aa8ff; text-decoration:none; }
+  .dlgrp a:hover { text-decoration:underline; }
+  .dlrow { display:grid; grid-template-columns:22px minmax(0,1fr) auto; grid-template-areas:'ck name size' '. meta state';
+           column-gap:10px; row-gap:3px; align-items:center; padding:9px 13px; border-radius:10px; cursor:pointer;
+           background:#101318; border:none; box-shadow:0 0 16px -1px rgba(0,0,0,.9); transition:box-shadow .18s, background .18s; }
+  .dlrow:hover { background:#141820; }
+  .dlrow:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+  .dlrow.sel { box-shadow:0 0 11px -2px color-mix(in srgb, var(--acc) 75%, transparent), 0 0 3px 0 color-mix(in srgb, var(--acc) 55%, transparent);
+               background:#12160f; }
+  .dlck { grid-area:ck; width:16px; height:16px; border-radius:50%; border:1.5px solid #4a5162; box-sizing:border-box;
+          display:flex; align-items:center; justify-content:center; font-size:11px; line-height:1; color:#0b0d10; }
+  .dlrow.sel .dlck { background:var(--acc); border-color:var(--acc); }
+  .dlrow.sel .dlck::after { content:'✓'; font-weight:900; }
+  .dlname { grid-area:name; color:#fff; font-size:13.5px; font-weight:600; min-width:0; overflow-wrap:anywhere; line-height:1.35; }
+  .dlsize { grid-area:size; color:#d7dbe2; font-size:12.5px; font-variant-numeric:tabular-nums; text-align:right; white-space:nowrap; }
+  .dlmeta { grid-area:meta; display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0; font-size:12px; }
+  .dlstate { grid-area:state; display:flex; align-items:center; gap:8px; justify-content:flex-end; white-space:nowrap; font-size:11.5px; }
+  .dllab { color:#aeb4bf; flex:1 1 200px; min-width:0; line-height:1.45; }
+  .dldim { color:var(--dim); }
+  .chip.dlc { font-size:10.5px; padding:1px 8px; line-height:1.5; }
+  .dlc-q { color:var(--acc); font-weight:700; }
+  .dlc-rec { color:var(--ok); border:1px solid color-mix(in srgb, var(--ok) 55%, transparent); }
+  .dlc-ok { color:var(--ok); }
+  .dlc-warn { color:var(--warn); }
+  .dlagain { display:none; color:var(--dim); }
+  .dlrow.sel .dlagain { display:inline; }
+  .dltotal { margin-left:auto; color:#d7dbe2; font-size:12.5px; }
   /* .stop:hover sets its own shadow and comes later in this sheet - one class
      alone loses to it, so both are named (p69) */
   .stop.ttsdl:hover { color:var(--acc);
@@ -75232,11 +76873,15 @@ PAGE = """<!doctype html>
   a.instlink { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; text-decoration:none; padding:3px 8px;
                color:#79b8ff; text-shadow:0 0 6px rgba(121,184,255,.75), 0 0 14px rgba(121,184,255,.35); }
   a.instlink:hover { color:#a9d1ff; }
-  .songrow:hover { background:rgba(255,255,255,.04); }
+  /* THE VAULT LISTS' ROWS IN BOXES (v3.98 patch55, item 20): each clip a box set off by a black glow, no rule under
+     it, 10 px apart; its ▶ inside it (exempt from the -16 px rule); the chosen box takes the accent's glow */
+  .songrow { background:#101318; border-radius:10px; box-shadow:0 0 16px -1px rgba(0,0,0,.9); transition:box-shadow .18s, background .18s; }
+  .songrow:hover { background:#141820; }
   .songlink { cursor:pointer; text-decoration:underline dotted; text-underline-offset:2px; }
   .songlink:hover { color:var(--acc); text-shadow:0 0 8px var(--acc); }
   .songlink.on { color:var(--ok); text-shadow:0 0 10px var(--ok); }   /* playing (patch21) */
-  .songrow.sel { background:rgba(190,242,100,.10); box-shadow:0 0 10px -2px var(--acc); }   /* the vault's selected song (patch18) */
+  .songrow.sel { background:#12160f; box-shadow:0 0 11px -2px color-mix(in srgb, var(--acc) 75%, transparent),
+                 0 0 3px 0 color-mix(in srgb, var(--acc) 55%, transparent); }   /* the vault's selected song (patch18; its box, v3.98 patch55) */
   a.vaultdl { color:inherit; text-decoration:none; min-width:0; padding:2px 8px; font-size:15px; }   /* a viewer's save, worn as the play glyph is (v3.97 patch5) */
   .row > button { white-space:nowrap; }   /* Set folder path / Open folder never wrap to two lines (patch13) */
   .instrow .mandy[title] { cursor:help; }
@@ -76261,8 +77906,9 @@ PAGE = """<!doctype html>
                 box-shadow:0 0 12px 3px #000; margin:6px 0 10px; }
   .vaultfield .vaultnow { margin:6px 0 8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   /* ten songs in view: a row is 48px, so the list stops at 480 and scrolls */
-  .vaultfield .songrow { height:48px; }
-  .vaultfield .songlist { max-height:480px; overflow-y:auto; }
+  .vaultfield .songrow { height:auto; min-height:50px; box-sizing:border-box; }     /* a box of its own (v3.98 patch55, item 20) */
+  .vaultfield .songlist { max-height:480px; overflow-y:auto; display:flex; flex-direction:column; gap:10px;
+                          padding:6px 10px; }      /* padded so no row's glow is cut at the list's edge (v3.98 patch55) */
   /* a flag with no guide card: the same place, not the link colour - blue means clickable (patch33) */
   .pnolink { color:var(--dim); cursor:default; font-size:inherit; margin-left:6px; }
   .pref:hover { color:#8cc6ff; text-shadow:0 0 8px rgba(77,163,255,.95); }
@@ -76780,7 +78426,7 @@ body.tmaxidle #navfly { display: none; }
     html.viewer nav button.vwp .vwshort { display:inline; }
     html.viewer main { padding:4px 10px 84px; }
     html.viewer main > div { padding-left:0; }
-    html.viewer main .row:not(.card .row):not(.subtabs) > button:first-child { margin-left:0; }
+    html.viewer main .row:not(.card .row):not(.subtabs):not(.songrow) > button:first-child { margin-left:0; }
     #vwbar { padding:8px 12px; gap:8px 10px; }
     #vwbar select { flex:1 1 150px; min-width:0; max-width:none; }
     #vwbar .vwsay { margin-left:0; flex-basis:100%; }
@@ -76837,6 +78483,17 @@ body.tmaxidle #navfly { display: none; }
   .logbtn { display:inline-flex; align-items:center; position:relative; }
   .logbtn > .qmtip { margin-left:-9px; }   /* the button's own side padding is not a gap: its "?" stands as near as a title's */
   .logszbrk { color:var(--dim); font-size:11.5px; margin-left:6px; white-space:nowrap; }
+  /* Quality check's rows and readouts (v3.98 patch55, item 26) */
+  .qc-ref { display:flex; gap:8px; align-items:center; flex-wrap:wrap; width:100%; }
+  .qc-ref .edit { width:min(100%,640px); max-width:none; }
+  .pcell.stack .pctl:has(.qc-ref) { flex:1 1 auto; justify-content:flex-start; width:100%; }
+  .qc-strip { margin-top:10px; padding:10px 12px; border-radius:8px; background:rgba(255,255,255,.03); }
+  .qc-figs { display:flex; flex-wrap:wrap; gap:12px; margin-top:10px; }
+  .qc-figs .hbox { background:#12161d; border-radius:9px; padding:5px 11px; min-width:170px; text-align:center; box-sizing:border-box;
+                   border:1px solid color-mix(in srgb, var(--acc) 45%, transparent);
+                   box-shadow:0 0 12px -3px color-mix(in srgb, var(--acc) 70%, transparent); }
+  .qc-figs .hbox > .hb-v { color:#fff; font-size:14px; font-weight:600; line-height:1.25; }
+  .qc-figs .hbox .hb-l { color:var(--dim); font-size:10.5px; line-height:1.3; margin-top:1px; letter-spacing:.02em; }
   .logfmtwrap { position:relative; display:inline-flex; align-items:center; }
   .logfmtmenu { position:absolute; top:calc(100% + 5px); right:0; z-index:450; min-width:146px;
                 background:#11151d; border:1px solid rgba(255,255,255,.16); border-radius:8px;
@@ -77073,6 +78730,7 @@ body.tmaxidle #navfly { display: none; }
       <button id="ugsub-yaml" onclick="showUgSub('yaml')">SkyrimNet YAML Guide</button>
       <button id="ugsub-params" onclick="showUgSub('params')">Sampler Guide</button>
       <button id="ugsub-ptest" onclick="showUgSub('ptest')">Performance Test Guide</button>
+      <button id="ugsub-cache" onclick="showUgSub('cache')">Caching Guide</button>
       <button id="ugsub-dec" onclick="showUgSub('dec')">Decision Model Guide</button>
       <button id="ugsub-tts" data-hostonly onclick="showUgSub('tts')">TTS Guide</button>
       <button id="ugsub-sg" data-hostonly onclick="showUgSub('sg')">SG Guide</button>
@@ -77085,6 +78743,7 @@ body.tmaxidle #navfly { display: none; }
     <div id="ugpane-yaml" style="display:none"></div>
     <div id="ugpane-params" style="display:none"></div>
     <div id="ugpane-ptest" style="display:none"></div>
+    <div id="ugpane-cache" style="display:none"></div>
     <div id="ugpane-dec" style="display:none"></div>
     <div id="ugpane-hub" style="display:none"></div>
     <div id="ugpane-conv" data-hostonly style="display:none">
@@ -77669,15 +79328,17 @@ const PERM_TREE = {
       "Model installs - TTS, Song Generator, Audio Transcription and the Voice Sample Cleaner - from the internet, one download per page, pages side by side",
       "Song Generator: its server, the song vault and the voice extractor",
       "Lip Sync: its server for the BFA Remote Bridge, and the import of your own BFA download into Models\\\\LipSync - an archive, a folder or files chosen on this PC or dropped on the page, read, never changed; nothing downloaded; with a Remote IP set its port takes the gaming PC's calls",
-      "Clear TTS calibration data; revert TTS settings to defaults"]],
+      "Clear TTS calibration data; revert TTS settings to defaults",
+      "TTS Parameters, the first-start fit and the TTS Optimizer: each TTS's rows in tts-parameters.json in the panel's folder, sent to audio.cpp only where its installed spec names them; the Optimizer restarts the TTS server with each side, keeps every run in tts-optimizer in the log folder - takes, settings and its brief, with no path, name or LAN address of this PC - and Ask a model sends that brief to a server of this fleet only"]],
     ["HUB", [
       "Hub: reads huggingface.co only when you press Search, open a model or open Calibration's Texts - its lists, ggml-org's collection of decision models, config.json, a safetensors index, the first MiB of a file, the first few MiB of a decision model's GGUF for its keys, the general sets' file lists - and downloads the GGUF you pick or the general set you Get; a card's pictures come through the panel from huggingface.co, one hosted elsewhere is a link",
       "Converter's Build page: reads the model's repo and its quantization repos on huggingface.co for the imatrix files they hold (each by its header) when a model's Build page opens and on Look again - nothing downloads",
       "Converter: downloads a model's safetensors and the imatrix its Build takes from huggingface.co, and llama.cpp's converter files from github.com; converts and quantizes in the Converter Work Folder, checks each output's header, places it in the Models Folder, and keeps every run in its History",
-      "The Converter's Python: an environment of the panel's own, its packages from PyPI's file host - each file checked against the sha256 PyPI publishes for it - built beside the one in place and swapped in once it passes its test",
+      "The Converter's Python: a CPython of its own - python-build-standalone's, from github.com, checked against its release's SHA256SUMS, in llama.cpp-convert-py in the panel's folder - and an environment made from it, its packages from PyPI's file host - each file checked against the sha256 PyPI publishes for it - built beside the one in place and swapped in once it passes its test",
       "Calibration: Harvest reads your own session logs; Compose writes calibration texts; the imatrix and the Tests run llama.cpp's tools on this PC; a Test's files are packed only when you press Pack",
       "Clean: deletes the Converter's work files you tick, and nothing else",
-      "Hub › Models › Basalt: reads huggingface.co only when you press Search - the lists, and a few KiB of a pack's header for its row; Download fetches a .basalt pack, checked against the sha256 Hugging Face publishes, into the Models Folder. Hub › Converter › Basalt: Install / Update fetches Basalt's own converter for your Basalt's version - tools/convert, the tools/ files it imports and data/draft-vocab - from Basalt's repository on github.com, each file checked against its git id, into basalt-convert in the panel's folder; it runs with Basalt's Python as it ships, writing the pack into the Models Folder; Get fetches a base's checkpoint and drafter into the Converter Work Folder, each file checked; Math check writes basalt-math-check.py in the panel's folder and runs it with Basalt's Python"]],
+      "Hub › Models › Basalt: reads huggingface.co only when you press Search - the lists, and a few KiB of a pack's header for its row; Download fetches a .basalt pack, checked against the sha256 Hugging Face publishes, into the Models Folder. Hub › Converter › Basalt: Install / Update fetches Basalt's own converter for your Basalt's version - tools/convert, the tools/ files it imports and data/draft-vocab - from Basalt's repository on github.com, each file checked against its git id, into basalt-convert in the panel's folder; it runs with Basalt's Python as it ships, writing the pack into the Models Folder; Get fetches a base's checkpoint and drafter into the Converter Work Folder, each file checked; Math check writes basalt-math-check.py in the panel's folder and runs it with Basalt's Python; the Converter keeps its page (bconv-state.json) and its Build History (bconv-history.json) in the Converter Work Folder; Quality check runs Basalt's own basalt-bench on the pack, against a reference file you pick, on one card, held as a Build's",
+      "Hub's Untagged RP models: each maker on the Makers list asked for its own models too, on Search, each answer kept a while"]],
     ["ENGINES AND RUNTIMES", [
       "TTS Samplers & Sampler Guide: reads model_specs/<family>.json inside your installed audio.cpp folder (read-only, no network); Audio Speed time-stretches finished WAV files locally in memory with Python's standard library",
       "Installing or updating llama.cpp and audio.cpp on Settings > Backend Engines: each build from github.com - its CUDA, Vulkan, ROCm, SYCL or CPU one - only while no server runs it",
@@ -77686,10 +79347,11 @@ const PERM_TREE = {
       "Hold clocks on a server card, this PC only: the first time it is switched on for a card, Windows asks (UAC) to register two tasks in Task Scheduler's PandorumLLM folder - hold and release, your own, run with highest privileges, each a hidden PowerShell running NVIDIA's nvidia-smi.exe (System32 or NVIDIA's folder) with fixed arguments: -lgc and -lmc at the card's top clocks, and -rgc and -rmc. The panel starts them with schtasks while a server with it on runs and when the last one stops; the cards it holds are kept in clock-hold.json in the panel's folder. Switching it off leaves the tasks; Task Scheduler removes them",
       "Python's Update: the panel closes, winget - Windows' own installer - installs it from python.org, and the panel starts again; the llama.cpp and audio.cpp servers keep running - the Lip Sync server, which runs on the panel's Python, is stopped by hand first",
       "Before the panel starts, the launcher checks Python and PowerShell 7 and says what it found; its Install Python starts winget",
-      "Checking for newer audio.cpp, llama.cpp, Basalt, PowerShell 7 and PandorumLLM releases (asks github.com), and for a newer Python (asks winget). GitHub's answers are kept in github-answers.json in the panel's folder, so a restart reads them; nothing is asked of GitHub's API while its hourly limit for this network is used up",
+      "Checking for newer audio.cpp, llama.cpp, Basalt, PowerShell 7 and PandorumLLM releases (asks github.com), and for a newer Python (asks winget). GitHub's answers are kept in github-answers.json in the panel's folder, so a restart reads them; nothing is asked of GitHub's API while its hourly limit for this network is used up - the releases' own pages on github.com are read instead (releases.atom, each release's page and its file list). An optional GitHub token, set on Settings > Backend Engines, is kept in fleet-config.json, never shown on a page or written to a log, and sent to api.github.com alone. On a second PC, the AI PC's panel is asked first for the answers it keeps",
       "Updating PandorumLLM itself: fetches the release from github.com, checks it against the published sha256, replaces files inside the PandorumLLM folder only, keeps a backup of the previous version in logs, and restarts"]],
     ["SETTINGS, FILES AND LOGS", [
       "Settings: folders, engines, permissions - model folder, all file & log access",
+      "panel-run.json in the panel's folder: this session's process id and port, removed as it exits - the next start waits for a session still closing instead of taking another port",
       "Session logs: the newest sessions kept by the count you set, older ones deleted at the panel's start; Log > Save packs the ticked sessions' logs, Save pictures their kept pictures, and the viewer's archive, where your browser saves downloads; Begin a new session starts fresh log files in the same folder",
       "Log > Save also packs Basalt's engine.log - for each pack a Basalt server card runs, the lines of the ticked sessions, cleaned as the logs are; a Basalt card's memory report reads the parts its start placed from it. The one file the panel reads outside the folders you point it at: Basalt keeps it in the .cache folder of your user profile, under basalt; it is read, never changed",
       "A terminal's Separator and Clear, and their undo - marks in the session's own log",
@@ -77705,9 +79367,11 @@ const PERM_TREE = {
       "PyPI's file host: the Converter's and Basalt's Python packages - the Converter's each against the sha256 PyPI publishes, Basalt's each against the sha256 its uv.lock holds; nothing else of PyPI is asked",
       "winget, Windows' own installer: Python, from python.org - checked by winget against its package record's sha256",
       "Their files come from those sites' own file hosts too: githubusercontent.com, and Hugging Face's cdn hosts and xethub.hf.co",
+      "Your AI PC's panel, on the LAN: a second PC reads the GitHub release answers it keeps, instead of asking GitHub",
       "Nothing else: https only, a redirect off those hosts is refused, and a file that does not match is deleted",
       "Everything is unpacked inside the PandorumLLM folder unless you have named another one yourself"]]],
   remote: ["View all terminals (Proxy / Thinking / Split / TTS / PTI-PME / Vision)",
+           "Reads the GitHub release answers the host keeps - public release data, nothing of yours",
            "Full-window, wrap, background colour",
            "Live Network graph & fleet status",
            "Providers and their allocation, read-only",
@@ -78043,7 +79707,208 @@ function showSub(s) {
 // ITEM 12: User Guide holds the step-by-step guide and the sampler reference - and since v3.91
 // patch5 every guide: the Decision Model Guide from Server, the TTS and SG Guides from Audio
 // THE GUIDES, in their order - one list, so another guide is one entry (the Network Guide, v3.97 patch5)
-const UG_SUBS = ["main", "net", "yaml", "params", "ptest", "dec", "tts", "sg", "hub", "conv", "calib"];   // the Performance Test Guide after the Sampler Guide (v3.98 patch45)   // and the SkyrimNet YAML Guide (v3.97 patch6), the Converter's (v3.98 patch7), the Hub's (patch12), Calibration's (patch29)
+const UG_SUBS = ["main", "net", "yaml", "params", "ptest", "cache", "dec", "tts", "sg", "hub", "conv", "calib"];   // the Performance Test Guide after the Sampler Guide (v3.98 patch45)   // and the SkyrimNet YAML Guide (v3.97 patch6), the Converter's (v3.98 patch7), the Hub's (patch12), Calibration's (patch29)
+// THE CACHING GUIDE (v3.98 patch55, item 11; the showcase approved 19 Dec 00:28): four tabs - How it works, llama.cpp, Basalt,
+// For SkyrimNet - in the panel's own guide blocks; every setting carries its blue reference, none is grey
+let curCacheGuide = "how";
+function cacheGuideTabs() {
+  const Bd = function (x) { return "<b>" + x + "</b>"; };
+  const C = function (x) { return "<code>" + x + "</code>"; };
+  const P = "", P0 = "";        // the showcase's "proposed" marks: built now
+  const N = function (x) { return '<span style="color:var(--acc)">' + x + "</span>"; };
+  const W = function (x) { return '<span style="color:var(--warn)">' + x + "</span>"; };
+  const R = function (entry, flag) { return pgRefSpan(entry, flag); };                 // blue: opens its Sampler Guide entry
+  const S = function (label, entry, flag) { return Bd(label) + " " + R(entry, flag); }; // a card row, as the card names it
+  const table = function (head, rows) {
+    return '<table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:13px">'
+      + "<tr>" + head.map(function (h) { return '<th style="text-align:left;color:var(--dim);font-weight:600;padding:4px 10px 4px 0;border-bottom:1px solid var(--line)">' + h + "</th>"; }).join("") + "</tr>"
+      + rows.map(function (r) { return "<tr>" + r.map(function (c) { return '<td style="padding:5px 10px 5px 0;border-bottom:1px solid var(--line);vertical-align:top">' + c + "</td>"; }).join("") + "</tr>"; }).join("")
+      + "</table>";
+  };
+  // the provider card's own row, as patch53 draws it: the Cache switch and the chip beside it
+  const provRow = function (on, chip) {
+    return '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 4px;padding:8px 12px;'
+      + 'border-radius:10px;background:var(--bg)">'
+      + '<span class="hint" style="margin:0">Dialogue</span>'
+      + swToggle(on, 'title="Keep this prompt in a KV slot of its own"', "Cache") + R("Provider cache", "id_slot")
+      + (chip || "") + "</div>";
+  };
+  const chipOk = '<span class="chip" title="its own KV slot on this server - nothing else can evict it">slot 2 · 7680 tok/slot</span>';
+  const chipNo = '<span class="chip" style="color:var(--warn)">no slot free · Parallel slots is 2</span>';
+
+  const how = ugIntro("Caching Guide",
+      "Every SkyrimNet request is one long prompt - the provider's instructions, the characters' bios, the scene, the memories "
+      + "and the latest turns - and the engine reads all of it before it writes the first word. That reading is the "
+      + Bd("prompt processing") + " in the speed figures, and on a long prompt it is most of the wait. Most of a prompt starts "
+      + "exactly as the same provider's last one did. An engine that kept what it read reads only the new end.<br>"
+      + "This guide shows where llama.cpp and Basalt keep a prompt, what each place costs, and how to set them on this panel. "
+      + "Blue " + R("Context size", "--ctx-size") + " text opens that setting in the Sampler Guide.")
+    + hgStep(1, "What can be reused",
+      ugList([
+        Bd("The start of a prompt, token for token.") + " Reuse stops at the first token that differs; everything after it is read again. "
+          + "A prompt that changes near its top - a time, a reordered list - gains little.",
+        Bd("On the same server only.") + " A prompt kept by one server does nothing for another, and a kept prompt is dropped "
+          + "when the model or its settings change.",
+        Bd("Both engines already keep the slot's last prompt.") + " Everything below is about keeping more of them, for longer, "
+          + "or sharing one between requests."]))
+    + hgStep(2, "The provider card's Cache switch",
+      "One switch on each provider card, next to Thinking. With it on, the provider's prompt gets a slot of its own on its "
+      + "server, so no other provider's prompt can push it out; its fixed start is read once and reused on every call."
+      + provRow(true, chipOk)
+      + ugList([
+        Bd("slot 2 · 7680 tok/slot") + " (an example) - the slot it holds, and the context each slot of that server gets. Slot 0 is "
+          + "left for every provider without Cache.",
+        "On a server with too few slots the chip turns amber:" + provRow(true, chipNo)
+          + "raise that server's " + S("Parallel slots", "Concurrency (parallel slots)", "--parallel")
+          + " to the cached providers plus one, and its " + S("Context size", "Context size", "--ctx-size")
+          + " with it - the context is divided between the slots.",
+        "How each engine keeps the slot: llama.cpp by " + C("id_slot") + " (its tab, step 1); Basalt by a session id "
+          + P0 + " (its tab, step 1).",
+        "The switch's own " + R("Provider cache", "id_slot") + " reference opens a new Sampler Guide entry " + P0 + "."]))
+    + hgStep(3, "Where a prompt is kept",
+      table(["Place", "What it holds", "What it costs"], [
+        [Bd("The slot (VRAM)"), "The last prompt each slot read.", "Nothing more - until another prompt takes the slot."],
+        [Bd("System RAM"), "Prompts a slot gave up, brought back when they return.", "RAM; bringing one back is a copy, far faster than reading it."],
+        [Bd("Disk"), "The same, kept after the server stops.", "Disk space; slower than RAM. " + W("The files hold the prompts' text.")],
+        [Bd("Another slot"), "The start of a prompt another slot is reading at the same moment.", "Nothing; llama.cpp only, under conditions."]]))
+    + hgStep(4, "Check it works",
+      ugList([
+        "The Proxy terminal marks each request with its cache figures - for example " + C("cache 258/270 96%") + ": of its 270 prompt tokens, 258 came from the cache.",
+        "Servers › Performance Test, stage " + Bd("Prompt cache") + ": the same text sent twice, the second request's first token.",
+        "The server's own log, quoted in each engine's tab of this guide."]));
+
+  const llama = ugIntro("llama.cpp",
+      "A llama.cpp server keeps prompts in four places: its slots, system RAM, disk, and - for two requests at once - another "
+      + "slot. Its settings are the server card's " + Bd("Batching and concurrency") + " and " + Bd("Context and cache")
+      + " rows; rows marked " + P0 + " are not on the card yet.")
+    + hgStep(1, "Slots, and the provider's Cache switch",
+      ugList([
+        "Each slot keeps its last prompt in VRAM. Providers that share a server also share its slots, and evict each other's prompts.",
+        "A provider with " + Bd("Cache") + " " + R("Provider cache", "id_slot") + " on gets a slot of its own, pinned with "
+          + C("id_slot") + " in each request, and its prompt stays read between calls. Slot 0 is left for every other provider.",
+        S("Parallel slots", "Concurrency (parallel slots)", "--parallel") + " must be the providers with Cache on " + Bd("plus one") + ".",
+        S("Unified KV cache", "Unified KV cache", "--kv-unified") + " puts every slot in one buffer the size of "
+          + S("Context size", "Context size", "--ctx-size") + "; without it each slot gets an equal share. "
+          + S("KV limit per slot", "KV limit per slot", "--kv-unified-per-slot") + " caps one slot.",
+        "When that one buffer is full, llama.cpp pauses the newest request and reads it again later instead of failing it "
+          + R("Unified KV cache", "--kv-unified-preempt") + " - on by default, so it has no row."]))
+    + hgStep(2, "System RAM: the prompt cache",
+      table(["Row", "Reference", "llama.cpp's default", "On this panel"], [
+        [Bd("Prompt cache (MiB)") + P, R("KV cache (offload)", "--cache-ram"), "8192 MiB",
+          "0, the panel's default - nothing goes to RAM (every launcher writes " + C("--cache-ram 0") + " today, with no row to change it); -1 has no limit"]])
+      + ugList([
+        "Above 0, a prompt a slot gives up is kept in RAM and brought back when a request starts the same way again.",
+        "It helps most where providers outnumber slots, or take turns in slot 0.",
+        "An idle slot's prompt is saved to RAM when a new request takes the slot " + R("KV cache (offload)", "--cache-idle-slots")
+          + " - on by default, so it has no row."]))
+    + hgStep(3, "Disk: kept after a restart " + P,
+      table(["Row", "Reference", "llama.cpp's default", "What it does"], [
+        [Bd("Disk cache folder"), R("Disk prompt cache", "--cache-disk"), "off", "prompts the RAM cache drops are written here, and read back - also after a restart"],
+        [Bd("Disk cache size (MiB)"), R("Disk prompt cache", "--cache-disk-max-size"), "no limit", "the oldest files go first"],
+        [Bd("Disk cache minimum (tokens)"), R("Disk prompt cache", "--cache-disk-min-tokens"), "1024", "shorter prompts are read again rather than loaded"]])
+      + ugList([
+        "It needs the RAM cache: a " + Bd("Prompt cache") + " above 0. At 0 the three rows are dimmed and say why.",
+        "A file is used only with the same model, vision projector, draft model, KV cache types, Full-size SWA cache and RoPE settings.",
+        W("Anyone who can read the folder can read the prompts.") + " llama.cpp calls the disk cache experimental."]))
+    + hgStep(4, "Models with a sliding window or recurrent layers",
+      ugList([
+        "Gemma 3 and 4 read through a " + Bd("sliding window") + "; the Qwen 3.5 family and other hybrids carry " + Bd("recurrent state") + ". "
+          + "Neither cache can be cut back to an earlier token, so a prompt that differs before its end is read again from the "
+          + "last " + Bd("checkpoint") + " - or from the start, with none.",
+        S("Context checkpoints", "Context checkpoints", "--ctx-checkpoints") + " (llama.cpp's default 32, this panel's 0) keep copies in system RAM; "
+          + S("Checkpoint spacing", "Context checkpoints", "--checkpoint-min-step") + " (8192 tokens) sets how far apart.",
+        "On a sliding-window model, " + S("Full-size SWA cache", "Sliding window attention", "--swa-full") + " keeps the whole context in VRAM "
+          + "instead: more VRAM, any start reusable, and it is what prompt sharing needs (step 5)."]))
+    + hgStep(5, "Two requests at once: prompt sharing (automatic)",
+      ugList([
+        "New in llama.cpp this month. When a request starts as another slot's running request does, it waits for that slot to "
+          + "read the shared start, then takes those tokens instead of reading them. Several NPCs answering in one scene, or "
+          + "a decision's passes, often start with the same instructions.",
+        "Nothing to switch on: llama.cpp shares when " + Bd("all") + " of these hold -" + ugList([
+          S("Parallel slots", "Concurrency (parallel slots)", "--parallel") + " 2 or more, and "
+            + S("Unified KV cache", "Unified KV cache", "--kv-unified") + " on;",
+          "no " + R("Prompt sharing", "--context-shift") + " and no " + R("Prompt sharing", "--cache-reuse") + ";",
+          "a sliding-window model has " + S("Full-size SWA cache", "Sliding window attention", "--swa-full") + " on;",
+          "the model's cache allows it (recurrent hybrids do not);",
+          "the shared start is at least " + Bd("256 tokens") + "."]),
+        "The server says which at its start: " + N("\\u201cprompt sharing between slots is enabled\\u201d") + " or "
+          + W("\\u201cprompt sharing between slots is disabled: it needs --kv-unified\\u201d") + " (the reason varies); and for each "
+          + "request it served this way: " + N("\\u201ccopying the first N tokens of the prompt from slot M\\u201d") + ".",
+        Bd("On the card") + P + ": the server's own sentence under its Context and cache rows, green or amber, with its "
+          + R("Prompt sharing", "prompt sharing") + " reference."]))
+    + hgStep(6, "Left off on purpose",
+      ugList([
+        R("Prompt sharing", "--cache-reuse") + " reuses pieces of a prompt that moved, by shifting them; it turns prompt sharing off.",
+        R("Prompt sharing", "--context-shift") + " drops the oldest tokens when the context is full; it turns prompt sharing off, and a SkyrimNet "
+          + "prompt that does not fit is better refused than cut.",
+        R("Disk prompt cache", "--slot-save-path") + " saves and restores a slot by hand, through " + C("/slots") + "; the RAM and disk caches do it for you."]));
+
+  const basalt = ugIntro("Basalt",
+      "Basalt keeps a conversation as a whole: its slot, its checkpoints, and - when given room - a tier in RAM and one on disk. "
+      + "Its settings are on the Basalt card; rows marked " + P0 + " are not on it yet.")
+    + hgStep(1, "Slots, sessions, and the provider's Cache switch",
+      ugList([
+        "Basalt makes its slots from its KV pool, up to " + S("Parallel requests", "Basalt: parallel requests", "max-running") + ". A request that names its "
+          + Bd("session") + " - a " + C("session_id") + " in its body, or a header such as " + C("x-session-id") + " - goes to the slot its conversation is in.",
+        "SkyrimNet names none, so Basalt picks the slot with the longest shared start, then the one least recently used.",
+        Bd("Cache") + " " + R("Provider cache", "session_id") + " " + Bd("on a Basalt server") + P + ": the provider card's Cache switch sends "
+          + C("session_id") + " - the provider's name - as it pins a llama.cpp slot by " + C("id_slot") + ". Each cached provider "
+          + "then keeps its own slot, and Parallel requests must be the cached providers plus one, as on llama.cpp."]))
+    + hgStep(2, "Checkpoints - on by default",
+      table(["Setting", "Reference", "Basalt's default", "What it does"], [
+        [Bd("Checkpoints a conversation keeps"), R("Basalt: checkpoint pool", "prompt-cache"), "6", "0 reads every prompt from the start"],
+        [Bd("Checkpoint pool (MiB)"), R("Basalt: checkpoint pool", "checkpoint-pool-mib"), "4096", "page-locked RAM all slots' checkpoints share; the oldest leaves first"],
+        [Bd("System prompt checkpoint (tokens)"), R("Basalt: checkpoint pool", "prompt-cache-root"), "2048", "a checkpoint at the end of a system prompt at least this long"]])
+      + ugList(["A prompt that differs before its end goes back to the nearest checkpoint, not to the start."]))
+    + hgStep(3, "Parked conversations in RAM " + P,
+      table(["Setting", "Reference", "Basalt's default", "What it does"], [
+        [Bd("Conversation cache (MiB)"), R("Basalt: conversation cache", "conversation-cache-mib"), "0 (off)", "a conversation that leaves its slot is parked in page-locked RAM and brought back at its next turn"],
+        ["", R("Basalt: conversation cache", "conversation-cache-slots"), "4", "the most parked conversations"],
+        ["", R("Basalt: conversation cache", "conversation-cache-min-free-mib"), "2560", "RAM always left free"],
+        ["", R("Basalt: conversation cache", "conversation-cache-eviction"), "lru", C("value") + " evicts the one whose reuse saves least per MiB"]]))
+    + hgStep(4, "On disk: kept after a restart " + P,
+      ugList([
+        S("Conversation disk cache (MiB)", "Basalt: conversation disk cache", "conversation-cache-disk-mib") + " (off): conversations of at least 8,192 tokens are "
+          + "written to the model's cache folder when they leave RAM, and read back after a restart.",
+        "Only the system prompt's and the last three turns' states are stored, bound to the model and its settings and checked by hash. "
+          + "A write always leaves 4 GiB of the disk free.",
+        W("The files hold the conversations.")]))
+    + hgStep(5, "Idle conversations (Basalt 0.9.0) " + P,
+      ugList([
+        S("Idle conversations (s)", "Basalt: idle conversations", "conversation-idle-seconds") + " (0 = never): a conversation with no turn for this long leaves VRAM - "
+          + "to RAM or disk when a tier takes it, otherwise dropped - and its cells go back to the KV pool and the expert cache.",
+        "Without it, Basalt 0.9.0 parks an idle conversation once its 15-second grace ends."]));
+
+  const sn = ugIntro("For SkyrimNet",
+      "Which of these pays depends on how a server is shared. Each line below names the settings of the tabs before it.")
+    + hgStep(1, "Where each helps",
+      table(["The server", "What pays", "Settings"], [
+        [Bd("Several providers, one llama.cpp server") + " (GM, Memory, Combat)", "A slot per provider with a long, fixed start",
+          "Cache " + R("Provider cache", "id_slot") + " on for those providers; Parallel slots " + R("Concurrency (parallel slots)", "--parallel") + " = them + 1"],
+        [Bd("More providers than slots"), "Prompts brought back from RAM", "Prompt cache (MiB) " + R("KV cache (offload)", "--cache-ram") + " above 0"],
+        [Bd("Many NPCs in one scene") + " (Dialogue)", "Prompt sharing",
+          "Parallel slots 2+, Unified KV cache " + R("Unified KV cache", "--kv-unified") + " on; Full-size SWA cache " + R("Sliding window attention", "--swa-full") + " on Gemma"],
+        [Bd("A server restarted often"), "The disk caches",
+          "Disk cache folder " + R("Disk prompt cache", "--cache-disk") + " (llama.cpp); Conversation disk cache " + R("Basalt: conversation disk cache", "conversation-cache-disk-mib") + " (Basalt)"],
+        [Bd("A Basalt server for several providers"), "A slot per provider; parked conversations",
+          "Cache " + R("Provider cache", "session_id") + " on; Conversation cache (MiB) " + R("Basalt: conversation cache", "conversation-cache-mib")]]))
+    + hgStep(2, "What to watch",
+      ugList([
+        "The provider card's chip: " + chipNo + " means a cached provider has no slot of its own yet.",
+        "The Proxy terminal's " + C("cache n/m") + " mark: a provider that should be cached and reads " + W("0%") + " is losing its slot.",
+        "System RAM and disk: the caches fill to their limits and stay there - set the limits from what the PC can spare.",
+        "VRAM: more slots, Full-size SWA cache and a larger KV pool all take the card's memory - the server card's allocation report shows each."]));
+
+  return [["how", "How it works", how], ["llama", "llama.cpp", llama], ["basalt", "Basalt", basalt], ["sn", "For SkyrimNet", sn]];
+}
+function renderCacheGuide() {
+  const T = cacheGuideTabs(), p = $("ugpane-cache");
+  if (!p) return;
+  p.innerHTML = '<div class="subtabs">' + T.map(x => '<button id="cag-' + x[0] + '"' + (x[0] === curCacheGuide ? ' class="on"' : "")
+    + ' onclick="showCacheGuide(&quot;' + x[0] + '&quot;)">' + x[1] + '</button>').join("") + '</div>'
+    + T.map(x => '<div id="cagpane-' + x[0] + '"' + (x[0] === curCacheGuide ? "" : ' style="display:none"') + '>' + x[2] + '</div>').join("");
+}
+function showCacheGuide(s) { curCacheGuide = s; renderCacheGuide(); }
 function showUgSub(s) {
   if (UG_SUBS.indexOf(s) < 0) s = "main";
   curUgSub = s;
@@ -78055,6 +79920,7 @@ function showUgSub(s) {
   guideWatch(curTab === "helper" && s === "main");   // only the Main Guide follows the servers
   if (s === "params") renderParams();
   else if (s === "ptest") renderPtGuide();                // (v3.98 patch45)
+  else if (s === "cache") renderCacheGuide();             // (v3.98 patch55, item 11)
   else if (s === "net") renderNetGuide();
   else if (s === "yaml") renderYamlGuide();
   else if (s === "dec") renderDecGuide();
@@ -81376,7 +83242,9 @@ function renderDecGuide() {
       + 'one; <b>Check</b> reads its header. In ggml-org&#39;s collection, <b>Julia-1</b> (144M, 50+ languages) and <b>Laya</b> '
       + '(421M, English) are small BERT models that fit beside anything; <b>Kev-4B</b> and <b>lev</b> (4B, English) are built on '
       + 'Qwen3.5; <b>OpenJev</b> (27B, six languages) is the largest and is licensed for non-commercial use only. The file lands in '
-      + 'your models folder.')
+      + 'your models folder. <b>NVIDIA Nemotron 3.5 Decision 8B</b> (15 Dec, from Ministral-3-8B; the NVIDIA Nemotron Open Model License) '
+      + 'has no GGUF yet: ' + gL("Hub › Converter", "conv") + '&#39;s Decision models list offers its BF16 checkpoint, which llama.cpp converts '
+      + 'to its nvidia-nemotron-decision type.')
     + step(3, "Load it on a server", 'On ' + gL("Server › Host › Servers", "servers") + ', pick the file in a server card&#39;s model menu - it wears '
       + 'the <b>DECISION</b> label. A decision model answers typed decisions, not chat, so give it a server of its own or '
       + 'one whose other providers you do not need.')
@@ -81869,14 +83737,11 @@ function bcvPlanWant() {
   post("/api/basalt-conv", Object.assign({ action: "plan" }, BCONV.form)).then(function (r) { BCV.plan = r || null; })
     .finally(function () { BCV.planBusy = false; renderBConv(); });
 }
-function bcvFitWidth(val, minPx) {
-  const ch = Math.max(24, String(val || "").length + 3);
-  return "width:min(100%, max(" + (minPx || 300) + "px, " + ch + "ch));max-width:100%";
-}
+function bcvFitW(val, minPx) { return "min(100%, max(" + (minPx || 300) + "px, " + Math.max(24, String(val || "").length + 3) + "ch))"; }
+function bcvFitWidth(val, minPx) { return "width:" + bcvFitW(val, minPx) + ";max-width:100%"; }
 function bcvInputFit(el, minPx) {
   if (!el) return;
-  const ch = Math.max(24, String(el.value || "").length + 3);
-  el.style.width = "min(100%, max(" + (minPx || 300) + "px, " + ch + "ch))";
+  el.style.width = bcvFitW(el.value, minPx);
   el.style.maxWidth = "100%";
 }
 function bcvModelHtml(S, g, busy) {
@@ -81986,17 +83851,57 @@ function bcvModelHtml(S, g, busy) {
       : busy ? '<span class="hint" style="color:var(--warn)">' + esc(g.what === "bconvget" ? "Basalt’s converter is being installed" : String(g.parts || "") ? "a Get is running - Build once it is in" : "a build is running") + '</span>'
       : P && P.why ? '<span class="hint" style="color:var(--err)">' + esc(P.why) + '</span>' : !P ? '<span class="hint">reading the plan...</span>' : "") + '</div>';
   // the run, and the Final Check: the pack read back
-  h += bconvRunHtml(S, g);
+  const qRun = g.what === "bconv" && g.running && String(g.title || "").indexOf("Quality check") === 0;   // drawn in its own section (item 26)
+  if (!qRun) h += bconvRunHtml(S, g);
   const fc = S.final || {};
-  if (fc.path && !(g.what === "bconv" && g.running))
+  if (fc.path && (!(g.what === "bconv" && g.running) || qRun))
     h += '<h4 class="hubh3" style="margin-top:16px">Final Check</h4><div class="hubchecks">' + (fc.ok
       ? convMark("ok", esc(fc.name) + " read back: a version " + fc.version + " pack, " + fc.sections + " sections, " + hubGb(fc.bytes) + (fc.parts > 1 ? " in " + fc.parts + " parts" : "")
           + (fc.arch ? " - " + esc(fc.arch) + (fc.ctx ? ", " + fc.ctx.toLocaleString("en-US") + " context" : "") : "") + ". Drafters: " + esc((fc.drafters || []).join(", ") || "none")
           + "; vision: " + (fc.vision ? "in it" : "none") + ". It is on the Model menu of a card on Basalt.")
       : convMark("bad", esc(fc.name) + ": " + esc(fc.why))) + '</div>'
-      + (fc.ok && fc.path ? '<div class="row" style="gap:8px;margin-top:8px"><button class="stop" data-act="hubBcQuality" data-id="' + esc(fc.path) + '"' + (busy ? " disabled" : "") + ' title="' + esc(S.qualitySuite ? "Run Basalt's tools/quality_suite against this built pack (may require vLLM if the suite uses it)" : "Run Basalt's tools/quality_suite against this built pack (not found in current Basalt install)") + '">Quality check</button></div>' : "");
+      + (fc.ok && fc.path ? bcvQualityHtml(S, g, fc, busy, qRun) : "");
   return head(h);
 }
+// QUALITY CHECK (v3.98 patch55, item 26): basalt-bench --quality on the pack just built, against a reference the user picks -
+// the BF16 model's own answers, built with vLLM by Basalt's tools/quality_suite; Basalt ships none. Its card is held as a
+// Build's. The result: Basalt's mean KLD, same top token and PPL ratio, each with its error bar, kept in Build History.
+const BCV_Q_TIP = "basalt-bench, from the Basalt you have, runs the pack over the reference's conversations through the same path that serves requests, "
+  + "and compares each answer with the reference's: mean KLD (0 is the same), how often its top token is the reference's, and the ratio of the two "
+  + "perplexities (1.000 is the same) - each with an error bar drawn from whole conversations (Basalt's docs/precision/quality-suite.md).";
+const BCV_Q_REF_TIP = "A reference: the BF16 model's own answers on Basalt's fixed set of 417 conversations, stored as one .safetensors. Basalt ships none - "
+  + "one is built once per model with vLLM from the BF16 checkpoint, by tools/quality_suite's gen.py, extract.py and slim_ref.py "
+  + "(docs/precision/quality-suite.md). The panel installs nothing for it: pick the file, from any folder.";
+function bcvQualityHtml(S, g, fc, busy, qRun) {
+  const F = BCONV.form, ref = String(F.qref || ""), smoke = F.qsmoke !== "off", q = fc.quality || null;
+  const leaf = function (p) { return String(p || "").split(/[\\\\/]/).pop(); };
+  const card = (S.cards || []).filter(function (c) { return !c.busy.length; })[0];
+  let h = '<h4 class="hubh3" style="margin-top:18px">' + qmTip("Quality check", BCV_Q_TIP) + '</h4>'
+    + '<div class="pgrid" style="grid-template-columns:1fr;gap:12px;margin-top:6px">'
+    + bconvRow("Reference", "--quality", '<span class="qc-ref"><input class="edit" readonly value="' + esc(ref) + '" placeholder="no reference picked">'
+      + '<button class="stop" data-act="hubBcQRef">Choose…</button>' + (ref ? '<button class="stop" data-act="hubBcQRefClear">Clear</button>' : "") + '</span>', BCV_Q_REF_TIP)
+    + bconvRow("Smoke", "--smoke", swToggle(smoke, 'data-act="hubBcQSmoke"'), "Basalt's own short slice of the conversations: minutes rather than an hour. Off: the whole set, 417 conversations of about 416,000 tokens.")
+    + '</div>';
+  if (ref) h += '<div class="bcvcmd" style="margin-top:10px">basalt-bench --model ' + esc(fc.name) + ' --quality ' + esc(leaf(ref)) + (smoke ? " --smoke" : "") + ' -o json</div>'
+    + '<div class="hint" style="width:auto;margin-top:6px"><b>Runs on</b> ' + esc(card ? card.label : "no free NVIDIA card now") + ' - held as a Build’s card while it runs</div>';
+  if (qRun) return h + '<div class="qc-strip">' + bconvRunHtml(S, g) + '</div>';
+  if (q) h += '<div class="hubchecks" style="margin-top:10px">' + convMark("ok", "Scored against " + esc(q.ref) + (q.ref_model ? " (" + esc(q.ref_model) + ")" : "") + ": "
+      + Number(q.conversations || 0).toLocaleString("en-US") + " conversations, " + Number(q.rows || 0).toLocaleString("en-US") + " assistant rows"
+      + (q.smoke ? ", smoke" : "") + " - " + esc(q.took || "")) + " " + qmTip("", "Kept with this Build in Build History. The error bars are Basalt's, drawn from whole conversations.") + '</div>'
+    + '<div class="qc-figs">'
+    + hbox(bcvQf(q.kld_mean, 4) + " ± " + bcvQf(q.kld_se, 4), "Mean KLD", "Mean KL divergence of the reference's next-token distribution to the pack's, over the assistant rows - lower is closer; 0 is the same. Median "
+      + bcvQf(q.kld_median, 4) + " · p99 " + bcvQf(q.kld_p99, 3) + " · max " + bcvQf(q.kld_max, 2))
+    + hbox(bcvQf(q.top1_pct, 1) + "% ± " + bcvQf(q.top1_pct_se, 1), "Same top token", "How often the pack's likeliest next token is the reference's. Mean change in that token's probability "
+      + bcvQf(q.dp_mean_pct, 1) + "% (RMS " + bcvQf(q.dp_rms_pct, 1) + "%)")
+    + hbox(bcvQf(q.ppl_ratio, 3) + " ± " + bcvQf(q.ppl_ratio_se, 3), "PPL ratio", "The pack's perplexity over the reference's on the same tokens: 1.000 is the same; above it, the pack is less sure of the reference's text. PPL "
+      + bcvQf(q.ppl_q, 3) + " against " + bcvQf(q.ppl_base, 3))
+    + '</div>';
+  const why = !S.bench ? "basalt-bench is not in this Basalt install" : !ref ? "pick a reference first" : busy ? "a run is going" : !card ? "every NVIDIA card runs a server" : "";
+  return h + '<div class="row" style="gap:10px;margin-top:12px;align-items:center"><button class="mandybtn" data-act="hubBcQuality" data-id="' + esc(fc.path) + '"' + (why ? " disabled" : q ? ' title="again, or with Smoke off for the whole set"' : "") + '>Quality check</button>'
+    + (why ? '<span class="hint" style="width:auto;color:var(--warn)">' + esc(why) + '</span>' + (!ref ? qmTip("", "A reference is built with vLLM from the model's BF16 checkpoint - Basalt's docs/precision/quality-suite.md. Basalt ships none, and the panel installs nothing for it.") : "")
+      : "") + '</div>';
+}
+function bcvQf(v, d) { const n = Number(v); return v === null || v === undefined || !isFinite(n) ? "-" : n.toFixed(d); }
 // BASALT'S CONVERTER'S FIELD (v3.98 patch46): llama.cpp's converter's - Install, Update when Basalt has moved past it, or
 // Reinstall; what is here; where it installs - its install through the engines' pop-up, its progress under it
 function bconvField(S, bs) {
@@ -82172,7 +84077,7 @@ function renderBConv() {
   if (BCONV.autoBuild && !busy && g.done && !g.error && BCV.sel && BCV.sel.hf === BCONV.autoBuild.hf) {
     const locNow = bcvLoc(S, BCV.sel);
     if (locNow && !locNow.missing) {
-      const ab = BCONV.autoBuild; BCONV.autoBuild = null;
+      BCONV.autoBuild = null;
       BCONV.form.checkpoint = locNow.path;
       bconvGo();
     }
@@ -82208,7 +84113,9 @@ function bcvHistHtml(S, busy) {
     + rows.map(function (r, idx) {
         const open = !!openMap[r.id];
         const fc = r.final || {};
-        const fcTxt = fc.ok ? ("Final Check OK · " + hubGb(fc.bytes)) : (r.error ? r.error : "");
+        const qq = r.quality || null;
+        const fcTxt = (fc.ok ? ("Final Check OK · " + hubGb(fc.bytes)) : (r.error ? r.error : ""))
+          + (qq ? " · quality: KLD " + bcvQf(qq.kld_mean, 4) + ", same top " + bcvQf(qq.top1_pct, 1) + "%, PPL ratio " + bcvQf(qq.ppl_ratio, 3) : "");
         return '<div class="hubrowx" style="padding:8px 10px;border-radius:8px;margin-top:6px;background:rgba(255,255,255,.025)">'
           + '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">'
           + '<span style="color:' + (r.ok ? "var(--ok)" : "var(--err)") + ';font-weight:700">' + (r.ok ? "✓" : "✖") + '</span>'
@@ -82746,6 +84653,7 @@ function hubMetaHtml(r, f) {
 // HOW A ROW WITH NONE OF THE TAGS WAS FOUND (v3.98 patch18), where its tags would be - Models' and the Converter's (patch19)
 function hubViaSay(r) {
   return r.via === "parent" ? "built on " + r.base + "; it carries none of the tags, and was found through " + r.by + ", a model of this search it names"
+    : r.via === "maker" && r.base === "Other / Unmatched" ? "it names no base the panel lists - found because " + r.by + " is on the Makers list"
     : r.via === "maker" ? "built on " + r.base + "; it carries none of the tags, and was found because " + r.by + " is on the Makers list" : "";
 }
 function hubViaHtml(r) {
@@ -83482,7 +85390,7 @@ function hubAct(d, el, ev) {
   if (d.act === "hubBgGo") { bggufGo(id); return true; }
   if (d.act === "hubBcBuild") { bconvGo(); return true; }
   if (d.act === "hubBcFetchBuild") {
-    BCONV.autoBuild = { hf: (BCV.sel && BCV.sel.hf) || "", form: Object.assign({}, BCONV.form) };
+    BCONV.autoBuild = { hf: (BCV.sel && BCV.sel.hf) || "" };
     post("/api/basalt-conv", { action: "get", repos: id.split("|") }).then(function (r) {
       if (r && r.error) { BCONV.autoBuild = null; uiAlert(r.error); }
       else { installSet("bconv", { running: true, what: "bconv", page: "bconv", parts: id, pct: 0, step: "fetching before build...", error: "", done: false }); higgsPoll(); }
@@ -83513,13 +85421,21 @@ function hubAct(d, el, ev) {
     showHbSub("converter");
     return true;
   }
-  if (d.act === "hubBcQuality") {
-    post("/api/basalt-conv", { action: "quality", pack: id }).then(function (r) {
+  if (d.act === "hubBcQuality") {                 // basalt-bench --quality (v3.98 patch55, item 26)
+    post("/api/basalt-conv", { action: "quality", pack: id, ref: BCONV.form.qref || "", smoke: BCONV.form.qsmoke !== "off" }).then(function (r) {
       if (r && r.error) uiAlert(r.error);
-      else { installSet("bconv", { running: true, what: "bconv", page: "bconv", parts: "", pct: 0, step: "running quality_suite...", error: "", done: false }); higgsPoll(); bconvAsk(); }
+      else { installSet("bconv", { running: true, what: "bconv", page: "bconv", parts: "", pct: 0, title: "Quality check: " + String(id).split(/[\\\\/]/).pop(), step: "loading the pack...", error: "", done: false }); higgsPoll(); bconvAsk(); }
     });
     return true;
   }
+  if (d.act === "hubBcQRef") {
+    _pickField = null; _pickPrefix = "bcvq-"; _pickExts = [".safetensors"]; _pickLab = null;
+    _pickThen = function (p) { BCONV.form.qref = p; renderBConv(); };
+    browseTo(String(BCONV.form.qref || "").replace(/[\\\\/][^\\\\/]*$/, ""));
+    return true;
+  }
+  if (d.act === "hubBcQRefClear") { BCONV.form.qref = ""; renderBConv(); return true; }
+  if (d.act === "hubBcQSmoke") { BCONV.form.qsmoke = BCONV.form.qsmoke === "off" ? "on" : "off"; renderBConv(); return true; }
   if (d.act === "hubBcCancel") { post("/api/basalt-conv", { action: "cancel" }); return true; }
   if (d.act === "hubBcFetch") { bconvFetch(); return true; }        // its Install / Update (v3.98 patch46)
   if (d.act === "hubBcDismiss") { post("/api/basalt-conv", { action: "dismiss" }).then(function () { return load(); }).then(function () { bconvAsk(); }); return true; }
@@ -83720,7 +85636,8 @@ function convKeepApply(K, gone) {  // what the page has chosen since it opened s
     if (obj(m.plan) && !CONVP.plans[k]) CONVP.plans[k] = convShaped(convPlanNew(), m.plan);
     if (typeof m.im === "string" && !(k in CONVP.im)) CONVP.im[k] = m.im;
     if (typeof m.imTest === "string" && !(k in CONVP.imTest)) CONVP.imTest[k] = m.imTest;
-    if (obj(m.imc) && !CONVP.imc[k]) CONVP.imc[k] = convShaped(convImcNew(), m.imc);
+    if (obj(m.imc) && !CONVP.imc[k]) CONVP.imc[k] = Object.assign(convShaped(convImcNew(), m.imc),
+      m.imc.dkl === true ? { dkl: true, probe: Math.max(1, Math.min(64, Number(m.imc.probe) || 2)) } : {});   // its dKL probes, kept where on (v3.98 patch55)
     if (m.drop === true && !(k in CONVB.drop)) CONVB.drop[k] = true;
     if (obj(m.test) && !CONVB.t[k]) {
       const D = CONVB.t[k] = calibDoorNew();
@@ -83948,7 +85865,9 @@ function convPyField(s) {
         : e.state === "broken" ? instPill(e.broken === "home" ? "broken - the Python it was made from is gone: reinstall it"
           : "broken - its python is missing: reinstall it", INST.err)
         : instPill("Installed · Python " + e.python + " · " + (e.pkgs || []).length + " packages", e.state === "update" ? INST.warn : INST.ok)
-          + (e.state === "update" ? " " + instPill("Update available! - the panel's packages of " + e.want, INST.warn) : ""));
+          + (e.state === "update" ? " " + instPill(e.updateWhy === "python"
+              ? "Update available! - made from the panel's Python; the converter has its own now (~" + hubGb(e.bytes) + " to download)"
+              : "Update available! - the panel's packages of " + e.want, INST.warn) : ""));
   }
   rows.push(head);
   if (custom || e.state === "ok" || e.state === "update") rows.push(convPyCheckRow(s, p, t, custom));
@@ -84531,7 +86450,7 @@ const CONVP = { cand: {}, plans: {}, ev: {}, ask: {}, again: {}, timer: 0, sel: 
 // A PLAN (v3.98 patch40): one type - one file, one name - HB16, XL, Vision, llama-quantize's target, and the tensors set
 // on the map. A plan kept from before keeps its first type; its pins, --pure and --leave-output-tensor are not the page's
 // since 2 Presets left, and are left out of what it sends
-function convPlanNew() { return { mains: ["Q5_K_M"], set: {}, hb16: true, xl: "", names: {}, mmproj: "", target: { by: "", v: 0 } }; }
+function convPlanNew() { return { mains: ["Q5_K_M"], set: {}, hb16: true, xl: "", names: {}, mmproj: "", target: { by: "", v: 0, sc: "" } }; }
 function convPlanOf(k) {
   const p = CONVP.plans[k] = CONVP.plans[k] || convPlanNew();
   if (p.mains.length > 1) p.mains = p.mains.slice(0, 1);
@@ -84564,7 +86483,8 @@ async function convPlanPost(s) {
   try {
     // one chosen on Hugging Face counts as chosen: the name carries i1 and the types that need one are not refused (v3.98 patch40)
     const hf = !CONVP.im[k] && CONVP.imHf[k];
-    r = await post("/api/converter", { action: "plan", src: s, plan: convPlanOf(k), show: CONV_COMMON, imatrix: CONVP.im[k] || (hf ? "hf:" + hf.repo + "/" + hf.file : "") });
+    r = await post("/api/converter", { action: "plan", src: s, plan: convPlanOf(k), show: CONV_COMMON, imatrix: CONVP.im[k] || (hf ? "hf:" + hf.repo + "/" + hf.file : ""),
+                                         imc: CONVP.im[k] === "compute" ? convImcOf(k) : null });   // its dKL probes, for Measured scoring (v3.98 patch55)
   } finally { CONVP.ask[k] = false; }
   CONVP.ev[k] = r && !r.__refused ? r : { error: (r && r.error) || "the panel did not answer" };
   const w = (CONVP.ev[k] || {}).work || {};
@@ -84957,8 +86877,15 @@ function convPlanAct(d, el, ev) {
   if (d.act === "convTarget") {               // llama-quantize's target (v3.98 patch40): from what the plan gives now
     const o = ((CONVP.ev[k] || {}).outputs || [])[0];
     convPlanSet(k, function (p) {
-      p.target = !d.id ? { by: "", v: 0 } : { by: d.id, v: d.id === "bpw" ? (o ? Math.round(o.bpw * 20) / 20 : 4.5) : (o ? Math.round(o.size / 107374182.4) / 10 : 10) };
+      p.target = !d.id ? { by: "", v: 0, sc: "" } : { by: d.id, v: d.id === "bpw" ? (o ? Math.round(o.bpw * 20) / 20 : 4.5) : (o ? Math.round(o.size / 107374182.4) / 10 : 10), sc: p.target.sc || "" };
     });
+    return true;
+  }
+  if (d.act === "convTargetSc") { convPlanSet(k, function (p) { p.target = Object.assign({}, p.target, { sc: d.id || "" }); }); return true; }   // its scoring (v3.98 patch55)
+  if (d.act === "convImcDkl") {              // Compute one's dKL probes (v3.98 patch55, item 9)
+    convImcOf(k).dkl = d.id === "on";
+    if (CONVP.im[k] === "compute") convPlanAsk(s, true);
+    convRepaint();
     return true;
   }
   if (d.act === "convImStats") { if (!(CONVP.ims[d.id] && CONVP.ims[d.id].busy)) convImStats(d.id); return true; }
@@ -85442,6 +87369,11 @@ function convBuildHtml(s, e) {
 const CONV_TARGET_TIP = "llama-quantize's own target (llama.cpp b12669): “automatically select quantization types to achieve a total bits per weight "
   + "(bpw) target” - or a file size - at the lowest error it measures from the imatrix. The tensors you set on the map, HB16 and XL are kept and "
   + "counted toward it. It needs an imatrix; its file type is its own, and the type above stands for the map alone.";
+// ITS SCORING (v3.98 patch55, item 9; llama.cpp b13487's --target-scoring): where the installed llama-quantize lists it
+const CONV_TARGET_SC_TIP = "How the target scores each tensor (llama.cpp b13487). Auto, llama-quantize's default: measured where the imatrix holds dKL probes, "
+  + "estimated otherwise. Estimated: from the tensor's weights and the imatrix's statistics. Measured: from each tensor's degrade-one dKL - how far the model's "
+  + "answers move when that tensor alone is quantized - which llama-imatrix stores with --dkl-probe (Compute one's dKL probes).";
+const CONV_TARGET_SC_NO = "the installed llama-quantize does not list --target-scoring - llama.cpp b13487 and later have it";
 function convQuantHtml(k, r, e) {
   const p = convPlanOf(k), bx = {}, qt = r.types || {}, types = qt.types || [], m = (r.work || {}).meta || {}, tg = p.target || {};
   (r.boxes || []).forEach(function (b) { bx[b.main] = b; });
@@ -85459,6 +87391,10 @@ function convQuantHtml(k, r, e) {
       : '<button class="hubchip on" disabled title="' + no + '">Off</button><button class="hubchip" disabled title="' + no + '">BPW</button><button class="hubchip" disabled title="' + no + '">Size</button>')
     + (can && tg.by ? '<input class="txt cbqnum" type="number" min="0.1" step="' + (tg.by === "bpw" ? "0.05" : "0.1") + '" max="' + (tg.by === "bpw" ? 16 : 4096) + '" value="' + esc(String(tg.v || ""))
       + '" onchange="convTargetSet(this.value)"><span class="hint">' + (tg.by === "bpw" ? "BPW" : "GiB") + '</span>' : "");
+  const sco = [["", "Auto"], ["estimated", "Estimated"], ["measured", "Measured"]].map(function (x) {
+    return qt.scoring ? convChip((tg.sc || "") === x[0], "convTargetSc", x[0], x[1])
+      : '<button class="hubchip' + (x[0] ? "" : " on") + '" disabled title="' + CONV_TARGET_SC_NO + '">' + x[1] + '</button>';
+  }).join("");
   return '<div class="cbqrow">'
     + grp("Type", "llama-quantize's main type: its own mix gives each tensor a type, and HB16, XL and the map change single ones. Sizes are the panel's estimates until the Build's dry run."
       + ((qt.state || "ok") !== "ok" ? " llama-quantize is not in llama.cpp's folder: b12079's list is shown." : ""),
@@ -85469,7 +87405,7 @@ function convQuantHtml(k, r, e) {
       [["", "Off"], ["Q6_K", "Q6_K"], ["Q8_0", "Q8_0"]].map(function (x) { return convChip(p.xl === x[0], "convXl", x[0], x[1]); }).join(""))
     + grp("Vision", "The model's vision projector, a GGUF of its own: llama.cpp's converter with --mmproj makes it from the clean config, its header is checked, and it is placed with the model.",
       convVisionChips(k, r, e))
-    + grp("Target", CONV_TARGET_TIP, tgt) + '</div>'
+    + grp("Target", CONV_TARGET_TIP, tgt) + (can && tg.by ? grp("Scoring", CONV_TARGET_SC_TIP, sco) : "") + '</div>'
     + (ref && !tg.by ? '<div class="hint" style="color:var(--warn);margin-top:6px">' + esc(cur) + ": " + esc(ref) + '</div>' : "");
 }
 function convVisionChips(k, r, e) {
@@ -85482,7 +87418,7 @@ function convVisionChips(k, r, e) {
 function convMainSet(t) { if (t) convPlanSet(convKey(CONV.sel), function (p) { p.mains = [t]; }); }
 function convTargetSet(v) {
   const n = Number(v);
-  convPlanSet(convKey(CONV.sel), function (p) { p.target = { by: p.target.by, v: n > 0 ? n : p.target.v }; });
+  convPlanSet(convKey(CONV.sel), function (p) { p.target = { by: p.target.by, v: n > 0 ? n : p.target.v, sc: p.target.sc || "" }; });
 }
 // 2 TENSORS: the map of the output and, beside it, the precision of what is selected (convInspHtml). What the tools that
 // stood over it told is in each cell's tooltip and the notes under it (the owner: "You could add those tensor tools as
@@ -85603,6 +87539,7 @@ function convImListHtml(s, k, r, e) {
     if (!d) return ['<span>' + esc(x.why || "not read") + '</span>', '<span class="hint">-</span>'];
     const mt = d.match;
     return ['<span>' + (d.format === "legacy" ? "legacy" : "GGUF") + '</span><span>' + d.entries + ' entries</span><span>' + (d.chunks || "?") + ' chunks</span>'
+      + (d.probes ? '<span title="degrade-one dKL probe rows, for the target&#39;s Measured scoring">' + d.probes + ' dKL probes</span>' : "")
       + (d.datasets && d.datasets.length ? '<span>' + esc(d.datasets.join(", ")) + '</span>' : ""),
       d.takes ? (mt ? '<span style="color:' + hubVc(mt.verdict) + '">' + esc(mt.say) + '</span>' : '<span class="hint">matched once the model&#39;s tensors are read</span>')
         : '<span style="color:var(--err)">llama-quantize refuses it: its datasets, chunk count or chunk size is missing</span>'];
@@ -86210,7 +88147,7 @@ function convBuildAct(d, el, ev) {
     return true;
   }
   if (d.act === "convFaultClose") { convFaultClose(); return true; }
-  if (d.act === "convFaultRun") { const f = window.__convFault; convFaultClose(); if (f) convShowRun(f.run); return true; }
+  if (d.act === "convFaultRun") { const f = window.__convFault; convFaultClose(); if (f) convShowRun(f.run); return true; }   // (a Basalt Build's: item 25)
   if (d.act === "convFaultFree") {               // the rest started, each through its own path - the held ones read again at the
     const f = window.__convFault;                // click (the review); a fleet server held again by the panel as it starts
     convFaultClose();
@@ -86275,7 +88212,12 @@ function convBuildAct(d, el, ev) {
 }
 
 // THE IMATRIX COMPUTED IN A BUILD, AND AN IMATRIX'S STATISTICS (v3.98 patch10): the Plan's imatrix line's own block
-function convImcNew() { return { text: "", chunks: 128 }; }
+function convImcNew() { return { text: "", chunks: 128 }; }      // and dkl, probe where set: --dkl-probe, --probe-chunks (v3.98 patch55)
+const CONV_IM_DKL_TIP = "llama-imatrix --dkl-probe (llama.cpp b13487): after the imatrix, each tensor alone is quantized to Q2_K (Q4_0 where its rows are not a "
+  + "multiple of 256) and the KL divergence from the unmodified model's answers is measured on a few chunks of the text. Stored in the imatrix, they let the "
+  + "target's Measured scoring rank the tensors by measured damage. It runs once for every tensor: the step takes much longer.";
+const CONV_IM_PROBE_TIP = "--probe-chunks: the chunks of the text the probe scores for each tensor, of 512 tokens each - llama-imatrix's default is 2. More is steadier and slower.";
+const CONV_IM_PROBE_NO = "the installed llama-imatrix does not list --dkl-probe - llama.cpp b13487 and later have it";
 function convImcOf(k) { return CONVP.imc[k] = CONVP.imc[k] || convImcNew(); }      // on the work file (v3.98 patch22)
 function convImcHtml(s, k, f) {
   const cur = CONVP.im[k] || "", c = convImcOf(k), G = (f && f.groups) || null, st = (state && state.settings) || {};
@@ -86301,6 +88243,11 @@ function convImcHtml(s, k, f) {
     ? grp("From your sessions", G.sessions) + grp("Where to get one today", texts.filter(function (x) { return x.group !== "sessions" && x.group !== "own"; })) + grp("Your own", G.own)
     : texts.map(opt).join("")) + '</select>'
     + '<span class="hublab">Chunks</span><input class="txt" type="number" min="1" max="100000" style="max-width:90px" value="' + esc(String(c.chunks)) + '" onchange="convImcSet(&quot;chunks&quot;, this.value)"></div>'
+    + '<div class="hubrow trow"><span class="hublab">' + qmTip("dKL probes", CONV_IM_DKL_TIP) + '</span>'
+    + (f && f.probe ? convChip(!c.dkl, "convImcDkl", "off", "Off") + convChip(!!c.dkl, "convImcDkl", "on", "On")
+      + (c.dkl ? '<span class="hublab">' + qmTip("Probe chunks", CONV_IM_PROBE_TIP) + '</span><input class="txt" type="number" min="1" max="64" style="max-width:70px" value="'
+        + esc(String(c.probe || 2)) + '" onchange="convImcSet(&quot;probe&quot;, this.value)">' : "")
+      : '<button class="hubchip on" disabled title="' + CONV_IM_PROBE_NO + '">Off</button><button class="hubchip" disabled title="' + CONV_IM_PROBE_NO + '">On</button>') + '</div>'
     + '<div class="hint">' + hubNum(c.chunks) + " chunks of 512 tokens on the work file - the text gives about " + hubNum(t.chunks) + ", an estimate until llama-imatrix tokenizes it - on "
     + (gp.length < on.length ? '<span style="color:var(--warn)">a card Converter Options names is switched off or gone - untick it on the Options line; until then the Build refuses</span>'
       : use.length ? esc(use.map(gpuText).join(", ")) + ", as Converter Options pins them; llama-fit-params says first what fits"
@@ -86321,6 +88268,7 @@ function convImcLinks(G) {
 function convImcSet(key, v) {
   const k = convKey(CONV.sel), c = convImcOf(k);
   if (key === "chunks") { const n = parseInt(v, 10); c.chunks = n > 0 ? Math.min(n, 100000) : 128; c.chunksSet = true; }
+  else if (key === "probe") { const n = parseInt(v, 10); c.probe = n > 0 ? Math.min(n, 64) : 2; }
   else { c.text = String(v || ""); c.chunksSet = false; }
   if (CONVP.im[k] === "compute") convPlanAsk(CONV.sel, true);
   convRepaint();
@@ -90673,11 +92621,7 @@ function ttsSpokenLines() {
       if (hm) holdS = parseInt(hm[1], 10) / 1000.0;
       const m = lines[j].match(/([0-9.]+)x realtime/);
       if (m && !rt) rt = m[1];
-      const sm2 = lines[j].match(/stretch:.*\\(([+-]?[0-9]+)% audio speed\\)/);
-      if (sm2 && !spdD) {
-        const rawS = sm2[1];
-        spdD = (rawS[0] === "+" || rawS[0] === "-") ? parseInt(rawS, 10) : (parseInt(rawS, 10) - 100);
-      }
+      if (!spdD) spdD = ttsSpdDelta(lines[j]);
     }
     const raw = lines[i].trim();
     const sm = raw.match(TSTAMP_RX);
@@ -90699,7 +92643,7 @@ function ttsSpokenLines() {
                // the hook to the same payload - a second one is the action-branch
                // mistake again. Stripped with the reader rather than a second regex,
                // and with no term, so it registers nothing. (v3.76 patch15)
-               body: rf.line + (rt ? ("  (" + BOLT + " " + rt + "x" + (typeof state !== "undefined" && state && state.settings && state.settings.ttsAudioSpeedTag && spdD ? (", ⏩ " + (spdD > 0 ? "+" : "") + spdD + "%") : "") + ")") : "") });
+               body: rf.line + ttsRtBracket(rt, spdD) });
   }
   return out;
 }
@@ -90769,6 +92713,12 @@ function ttsBursts() {
 // thought under its reply - so the ratio the TTS log records for it never
 // reached the terminal. Read the ratio from the thought's own block and write
 // it onto the dashboard's line, matched by speaker and opening words. (p148)
+// a stretch line's signed Audio Speed - "(+10% audio speed)", or a patch52/53 line's "(110% audio speed)" - 0 for none
+function ttsSpdDelta(line) {
+  const m = String(line || "").match(/stretch:.*\\(([+-]?[0-9]+)% audio speed\\)/);
+  if (!m) return 0;
+  return (m[1][0] === "+" || m[1][0] === "-") ? parseInt(m[1], 10) : parseInt(m[1], 10) - 100;
+}
 function ttsRtBracket(rt, spdDelta) {
   if (!rt) return "";
   const show = !!(typeof state !== "undefined" && state && state.settings && state.settings.ttsAudioSpeedTag);
@@ -90793,11 +92743,7 @@ function ttsThoughtRatios() {
       if (lines[j].indexOf(SAID) >= 0 || lines[j].indexOf("(thought):") >= 0) break;
       const r = lines[j].match(/([0-9.]+)x realtime/);
       if (r && !rt) rt = r[1];
-      const sm2 = lines[j].match(/stretch:.*\\(([+-]?[0-9]+)% audio speed\\)/);
-      if (sm2 && !spdD) {
-        const rawS = sm2[1];
-        spdD = (rawS[0] === "+" || rawS[0] === "-") ? parseInt(rawS, 10) : (parseInt(rawS, 10) - 100);
-      }
+      if (!spdD) spdD = ttsSpdDelta(lines[j]);
     }
     if (rt) { out.set(key, rt); if (spdD) out.spd.set(key, spdD); }
   }
@@ -95988,80 +97934,93 @@ function higgsPoll() {
 // one its table named. The repository is asked instead, and the choice is the
 // user's - with the best quantisation marked, because "best" here is a plain
 // ordering and not a matter of taste. (p66)
-// THE DOWNLOAD DIALOGS' FOOTER, shared by the voices' and the songs' (v3.80 patch16):
-// where the files come from and that nothing is sent, then the licence and the
-// languages as LABELS - the licence used to be a sentence of prose in the TTS
-// dialog and nothing at all in the SG one.
-function dlFooter(kind, explicit) {
-  // the licence and the languages live on the page beneath the model field (patch16);
-  // the dialog names its SOURCE and nothing else - the owner's ask (patch17); each generator its own repository (v3.98
-  // patch14, the review: YuE2's named the shared one)
-  const url = explicit || DL_SOURCE[kind] || "";   // a found repo names itself (patch58)
-  if (!url) return "";
-  return '<div style="margin-top:10px;width:auto"><span style="color:#ffffff">Source: </span>'
-    + '<a href="' + esc(url) + '" target="_blank" rel="noopener" style="color:#5aa8ff;text-decoration:none;text-shadow:0 0 6px rgba(90,168,255,.75), 0 0 14px rgba(90,168,255,.45)">' + esc(url) + '</a></div>';
+// THE DOWNLOAD DIALOGS' FILE ROWS (v3.98 patch55, item 18; the owner: "make the model files rows more organized and
+// neat"): one builder for the voices' and the songs' dialogs - a check column, the file's name with its size at the
+// right, and under it its quant and "recommended" as chips, its label as plain text, its state as a chip. The rows sit
+// under their source's link, so the footer's Source lines and "Recommended model" went (v3.80 patch16's dlFooter).
+function dlFileRow(o) {
+  const st = o.here ? '<span class="chip dlc dlc-ok">downloaded</span>'
+    : o.obsolete ? '<span class="chip dlc dlc-warn">obsolete</span>'          // (v3.98 patch25)
+    : o.update ? '<span class="chip dlc dlc-warn">update available</span>' : "";   // (v3.98 patch26)
+  const again = o.here ? "↻ downloads again" : (o.obsolete || o.update) ? "↻ replaces it" : "";
+  return '<div class="dlrow' + (o.sel ? " sel" : "") + '" data-f="' + esc(o.key) + '" role="checkbox" aria-checked="' + (o.sel ? "true" : "false") + '" tabindex="0">'
+    + '<span class="dlck" aria-hidden="true"></span>'
+    + '<span class="dlname">' + esc(o.name) + '</span>'
+    + '<span class="dlsize"' + (o.sizeTip ? ' title="' + esc(o.sizeTip) + '"' : "") + '>' + esc(o.size || "") + '</span>'
+    + '<span class="dlmeta">' + (o.quant ? '<span class="chip dlc dlc-q">' + esc(o.quant) + '</span>' : "")
+    + (o.rec ? '<span class="chip dlc dlc-rec">recommended</span>' : "")
+    + (o.label ? '<span class="dllab">' + esc(o.label) + '</span>' : "")
+    + (o.withTxt ? '<span class="dllab dldim">' + esc(o.withTxt) + '</span>' : "") + '</span>'
+    + '<span class="dlstate">' + st + (again ? '<span class="dlagain">' + again + '</span>' : "") + '</span></div>';
 }
-// where the packages are published, as the dialogs name it (patch17)
-const DL_SOURCE = {
-  "tts": "https://huggingface.co/audio-cpp/audio.cpp-gguf"    // the official source - the files came from it already (p66)
-};
+function dlGroupHead(url, text) {
+  return url ? '<div class="dlgrp"><a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(text || url) + ' ↗</a></div>' : "";
+}
+function dlGib(n) { return n ? (n / 1073741824).toFixed(1) + " GiB" : ""; }
+// a dialog's choices: flip(row) takes one in or back out - or, one at a time, moves the choice (the SG dialog) - and
+// paints every row and the count and size under the buttons; Space and Enter flip a row, as a checkbox's
+function dlRowsWire(box, chosen, one, total) {
+  const paint = () => {
+    box.querySelectorAll(".dlrow").forEach(el => {
+      const on = chosen.has(el.getAttribute("data-f"));
+      el.classList.toggle("sel", on);
+      el.setAttribute("aria-checked", on ? "true" : "false");
+    });
+    const t = box.querySelector(".dltotal");
+    if (t) t.textContent = total(chosen);
+  };
+  const flip = el => {
+    const k = el.getAttribute("data-f");
+    if (one) { chosen.clear(); chosen.add(k); }
+    else if (chosen.has(k)) chosen.delete(k);
+    else chosen.add(k);
+    paint();
+  };
+  box.querySelectorAll(".dlrow").forEach(el => {
+    el.onkeydown = ev => { if (ev.key === " " || ev.key === "Enter") { ev.preventDefault(); flip(el); } };
+  });
+  paint();
+  return flip;
+}
+function dlBox(idAt, title, who, list, goAt, noAt, can) {     // each id="..." its caller's, written whole
+  return '<div ' + idAt + ' style="position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center">'
+    + '<div style="max-width:640px;width:92%;background:var(--bg);box-shadow:0 0 16px 5px #000, 0 10px 30px rgba(0,0,0,.75);'
+    + 'border:none;border-radius:10px;padding:18px 20px;line-height:1.6">'
+    + '<div style="font-weight:600;font-size:15px">' + title + '</div>'
+    + '<div style="margin-top:10px;color:#ffffff">' + esc(who) + '</div>' + list
+    + '<div class="row" style="gap:10px;margin-top:14px;flex-wrap:wrap">'
+    + '<button class="stop ttsdl" ' + goAt + (can ? "" : " disabled") + '>Download</button>'
+    + '<button class="stop ttscx" ' + noAt + '>Cancel</button><span class="dltotal"></span></div></div></div>';
+}
 function ttsFilePick(data) {
   return new Promise(resolve => {
     const files = (data && data.files) || [];
     const pick = String((data && data.pick) || "");
-    const rec = files.filter(f => f.name === pick)[0];
-    const gb = n => n ? hubGb(n, true) : "";    // a pack's files, as its publisher's listing states them (v3.98 patch18)
-    const q = f => f.quant ? (" " + f.quant) : "";
-    const row = (f, i) =>
-      '<div class="ttsfile" data-f="' + esc(f.name) + '">'
-      + '<span class="ttsfn">' + (i + 1) + ". " + esc(f.name) + esc(q(f))
-      + (f.label ? '  <span class="hint" style="width:auto">' + esc(f.label) + '</span>' : "")
-      + ((f.with || []).length ? '  <span class="hint" style="width:auto">with ' + esc(f.with.map(w => w.name).join(" and ")) + ' (~'
-         + esc(gb(f.with.reduce((a, w) => a + (w.bytes || 0), 0)) || "1 MB") + ')</span>' : "")      // (v3.98 patch14)
-      + (f.repo && data && data.repo && f.repo !== data.repo ? '  <span class="hint" style="width:auto;color:var(--dim)">from ' + esc(f.repo) + '</span>' : "")
-      + (f.bytes ? '  <span class="ttsfsz">~' + esc(gb(f.bytes)) + '</span>' : "")
-      + (f.here ? '  <span class="hint" style="color:var(--ok)">\u2705 downloaded</span>'
-         : f.obsolete ? '  <span class="hint" style="color:var(--warn)">obsolete</span>'       // (v3.98 patch25)
-         : f.update ? '  <span class="hint" style="color:var(--warn)">update available</span>' : "")   // (v3.98 patch26)
-      + '</span><span class="ttstick"> ' + (f.here ? '\u21BB Selected to download again' : f.obsolete || f.update ? '\u21BB Selected to replace it'
-         : '\u2705 Selected for download') + '</span></div>';
+    const kind = (data && data.kind) || "TTS";
+    const src = f => f.repo || (data && data.repo) || "";
+    const repos = [];
+    files.forEach(f => { if (repos.indexOf(src(f)) < 0) repos.push(src(f)); });
+    const withB = f => (f.with || []).reduce((a, w) => a + (w.bytes || 0), 0);
+    const row = f => dlFileRow({ key: f.name, name: f.name, quant: f.quant, label: f.label, size: dlGib(f.bytes),
+      sizeTip: f.bytes ? hubGb(f.bytes, true) + " as Hugging Face lists it" : "",   // a pack's files, as its publisher's listing states them (v3.98 patch18)
+      rec: f.name === pick, here: f.here, obsolete: f.obsolete, update: f.update, sel: f.name === pick,
+      withTxt: (f.with || []).length ? "with " + f.with.map(w => w.name).join(" and ") + " (~" + (hubGb(withB(f), true) || "1 MB") + ")" : "" });   // (v3.98 patch14)
+    // each repository's files under its link, largest first (item 18)
+    const list = files.length
+      ? '<div class="dllist">' + repos.map(r => dlGroupHead(r ? "https://huggingface.co/" + r : "", r)
+          + files.filter(f => src(f) === r).sort((a, b) => (b.bytes || 0) - (a.bytes || 0)).map(row).join("")).join("") + '</div>'
+      : '<div class="hint" style="margin-top:8px;color:var(--warn)">The repository did not answer, or holds no file this TTS loads.</div>';
     document.body.insertAdjacentHTML("beforeend",
-      '<div id="ttsfiles" style="position:fixed;inset:0;z-index:400;'
-      + 'background:rgba(0,0,0,.62);display:flex;align-items:center;'
-      + 'justify-content:center">'
-      + '<div style="max-width:640px;width:92%;background:var(--bg);'
-      + 'box-shadow:0 0 16px 5px #000, 0 10px 30px rgba(0,0,0,.75);'
-      + 'border:none;border-radius:10px;padding:18px 20px;'
-      + 'line-height:1.6">'
-      + '<div style="font-weight:600;font-size:15px">Select which model(s) to '
-      + 'download.</div>'
-      + '<div style="margin-top:10px;color:#ffffff">' + esc((data && data.kind) || "TTS") + ':  ' + esc((data && data.pack) || "") + '</div>'
-      + '<div class="hint" style="margin-top:10px;width:auto">' + esc((data && data.kind) || "TTS") + ' Model(s)</div>'
-      + (files.length
-          ? '<div class="ttsflist">' + files.map(row).join("") + '</div>'
-          : '<div class="hint" style="margin-top:8px;color:var(--warn)">'
-            + 'The repository did not answer, or holds no .gguf files.</div>')
-      + (rec ? '<div style="margin-top:10px;color:var(--ok)">Recommended model: '
-               + esc(rec.name) + esc(q(rec)) + '</div>' : "")
-      + ((data && data.sources && data.sources.length) ? data.sources : [data && data.source])
-          .map(function (u) { return dlFooter("tts", u); }).join("")
-      + '<div class="row" style="gap:10px;margin-top:14px;flex-wrap:wrap">'
-      + '<button class="stop ttsdl" id="ttsfiles-go"' + (files.length ? "" : " disabled")
-      + '>Download</button>'
-      + '<button class="stop ttscx" id="ttsfiles-no">Cancel</button>'
-      + '</div></div></div>');
+      dlBox('id="ttsfiles"', "Select which model(s) to download.", kind + ":  " + ((data && data.pack) || ""), list, 'id="ttsfiles-go"', 'id="ttsfiles-no"', files.length));
     // one or more: the list is a set of choices, not a single answer, so a
     // second click on a row takes it back out again (p68)
     const chosen = new Set(pick ? [pick] : []);
     const box = $("ttsfiles");
-    box.querySelectorAll(".ttsfile").forEach(el => {
-      const name = el.getAttribute("data-f");
-      if (chosen.has(name)) el.classList.add("sel");
-      el.onclick = () => {
-        if (chosen.has(name)) { chosen.delete(name); el.classList.remove("sel"); }
-        else { chosen.add(name); el.classList.add("sel"); }
-      };
+    const flip = dlRowsWire(box, chosen, false, set => {
+      const fs = files.filter(f => set.has(f.name)), b = fs.reduce((a, f) => a + (f.bytes || 0) + withB(f), 0);
+      return fs.length + " chosen" + (b ? " · " + dlGib(b) : "");
     });
+    box.querySelectorAll(".dlrow").forEach(el => { el.onclick = () => flip(el); });
     const done = v => { const b = $("ttsfiles"); if (b) b.remove(); resolve(v); };
     $("ttsfiles-no").onclick = () => done([]);
     $("ttsfiles-go").onclick = () => done(Array.from(chosen));
@@ -96796,6 +98755,8 @@ function ttsFamPaint(m, want) {
     if (f) return [' style="color:#ff5d5d"', String(m.arch || "")];
     return ["", String(m.arch || "a safetensors folder")];
   }
+  if (m && m.kind === "folder")              // a folder source: its config says the family (v3.98 patch55)
+    return f === want ? [' style="color:var(--ok)"', "its folder's config says this is the one"] : [' style="color:#ff5d5d"', "its folder's config says this is a model for another TTS"];
   if (f && f === want)
     return [' style="color:var(--ok)"', "its header says this is the one"];
   // the codec a TTS decodes with - MioTTS's MioCodec - sits in the models folder too: the scan says whose (v3.96 patch3)
@@ -97124,8 +99085,7 @@ async function songServer(btn) {
   await load();
   renderSong(true);
 }
-// the download dialog: one choice among the package's variants, each marked
-// downloaded or with its ~size, in the file pick's own clothes (.ttsfile)
+// the download dialog: one choice among the package's variants, in the voices' dialog's rows (dlFileRow, v3.98 patch55)
 // THE AUDIO THAT GOES IN (v3.80 patch25): a file on this machine - a cover takes its
 // melody and structure, a style reference only its timbre and mix - and how strongly it
 // should hold. Left empty, the song is made from the words alone, as before.
@@ -97166,42 +99126,30 @@ function songAudioInRow() {
 }
 function songPickDialog(s) {
   // THE SAME DIALOG THE VOICES HAVE (v3.80 patch16): one variant is the choice - a mix
-  // is a whole package - so the rows are radio-like, the tick moving to the row
-  // clicked; Download confirms it, as the voices' dialog does.
+  // is a whole package - so choosing a row clears the other; Download confirms it, as the voices' dialog does.
+  // Its rows are the voices' (dlFileRow, v3.98 patch55, item 18), under the package's source
   return new Promise(resolve => {
     const vs = s.variants || [];
     if (!vs.length) { resolve(null); return; }
     const cur = s.kind === "directory" ? String(s.mix || "") : String(((state && state.settings) || {}).songModel || "");
-    let chosen = (vs.filter(v => v.id === cur)[0] || vs[0]).id;
-    const row = (v, i) =>
-      '<div class="ttsfile' + (v.id === chosen ? " sel" : "") + '" data-v="' + esc(v.id) + '"><span class="ttsfn">' + (i + 1) + ". " + esc(v.label)
-      + (v.gb ? '  <span class="ttsfsz">~' + esc(v.gb) + '</span>' : "")
-      + (v.vram ? '  <span class="hint" style="color:var(--dim)">' + esc(v.vram) + ' VRAM</span>' : "")
-      + (v.here ? '  <span class="hint" style="color:var(--ok)">\\u2705 downloaded</span>' : "")
-      + '</span><span class="ttstick"> ' + (v.here ? '\\u21BB Selected to download again' : '\\u2705 Selected for download') + '</span></div>';
-    const rec = vs[0];
+    const chosen = new Set([(vs.filter(v => v.id === cur)[0] || vs[0]).id]);
+    const row = (v, i) => dlFileRow({ key: v.id, name: v.label, size: v.gb ? "~" + v.gb : "", rec: i === 0, here: v.here, sel: chosen.has(v.id),
+      label: [v.vram ? v.vram + " VRAM" : "", v.speed || ""].filter(Boolean).join(" · ") });
+    const url = String(s.source || "");
     document.body.insertAdjacentHTML("beforeend",
-      '<div id="songpick" style="position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center">'
-      + '<div style="max-width:640px;width:92%;background:var(--bg);box-shadow:0 0 16px 5px #000, 0 10px 30px rgba(0,0,0,.75);border:none;border-radius:10px;padding:18px 20px;line-height:1.6">'
-      + '<div style="font-weight:600;font-size:15px">Select which model to download.</div>'
-      + '<div style="margin-top:10px;color:#ffffff">SG:  ' + esc(s.label || "Song Generator") + '</div>'
-      + '<div class="hint" style="margin-top:10px;width:auto">SG Model(s)</div>'
-      + '<div class="ttsflist" id="songpick-list">' + vs.map(row).join("") + '</div>'
-      + (rec ? '<div style="margin-top:10px;color:var(--ok)">Recommended model: ' + esc(rec.label) + '</div>' : "")
-      + dlFooter("sg", s.source || "")
-      + '<div class="row" style="gap:10px;margin-top:14px;flex-wrap:wrap">'
-      + '<button class="stop ttsdl" id="songpick-go">Download</button>'
-      + '<button class="stop ttscx" id="songpick-x">Cancel</button>'
-      + '</div></div></div>');
+      dlBox('id="songpick"', "Select which model to download.", "SG:  " + (s.label || "Song Generator"),
+            '<div class="dllist" id="songpick-list">' + dlGroupHead(url, url.split("huggingface.co/").pop()) + vs.map(row).join("") + '</div>',
+            'id="songpick-go"', 'id="songpick-x"', true));
     const box = $("songpick");
+    const flip = dlRowsWire(box, chosen, true, set => {
+      const v = vs.filter(x => set.has(x.id))[0];
+      return v ? "1 chosen" + (v.gb ? " · ~" + v.gb : "") : "none chosen";
+    });
     box.addEventListener("click", ev => {
-      const r = ev.target.closest && ev.target.closest(".ttsfile");
-      if (r) {
-        chosen = r.getAttribute("data-v");
-        box.querySelectorAll(".ttsfile").forEach(x => x.classList.toggle("sel", x.getAttribute("data-v") === chosen));
-        return;
-      }
-      if (ev.target.id === "songpick-go") { box.remove(); resolve(vs.filter(v => v.id === chosen)[0] || null); return; }
+      const r = ev.target.closest && ev.target.closest(".dlrow");
+      if (r) { flip(r); return; }
+      const one = () => vs.filter(v => chosen.has(v.id))[0] || null;
+      if (ev.target.id === "songpick-go") { box.remove(); resolve(one()); return; }
       if (ev.target.id === "songpick-x" || ev.target === box) { box.remove(); resolve(null); }
     });
   });
@@ -97382,6 +99330,9 @@ function songStatHtml() {
          + (s.modelId ? " " + instPill("Model ID: " + s.modelId, INST.dim) : "") : ""));   // (patch42)
   });
   if (!(s.variants || []).length) modelRows.push(instPill(pkg[1], pkg[0]));
+  if (s.memSaver)                 // ACE Music's Memory saver, sent when the SG server starts (v3.98 patch55, item 4)
+    modelRows.push(swToggle(String(((state && state.settings) || {}).songMemSaver || "") === "on", 'data-act="songMemSaver" data-hostonly title="audio.cpp: '
+      + 'Shortcut for CPU text encoding and waveform decoder tiles capped at 64 latent frames. Applied when the SG server starts."', "Memory saver"));
   return acppStatusLine(ttsStat.at ? e : null, audioUse("song"))
     + instField(modelRows.concat(modelLabelRows(s.langs === "auto" ? "auto-detected from the lyrics" : (s.langs || ""), s.licence, " (", s.notes)))
     + songToolInstallFields();      // the tools', drawn the same way (patch39)
@@ -97421,9 +99372,11 @@ function songMakeSect() {
   const num = (id, label, tip, val, ph) =>
     '<div style="flex:1;min-width:110px">' + ttsTitle(label, tip)
     + '<input class="txt" id="' + id + '" ' + dis + 'placeholder="' + esc(ph || "") + '" value="' + esc(keep(id) || val || "") + '"></div>';
-  const capWord = fam === "minimax_music3" ? "Description" : (fam === "heartmula" ? "Tags" : fam === "yue2" ? "Style" : "Caption");
+  const capWord = fam === "minimax_music3" || fam === "ace_music" ? "Description" : (fam === "heartmula" ? "Tags" : fam === "yue2" ? "Style" : "Caption");
   const capTip = fam === "minimax_music3"
     ? "How the song should sound, in a sentence or two - MiniMax reads prose. Genre, mood, instruments, the voice."
+    : fam === "ace_music"          // (v3.98 patch55, item 4)
+      ? "ACE Music's description of the music, in prose: the genre, mood, instruments and the voice."
     : fam === "heartmula"
       ? "HeartMuLa's tags field: a comma-separated list - genre, instrument, mood. Click the chips below to add them."
     : fam === "yue2"           // (v3.98 patch14)
@@ -97482,8 +99435,21 @@ function songMakeSect() {
         + num("song-timesig", "Time signature", "4/4, 3/4 or 6/8.", "", "4/4")
         + num("song-lang", "Vocal language", "en, ja, es ... Empty lets the model detect it from the lyrics.", "", "detect")
         + '</div>' : "")
+    // ACE Music's own (v3.98 patch55, item 4): its vocal language, sampler, loop depth and score first, from its spec
+    + (has("sampler") ? '<div class="row" style="gap:10px;flex-wrap:wrap;align-items:flex-end;margin-top:6px">'
+        + num("song-lang", "Vocal language", "A lyric language code; empty: auto, the model's own plan (zxx for instrumental music).", "", "auto")
+        + songSelRow("song-sampler", "Sampler", "Flow integration method: ab3, its default, or euler.", ["", "ab3", "euler"], dis)
+        + num("song-loop", "Loop depth", "Visits to the shared language-model core, 1 to 3; its default is 2.", "", "2")
+        + songSelRow("song-score", "Score first", "Generate an ABC score before the music-token stage; off by default.", ["", "on", "off"], dis)
+        + '</div>' : "")
     + '<div id="songjob" style="margin-top:10px">' + songJobRow() + '</div>';
   return h;
+}
+// a field that takes one of a few values (ACE Music's sampler and score, v3.98 patch55): empty sends none, its default stands
+function songSelRow(id, label, tip, vals, dis) {
+  const el = $(id), cur = el ? el.value : "";
+  return '<div style="flex:1;min-width:110px">' + ttsTitle(label, tip) + '<select class="txt" id="' + id + '" ' + dis + '>'
+    + vals.map(v => '<option value="' + esc(v) + '"' + (v === cur ? " selected" : "") + '>' + esc(v || "its default") + '</option>').join("") + '</select></div>';
 }
 // a board of chips in the Audio Tags board's clothes; each chip inserts its tag
 function songTagBoard(kind, groups, on, title, tip) {
@@ -97512,7 +99478,7 @@ function songTagInsert(kind, tag) {
     try { el.setSelectionRange(pos, pos); } catch (x) {}
   } else {
     const fam = (songSel().family || "");
-    const sep = fam === "minimax_music3" ? " " : ", ";
+    const sep = fam === "minimax_music3" || fam === "ace_music" ? " " : ", ";     // a prose description: words (ACE Music's too, v3.98 patch55)
     // already there? a whole-word match, so "pop" in a prose caption is found and
     // "pop" inside "popular" is not (v3.80 patch9)
     const rxSafe = tag.replace(/[.*+?^${}()|[\\]\\\\]/g, m => String.fromCharCode(92) + m);
@@ -97580,7 +99546,7 @@ function songPlayerHtml(rows, prefix, kind) {
     + '<div class="hint vaultnow" id="' + prefix + 'now" style="color:' + (now ? "var(--ok)" : "var(--dim)") + '">' + (now ? esc(shown(now.name)) : smp ? "select a sample below" : "select a song below") + '</div>'
     + (rows.length
         ? '<div class="songlist">' + rows.map(r =>
-            '<div class="row songrow' + (r.name === cur ? " sel" : "") + '" data-act="songPick" data-player="' + pid + '" data-name="' + esc(r.name) + '" style="gap:10px;align-items:center;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.06);cursor:pointer;border-radius:6px">'
+            '<div class="row songrow' + (r.name === cur ? " sel" : "") + '" data-act="songPick" data-player="' + pid + '" data-name="' + esc(r.name) + '" style="gap:10px;align-items:center;padding:7px 12px;cursor:pointer">'
             + '<button class="stop" data-act="songPlay" data-player="' + pid + '" data-name="' + esc(r.name) + '" title="play this ' + (smp ? "sample" : "song") + '" style="min-width:0;padding:2px 8px">\\u25B6</button>'
             + '<div style="flex:1;min-width:0">'
             + '<div class="hb" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(shown(r.name)) + '</div>'
@@ -98872,7 +100838,8 @@ async function loadTtsSpecs(force) {
     if (r && r.ok) {
       window.__ttsSpecs = r;
       if ($("tts-samp-chips")) setChanged($("tts-samp-chips"), ttsSampChips(window.__ttsDiag || r));
-      if ($("tts-samp-lbl")) $("tts-samp-lbl").innerHTML = qmTip("Samplers for", ttsSampNoteText());
+      if ($("tts-samp-lbl")) $("tts-samp-lbl").innerHTML = qmTip("Parameters for", ttsSampNoteText());
+      if ($("tts-prm-rows")) setChanged($("tts-prm-rows"), ttsParamRows(ttsSampViewFam()));     // (v3.98 patch55, item 15)
       if ($("ugpane-params") && curPgSub === "tts") renderParams();
     }
   } catch (e) { /* leave fallback chips up */ }
@@ -98886,22 +100853,290 @@ function ttsSampNoteText() {
     ? "Reading installed audio.cpp model_specs \u00B7 right-click any chip for its Sampler Guide card"
     : "No installed audio.cpp model_specs found for this TTS \u00B7 all chips open (refused options are dropped automatically)";
 }
+// TTS PARAMETERS (v3.98 patch55, item 15; "TTS Samplers" until then): each TTS's runtime rows, laid out as a server
+// card's - group heads that fold, the label, its blue reference, the control - above its sampler chips. A row its
+// spec does not name is dimmed, saying why; an empty row takes the panel's value or audio.cpp's; a row set on the TTS in
+// use is marked restart. Reset (↺) clears this TTS's rows and chips; Optimize opens the TTS Optimizer (item 17)
 function ttsSampBlock(st) {
   const fam = ttsSampViewFam();
   const act = ttsPick();
   const inUse = fam === act;
   const shortNm = ttsPackShort(fam);
-  return '<div class="tsect">TTS Samplers</div>'
+  return '<div class="tsect">TTS Parameters</div>'
     + '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin:2px 0 6px">'
-    + '<span id="tts-samp-lbl" style="font-weight:600;font-size:13px;color:var(--dim);white-space:nowrap">' + qmTip("Samplers for", ttsSampNoteText()) + '</span>'
+    + '<span id="tts-samp-lbl" style="font-weight:600;font-size:13px;color:var(--dim);white-space:nowrap">' + qmTip("Parameters for", ttsSampNoteText()) + '</span>'
     + '<select class="txt ttsengsel" id="tts-samp-fam" data-act="ttsSampFamSel" style="max-width:250px;min-width:160px;flex:0 1 250px">'
     + ttsEngOpts(fam)
     + '</select>'
     + '<span class="ttssamp-pill' + (inUse ? ' on' : '') + '">' + (inUse ? 'IN USE' : 'NOT IN USE') + '</span>'
-    + '<button class="stop" data-act="ttsSampReset" data-fam="' + esc(fam) + '" title="clear custom chips and restore '
-    + esc(shortNm) + '&#39;s pinned defaults">Reset to ' + esc(shortNm) + ' defaults</button>'
+    + '<button class="stop ttsprm-reset" data-act="ttsSampReset" data-fam="' + esc(fam) + '" title="Reset: clear the rows and chips set here, back to '
+    + esc(shortNm) + '&#39;s defaults" aria-label="Reset to ' + esc(shortNm) + ' defaults">↺</button>'
+    + '<span class="cbgo"><button class="cbbuild" data-act="ttsOptOpen" data-fam="' + esc(fam) + '" title="Optimize: test '
+    + esc(shortNm) + '&#39;s settings on this PC, current against test">Optimize</button></span>'
     + '</div>'
+    + '<div class="ttsprm-h">' + qmTip("Runtime", "How the TTS loads and runs: speed, weights, experts, voice cache, codec and context. Sent as the "
+      + "model's session options when the TTS server starts, so a change to the TTS in use is marked ⟳ restart. Empty rows take the "
+      + "panel's value, or audio.cpp's.") + '</div>'
+    + '<div id="tts-prm-rows">' + ttsParamRows(fam) + '</div>'
+    + '<div class="ttsprm-h">' + qmTip("Samplers", "Sent with every line: a change applies to the next one. Right-click a chip for its Sampler Guide card.") + '</div>'
     + '<div id="tts-samp-chips" style="margin-bottom:8px">' + ttsSampChips(window.__ttsDiag || window.__ttsSpecs || {}) + '</div>';
+}
+// one TTS's runtime rows, from /api/tts-specs' "params" (the installed spec's session options and tts-parameters.json);
+// over: rows to show in place of the saved ones (the Optimizer's Test side), placedAs: what auto reads
+function ttsParamRows(fam, over, sid) {
+  const P = ((window.__ttsSpecs || {}).params || {})[fam] || { rows: [], spec: false };
+  const inUse = fam === ttsPick() && !over, short = ttsPackShort(fam), grpS = sid || "ttsprm";
+  const val = r => over ? (over[r.option] !== undefined ? String(over[r.option]) : "") : String(r.value || "");
+  const placed = (P.rows.filter(r => r.id === "disk_experts")[0] || {});
+  const placedNow = val(placed) || (placed.panel ? (placed.panel[0] === "false" ? "vram" : "disk") : "disk");
+  const winN = Number(val(P.rows.filter(r => r.id === "codec_window_frames")[0] || {}) || 0);
+  let g = "", h = "";
+  P.rows.forEach(r => {
+    if (r.group !== g) { g = r.group; h += pgrpHead(grpS, g); }
+    if (pgrpShut(grpS, g)) return;
+    const m = r.meta || {}, v = val(r), pv = r.panel ? r.panel[0] : "", def = m.default !== undefined && m.default !== null ? String(m.default) : "";
+    let dim = !P.spec ? "No installed audio.cpp spec names this TTS's session options - a row is not sent, as an unknown option can stop the TTS from starting."
+      : !r.option ? "Not taken by " + short + "." : "";
+    if (!dim && (r.id === "expert_cache_size" || r.id === "pin_experts") && placedNow === "vram")
+      dim = "Ignored while the experts are in VRAM - audio.cpp: “ignored in resident mode”.";
+    if (!dim && r.id === "codec_overlap" && !winN) dim = "Needs a Codec window above 0 - audio.cpp: “needs codec_window_frames > 0”.";
+    if (!dim && r.id === "reuse_reference_prefill" && placedNow !== "vram" && P.rows.some(x => x.id === "disk_experts" && x.option))
+      dim = "Needs the experts in VRAM - audio.cpp: “in an offline session with resident experts”.";
+    const kind = r.kind === "sel" && !(m.values && m.values.length) ? "text" : r.kind;
+    const at = 'data-act="ttsParam" data-id="' + esc(fam) + '" data-key="' + esc(r.option || r.id) + '"' + (over ? ' data-over="1"' : "");
+    let ctl = "";
+    if (kind === "sel") {
+      const first = !r.option ? "—" : pv ? pv + " (panel)" : def ? def + " (audio.cpp)" : "audio.cpp’s";
+      ctl = '<select ' + at + '><option value="">' + esc(first) + '</option>' + (m.values || []).map(x =>
+        '<option value="' + esc(x) + '"' + (v === x ? " selected" : "") + '>' + esc(x) + '</option>').join("") + '</select>';
+    } else if (kind === "place") {
+      const auto = pv ? (pv === "false" ? "VRAM" : "disk") : "disk";
+      ctl = '<select ' + at + '><option value="">' + (r.option ? "auto: " + auto + " (panel)" : "—") + '</option>'
+        + [["vram", "VRAM"], ["disk", "disk"]].map(x => '<option value="' + x[0] + '"' + (v === x[0] ? " selected" : "") + '>' + x[1] + '</option>').join("") + '</select>';
+    } else if (kind === "auto3") {
+      ctl = '<select ' + at + '><option value="">' + (r.option ? "auto (panel)" : "—") + '</option>'
+        + [["true", "on"], ["false", "off"]].map(x => '<option value="' + x[0] + '"' + (v === x[0] ? " selected" : "") + '>' + x[1] + '</option>').join("") + '</select>';
+    } else if (kind === "bool") {
+      ctl = swToggle(String(v !== "" ? v : pv !== "" ? pv : def) === "true", at.replace('data-act="ttsParam"', 'data-act="ttsParamSwitch"'));
+    } else if (kind === "text") {
+      ctl = '<input class="edit ptext" type="text" value="' + esc(v) + '" placeholder="' + esc(!r.option ? "" : r.kind === "text" ? "off" : (pv || def || "audio.cpp’s")) + '" ' + at + '>';
+    } else {
+      const lo = m.min !== undefined && m.min !== null ? Number(m.min) : 0, hi = m.max !== undefined && m.max !== null ? Number(m.max) : 65536;
+      ctl = numCtlHtml({ id: over ? "opt-" + fam : fam, key: r.option || r.id, v: v, sv: v || pv || def || 0, ph: r.option ? (pv || def) : "", lo: lo, hi: hi, step: 1,
+                         smin: lo, smax: Math.min(hi, 256), act: "ttsParam", ract: "ttsParamRange", dis: false, over: !!over });
+    }
+    const rst = inUse && v !== "" ? '<span class="ttssamp-rst">(⟳ restart)</span>' : "";
+    const by = v !== "" && r.by && r.by !== "you" ? " Set by " + (r.by === "first-start" ? "the first-start fit" : r.by === "optimizer" ? "the TTS Optimizer" : r.by) + "." : "";
+    const tip = dim || ((m.desc ? "audio.cpp: " + m.desc + "  " : "") + "Applied when the TTS server starts." + by + (r.panel && v === "" ? "  " + r.panel[1] : ""));
+    h += '<div class="pcell ptight' + (dim ? " pdim" : "") + '" data-opt="' + esc(r.option || "") + '" title="' + esc(tip) + '">'
+      + '<span class="plab hint">' + esc(r.label) + ' ' + pgRefSpan(r.guide, r.option || r.id.replace("*cache", "reference_cache_slots")) + rst + '</span>'
+      + '<span class="pctl">' + ctl + '</span></div>';
+  });
+  return '<div class="ttsprm"><div class="pgrid">' + h + '</div></div>';
+}
+// THE TTS OPTIMIZER (v3.98 patch55, item 17; the owner, 19 Dec 02:19-03:14): this PC's tiles; Current (read only, who set
+// each row) beside Test (TTS Parameters' rows, editable, a changed row green with its old value), level row for row; a
+// drop zone under Test; the test lines with their voices from the Sample Vault; Optimize runs Current then Test on the
+// same lines, voices and seeds; Results, the run log, and Ask a model as Request and Response
+const OPT = { fam: "", d: null, test: {}, lines: [], takes: 1, timer: 0, job: null, log: [], res: null, ask: null, prompt: "", pick: -1, drop: null, think: false, port: "" };
+function ttsOptOpen(fam) {
+  OPT.fam = fam; OPT.ask = null; OPT.prompt = ""; OPT.pick = -1; OPT.drop = null;
+  post("/api/tts-opt", { fam: fam, action: "facts" }).then(r => {
+    if (!r || r.error) { ttsCalMsg((r && r.error) || "the TTS Optimizer did not answer"); return; }
+    OPT.d = r; OPT.lines = r.lines.map(x => ({ text: x.text, voice: x.voice })); OPT.test = {};
+    (r.view.rows || []).forEach(x => { if (x.option && x.value !== "") OPT.test[x.option] = x.value; });
+    OPT.takes = (r.view.test && r.view.test.takes) || 1; OPT.job = r.job;
+    showModal('<div class="optbox" id="opt-box"></div>', true);
+    ttsOptPaint();
+    if (r.job && r.job.state === "running" && r.job.fam === fam) ttsOptPoll();
+  });
+}
+function ttsOptVal(r, rows) { const v = rows[r.option]; return v !== undefined && v !== "" ? String(v) : ""; }
+function ttsOptShown(r, v) {
+  if (v === "") return r.panel ? r.panel[0] + " (panel)" : (r.meta && r.meta.default !== undefined && r.meta.default !== null ? String(r.meta.default) + " (audio.cpp)" : "audio.cpp’s");
+  return r.kind === "place" ? (v === "vram" ? "VRAM" : "disk") : ttsFmtChipVal(v);
+}
+function ttsOptHtml() {
+  const d = OPT.d || {}, f = d.facts || {}, V = (d.view || {}).rows || [], fam = OPT.fam, short = ttsPackShort(fam);
+  const gib = n => (Number(n || 0) / 1024).toFixed(1) + " GiB";
+  const tile = (icon, name, what, figs) => '<div class="opt-tile"><div class="opt-tn">' + icon + ' ' + esc(name) + '</div><div class="opt-tw">' + esc(what) + '</div><div class="opt-tf">' + figs + '</div></div>';
+  const sec = (name, tip, extra) => '<div class="ttsprm-h opt-h">' + qmTip(name, tip) + (extra || "") + '</div>';
+  const hw = '<div class="opt-hw">'
+    + tile("🟩", f.gpu || "the CPU", "the TTS card, " + (f.build || "?") + " build", f.vramTotal ? gib(f.vramTotal) + " · " + gib(f.vramFree) + " free" : "no card read")
+    + tile("🧠", "RAM", "pinned experts and the voice cache", gib(f.ramTotal) + " · " + gib(f.ramFree) + " free")
+    + tile("💾", "Model file", (f.drive || "drive") + (f.drive ? " drive" : " - its kind not read"), esc(f.file || "-") + " · " + (Number(f.size || 0) / 1073741824).toFixed(2) + " GiB" + (f.quant ? " · " + esc(f.quant) : ""))
+    + tile("⚙", "CPU", "CPU expert layers run here", (f.cpus || "?") + " threads · audio.cpp " + esc(f.version || "?")) + '</div>';
+  const by = d.setBy || {};
+  const src = r => { const b = by[r.option]; return b ? '<span class="chip opt-src opt-' + (b === "you" ? "you" : "panel") + '">' + (b === "you" ? "you" : "panel") + '</span>'
+    : r.panel ? '<span class="chip opt-src opt-panel">panel</span>' : '<span class="chip opt-src opt-audiocpp">audio.cpp</span>'; };
+  const curRows = {}; V.forEach(r => { if (r.option && r.value !== "") curRows[r.option] = r.value; });
+  const taken = V.filter(r => r.option);
+  const cur = '<div class="ttsprm"><div class="pgrid">' + taken.map(r => '<div class="pcell ptight" title="' + esc((r.meta && r.meta.desc) || "") + '"><span class="plab hint">' + esc(r.label) + ' '
+    + pgRefSpan(r.guide, r.option) + '</span><span class="pctl opt-v">' + esc(ttsOptShown(r, ttsOptVal(r, curRows))) + ' ' + src(r) + '</span></div>').join("") + '</div></div>';
+  const over = {}; taken.forEach(r => { over[r.option] = OPT.test[r.option] !== undefined ? OPT.test[r.option] : ""; });
+  let test = ttsParamRows(fam, over, "ttsopt");
+  taken.forEach(r => {           // a row that differs from Current is green and says what it was
+    const a = ttsOptVal(r, curRows), b = ttsOptVal(r, over);
+    if (a !== b) test = test.replace('data-opt="' + esc(r.option) + '" title="', 'data-opt="' + esc(r.option) + '" data-chg="1" title="was ' + esc(ttsOptShown(r, a)) + ' · ');
+  });
+  test = test.replace(/data-chg="1"/g, 'data-chg="1" style="box-shadow:inset 3px 0 0 var(--ok)"');
+  const drop = '<div class="opt-drop" id="opt-drop"><div class="opt-dropin"><span class="opt-dropic">+</span> <a href="#" data-act="optFile">Add file</a> - or drop a '
+    + 'tts-parameters.json here: its rows for ' + esc(short) + ' load into Test</div>'
+    + (OPT.drop ? '<div class="hint" style="margin-top:6px">' + esc(OPT.drop) + '</div>' : "") + '<input type="file" id="opt-file" accept=".json" style="display:none"></div>';
+  const lines = OPT.lines.map((l, i) => '<div class="row opt-line"><span class="opt-n">' + (i + 1) + '</span>'
+    + '<textarea class="edit srved opt-text" data-i="' + i + '" rows="' + (l.text.length > 120 ? 3 : l.text.length > 60 ? 2 : 1) + '">' + esc(l.text) + '</textarea>'
+    + '<div class="opt-lv"><button class="stop opt-voice" data-act="optVoice" data-i="' + i + '" title="pick this line’s voice from the Sample Vault"><span>🎙 ' + esc(String(l.voice || "no voice").replace(/^samples[/]/, "")) + '</span></button>'
+    + '<span class="hint opt-len">' + l.text.length + ' chars</span></div><button class="stop opt-x" data-act="optDelLine" data-i="' + i + '" title="remove this line">✕</button></div>').join("")
+    + (OPT.pick >= 0 ? '<div class="opt-pickw">' + songPlayerHtml((state && state.songSamples) || [], "optv", "sample")
+        + '<div class="row" style="gap:10px;margin-top:8px"><button class="stop" data-act="optVoiceUse">Use this voice for line ' + (OPT.pick + 1) + '</button>'
+        + '<button class="stop" data-act="optVoiceNo">Cancel</button></div></div>' : "")
+    + '<div class="row" style="gap:12px;align-items:center;margin-top:6px;flex-wrap:wrap"><button class="stop" data-act="optAddLine">+ Add line</button>'
+    + '<span class="row opt-takes" style="gap:8px;align-items:center">' + qmTip("Takes per line", "Each line is spoken this many times on each side, and the median is kept. A warm-up line is spoken first on each side and not counted.")
+    + '<select class="txt" id="opt-takes" style="width:70px">' + [1, 2, 3].map(n => '<option' + (n === OPT.takes ? " selected" : "") + '>' + n + '</option>').join("") + '</select></span>'
+    + '<button class="stop" data-act="optPanelLines" title="the panel’s five lines and five voices from your Sample Vault">Panel’s lines</button></div>';
+  const J = OPT.job || {}, run = J.state === "running";
+  const go = '<div class="cbgo-row opt-go"><span class="cbgo"><button class="cbbuild" data-act="optRun"' + (run || !d.inUse ? " disabled" : "")
+    + ' title="' + (d.inUse ? "Runs Current, then Test, on these lines: the TTS server restarts for each, so a line SkyrimNet asks for meanwhile waits for it. After it, the server runs Current again until you press Apply."
+        : esc(short) + " is not the TTS in use - choose it on the TTS page first") + '">Optimize</button></span>'
+    + '<span class="opt-prog">' + (run ? '<span class="opt-bar"><span style="width:' + (J.pct || 0) + '%"></span></span>' + esc(J.step || "") : J.error ? '<span style="color:var(--err)">' + esc(J.error) + '</span>' : "") + '</span></div>';
+  return '<div class="row opt-top"><span class="opt-title">TTS Optimizer · ' + esc(short) + '</span><span style="margin-left:auto"></span><button class="stop ttscx" data-act="optClose">Close</button></div>'
+    + sec("This PC", "Read from Windows and the NVIDIA driver at this moment.") + hw
+    + '<div class="opt-cols"><div class="opt-col">' + sec("Current", "What runs now, read only. Each row says who set it: you, the panel (the first-start fit or its own value), or audio.cpp.") + cur + '</div>'
+    + '<div class="opt-col">' + sec("Test", "TTS Parameters' rows for this TTS, to try. A row that differs from Current is green and says what it was.",
+        '<span class="opt-hbtn"><button class="stop" data-act="optFit" title="the first-start fit’s rungs, from this PC’s facts">Fit to this PC</button><button class="stop" data-act="optSame">Same as current</button></span>')
+    + test + drop + '</div></div>'
+    + sec("Test lines", "Spoken on both sides with the same voices and seed. They go through Audio Tags as SkyrimNet's lines do.") + lines + go
+    + '<div id="opt-results">' + ttsOptResultsHtml() + '</div>';
+}
+function ttsOptX(v) { return v ? "⚡ " + Number(v).toFixed(2) + "x" : "-"; }
+function ttsOptResultsHtml() {
+  const R = OPT.res, sec = (name, tip, extra) => '<div class="ttsprm-h opt-h">' + qmTip(name, tip) + (extra || "") + '</div>';
+  const log = OPT.log.length ? sec("Run log", "Every step in order, kept in the run's folder.") + '<div class="opt-log">' + OPT.log.map(l => '<div>' + esc(l) + '</div>').join("") + '</div>' : "";
+  if (!R) return log + ttsOptAskHtml();
+  const s = R.summary || {}, id = (OPT.job || {}).id || "";
+  const boxes = '<div class="row opt-boxes" style="gap:10px;flex-wrap:wrap">' + hbox(ttsOptX(s.current) + " → " + ttsOptX(s.test), "median speed", "x realtime, the median over the lines")
+    + hbox(ttsOptX(s.shortCurrent) + " → " + ttsOptX(s.shortTest), "shortest line") + hbox((s.vramCurrent || 0) + " → " + (s.vramTest || 0) + " MiB", "VRAM peak")
+    + hbox((s.loadCurrent || 0) + " → " + (s.loadTest || 0) + " s", "load") + hbox((s.runawaysCurrent || 0) + " → " + (s.runawaysTest || 0), "runaways")
+    + hbox(String(s.refused || 0), "refused rungs") + hbox(String(R.sinceGain || 0), "runs since a 5% gain", "the panel's own count of this TTS's runs on this PC") + '</div>';
+  const cur = (R.takes || {}).current || [], tst = (R.takes || {}).test || [];
+  const play = (side, t) => '<button class="stop optplay" data-act="optPlay" data-f="takes/' + side + '-' + t.line + '-' + t.take + '.wav" title="play this take">▶</button>';
+  const rows = cur.map(t => { const o = tst.filter(y => y.line === t.line && y.take === t.take)[0] || {};
+    const g = t.speed && o.speed ? ((o.speed - t.speed) / t.speed * 100) : 0;
+    return '<tr><td>' + t.line + '</td><td>' + esc(t.voice || "") + '</td><td>' + t.chars + '</td><td>' + (t.audio || "-") + ' s</td><td>' + play("current", t) + (t.wall || "-") + ' s <span class="opt-x2">' + ttsOptX(t.speed) + '</span></td>'
+      + '<td>' + play("test", o.line ? o : t) + (o.wall || "-") + ' s <span class="opt-x2">' + ttsOptX(o.speed) + '</span></td><td class="' + (g > 0 ? "opt-good" : "") + '">' + (g ? (g > 0 ? "+" : "") + g.toFixed(0) + "%" : "-") + '</td></tr>'; }).join("");
+  return sec("Results", "Current → Test, from this run.") + boxes
+    + '<div class="opt-tblw"><table class="tst-tbl"><thead><tr><th>Line</th><th>Voice</th><th>Characters</th><th>Audio</th><th>Current</th><th>Test</th><th>Gain</th></tr></thead><tbody>' + rows + '</tbody></table></div>'
+    + '<div class="row opt-after"><button class="stop" data-act="optApply">Apply Test</button><button class="stop" data-act="optKeep">Keep Current</button>'
+    + '<button class="stop" data-act="optZip" data-takes="0">Save run (.zip)</button><button class="stop" data-act="optZip" data-takes="1">Save run with takes (.zip)</button></div>'
+    + '<audio id="opt-audio" style="display:none"></audio>' + log + ttsOptAskHtml();
+}
+function ttsOptAskHtml() {
+  const A = OPT.ask, slots = ((state && state.slots) || []).filter(s => s.port && (s.params || {}).model);
+  const sec = (name, tip, extra) => '<div class="opt-winh"><span class="opt-wint">' + qmTip(name, tip) + '</span>' + (extra || "") + '</div>';
+  const req = '<div class="opt-win">' + sec("Request", "What the model is sent: the default instruction, filled in with this run. Edit it, or Reset prompt to build it again.",
+      '<span class="opt-hbtn"><button class="stop" data-act="optPromptReset">Reset prompt</button><button class="stop" data-act="optPromptCopy">Copy prompt</button></span>')
+    + '<div class="row opt-ask"><select class="txt" id="opt-port" style="max-width:260px">' + slots.map(s => '<option value="' + s.port + '"' + (String(s.port) === String(OPT.port) ? " selected" : "") + '>' + esc((s.label || "server") + " :" + s.port) + '</option>').join("")
+    + '</select>' + swToggle(!!OPT.think, 'id="opt-think"', "Thinking") + '<span class="cbgo"><button class="cbbuild" data-act="optAsk">Ask</button></span></div>'
+    + '<textarea class="edit srved opt-prompt" id="opt-prompt">' + esc(OPT.prompt) + '</textarea></div>';
+  const res = '<div class="opt-win">' + sec("Response", "The model's reading, then the settings it would change - each checked against this TTS's spec before it is shown.",
+      A && A.zip ? "" : '<span class="opt-hbtn"><button class="stop" data-act="optAskSave"' + (A ? "" : " disabled") + '>Save as .zip</button></span>')
+    + (A ? '<div class="opt-reply"><div class="opt-rh">' + esc(A.who || "") + ' · ' + esc(A.at || "") + ' · ' + A.secs + ' s</div>' + esc(A.said || A.error || "") + '</div>'
+      + '<div class="opt-propw"><div class="opt-proph">Proposed</div><div class="opt-props">' + Object.keys(A.rows || {}).map(k => {
+          const r = (((OPT.d || {}).view || {}).rows || []).filter(x => x.option === k)[0] || { label: k, guide: "", option: k };
+          return '<div class="opt-prop"><span class="opt-pl">' + esc(r.label) + ' ' + pgRefSpan(r.guide, k) + '</span><span class="opt-pv">' + esc(OPT.test[k] || "-") + ' → <b>' + esc(A.rows[k]) + '</b></span></div>';
+        }).join("") + (A.refused || []).map(x => '<div class="hint" style="color:var(--warn)">' + esc(x) + '</div>').join("") + '</div>'
+      + (Object.keys(A.rows || {}).length ? '<div class="row" style="margin-top:8px"><button class="stop" data-act="optPropApply">Apply proposed settings</button></div>' : "") + '</div>'
+      + (A.plateau ? '<div class="opt-plat">Plateau likely reached - the model sees no row left that would help. ' + ((OPT.res || {}).sinceGain >= 5 ? "The panel counts " + OPT.res.sinceGain + " runs since a 5% gain." : "") + '</div>' : "")
+      : '<div class="hint">No answer yet.</div>') + '</div>';
+  return '<div class="ttsprm-h opt-h">' + qmTip("Ask a model", "One of your servers reads this run and proposes settings for Test. Its answer is checked against the spec; Optimize tests it.") + '</div><div class="opt-asks">' + req + res + '</div>';
+}
+function ttsOptPaint() { const b = $("opt-box"); if (b) b.innerHTML = ttsOptHtml(); ttsOptWire(); }
+function ttsOptWire() {
+  const dz = $("opt-drop"), fi = $("opt-file");
+  const take = txt => post("/api/tts-opt", { fam: OPT.fam, action: "check", text: txt }).then(r => {
+    if (!r || r.error) { OPT.drop = (r && r.error) || "the file was not read"; ttsOptPaint(); return; }
+    Object.assign(OPT.test, r.rows);
+    OPT.drop = Object.keys(r.rows).length + " row(s) loaded" + (r.refused.length ? " · refused: " + r.refused.join("; ") : "") + (r.others.length ? " · left out: rows for " + r.others.join(", ") : "");
+    ttsOptPaint();
+  });
+  const read = file => { if (!file) return; const fr = new FileReader(); fr.onload = () => take(String(fr.result || "")); fr.readAsText(file); };
+  if (dz) { dz.ondragover = ev => { ev.preventDefault(); }; dz.ondrop = ev => { ev.preventDefault(); read(ev.dataTransfer.files[0]); }; }
+  if (fi) fi.onchange = () => read(fi.files[0]);
+  document.querySelectorAll("#opt-box .opt-text").forEach(t => { t.oninput = () => { const l = OPT.lines[Number(t.dataset.i)]; if (l) l.text = t.value; }; });
+  const tk = $("opt-takes"); if (tk) tk.onchange = () => { OPT.takes = Number(tk.value) || 1; };
+  const pr = $("opt-prompt"); if (pr) pr.oninput = () => { OPT.prompt = pr.value; };
+  const po = $("opt-port"); if (po) { OPT.port = po.value; po.onchange = () => { OPT.port = po.value; }; }
+  const th = $("opt-think"); if (th) th.onchange = () => { OPT.think = th.checked; };
+  document.querySelectorAll('#opt-box [data-over="1"]').forEach(el => {
+    el.onchange = () => { OPT.test[el.dataset.key] = el.dataset.act === "ttsParamSwitch" ? (el.checked ? "true" : "false") : String(el.value || "").trim();
+      if (OPT.test[el.dataset.key] === "") delete OPT.test[el.dataset.key]; ttsOptPaint(); };
+  });
+}
+function ttsOptPoll() {
+  clearTimeout(OPT.timer);
+  post("/api/tts-opt", { fam: OPT.fam, action: "status" }).then(r => {
+    if (!r || r.error) return;
+    OPT.job = r.job; OPT.log = r.log || []; if (r.result) OPT.res = r.result;
+    ttsOptPaint();
+    if (r.job.state === "running" && $("opt-box")) OPT.timer = setTimeout(ttsOptPoll, 1500);
+  });
+}
+function ttsOptSaveLines() { return post("/api/tts-opt", { fam: OPT.fam, action: "lines", lines: OPT.lines, takes: OPT.takes }); }
+function ttsOptClick(d) {
+  const id = (OPT.job || {}).id || "";
+  if (d.act === "optClose") { clearTimeout(OPT.timer); closeModal(); return true; }
+  if (d.act === "optFit") { post("/api/tts-opt", { fam: OPT.fam, action: "fit" }).then(r => { if (r && r.rows) { OPT.test = Object.assign({}, r.rows); ttsOptPaint(); } }); return true; }
+  if (d.act === "optSame") { OPT.test = {}; (((OPT.d || {}).view || {}).rows || []).forEach(x => { if (x.option && x.value !== "") OPT.test[x.option] = x.value; }); ttsOptPaint(); return true; }
+  if (d.act === "optFile") { const f = $("opt-file"); if (f) f.click(); return true; }
+  if (d.act === "optAddLine") { OPT.lines.push({ text: "", voice: (OPT.lines[0] || {}).voice || "" }); ttsOptSaveLines(); ttsOptPaint(); return true; }
+  if (d.act === "optDelLine") { OPT.lines.splice(Number(d.i), 1); ttsOptSaveLines(); ttsOptPaint(); return true; }
+  if (d.act === "optPanelLines") { OPT.lines = []; ttsOptSaveLines().then(() => post("/api/tts-opt", { fam: OPT.fam, action: "facts" })).then(r => { if (r && r.lines) { OPT.lines = r.lines; ttsOptPaint(); } }); return true; }
+  if (d.act === "optVoice") { OPT.pick = Number(d.i); ttsOptPaint(); return true; }
+  if (d.act === "optVoiceNo") { OPT.pick = -1; ttsOptPaint(); return true; }
+  if (d.act === "optVoiceUse") {
+    const sel = document.querySelector('#opt-box .songrow.sel');
+    if (sel && OPT.lines[OPT.pick]) OPT.lines[OPT.pick].voice = sel.getAttribute("data-name");
+    OPT.pick = -1; ttsOptSaveLines(); ttsOptPaint(); return true;
+  }
+  if (d.act === "optRun") {
+    OPT.res = null; OPT.ask = null;
+    ttsOptSaveLines().then(() => post("/api/tts-opt", { fam: OPT.fam, action: "run", test: OPT.test, takes: OPT.takes })).then(r => {
+      if (r && r.error) { OPT.job = { state: "idle", error: r.error }; ttsOptPaint(); return; }
+      ttsOptPoll();
+    });
+    return true;
+  }
+  if (d.act === "optPlay") { const au = $("opt-audio"); if (au && id) { au.src = apiUrl("/api/tts-opt-file?id=" + encodeURIComponent(id) + "&f=" + encodeURIComponent(d.f)); try { au.play(); } catch (e) {} } return true; }
+  if (d.act === "optApply" || d.act === "optPropApply") {
+    if (d.act === "optPropApply") { Object.assign(OPT.test, (OPT.ask || {}).rows || {}); ttsOptPaint(); return true; }
+    post("/api/tts-opt", { fam: OPT.fam, action: "apply", test: OPT.test }).then(async r => {
+      OPT.drop = r && r.refused && r.refused.length ? "refused: " + r.refused.join("; ") : ""; await loadTtsSpecs(true); renderTts(true); closeModal(); });
+    return true;
+  }
+  if (d.act === "optKeep") { closeModal(); return true; }
+  if (d.act === "optZip") {
+    post("/api/tts-opt", { fam: OPT.fam, action: "zip", id: id, takes: d.takes === "1" }).then(r => {
+      if (r && r.file) window.location.href = apiUrl("/api/tts-opt-file?id=" + encodeURIComponent(r.id) + "&f=" + r.file); });
+    return true;
+  }
+  if (d.act === "optPromptReset") { post("/api/tts-opt", { fam: OPT.fam, action: "prompt", test: OPT.test }).then(r => { if (r && r.prompt !== undefined) { OPT.prompt = r.prompt; ttsOptPaint(); } }); return true; }
+  if (d.act === "optPromptCopy") { copyText(OPT.prompt); return true; }
+  if (d.act === "optAsk" || d.act === "optAskSave") {
+    const go = () => post("/api/tts-opt", { fam: OPT.fam, action: "ask", port: OPT.port, thinking: OPT.think, prompt: OPT.prompt, save: d.act === "optAskSave" }).then(r => {
+      OPT.ask = r && !r.error ? r : { error: (r && r.error) || "no answer", rows: {}, refused: [] };
+      if (r && r.zip) window.location.href = apiUrl("/api/tts-opt-file?id=" + encodeURIComponent(r.zip.id) + "&f=" + r.zip.file);
+      ttsOptPaint(); });
+    if (!OPT.prompt) post("/api/tts-opt", { fam: OPT.fam, action: "prompt", test: OPT.test }).then(r => { OPT.prompt = (r && r.prompt) || ""; go(); }); else go();
+    return true;
+  }
+  return false;
+}
+function ttsParamSave(fam, key, value) {
+  post("/api/tts-param", { fam: fam, key: key, value: String(value == null ? "" : value).trim() }).then(async r => {
+    if (r && r.error) ttsCalMsg(r.error);
+    await loadTtsSpecs(true);
+    renderTts(true);
+  });
 }
 // A job the panel gives to a model: which server// A job the panel gives to a model: which server, and whether it may think. The
 // two jobs are different questions - fitting a speech rate, and reading failures -
@@ -99113,7 +101348,8 @@ function headroomBoxes(d) {
                   + "end-of-content token, the line was cut and retried, and its true "
                   + "length is unknown - it counts as needing AT LEAST its cap. The "
                   + "cap decides what such a line COSTS; the samplers decide how "
-                  + "OFTEN it happens.");
+                  + "OFTEN it happens. On a Higgs build that retries itself "
+                  + "(retry_on_token_limit), its own retry is counted here too.");
     }
   }
   const med = String(st.ttsAutoCalMedian || "");
@@ -99530,7 +101766,7 @@ function ttsWrongPicks() {
   const st = (state && state.settings) || {};
   const list = (ttsModels && ttsModels.models) || [];
   const at = p => list.filter(m => m.path === String(p || ""))[0];
-  const fits = want => list.filter(m => m.fam === want && m.kind === "gguf")
+  const fits = want => list.filter(m => m.fam === want && (m.kind === "gguf" || m.kind === "folder"))   // a folder source's file too (v3.98 patch55)
                            .map(m => ttsBaseName(m.path));
   // What a file IS, in words a person uses. The architecture is "audiocpp" in
   // every audio.cpp package, so printing it told the reader nothing at all. (p63)
@@ -99872,7 +102108,7 @@ function provCard(p, s) {
                         + 'reasoning with thinking switched off - most likely trained in, so this '
                         + 'setting will not stop it.">\u26A0</span>' : "")
     + swToggle(p.cache, 'data-act="provField" data-field="cache" data-id="'+p.id+'" title="'
-        + esc(cacheWhy(p, s)) + '"', "Cache")
+        + esc(cacheWhy(p, s)) + '"', "Cache") + pgRefSpan("Provider cache", s && s.engine === "basalt" ? "session_id" : "id_slot")   // (v3.98 patch55, item 11)
     + (!p.cache ? ""
         : p.cacheSlot
           ? '<span class="chip" title="its own KV slot on this server - nothing else can evict it">slot '
@@ -101533,7 +103769,7 @@ function basaltRowWhy(key, pk) {
 // slider's), ph, act and ract (the box's and the slider's data-act), dis, ctx (taps of 1024).
 function numCtlHtml(o) {
   const at = ' data-id="' + esc(o.id) + '" data-key="' + esc(o.key) + '"' + (o.ctx ? ' data-ctx="1"' : "") + (o.tap ? ' data-tap="' + o.tap + '"' : "")
-    + (o.dis ? " disabled" : "");
+    + (o.over ? ' data-over="1"' : "") + (o.dis ? " disabled" : "");      // over: a row the Optimizer's Test side holds (v3.98 patch55)
   return '<input class="edit pnum" type="number" min="' + o.lo + '" max="' + o.hi + '" step="' + (o.step || 1) + '" value="' + esc(o.v) + '" '
     + (o.ph ? 'placeholder="' + esc(o.ph) + '" ' : "") + 'data-act="' + o.act + '" id="pnum-' + esc(o.id) + '-' + esc(o.key) + '"' + at + '>'
     + '<span class="rngpop"><input class="prng" type="range" min="' + o.smin + '" max="' + o.smax + '" step="' + (o.sstep || 1) + '" value="' + esc(o.sv) + '" '
@@ -101544,6 +103780,7 @@ function numCtlHtml(o) {
 const BASALT_NUM = {
   "max-context": [512, 256, 262144], "max-running": [1, 1, 64], "spec": [1, 0, 16],
   "resident-budget-gib": [1, 0, 256], "idle-unload": [1, 60, 7200], "reasoning-budget-tokens": [1, 0, 32768],
+  "conversation-idle-seconds": [5, 0, 3600], "conversation-cache-mib": [256, 0, 65536], "conversation-cache-disk-mib": [1024, 0, 262144],   // (v3.98 patch55)
   "vram-reserve-mib": [256, 0, 8192], "ram-reserve-mib": [256, 0, 16384], "checkpoint-pool-mib": [256, 0, 16384] };
 function basaltCtlHtml(s, d, v, off, pk) {
   const at = ' data-act="slotBasalt" data-id="' + esc(s.id) + '" data-key="' + esc(d.key) + '"' + (off ? " disabled" : "");
@@ -102348,6 +104585,9 @@ function paramEditor(s) {
       : (s.backend || "cuda") === "cpu" ? "MoE cache requires a GPU backend" : "";
     return say ? "“" + say + "” - llama.cpp will not start this server" : "";
   };
+  // the disk prompt cache needs the RAM cache: dimmed, saying why, never disabled (v3.98 patch55, item 11)
+  const diskWhy = String(pval("pcache")) === "0" ? "Needs a Prompt cache above 0: llama.cpp's disk cache keeps what the RAM cache drops"
+    : (s.lacks || []).indexOf("--cache-disk") >= 0 ? "this llama.cpp build has no --cache-disk, so it is not written - update llama.cpp on Settings › Backend Engines" : "";
   const OFF = {
     ngl:       pval("fit") === "on" ? "auto fit chooses the layer count, so this is ignored" : "",
     threads:   maxNgl ? "every layer is on the GPU, so CPU threads barely matter" : "",
@@ -102362,6 +104602,9 @@ function paramEditor(s) {
     reasonfmt: wantsStrength ? "this model routes its thinking into reasoning_content already" : "",
     ctxcheck:  ckNone,
     cpumoe:    xpWhy("cpumoe"), ncmoe: xpWhy("ncmoe"), moecache: xpWhy("moecache"), moeshare: xpWhy("moeshare"),
+    moefit:    xpWhy("moefit") || ((s.lacks || []).indexOf("--moe-cache-fit") >= 0 ? "this llama.cpp build has no --moe-cache-fit, so it is "
+                   + "not written - update llama.cpp on Settings › Backend Engines" : ""),
+    cdisk: diskWhy, cdiskmax: diskWhy, cdiskmin: diskWhy,          // (v3.98 patch55, item 11)
     lazy:      xpWhy("lazy"), ncffn: xpWhy("ncffn"),
     ckstep:    ckNone || (parseInt(pval("ctxcheck"), 10) <= 0 ? "Context checkpoints is 0 - there is nothing to space" : "")
                || ((s.lacks || []).indexOf("--checkpoint-min-step") >= 0 ? "this llama.cpp build has no --checkpoint-min-step, so "
@@ -102459,10 +104702,12 @@ function paramEditor(s) {
     const warn = cau
       ? ' <span style="color:var(--warn);cursor:help" title="' + esc(cau) + '">\u26A0</span>'
       : "";
-    h += '<div class="pcell' + (why ? " pdim" : "") + (tight ? " ptight" : "") + '"' + (why ? ' title="' + esc(why) + '"' : "")
+    const tip = why || PARAM_TIP[d.key] || "";       // what a row does where nothing overrules it (v3.98 patch55)
+    h += '<div class="pcell' + (why ? " pdim" : "") + (tight ? " ptight" : "") + '"' + (tip ? ' title="' + esc(tip) + '"' : "")
       + '><span class="plab hint">' + esc(d.label) + ref + warn + '</span>'
       + '<span class="pctl">' + ctl + '</span></div>'
-      + (xw ? '<div style="font-size:12px;color:var(--warn);margin:-2px 0 8px">⚠ ' + esc(xw) + '</div>' : "");
+      + (xw ? '<div style="font-size:12px;color:var(--warn);margin:-2px 0 8px">⚠ ' + esc(xw) + '</div>' : "")
+      + (d.key === "cdiskmin" ? srvShareLine(s) : "");      // the server's own word on prompt sharing (v3.98 patch55, item 11)
     // the dial this family DOES answer to, beside the one it ignores
     if (d.key === "reasoning" && wantsStrength) {
       const cs = String(p.reasonStrength || "");
@@ -102611,6 +104856,28 @@ const SPEC_GUIDE = {
   "--spec-ngram-*-min-hits": "N-gram minimum hits"
 };
 // a row's blue reference to its Sampler Guide entry, the flag it writes in brackets (v3.98 patch27)
+// PROMPT SHARING (v3.98 patch55, item 11): what the server said of it at its last start - green when enabled, amber with
+// llama.cpp's own reason when disabled; its reference opens the Prompt sharing entry
+function srvShareLine(s) {
+  const sh = s.sharing;
+  if (!sh) return '<div class="pcell stack ptight"><span class="plab hint">Prompt sharing ' + pgRefSpan("Prompt sharing", "prompt sharing") + '</span>'
+    + '<span class="hint" style="color:var(--dim)">said by the server at its next start</span></div>';
+  return '<div class="pcell stack ptight"><span class="plab hint">Prompt sharing ' + pgRefSpan("Prompt sharing", "prompt sharing") + '</span>'
+    + '<span class="hint" style="color:' + (sh.on ? "var(--ok)" : "var(--warn)") + '">' + (sh.on ? "prompt sharing between slots is enabled"
+      : "prompt sharing between slots is disabled: " + esc(sh.why || "")) + '</span></div>';
+}
+// A ROW'S OWN TIP (v3.98 patch55, item 13): what it does on this panel, where nothing dims it
+const PARAM_TIP = {
+  pcache: "The RAM prompt cache, in MiB: a slot's prompt is kept here when another request takes the slot, and read back when it returns. "
+    + "0, the panel's: none. Blank leaves llama.cpp its own 8192; -1 has no limit.",
+  cdisk: "llama.cpp's disk prompt cache (experimental): prompts dropped from the RAM cache are kept in this folder and survive a restart. "
+    + "The files hold the prompts' tokens as they are, so anyone who can read the folder can read the prompts.",
+  cdiskmax: "The disk prompt cache's size in MiB; blank or -1 has no limit.",
+  cdiskmin: "The shortest prompt the disk cache keeps, in tokens; llama.cpp's default is 1024.",
+  moefit: "llama.cpp picks the MoE cache arguments the card leaves blank, from the free memory and the CPUs: the experts kept "
+    + "on the CPU (Experts on CPU off) and the MoE cache size (MoE cache blank). The card always writes CPU threads, batch sizes "
+    + "and load mode, so those stay as set."
+};
 function pgRefSpan(guide, flag) {
   return '<span class="pref" data-act="paramGuide" data-t="' + pgSlug(guide) + '" title="open this setting in the Sampler Guide">['
     + esc(flag) + ']</span>';
@@ -104699,10 +106966,10 @@ document.addEventListener("input", ev => {
   if (ev.target && ev.target.id === "bhub-name") { BHUB.name = ev.target.value; if (hubPaint("bhub-found", hubFoundHtml())) hubFactsWatch(); return; }   // (v3.98 patch44; Models' list since item 18)
   if (ev.target && ev.target.id === "hub-name") { hubM().name = ev.target.value; if (hubPaint("hub-found", hubFoundHtml())) hubFactsWatch(); return; }
   const rd = (ev.target && ev.target.dataset) || {};
-  if (rd.act === "slotParamRange" || rd.act === "slotBasaltRange") {
+  if (rd.act === "slotParamRange" || rd.act === "slotBasaltRange" || rd.act === "ttsParamRange") {
     const twin = document.getElementById("pnum-" + rd.id + "-" + rd.key);
     if (twin) twin.value = ev.target.value;
-  } else if ((rd.act === "slotParam" || rd.act === "slotBasalt") && ev.target.classList.contains("pnum")) {
+  } else if ((rd.act === "slotParam" || rd.act === "slotBasalt" || rd.act === "ttsParam") && ev.target.classList.contains("pnum")) {
     const cell = ev.target.closest(".pcell");
     const rng = cell && cell.querySelector(".prng");
     if (rng) rng.value = ev.target.value;
@@ -104724,6 +106991,10 @@ document.addEventListener("change", ev => {
     return;
   }
   if (d.act === "slotParamSwitch") { saveSlotParam(d.id, d.key, ev.target.checked ? "on" : "off"); return; }
+  if ((d.act === "ttsParam" || d.act === "ttsParamRange" || d.act === "ttsParamSwitch") && !d.over) {   // TTS Parameters' rows (v3.98 patch55)
+    ttsParamSave(d.id, d.key, d.act === "ttsParamSwitch" ? (ev.target.checked ? "true" : "false") : ev.target.value);
+    return;
+  }
   if (d.act === "slotEngine") { slotEngineSet(d.id, ev.target.value); return; }                    // the card's engine (v3.98 patch43)
   if (d.act === "slotHold") { slotHoldSet(d.id, ev.target.checked); return; }                       // its card's clocks held (item 26)
   if (d.act === "slotBasalt") { slotBasaltSave(d.id, d.key, String(ev.target.value).trim()); return; }   // one of Basalt's own settings
@@ -104816,6 +107087,7 @@ document.addEventListener("change", ev => {
     post("/api/settings", { llamaConvFollow: ev.target.checked ? "on" : "off" }).then(load).then(() => renderEngine());
     return;
   }
+  if (d.act === "songMemSaver") { post("/api/settings", { songMemSaver: ev.target.checked ? "on" : "off" }).then(load).then(() => renderSong(true)); return; }
   if (d.act === "songBridgeMime") {
     post("/api/settings", { songBridgeMime: ev.target.checked ? "mp3" : "wav" }).then(load).then(() => renderSong(true));
     return;
@@ -105089,9 +107361,12 @@ document.addEventListener("click", ev => {
     return;
   }
   if (d.act === "ttsSampChip") { ttsSampEdit(el); return; }
+  if (d.act === "ttsOptOpen") { ttsOptOpen(d.fam || ttsSampViewFam()); return; }              // (v3.98 patch55, item 17)
+  if (String(d.act || "").indexOf("opt") === 0 && ttsOptClick(d)) return;
   if (d.act === "ttsSampReset") {
     const fam = d.fam || ttsSampViewFam();
-    post("/api/tts-sampler", { fam: fam, action: "reset" }).then(async () => { await load(); await loadTtsSpecs(true); renderTts(true); });
+    Promise.all([post("/api/tts-sampler", { fam: fam, action: "reset" }), post("/api/tts-param", { fam: fam, action: "reset" })])   // its rows too (v3.98 patch55)
+      .then(async () => { await load(); await loadTtsSpecs(true); renderTts(true); });
     return;
   }
   if (d.act === "ttsSpeedOk") { ttsSpeedOk(); return; }
@@ -105627,6 +107902,7 @@ document.addEventListener("click", ev => {
   if (d.act === "songGen") {
     const f = {};
     ["title", "caption", "lyrics", "seconds", "steps", "seed", "bpm", "key", "timesig", "lang", "guidance", "shift", "temperature", "cfg", "topk",
+     "sampler", "loop", "score",                              // ACE Music's (v3.98 patch55)
      "srcaudio", "refaudio", "strength", "voice"]            // the Voice Vault voice (patch40)
       .forEach(k => { const el = $("song-" + k); if (el) f[k] = el.value || ""; });
     f.instrumental = ($("song-instrumental") || {}).checked ? "1" : "";
@@ -106465,9 +108741,17 @@ function jevBody(e) {
   Object.keys(A).forEach(function (qid) {
     const a = A[qid] || {}, pr = a.probabilities || {}, crit = (qs[qid] || {}).criteria;
     const desc = function (k) { return crit && !Array.isArray(crit) && crit[k] ? " " + ust(String(crit[k]), PAINT.said) : ""; };
-    const pick = a.type === "choice" ? String(a.choice) : a.type === "score" ? String(a.score) : String(a.noul);
+    // lfm3-d1's answers too (llama.cpp #33987, v3.98 patch55 item 8): several choices, a number, a box, boxes
+    const bx = function (b) { return b ? "top " + b.top + ", bottom " + b.bottom + ", left " + b.left + ", right " + b.right : "none found"; };
+    const pick = a.type === "choice" && Array.isArray(a.choices) ? (a.choices.join(", ") || "none")
+      : a.type === "choice" ? String(a.choice) : a.type === "score" ? String(a.score)
+      : a.type === "number" ? String(a.number) + (a.unit ? " " + a.unit : "") + (Array.isArray(a.interval) ? " (" + a.interval[0] + "-" + a.interval[1] + ")" : "")
+      : a.type === "box" ? bx(a.box) : a.type === "boxes" ? (a.count || 0) + " found" + (a.at_least ? " - at least" : "")
+      : String(a.noul);
     right += '<div style="margin-top:14px">' + ink(qid, ACC, true) + " " + dim("answered ") + ink(pick, TEAL, true)
-          + (a.type === "choice" ? desc(pick) : "") + (a.confidence !== undefined ? dim(" · confidence ") + num(Number(a.confidence).toFixed(2)) : "") + '</div>';
+          + (a.type === "choice" && !Array.isArray(a.choices) ? desc(pick) : "") + (a.confidence !== undefined ? dim(" · confidence ") + num(Number(a.confidence).toFixed(2)) : "") + '</div>'
+          + (a.type === "boxes" ? (a.boxes || []).map(function (b, k) { return '<div style="font-size:12px;padding-left:12px">' + dim((k + 1) + ". ") + ink(bx(b.box), TEAL)
+              + (b.confidence !== undefined ? dim(" · confidence ") + num(Number(b.confidence).toFixed(2)) : "") + '</div>'; }).join("") : "");
     right += Object.keys(pr).sort(function (x, y) { return pr[y] - pr[x]; }).slice(0, 8).map(function (k) {
       return '<div style="display:flex;gap:8px;align-items:center;font-size:12px"><span style="width:52px;text-align:right">'
            + num((Math.round(pr[k] * 1000) / 10) + "%") + '</span><span style="display:inline-block;height:6px;width:'
@@ -107426,7 +109710,14 @@ const PG_RT = [
     { name:"Flash attention", flag:"--flash-attn on|off", range:"on | off | auto",
       how:"A faster, more memory-efficient attention, especially at large context. On means quicker responses and less VRAM." },
     { name:"KV cache (offload)", flag:"--cache-ram N", range:"N = MiB; 0 off, -1 no limit (llama.cpp's default 8192)",
-      how:"<p>The KV cache holds the attention keys and values for every token in context (the scene, bios, memories and recent turns SkyrimNet sends). It grows with context and lives in VRAM next to the weights.</p><p><b>--cache-ram N</b> is llama-server's prompt cache in system RAM - llama.cpp: “set the maximum cache size in MiB (default: 8192, 0 for decision models, -1 - no limit, 0 - disable)” (its PR #16391). It keeps earlier prompts' states, so a request that starts as an earlier one did can take up from there. The panel writes 0 while No cache is on, so nothing goes to system RAM - the zero must be written, or llama.cpp's own 8192 MiB applies. Context checkpoints, its own entry, are copies in system RAM too.</p><p>See KV cache quantization for making the cache smaller. Correlates with Context size (bigger context = bigger cache) and Concurrency (each parallel slot gets its own slice).</p>" },
+      how:"<p>The KV cache holds the attention keys and values for every token in context (the scene, bios, memories and recent turns SkyrimNet sends). It grows with context and lives in VRAM next to the weights.</p><p><b>--cache-ram N</b> is llama-server's prompt cache in system RAM - llama.cpp: “set the maximum cache size in MiB (default: 8192, 0 for decision models, -1 - no limit, 0 - disable)” (its PR #16391). It keeps earlier prompts' states, so a request that starts as an earlier one did can take up from there. The panel writes 0 while No cache is on, so nothing goes to system RAM - the zero must be written, or llama.cpp's own 8192 MiB applies. Context checkpoints, its own entry, are copies in system RAM too.</p><p>See KV cache quantization for making the cache smaller. Correlates with Context size (bigger context = bigger cache) and Concurrency (each parallel slot gets its own slice).</p><p><b>Prompt cache (MiB)</b> on the card sets it: 0, the panel's, keeps no host cache; blank leaves llama.cpp its 8192; -1 has no limit. <b>--cache-idle-slots</b>, on by default and given no row, saves an idle slot's prompt to this cache when a new request takes the slot.</p>" },
+    // THE CACHING GUIDE'S ENTRIES (v3.98 patch55, item 11)
+    { name:"Provider cache", flag:"Cache: id_slot (llama.cpp) / session_id (Basalt)", range:"on | off, per provider",
+      how:"<p>The provider card's <b>Cache</b> switch. On llama.cpp the panel pins the provider to a KV slot of its own (<b>id_slot</b>, with cache_prompt), so nothing else on the server evicts its prompt: a fixed system prompt is prefilled once and reused. Slot 0 stays for everything unpinned, so N cached providers need Parallel slots N + 1; Context size is divided between the slots.</p><p>On a Basalt server the provider is sent <b>session_id</b>, its id, and Basalt keeps its conversation by it.</p><p>The card's chip shows the slot, or an amber <b>no slot free · Parallel slots is N</b> when there are too few - raise Parallel slots on the server card.</p>" },
+    { name:"Disk prompt cache", flag:"--cache-disk DIR  --cache-disk-max-size N  --cache-disk-min-tokens N", range:"off by default · experimental (llama.cpp b13487)",
+      how:"<p>Prompts dropped from the RAM prompt cache are kept on disk in this folder, and read back - also after a restart. It needs <b>Prompt cache</b> above 0: it keeps what the RAM cache drops. <b>Size</b> caps it in MiB (blank or -1, no limit; the oldest files go first); <b>minimum</b> is the shortest prompt it keeps, 1024 tokens by default - shorter ones are read again rather than loaded.</p><p>llama.cpp calls it experimental. The files hold the prompts' tokens as they are, so anyone who can read the folder can read the prompts.</p><p><b>--slot-save-path</b>, which the panel never calls, saves and restores a slot by hand through the server's /slots route; the RAM and disk caches do it for you.</p>" },
+    { name:"Prompt sharing", flag:"prompt sharing between slots", range:"said by the server at its start",
+      how:"<p>With several slots and the unified KV cache, a request can start from another slot's matching prompt instead of reading it again. The server says at its start whether it is on: <b>enabled</b>, or <b>disabled</b> with its reason - a single slot; it needs --kv-unified; not compatible with --context-shift; not compatible with --cache-reuse; not supported with a sliding window (it needs --swa-full); not supported by the memory of this model or of the draft model; the model or the draft model does not use KV rows.</p><p>The panel sets neither <b>--cache-reuse</b> nor <b>--context-shift</b>, so neither turns it off here. The card shows the server's own line under the disk cache rows.</p>" },
     { name:"Context checkpoints", flag:"--ctx-checkpoints N  --checkpoint-min-step N",
       range:"count: any whole number, 0 or below none (llama.cpp's default 32, the panel's 0); spacing: 0 or more tokens (llama.cpp's default 8192, 0 = no minimum)",
       how:"<p>A context checkpoint is a copy of the part of a slot's memory that cannot be rewound, kept in system RAM for that slot, so a request that starts as an earlier one did takes up from the copy instead of reading the prompt again. llama.cpp makes them only for models whose memory cannot be rewound: sliding-window models (unless Full-size SWA cache is on), and recurrent and hybrid ones. For any other model neither setting does anything, and the card greys both.</p>"
@@ -107456,15 +109747,15 @@ const PG_RT = [
     { name:"Auto fit to VRAM", flag:"--fit on|off", range:"off | on",
       how:"<p>llama.cpp fits by default: it works out how many layers and how much context fit, sets them itself, and spills onto other visible cards and into system RAM if it must. The panel writes <b>--fit off</b> out loud, because a fleet server should load where it is pinned and fail loudly when it does not fit, not quietly run slow.</p><p>On, GPU layers is ignored - fit chooses the count. Tensor parallelism holds it off: -sm tensor has no fit, so the context is set by hand.</p>" },
     { name:"Unified KV cache", flag:"--kv-unified  --no-kv-unified", range:"engine default | on | off",
-      how:"<p>How the KV cache is laid out across the parallel slots. On, every slot shares one buffer, so a busy slot can use room an idle one is not using; off, each slot gets a fixed slice of its own. llama.cpp turns it on by itself when the number of slots is automatic.</p><p>With one parallel slot - the panel's default - there is nothing to share and it changes nothing. It matters with several slots, and most on a hybrid model, whose cache is small because only some of its layers attend: the layout decides how that small cache is divided. <b>engine default</b> writes neither flag.</p>" },
+      how:"<p>How the KV cache is laid out across the parallel slots. On, every slot shares one buffer, so a busy slot can use room an idle one is not using; off, each slot gets a fixed slice of its own. llama.cpp turns it on by itself when the number of slots is automatic. <b>--kv-unified-preempt</b> (llama.cpp b13487), on by default and given no row: when the one buffer is full, the newest request is paused and read again later instead of failing.</p><p>With one parallel slot - the panel's default - there is nothing to share and it changes nothing. It matters with several slots, and most on a hybrid model, whose cache is small because only some of its layers attend: the layout decides how that small cache is divided. <b>engine default</b> writes neither flag.</p>" },
     { name:"KV limit per slot", flag:"--kv-unified-per-slot N", range:"blank = unset, N = tokens",
       how:"<p>The most context one parallel slot may take from a unified KV cache. Set without a context size, the shared pool is sized to the number of slots times N.</p><p>Blank leaves it unset - llama.cpp's default, which is not the same as 0. It only means something with several slots and the unified cache on.</p>" },
     { name:"Load mode", flag:"--load-mode", range:"auto | none | mmap | mlock | mmap+mlock | dio  (default dio)",
       how:"<p>How the weights are read off disk - and, in practice, <b>where they end up</b>. <b>dio</b> reads with DirectIO straight into the card, which is the default here: on a multi-GPU machine it is what keeps a model on its pinned card.</p><p><b>auto</b> and <b>mmap</b> memory-map the file, so pages stay host-resident and llama.cpp may place them across several cards and into system RAM - measured on a three-card rig, one model landed on three GPUs plus RAM under auto and on one card under dio. <b>none</b> reads it all into memory up front, needing the whole model in RAM at once; <b>mlock</b> pins it so the OS cannot swap or compress it; <b>mmap+mlock</b> does both.</p><p>This one flag replaces the old --no-mmap, --mlock and --direct-io, which current llama.cpp warns on - and warns again if you combine the old and new spellings, so set it here and nowhere else.</p>" },
     { name:"Experts on CPU", flag:"--cpu-moe  |  --n-cpu-moe N", range:"off | all | first N layers",
       how:"<p>A MoE model's expert weights kept in system RAM instead of on the card - <b>all</b> of them (--cpu-moe), or those of the <b>first N layers</b> (--n-cpu-moe N). Attention and the shared parts stay on the card. Only a few experts run for each token, so a model far larger than the card runs at a usable speed, limited by RAM bandwidth.</p><p>MoE models only. The allocator report shows them as Experts in RAM - your choice, not a spill.</p>" },
-    { name:"MoE cache", flag:"--moe-cache-mib N  --moe-cache-cpu-share F", range:"0 = off  |  share 0 - 1",
-      how:"<p>A cache on the card for the experts kept in the CPU: the most used are copied up and run there. <b>N</b> MiB in all, split among the cards like the layers. Only with experts on the CPU.</p><p><b>CPU share</b>: once the cache is full, the part of the misses the CPU computes instead of uploading them. Host experts are pinned under load mode none, mlock or dio, and pinned uploads run at the link's speed, so the share often does not help then.</p><p>llama.cpp refuses to start a MoE cache on a dense model, with tensor parallelism, or with no GPU.</p>" },
+    { name:"MoE cache", flag:"--moe-cache-mib N  --moe-cache-cpu-share F  --moe-cache-fit", range:"0 = off  |  share 0 - 1  |  fit off / on",
+      how:"<p>A cache on the card for the experts kept in the CPU: the most used are copied up and run there. <b>N</b> MiB in all, split among the cards like the layers. Only with experts on the CPU.</p><p><b>CPU share</b>: once the cache is full, the part of the misses the CPU computes instead of uploading them. Host experts are pinned under load mode none, mlock or dio, and pinned uploads run at the link's speed, so the share often does not help then.</p><p>llama.cpp refuses to start a MoE cache on a dense model, with tensor parallelism, or with no GPU.</p><p><b>MoE cache fit</b> (--moe-cache-fit, llama.cpp b13487): llama.cpp picks the MoE cache arguments not given, from the free memory and the CPUs - its list is the experts kept in the CPU, --moe-cache-mib, --load-mode, --threads, --threads-batch, --ubatch-size and --batch-size. The card always writes the last five, so on this panel it picks the experts on the CPU and the cache size, where those rows are blank.</p>" },
     { name:"Lazy mode", flag:"--lazy-mode on|auto|off", range:"auto (llama.cpp's default) | on | off",
       how:"<p>A model's per-layer embedding table read from disk on demand, only the rows each token needs, instead of loaded whole. <b>auto</b> does it for tables over 4 GiB; <b>off</b> holds the table in RAM. It works under any load mode: llama.cpp maps the file for it.</p><p>Shown only for a model with such a table. The allocator report shows the table as Disk &middot; on demand, or RAM.</p>" },
     { name:"Per-layer embeddings", flag:"--ple FILE", range:"the model's own | a PLE-only GGUF",
@@ -107608,7 +109899,11 @@ const PG_BA = [
       range:"auto by default",
       how:"<p><b>expert-cache</b>: expert blobs kept in VRAM - auto takes what fits after the weights, the session and the reserve; or a count. <b>resident-experts</b>: keep the experts the card does not hold in page-locked RAM. <b>resident-budget-gib</b>: at most this many GiB of experts in RAM, the hottest first.</p>" },
     { name:"Basalt: checkpoint pool", flag:"checkpoint-pool-mib", keys:["checkpoint-pool-mib"], range:"MiB · default 4,096",
-      how:"<p>Page-locked RAM the conversation checkpoints of every slot share, held from the start.</p>" },
+      how:"<p>Page-locked RAM the conversation checkpoints of every slot share, held from the start.</p><p>Basalt's prompt cache, given no row: <b>prompt-cache</b> (6 by default) and <b>prompt-cache-root</b> (2048 by default), Basalt's own.</p>" },
+    { name:"Basalt: conversation cache", flag:"conversation-cache-mib", keys:["conversation-cache-mib"], range:"MiB · 0 = off (default)",
+      how:"<p>Basalt's words: RAM budget for parked conversations, including the idle slots' own, held page-locked while they stay parked. A returning conversation does not read its prompt again.</p><p>Given no row, with Basalt's defaults: <b>conversation-cache-slots</b> (4), <b>conversation-cache-min-free-mib</b> (2560 MiB kept free) and <b>conversation-cache-eviction</b> (lru, or value).</p>" },
+    { name:"Basalt: conversation disk cache", flag:"conversation-cache-disk-mib", keys:["conversation-cache-disk-mib"], range:"MiB · 0 = off (default)",
+      how:"<p>Basalt's words: disk budget for parked conversations. Conversations of at least the model's floor (8192 tokens for most) are kept in the model's cache folder and read back after a restart. The files hold the conversations.</p>" },
     { name:"Basalt: vision and per-layer embeddings", flag:"vision / ple-io", keys:["vision", "ple-io"], range:"vision off | dynamic | cpu · ple-io direct | ram",
       how:"<p><b>vision</b>: image input, from the projector inside the pack - dynamic shares the card and loads the encoder when a picture arrives; cpu runs it on the CPU. <b>ple-io</b>: a model's n-gram table, where it has one - direct reads the rows it needs from the SSD, ram holds the whole table in memory.</p>",
       fleet:"The card's ple-io menu says what ram takes - the pack's own table. A card with nothing set shows the vision, drafter and ple-io Basalt runs." },
@@ -107616,7 +109911,13 @@ const PG_BA = [
       range:"effort none - max · budget 0 = none · answer-room auto or N",
       how:"<p>The effort and the thinking budget for requests that name none - a request's own wins. <b>answer-room</b> keeps output tokens for the answer by stopping the thinking that far before the cap: auto keeps min(max(512, cap / 4), cap / 2) - an 8,192-token cap keeps 2,048; a number keeps that many.</p>" },
     { name:"Basalt: idle unload", flag:"idle-unload", keys:["idle-unload"], range:"seconds · off by default",
-      how:"<p>Unload the model after this long idle; the next request loads it again.</p>" }
+      how:"<p>Unload the model after this long idle; the next request loads it again.</p>" },
+    { name:"Basalt: reasoning wrap-up", flag:"reasoning-wrap-up", keys:["reasoning-wrap-up"], range:"model (default) | bare · Basalt 0.9.0 on",
+      how:"<p>Basalt's words: at the thinking budget, <b>bare</b> writes only the closing marker; <b>model</b> adds the model's wrap-up sentence if available and it fits.</p>",
+      fleet:"Written only to Basalt 0.9.0 and newer - an older one stops at a name it does not know. With bare the answer starts at once; with model the thinking ends in a sentence of its own." },
+    { name:"Basalt: idle conversations", flag:"conversation-idle-seconds", keys:["conversation-idle-seconds"], range:"seconds · 0 = never · Basalt 0.9.0 on",
+      how:"<p>Basalt's words: an idle conversation leaves VRAM once it has had no turn for this long - to RAM or the disk tier when one takes it, else it is dropped. Its cells go back to the KV pool and the expert cache.</p>",
+      fleet:"Each SkyrimNet character's conversation is one: a character not spoken to for this long gives its room back to the ones speaking. Written only to Basalt 0.9.0 and newer." }
   ];
 // a Basalt card row's guide card, by its key - "" for one no card covers
 function pgBasaltName(key) {
@@ -107651,8 +109952,8 @@ const PG_TTS = [
   { tts: true, name: "TTS: Speech Rate", flag: "Speech Speed \u203A Speech Rate", range: "Auto / Very slow .. Very fast", fields: [],
     how: "<p>Asks the TTS engine itself to speak slower or faster using its native speed tags or instructions (Higgs TTS 3, DramaBox, BreezeTTS 2, VoxCPM2), saved per TTS. <b>Auto - handled by TTS</b> leaves the line&#39;s own speed tags to Audio Tags. <b>Normal</b> strips speed tags and adds none. Any forced step replaces existing speed tags regardless of Audio Tags.</p><p>Unlike Audio Speed, this changes pacing and prosody inside the model rather than stretching the finished waveform.</p>",
     fleet: "Supported on Higgs TTS 3, DramaBox, BreezeTTS 2 and VoxCPM2. Engines with their own numeric speed control point to TTS Samplers instead." },
-  { tts: true, name: "TTS: Audio Speed", flag: "Speech Speed \u203A Audio Speed", range: "50% - 200% (100% = off)", fields: [],
-    how: "<p>Applies pitch-kept WSOLA time-stretching to every finished WAV file before handing it to SkyrimNet, lip sync and kept takes. Works identically on every TTS engine, even those without native speed controls.</p><p>100% turns it off completely (zero alteration, zero delay). Calibration and runaway checks always measure the raw take before stretching.</p>",
+  { tts: true, name: "TTS: Audio Speed", flag: "Speech Speed \u203A Audio Speed", range: "-50% to +100% (0% = off)", fields: [],
+    how: "<p>Applies pitch-kept WSOLA time-stretching to every finished WAV file before handing it to SkyrimNet, lip sync and kept takes. Works identically on every TTS engine, even those without native speed controls.</p><p>0% turns it off completely (zero alteration, zero delay); -50% is half speed, +100% twice. Calibration and runaway checks always measure the raw take before stretching. ⏩ Terminals adds the signed setting to each line's realtime bracket, e.g. (⚡ 5.18x, ⏩ +10%).</p>",
     fleet: "One global setting across all TTS engines. For native phrasing changes on supported models, prefer Speech Rate or the engine&#39;s own speed chip." },
   { tts: true, name: "TTS: Speed", flag: "speed", range: "float · 1.0 = normal", fields: ["speed"],
     how: "<p>Native playback-rate multiplier understood directly by the TTS model (OmniVoice, CosyVoice3, Reverb). Values above 1.0 speak faster; values below 1.0 speak slower, while preserving natural pitch.</p>" },
@@ -107684,6 +109985,64 @@ const PG_TTS = [
   { tts: true, name: "TTS: Noise clamp and EOS threshold", flag: "noise_clamp / eos_threshold", range: "float", fields: ["noise_clamp", "eos_threshold"],
     how: "<p>Pocket TTS controls. <b>noise_clamp</b> clips extreme sampled noise (-1 disables clamping); <b>eos_threshold</b> sets the confidence threshold that decides when a line finishes speaking.</p>" }
 ];
+// TTS RUNTIME PARAMETERS (v3.98 patch55, item 15): TTS Parameters' rows, a section of their own before the sampler cards -
+// in audio.cpp's own words where it gives them. Each card's note lists each TTS's default, from its installed spec
+const PG_TTS_RT = [
+    { tts: true, rt: true, name: "TTS: Speed preset", flag: "perf_mode", range: "off \\u00B7 cuda_perf \\u00B7 flash_attention, by TTS",
+      how: "<p>audio.cpp's own speed preset for a TTS. <b>off</b> keeps the model's normal path. What the other values turn on is the model's own:</p>"
+        + "<p><b>Drama 3</b>, cuda_perf: fused MoE, 256-row attention buckets and device sampling. <b>Qwen3-TTS</b>, cuda_perf: packed projections, "
+        + "optimized cache writes, f16 KV and convolution weights, stateful streaming decoding and KV alignment 256; flash_attention: flash attention. "
+        + "<b>BreezeTTS 2</b>, cuda_perf: batched CFG on CUDA. <b>VoxCPM2</b>, cuda_perf: packed attention and MLP projections. <b>DramaBox</b> and "
+        + "<b>OmniVoice</b>, flash_attention: the optimized attention path (on OmniVoice, not with Free graphs after each line).</p>"
+        + "<p>audio.cpp: these \\"may change audio\\" - a take differs from one made with off. The panel sends cuda_perf to Drama 3 on CUDA. "
+        + "Applied when the TTS server starts.</p>" },
+    { tts: true, rt: true, name: "TTS: Attention", flag: "attention", range: "auto \\u00B7 flash \\u00B7 eager \\u00B7 mixed, by TTS",
+      how: "<p>How the model computes attention. <b>auto</b> probes the backend and falls back to eager on GPUs without a flash kernel "
+        + "(audio.cpp's example: sm70). <b>flash</b> asks for flash attention; <b>eager</b> turns it off. Qwen3-TTS's default <b>mixed</b> "
+        + "uses flash attention for cached decoding, and a value set here overrides its speed preset's.</p>"
+        + "<p>Taken by Higgs TTS 3, BreezeTTS 2, Qwen3-TTS, M5-TTS and VoxMel. Applied when the TTS server starts.</p>" },
+    { tts: true, rt: true, name: "TTS: Graph memory", flag: "mem_saver", range: "on \\u00B7 off",
+      how: "<p>Releases the model's cached runtime graphs after each request - on some TTS its staged weights too - to lower its "
+        + "peak VRAM. Off keeps them for the next line, which is faster. audio.cpp's default is off, except on VoxCPM2. "
+        + "On OmniVoice it cannot be combined with flash_attention.</p><p>Applied when the TTS server starts.</p>" },
+    { tts: true, rt: true, name: "TTS: Weight type", flag: "weight_type / codec_weight_type", range: "native \\u00B7 f16 \\u00B7 bf16 \\u00B7 q8_0 \\u2026, by TTS",
+      how: "<p>The storage type of the model's matmul weights (codec_weight_type: its codec's), converted as the TTS server loads the "
+        + "file. <b>native</b> keeps the file's own. A smaller type takes less VRAM and can run faster, at some cost in quality; a larger "
+        + "one cannot add quality the file does not hold.</p><p>Taken by 20 of the panel's TTS. Drama 3 is not among them: its "
+        + "packages set their own types. Applied when the TTS server starts.</p>" },
+    { tts: true, rt: true, name: "TTS: Expert placement", flag: "disk_experts / cpu_expert_layers / expert_cache_size / pin_experts", range: "auto \\u00B7 VRAM \\u00B7 disk",
+      how: "<p>For a mixture-of-experts TTS (Drama 3, ZONOS2, ZONOS3): where its routed experts live. Drama 3 picks 8 of its 256 experts "
+        + "a layer for every frame of audio.</p><p><b>VRAM</b> keeps them all on the GPU - the fast way. <b>disk</b> reads them from the "
+        + "file as they are needed into a cache of <b>Expert cache size</b> slots a layer (8 to 256): it trades speed for memory, and a "
+        + "small cache misses on nearly every frame. <b>Pin experts in RAM</b> keeps the file in page-locked RAM, so a miss is a copy "
+        + "rather than a disk read. <b>auto</b>, the panel's: VRAM when the TTS card's free memory holds the file with room to spare; "
+        + "otherwise disk, pinned when the free RAM holds the file.</p><p><b>CPU expert layers</b> (Drama 3): how many of its 40 expert "
+        + "banks are kept and run on the CPU. audio.cpp's starting settings for a 24 GB card: 4 with Q4_K experts, 0 with its other "
+        + "packages - measured on a 96 GB card, in its words. Applied when the TTS server starts.</p>" },
+    { tts: true, rt: true, name: "TTS: Voice cache", flag: "reference_cache_slots (each TTS its own) / reference_cache_dir", range: "slots \\u00B7 0 = off",
+      how: "<p><b>Prepared voices</b>: how many NPC voices a TTS keeps encoded and ready, the least recently used dropped first; a hit "
+        + "needs the very same sample. Each TTS names its own option - reference_cache_slots, voice_cache_slots, conditionals_cache_slots, "
+        + "voice_prompt_cache_slots and others - and the row sends the one it names. The panel sends 16.</p><p><b>Voice cache folder</b> "
+        + "(Fish Audio S2, Drama 3): keeps the encoded voices on disk across restarts, keyed by the build, the codec, the options, the "
+        + "device and the sample. Empty keeps them in memory only. Applied when the TTS server starts.</p>" },
+    { tts: true, rt: true, name: "TTS: Reference prefill", flag: "reuse_reference_prefill / reference_prefill_mode", range: "by TTS",
+      how: "<p><b>Reuse voice prefill</b> (Drama 3): prefills a voice's sample once and reuses that state for the next line in the same "
+        + "voice - with the experts in VRAM. audio.cpp: it \\"changes sampled output relative to monolithic prefill\\".</p><p><b>Reference "
+        + "prefill mode</b> (Higgs TTS 3): auto keeps the existing behaviour; audio.cpp advises exact \\"if repeated voice-cloning requests "
+        + "produce excessive repetition or unexpectedly long, mostly silent output\\", at some cost in prefill time. Applied when the TTS "
+        + "server starts.</p>" },
+    { tts: true, rt: true, name: "TTS: Codec and encoder", flag: "codec_backend / codec_window_frames / codec_overlap / encoder_backend", range: "by TTS",
+      how: "<p><b>Codec runs on</b> (Drama 3): the selected backend (same) or the CPU. <b>Codec window</b> (Fish Audio S2, Drama 3): "
+        + "decodes the finished audio in windows of this many frames, bounding the codec's memory; 0 decodes the whole line in one graph, "
+        + "~5 MiB of device memory a frame. audio.cpp: \\"Try 32 where the whole decode does not fit on the device.\\" <b>Codec "
+        + "overlap</b> decodes those windows while the model is still generating, and needs a window above 0.</p><p><b>Speaker encoder "
+        + "runs on</b> (ZONOS2, ZONOS3): the CPU, its default, or the session's backend. It only speeds a voice's first line: the voice "
+        + "cache skips the encoder after that. Applied when the TTS server starts.</p>" },
+    { tts: true, rt: true, name: "TTS: Context and KV cache", flag: "context_length / kv_cache_type", range: "by TTS",
+      how: "<p><b>Context length</b> (Drama 3): the cache's room for the prompt and the generated frames, the voice sample included. "
+        + "audio.cpp's default is 2048; the panel sends 4096. <b>KV cache type</b> (Drama 3, Qwen3-TTS): the storage precision of the "
+        + "attention cache, f16 or f32 - not the weights'. Applied when the TTS server starts.</p>" }
+];
 const PG_TTS_REFS = [
   ["speech rate", "TTS: Speech Rate"],
   ["audio speed", "TTS: Audio Speed"],
@@ -107703,6 +110062,7 @@ const PG_TTS_REFS = [
   ["seed", "TTS: Seed"]
 ];
 function pgTtsNote(p) {
+  if (p.rt) return pgTtsRtNote(p);
   if (!p.fields || !p.fields.length) return p.fleet || "";
   const sp = (window.__ttsSpecs && window.__ttsSpecs.specs) || {};
   const packs = (state && state.ttsPacks) || [];
@@ -107727,6 +110087,20 @@ function pgTtsNote(p) {
   }
   return "Taken by: " + hits.join(" \u00B7 ") + ".";
 }
+// a runtime card's note: each TTS whose spec names one of its rows, with audio.cpp's default (v3.98 patch55)
+function pgTtsRtNote(p) {
+  const prm = (window.__ttsSpecs && window.__ttsSpecs.params) || {};
+  const packs = (state && state.ttsPacks) || [];
+  const hits = [];
+  packs.forEach(function (x) {
+    const rows = ((prm[x.fam] || {}).rows || []).filter(function (r) { return r.guide === p.name && r.option; });
+    if (rows.length) hits.push("<b>" + esc(x.label) + "</b> " + rows.map(function (r) {
+      const m = r.meta || {}; return esc(r.option) + (m.default !== undefined && m.default !== null && m.default !== "" ? " = " + esc(ttsFmtChipVal(m.default)) : "");
+    }).join(", "));
+  });
+  return hits.length ? "Taken by: " + hits.join(" \u00B7 ") + "." : Object.keys(prm).length ? "None of the installed audio.cpp specs names these options."
+    : "Install audio.cpp to see which TTS engines take these options and their defaults.";
+}
 function pgTtsMatrixHtml() {
   const spData = window.__ttsSpecs || {};
   const sp = spData.specs || {};
@@ -107738,9 +110112,10 @@ function pgTtsMatrixHtml() {
   if (!activeFams.length) {
     return '<div class="pg-intro">No installed audio.cpp <code>model_specs/</code> were found yet. Once audio.cpp is installed, the table <b>Which chips each TTS takes</b> is populated here automatically.</div>';
   }
+  const prm = spData.params || {}, prow = ((prm[activeFams[0][0]] || {}).rows || []);    // TTS Parameters' rows too (v3.98 patch55)
   const cols = chips.map(function (c) {
     return '<th title="' + esc(c.group + " \u203A " + c.fields.join(" / ")) + '">' + esc(c.label) + '</th>';
-  }).join("");
+  }).join("") + prow.map(function (r) { return '<th title="' + esc("Runtime \u203A " + r.guide) + '">' + esc(r.label) + '</th>'; }).join("");
   const rows = activeFams.map(function (pair) {
     const fam = pair[0], lbl = pair[1], fs = sp[fam] || {};
     const tds = chips.map(function (c) {
@@ -107751,6 +110126,10 @@ function pgTtsMatrixHtml() {
       const cls = m.unused ? "pg-tts-un" : "pg-tts-c";
       const txt = dv + (m.prepared ? " \u27F3" : "") + (m.unused ? "*" : "");
       return '<td class="' + cls + '" title="' + esc(hit + (m.desc ? ": " + m.desc : "")) + '">' + esc(txt) + '</td>';
+    }).join("") + ((prm[fam] || {}).rows || []).map(function (r) {
+      if (!r.option) return '<td class="pg-tts-no">\u2014</td>';
+      const m = r.meta || {}, dv = m.default !== undefined && m.default !== null && m.default !== "" ? ttsFmtChipVal(m.default) : "\u2713";
+      return '<td class="pg-tts-c" title="' + esc(r.option + (m.desc ? ": " + m.desc : "")) + '">' + esc(dv) + '</td>';
     }).join("");
     return '<tr><td class="pg-tts-nm">' + esc(lbl) + '</td>' + tds + '</tr>';
   }).join("");
@@ -107758,7 +110137,7 @@ function pgTtsMatrixHtml() {
     + '<div class="hint" style="width:auto;margin:-8px 0 12px">\u2713 = accepted, no fixed default \u00B7 \u27F3 = captured during voice preparation (restart to change) \u00B7 * = compatibility-only, unused</div>';
 }
 // every card of the guide, once - the lookups' one list
-function pgAll() { return [].concat(PG_S, PG_ADP, PG_RT, PG_RE, PG_SP, PG_BA, PG_TTS); }
+function pgAll() { return [].concat(PG_S, PG_ADP, PG_RT, PG_RE, PG_SP, PG_BA, PG_TTS_RT, PG_TTS); }
 const pgFleetBox = (p, sid, refs) => {
   const txt = p.tts ? pgTtsNote(p) : p.fleet;
   return txt ? '<div class="pg-fleet"><b>Note:</b> ' + (p.tts ? txt : pgLink(txt, sid, refs)) + '</div>' : '';
@@ -107876,7 +110255,7 @@ function pgEntryBySlug(slug) {
 let curPgSub = "llama";
 const PG_SUBS = [["llama", "llama.cpp"], ["basalt", "Basalt"], ["tts", "TTS"]];
 function pgSubOf(slug) {
-  if (PG_TTS.some(function (p) { return pgSlug(p.name) === slug; })) return "tts";
+  if (PG_TTS.concat(PG_TTS_RT).some(function (p) { return pgSlug(p.name) === slug; })) return "tts";
   return PG_BA.some(function (p) { return pgSlug(p.name) === slug; }) ? "basalt" : "llama";
 }
 function showPgSub(s) { curPgSub = (s === "basalt" || s === "tts") ? s : "llama"; renderParams(); }
@@ -107889,7 +110268,8 @@ const PG_FAMS = {
       ["DRY", ["DRY penalty", "DRY base", "DRY allowed length", "DRY penalty last-n", "DRY sequence breakers"]]],
   rt: [["Model and fit", ["Model", "GPU layers", "Auto fit to VRAM", "Load mode", "Vision projector"]],
        ["Context and KV cache", ["Context size", "Flash attention", "KV cache quantization", "KV cache (offload)", "Unified KV cache",
-                                 "KV limit per slot", "Context checkpoints", "Sliding window attention"]],
+                                 "KV limit per slot", "Context checkpoints", "Sliding window attention", "Provider cache", "Disk prompt cache",
+                                 "Prompt sharing"]],
        ["Experts and offload", ["Experts on CPU", "MoE cache", "Dense FFN on CPU", "Per-layer embeddings", "Lazy mode"]],
        ["GPUs", ["GPU pinning", "Tensor parallelism"]],
        ["Throughput", ["Concurrency (parallel slots)", "Prompt batching", "CPU threads", "Generation cap"]]],
@@ -107901,9 +110281,9 @@ const PG_FAMS = {
   ba: [["Model and sampling", ["Basalt: model", "Basalt: temperature, top-p, top-k, min-p", "Basalt: repetition penalty",
                                "Basalt: more samplers", "Basalt: fit max tokens", "Basalt: GBNF grammar"]],
        ["Memory", ["Basalt: max context", "Basalt: KV type", "Basalt: VRAM reserve", "Basalt: RAM reserve", "Basalt: experts in memory",
-                   "Basalt: checkpoint pool"]],
-       ["Running", ["Basalt: parallel requests", "Basalt: drafting", "Basalt: vision and per-layer embeddings", "Basalt: reasoning",
-                    "Basalt: idle unload"]]],
+                   "Basalt: checkpoint pool", "Basalt: conversation cache", "Basalt: conversation disk cache"]],
+       ["Running", ["Basalt: parallel requests", "Basalt: drafting", "Basalt: vision and per-layer embeddings", "Basalt: reasoning", "Basalt: reasoning wrap-up",
+                    "Basalt: idle unload", "Basalt: idle conversations"]]],
   tts: [["Sampling", ["TTS: Temperature", "TTS: Top-k", "TTS: Top-p", "TTS: Min-p", "TTS: Repetition penalty",
                       "TTS: Presence and frequency penalty", "TTS: Length penalty", "TTS: Beam search",
                       "TTS: Sampling switch", "TTS: Seed"]],
@@ -108056,6 +110436,8 @@ function renderParams() {
     if (!window.__ttsSpecs && !window.__ttsSpecsBusy) loadTtsSpecs();
     $("ugpane-params").innerHTML = tabs + sec("Which chips each TTS takes", "read from installed audio.cpp model_specs")
       + pgTtsMatrixHtml()
+      + sec("TTS runtime parameters", "how each TTS loads and runs - the rows of TTS Parameters")       // (v3.98 patch55, item 15)
+      + pgFams(PG_TTS_RT, [["Runtime", PG_TTS_RT.map(function (p) { return p.name; })]])
       + sec("TTS sampler guide", "the 26 sampler and speed controls across audio.cpp TTS models")
       + pgFams(PG_TTS, PG_FAMS.tts);
     pgEven($("ugpane-params"));
@@ -109291,9 +111673,42 @@ function loadQueue() {
   if (!loadNext) loadNext = loadCur.catch(function () {}).then(function () { loadNext = null; return loadQueue(); });
   return loadNext;
 }
+// THE PANEL FOLLOWED TO ITS PORT (v3.98 patch55, item 23). A page whose state names another of the panel's candidate
+// ports moves there - the panel took its own port back. A page that has lost the panel asks the same host's other
+// candidate ports for /api/peer-hello and moves to the one that answers as this same install. The panel answers that one
+// read to a page of its own on a sibling port.
+let panelLost = 0;
+function panelPortMove(st) {
+  const here = parseInt(location.port || "0", 10), want = parseInt((st && st.panelPort) || "0", 10);
+  if (!here || !want || here === want || ((st && st.panelPorts) || []).indexOf(here) < 0) return false;
+  location.href = location.protocol + "//" + location.hostname + ":" + want + "/" + location.hash;
+  return true;
+}
+async function panelFollow() {
+  if (panelFollow.busy || !state) return;
+  panelFollow.busy = true;
+  const here = parseInt(location.port || "0", 10), inst = state.installId || "";
+  try {
+    for (const p of (state.panelPorts || [])) {
+      if (p === here) continue;
+      try {
+        const ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, 1500);
+        const r = await fetch(location.protocol + "//" + location.hostname + ":" + p + "/api/peer-hello", { signal: ctl.signal, cache: "no-store" });
+        clearTimeout(t);
+        const j = await r.json();
+        if (j && j.panel === "PandorumLLM" && (!inst || j.install === inst)) {
+          location.href = location.protocol + "//" + location.hostname + ":" + p + "/" + location.hash;
+          return;
+        }
+      } catch (e) {}
+    }
+  } finally { panelFollow.busy = false; }
+}
 async function loadRun() {
   try {
     state = await fetchState();
+    panelLost = 0;
+    if (panelPortMove(state)) return;
     // A REMOTE VIEW OUTLIVES A HOST UPDATE. hotfix4 reloaded the page when the
     // host's build changed - but state.build is an OBJECT ({path, sha, kb, mtime}),
     // fresh from every JSON parse, and "!==" on objects is identity: it was never
@@ -109358,6 +111773,7 @@ async function loadRun() {
     const sb = $("sub");
     if (sb) sb.textContent = "panel unreachable - retrying...";
     trace("load", "failed", String(e));
+    if (++panelLost >= 3) panelFollow();       // gone from this port: the panel's others asked (item 23)
   }
 }
 // THE STATE, READ ONCE AT A TIME (v3.91 patch1): every reader of /api/state goes through here. A
@@ -111433,8 +113849,9 @@ function convFaultShow(f) {
   window.__convFault = f;
   document.body.insertAdjacentHTML("beforeend", '<div id="pl-conv" style="position:fixed;inset:0;z-index:9991;background:rgba(4,6,10,.66);display:flex;align-items:center;justify-content:center">' + h + '</div>');
   // its bar follows the run, from the panel's state as it comes in
+  // the record of the run that holds the card: a Basalt Build's own, not llama.cpp's Converter's (v3.98 patch55, item 25)
   window.__convFaultT = setInterval(function () {
-    const g = installFor("converter"), b = $("pl-conv-bar"), l = $("pl-conv-line");
+    const g = installFor(run.type === "bconv" ? "bconv" : "converter"), b = $("pl-conv-bar"), l = $("pl-conv-line");
     if (!$("pl-conv")) { clearInterval(window.__convFaultT); return; }
     if (b && g.pct) b.style.width = Math.max(1, Number(g.pct)).toFixed(1) + "%";
     if (l && g.step) l.textContent = higgsStepText(g);
@@ -111451,6 +113868,14 @@ function convFaultShow(f) {
 // then - once it is drawn - the card in the middle of the window, lit for a moment
 function convShowRun(j) {
   if (!j) return;
+  if (j.type === "bconv") {                 // a Basalt Build: Hub > Converter > Basalt, its Build and its run (v3.98 patch55, item 25)
+    showTab("hub");
+    HB_ENG.converter = "basalt";
+    BCONV.tab = "build";
+    showHbSub("converter");
+    setTimeout(function () { const m = $("bcv-model"); if (m && m.scrollIntoView) m.scrollIntoView({ behavior: "smooth", block: "center" }); }, 400);
+    return;
+  }
   showTab("hub");
   showHbSub("converter");
   CONV.sel = j.src; CONV.view = "plan";
@@ -112092,6 +114517,373 @@ def _bind_ok(port, reuse, host="0.0.0.0", udp=False):
 
 PORT_DIAGS = []
 
+# THE PREVIOUS SESSION (v3.98 patch55, item 22; the owner, 19 Dec: "when I restart the panel fast ... it ends up cycling
+# the port from primary 50607 port to fallback because the previous panel was still not fully shut down"). The panel
+# writes panel-run.json once its port is bound - its pid, the time Windows started it, its port - and removes it as its
+# last step. At start, a live pid with the start time written is this install's previous session: the new panel waits
+# for it and never moves to another port because of it, nor ends it on a timer. A wait longer than PANEL_WAIT_SHOW_S is
+# shown on a page of its own on 127.0.0.1 at the next candidate port, named in panel-port.txt so the launcher and the
+# .bat open it, with End it now - that process by its pid, its start time read again. Once the port is the panel's, the
+# page moves the browser there.
+PANEL_RUN = os.path.join(STACK, "panel-run.json")
+PANEL_WAIT_SHOW_S = 3.0
+PANEL_WAIT = {"state": "", "prev": None, "since": 0.0, "port": 0, "srv": None, "ended": ""}
+PANEL_SRV = {"main": None, "moved": None}         # the page's listener, and the one on 50607 once taken back (item 23)
+
+
+def proc_born(pid):
+    """A running process's start time - with its pid, which process it is; 0 when it has ended or cannot be read."""
+    api = job_api()
+    if api is not None:
+        h = api.open(pid)
+        if not h:
+            return 0
+        try:
+            return api.born(h) if api.alive(h) else 0
+        finally:
+            api.close(h)
+    try:
+        with open("/proc/%d/stat" % int(pid), "rb") as f:
+            return int(f.read().rsplit(b")", 1)[1].split()[19])      # starttime, field 22
+    except (OSError, ValueError, IndexError):
+        return 0
+
+
+def proc_end(pid, born):
+    """End one process by its pid, its start time read again first: True when it was that process and is ended."""
+    api = job_api()
+    if api is not None:
+        h = api.open(pid)
+        if not h:
+            return False
+        try:
+            return bool(born) and api.alive(h) and api.born(h) == born and api.end(h)
+        finally:
+            api.close(h)
+    if not born or proc_born(pid) != born:
+        return False
+    try:
+        os.kill(int(pid), 15)
+        return True
+    except OSError:
+        return False
+
+
+def panel_run_write():
+    """This session, for the panel that starts next: written once the page's port is bound, and again if it moves."""
+    try:
+        with open(PANEL_RUN, "w", encoding="utf-8") as f:
+            json.dump({"pid": os.getpid(), "born": proc_born(os.getpid()), "port": PORT, "version": APP_VER_UI,
+                       "exe": os.path.basename(sys.executable or ""), "at": time.time()}, f)
+    except OSError:
+        pass
+
+
+def panel_run_clear():
+    """The note removed, the panel's last step - only its own."""
+    try:
+        with open(PANEL_RUN, encoding="utf-8") as f:
+            if int((json.load(f) or {}).get("pid") or 0) != os.getpid():
+                return
+        os.remove(PANEL_RUN)
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+
+
+def panel_prev_session():
+    """This install's previous session while it still runs - panel-run.json's pid alive with the start time written -
+    or None. A stale note (its pid gone, or another process's now) is no session."""
+    try:
+        with open(PANEL_RUN, encoding="utf-8") as f:
+            d = json.load(f)
+        pid, born = int(d.get("pid") or 0), int(d.get("born") or 0)
+    except (OSError, ValueError, TypeError, AttributeError):
+        return None
+    if not pid or pid == os.getpid() or not born or proc_born(pid) != born:
+        return None
+    return d
+
+
+PANEL_EXIT_RX = re.compile(r"^\[([\d-]+ )?([\d:]+)\] \[panel\] EXIT \(([^)]*)\)")
+PANEL_EXIT_SAY = {"exit button": "Exit was pressed", "browser closed": "its browser was closed",
+                  "console closed": "its window was closed", "handoff to new instance": "it hands over to this start - its "
+                  "servers stay running, and this session takes them over", "update": "an update", "python update": "a Python update"}
+
+
+def panel_prev_log():
+    """The previous session's panel.log: its last line, and when and why it began to close - ("", "", "") unread."""
+    try:
+        files = [p for p in log_files("*_panel.log") if not os.path.basename(p).startswith(SESSION_STAMP)]
+        p = max(files, key=os.path.getmtime) if files else ""
+        if not p:
+            return "", "", ""
+        with open(p, "rb") as f:
+            f.seek(max(0, os.path.getsize(p) - 8192))
+            lines = [ln.strip() for ln in f.read().decode("utf-8", "replace").splitlines() if ln.strip()]
+    except Exception:
+        return "", "", ""
+    last, at, why = (log_scrub(lines[-1])[:240] if lines else ""), "", ""
+    for ln in reversed(lines):
+        m = PANEL_EXIT_RX.match(ln)
+        if m:
+            at, why = m.group(2), PANEL_EXIT_SAY.get(m.group(3), m.group(3))
+            break
+    return last, at, why
+
+
+def panel_wait_view():
+    """What the waiting page shows."""
+    d = PANEL_WAIT.get("prev") or {}
+    last, at, why = panel_prev_log()
+    return {"state": PANEL_WAIT["state"], "port": PANEL_WAIT["port"] or PORT_CANDIDATES[0],
+            "waited": round(time.time() - (PANEL_WAIT["since"] or time.time())), "ended": PANEL_WAIT["ended"],
+            "version": APP_VER_UI, "prev": {"pid": d.get("pid"), "version": str(d.get("version") or "a PandorumLLM"),
+            "port": d.get("port"), "exe": str(d.get("exe") or "python"), "file": os.path.join(STACK, "fleet-panel.py"),
+            "started": time.strftime("%H:%M:%S", time.localtime(float(d.get("at") or 0))) if d.get("at") else "",
+            "closing": at, "why": why, "last": last}}
+
+
+def panel_wait_end():
+    """End it now: the previous session ended by its pid, after its start time is read again."""
+    d = PANEL_WAIT.get("prev") or {}
+    try:
+        pid, born = int(d.get("pid") or 0), int(d.get("born") or 0)
+    except (TypeError, ValueError):
+        return {"error": "no previous session is known"}
+    if PANEL_WAIT["state"] != "waiting" or not pid:
+        return {"error": "the previous session has already closed"}
+    if not proc_end(pid, born):
+        return {"error": "PID %d is not the previous session now - nothing was ended" % pid}
+    PANEL_WAIT["ended"] = "ended by you"
+    panel_log("[panel] the previous session (PID %d) was ended from the waiting page" % pid)
+    return {"ok": True}
+
+
+class _WaitHandler(BaseHTTPRequestHandler):
+    """The waiting page's own listener: its page, its state and End it now - nothing else (item 22)."""
+
+    def log_message(self, *a):
+        pass
+
+    def _reply(self, code, ctype, data):
+        data = data if isinstance(data, bytes) else data.encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path.split("?", 1)[0] == "/api/wait":
+            self._reply(200, "application/json", json.dumps(panel_wait_view()))
+        else:
+            self._reply(200, "text/html; charset=utf-8", PANEL_WAIT_HTML)
+
+    def do_POST(self):
+        host = (self.headers.get("Host") or "").strip().lower()
+        origin = (self.headers.get("Origin") or "").strip().lower()
+        n = int(self.headers.get("Content-Length") or 0)
+        if n:
+            self.rfile.read(min(n, 4096))
+        if self.path != "/api/wait-end" or not host or origin != "http://" + host:
+            self._reply(403, "application/json", '{"error":"refused"}')
+            return
+        self._reply(200, "application/json", json.dumps(panel_wait_end()))
+
+
+def panel_wait_serve(prev_port):
+    """The waiting page, on 127.0.0.1 at the first candidate port that is not the previous session's and binds."""
+    for cand in PORT_CANDIDATES:
+        if cand == prev_port or not _bind_ok(cand, reuse=False, host="127.0.0.1")[0]:
+            continue
+        try:
+            srv = _PanelHTTPServer(("127.0.0.1", cand), _WaitHandler)
+        except OSError:
+            continue
+        threading.Thread(target=srv.serve_forever, daemon=True, name="panel-wait").start()
+        try:
+            with open(os.path.join(STACK, "panel-port.txt"), "w", encoding="utf-8") as f:
+                f.write(str(cand))
+        except OSError:
+            pass
+        print("Waiting      : the previous session holds %s - this page meanwhile: http://localhost:%d/" % (prev_port, cand))
+        return srv
+    return None
+
+
+def panel_prev_wait(prev):
+    """Wait for this install's previous session to end - asked to hand over, as a second start always asked - with the
+    waiting page once the wait is longer than PANEL_WAIT_SHOW_S. No limit: a session that will not close is ended from
+    the page, never on a timer."""
+    pid, born, port = int(prev["pid"]), int(prev["born"]), int(prev.get("port") or 0)
+    PANEL_WAIT.update(state="waiting", prev=prev, since=time.time(), port=PORT_CANDIDATES[0], ended="")
+    panel_log("[panel] the previous session (PID %d, %s) still runs on %s - waiting for it to close"
+              % (pid, prev.get("version") or "?", port or "?"))
+    if port:
+        try:
+            _ureq.urlopen(_ureq.Request("http://127.0.0.1:%d/api/handoff" % port, data=b"{}", method="POST"),
+                          timeout=2).read()
+        except Exception:
+            pass                  # the old panel may be gone already: the wait below decides
+    while proc_born(pid) == born:
+        if PANEL_WAIT["srv"] is None and time.time() - PANEL_WAIT["since"] >= PANEL_WAIT_SHOW_S:
+            PANEL_WAIT["srv"] = panel_wait_serve(port) or False
+        time.sleep(0.25)
+    PANEL_WAIT["state"] = "gone"
+    panel_log("[panel] the previous session closed after %.0f s%s" % (time.time() - PANEL_WAIT["since"],
+              " (%s)" % PANEL_WAIT["ended"] if PANEL_WAIT["ended"] else ""))
+
+
+def panel_wait_done():
+    """The panel's port is bound: the waiting page moves there, and its listener closes a few seconds later."""
+    PANEL_WAIT.update(state="ready", port=PORT)
+    srv = PANEL_WAIT.get("srv")
+    if srv:
+        def _close():
+            try:
+                srv.shutdown()
+                srv.server_close()
+            except Exception:
+                pass                  # the listener may be closed already
+        threading.Timer(8.0, _close).start()
+
+
+# THE PANEL'S OWN PORT TAKEN BACK (v3.98 patch55, item 23; the owner: "when a the panel start up with fallback port, and I
+# try to open remote access with standard port 50607, it won't open"). A panel that started on another candidate because
+# PORT_CANDIDATES[0] was held tries it every PANEL_RECLAIM_S; once it binds, the same page and API answer there, PORT is
+# that port, and panel-port.txt and panel-run.json say so. An open page on the old port moves itself (its state names
+# the new one), and the old listener closes PANEL_RECLAIM_KEEP_S later.
+PANEL_RECLAIM_S = 5.0
+PANEL_RECLAIM_KEEP_S = 60.0
+
+
+def panel_port_reclaim():
+    want = PORT_CANDIDATES[0]
+    while PORT != want and not LIFE.get("exiting"):
+        time.sleep(PANEL_RECLAIM_S)
+        if not _bind_ok(want, reuse=False)[0]:
+            continue
+        try:
+            srv2 = _PanelHTTPServer(("0.0.0.0", want), Handler)
+        except OSError:
+            continue
+        old = PORT
+        th = threading.Thread(target=srv2.serve_forever, daemon=True, name="panel-page-%d" % want)
+        th.start()
+        PANEL_SRV["moved"] = (srv2, th)
+        globals()["PORT"] = want
+        try:
+            with open(os.path.join(STACK, "panel-port.txt"), "w", encoding="utf-8") as f:
+                f.write(str(want))
+        except OSError:
+            pass
+        panel_run_write()
+        panel_log("[panel] port %d is free again - the panel answers there now; a page open on %d moves to it" % (want, old))
+        sse_notify("state")
+
+        def _close_old():
+            try:
+                PANEL_SRV["main"].shutdown()
+                PANEL_SRV["main"].server_close()
+            except Exception:
+                pass                  # the old listener may be closed already
+        threading.Timer(PANEL_RECLAIM_KEEP_S, _close_old).start()
+        return
+
+
+def panel_sibling_origin(handler):
+    """The Origin of a page of this panel on another of its candidate ports, on the same host - or "". Only
+    /api/peer-hello answers it, so an open page can find the panel after it moved (item 23)."""
+    origin = (handler.headers.get("Origin") or "").strip().lower()
+    host = (handler.headers.get("Host") or "").strip().lower()
+    m = re.match(r"^http://(.+):(\d+)$", origin)
+    if not m or not host or not host_header_ok(handler):
+        return ""
+    if m.group(1) != host.rsplit(":", 1)[0] or int(m.group(2)) not in PORT_CANDIDATES:
+        return ""
+    return origin
+
+
+# the waiting page: its own small page, in the panel's colours (item 22)
+PANEL_WAIT_HTML = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PandorumLLM - starting</title>
+<style>
+:root{--bg:#0d0e10;--card:#151619;--edge:#26282d;--txt:#ececf1;--dim:#9aa0a8;--acc:#b5f320;--ok:#3fdd78;--warn:#eab308;color-scheme:dark}
+body{background:var(--bg);color:var(--txt);margin:0;font:14px/1.5 "Segoe UI",system-ui,sans-serif;display:flex;justify-content:center;padding:40px 16px}
+.card{background:var(--card);border-radius:12px;padding:18px 20px;max-width:760px;width:100%;box-sizing:border-box}
+.in{background:#111317;border-radius:10px;padding:10px 12px;margin:8px 0}
+.brand{font-size:12px;color:var(--dim);letter-spacing:.06em;margin-bottom:10px}.brand b{color:var(--acc);font-weight:600}
+.sect{font-weight:600;margin-bottom:10px}.tsect{font-weight:600;margin:4px 0 2px}
+.hint{color:var(--dim);font-size:13px}.row{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+.port{font-size:1.1em;font-weight:700}.held{color:var(--warn)}.ok{color:var(--ok)}
+.log{font:12px Consolas,monospace;background:#0a0c10;border-radius:6px;padding:7px 10px;margin-top:6px;color:#c9ced6;white-space:pre-wrap;word-break:break-all}
+.bar{height:6px;border-radius:3px;background:rgba(255,255,255,.07);margin-top:8px;overflow:hidden;position:relative}
+.bar>span{position:absolute;top:0;bottom:0;width:28%;border-radius:3px;background:var(--acc);opacity:.75;animation:s 1.6s ease-in-out infinite}
+@keyframes s{0%{left:-28%}100%{left:100%}}
+@media (prefers-reduced-motion:reduce){.bar>span{animation:none;left:0;width:100%;opacity:.35}}
+button{font:inherit;font-weight:600;background:#242833;color:var(--txt);border:1px solid var(--edge);border-radius:8px;padding:5px 12px;cursor:pointer}
+button.end{color:var(--warn);border-color:rgba(234,179,8,.55)}
+.qm{display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:50%;background:rgba(181,243,32,.16);color:var(--acc);font-size:11px;font-weight:700;cursor:help}
+</style></head><body><div class="card" id="c"><div class="brand"><b>PandorumLLM</b> - starting</div><div class="hint">Reading the previous session...</div></div>
+<script>
+const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+let asking = false, confirmIt = false, said = "", moving = false;
+const tip = "Ends that process by its pid - the previous PandorumLLM, checked again by its start time - and nothing else, whatever holds the port. Its exit is cut short: a server it has not stopped yet ends with it, as its own processes do. Servers it left running for this start (an update, a handover) stay, and this session takes them over.";
+function mmss(s) { s = Math.max(0, s | 0); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }
+function draw(d) {
+  const p = d.prev || {};
+  let h = '<div class="brand"><b>PandorumLLM</b> ' + esc(d.version) + ' - starting</div><div class="sect">Start-up checks</div>';
+  if (d.state === "ready" || d.state === "gone") {
+    h += '<div class="tsect">The previous session has closed</div><div class="in"><div class="row"><span class="port">' + esc(d.port)
+      + '</span><span>the panel&#8217;s page</span><span class="hint ok">free - the session before closed after ' + mmss(d.waited)
+      + (d.ended ? " (" + esc(d.ended) + ")" : "") + '</span></div><div class="hint" style="margin-top:6px">'
+      + (d.state === "ready" ? 'Starting on ' + esc(d.port) + ' - this page moves to <b>http://localhost:' + esc(d.port) + '/</b> now.' : 'Starting...')
+      + '</div><div class="bar"><span></span></div></div>';
+    document.getElementById("c").innerHTML = h;
+    if (d.state === "ready" && !moving) { moving = true; setTimeout(function () { location.href = "http://localhost:" + d.port + "/"; }, 600); }
+    return;
+  }
+  h += '<div class="tsect">The previous session is closing</div><div class="hint" style="margin-bottom:6px">The panel starts on ' + esc(d.port)
+    + ' once the session before it has closed. It waits rather than moving to another port, so your bookmarks and Remote Access stay on ' + esc(d.port) + '.</div>'
+    + '<div class="in"><div class="row"><span class="port">' + esc(p.port || d.port) + '</span><span>the panel&#8217;s page</span><span class="hint held">held by the previous session - PandorumLLM '
+    + esc(p.version) + ' (PID ' + esc(p.pid) + ')</span></div><div class="hint">' + esc(p.exe) + ' - ' + esc(p.file) + '</div>'
+    + '<div class="hint" style="margin-top:4px">' + (p.started ? 'Started ' + esc(p.started) : 'Running') + (p.closing ? ' &middot; closing since ' + esc(p.closing) + (p.why ? ' - ' + esc(p.why) : '') : ' &middot; it has not begun to close yet') + '</div>'
+    + (p.last ? '<div class="hint" style="margin-top:6px">Its log, the last line:</div><div class="log">' + esc(p.last) + '</div>' : '')
+    + '<div class="row" style="margin-top:10px"><span class="hint">Waited <b>' + mmss(d.waited) + '</b></span></div><div class="bar"><span></span></div>';
+  if (confirmIt) h += '<div class="hint held" style="margin-top:10px">End PandorumLLM ' + esc(p.version) + ' (PID ' + esc(p.pid) + (p.started ? ', started ' + esc(p.started) : '')
+    + ') now? Its exit is cut short: a server it has not stopped yet ends with it.</div><div class="row" style="margin-top:8px"><button class="end" id="yes">End it</button><button id="no">Keep waiting</button></div>';
+  else h += '<div class="row" style="margin-top:10px;align-items:center"><button class="end" id="end">End it now</button><span class="qm" title="' + esc(tip) + '">?</span>'
+    + '<span class="hint">a session usually closes by itself within a few seconds</span></div>';
+  if (said) h += '<div class="hint held" style="margin-top:8px">' + esc(said) + '</div>';
+  h += '</div><div class="hint" style="margin-top:12px">This page answers on 127.0.0.1:' + esc(location.port) + ' only while the panel waits. Once '
+    + esc(d.port) + ' is free it moves to <b>http://localhost:' + esc(d.port) + '/</b> by itself.</div>';
+  document.getElementById("c").innerHTML = h;
+  const b = document.getElementById("end"), y = document.getElementById("yes"), n = document.getElementById("no");
+  if (b) b.onclick = function () { confirmIt = true; said = ""; draw(d); };
+  if (n) n.onclick = function () { confirmIt = false; draw(d); };
+  if (y) y.onclick = function () {
+    confirmIt = false;
+    fetch("/api/wait-end", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }).then(function (r) { return r.json(); })
+      .then(function (r) { said = r && r.error ? r.error : "Ending it..."; tick(); }).catch(function () { said = "the panel did not answer"; });
+  };
+}
+function tick() {
+  if (asking) return;
+  asking = true;
+  fetch("/api/wait", { cache: "no-store" }).then(function (r) { return r.json(); }).then(draw)
+    .catch(function () { if (moving) return; })
+    .finally(function () { asking = false; });
+}
+tick(); setInterval(tick, 1000);
+</script></body></html>
+"""
+
+
+INSTALL_ID = hashlib.sha256(os.path.normcase(os.path.abspath(STACK)).encode("utf-8", "replace")).hexdigest()[:12]
+
+
 def _port_bindable(port):
     # used by the handoff wait: "nobody listening" means the old instance is gone
     return _connect_verdict(port) != "answers"
@@ -112229,6 +115021,9 @@ def main():
             tts_own_adopt()
         except Exception:
             pass
+        _prev22 = panel_prev_session()          # this install's previous session, still closing (v3.98 patch55, item 22)
+        if _prev22:
+            panel_prev_wait(_prev22)
         chosen = choose_port()
         if chosen is None:
             p = write_porterror()
@@ -112270,6 +115065,12 @@ def main():
                 f.write(str(PORT))
         except Exception:
             pass
+        PANEL_SRV["main"] = srv
+        panel_run_write()                       # this session, for the next start (item 22)
+        panel_wait_done()
+        if PORT != PORT_CANDIDATES[0]:          # its own port, taken back once free (item 23)
+            _th0 = threading.Thread(target=panel_port_reclaim, daemon=True, name="panel-reclaim")
+            _th0.start()
 
         def _background_init():
             # every step declares itself before any of them starts, so one that
@@ -112333,6 +115134,10 @@ def main():
                 # real error first arrives, so nothing is lost.
                 panel_log("[panel] session start %s" % APP_VER_UI)
                 try:
+                    job_adopt_kept()                         # the servers kept through an update are this panel's (v3.98 patch36),
+                except Exception:                            # taken back before the ports are checked (v3.98 patch55, item 21)
+                    log_error("panel", "the processes left running were not taken over: %s" % traceback.format_exc(limit=2))
+                try:
                     with ready_step("ports"):
                         _pr7 = port_check_start(load_config())
                         if _pr7:
@@ -112359,10 +115164,6 @@ def main():
                 # exactly its job; there was simply nothing to wait for. (p130)
                 with ready_step("servers"):
                     prime_slot_status(state_probe_ports())
-                try:
-                    job_adopt_kept()                         # the servers kept through an update are this panel's (v3.98 patch36)
-                except Exception:
-                    log_error("panel", "the processes left running were not taken over: %s" % traceback.format_exc(limit=2))
                 _th.Thread(target=watchdog_loop, daemon=True).start()
                 _th.Thread(target=status_watch_loop, daemon=True).start()
                 _th.Thread(target=clock_hold_loop, daemon=True).start()     # the cards' held clocks (v3.98 patch51, item 26)
@@ -112418,6 +115219,9 @@ def main():
                 pass
         try:
             srv.serve_forever()
+            if PANEL_SRV.get("moved"):          # the first listener closed once the port was taken back (item 23)
+                while not LIFE.get("exiting"):
+                    PANEL_SRV["moved"][1].join(1.0)
         except KeyboardInterrupt:
             full_exit("console interrupt")
         except Exception:

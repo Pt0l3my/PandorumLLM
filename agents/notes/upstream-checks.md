@@ -4,9 +4,9 @@ The versions last checked - the reference for the next check (routine: [WORKFLOW
 
 | Upstream | Last checked | Version read | Previous reference |
 |---|---|---|---|
-| llama.cpp | 2026-12-18 | b13487 (newest version tag v1.2.0, 16 Dec) | b13190 (11 Dec) |
-| audio.cpp | 2026-12-18 | release v0.9.8-mr3-acemusic (13 Dec, d6b1e19f); main read to b33f06ae (18 Dec) | v0.9.8; main 196f6ecc (10 Dec) |
-| Basalt (jesdga95/basalt) | 2026-12-18 | release v0.9.0 (18 Dec, e013a79b3) | v0.8.0 (15 Dec) |
+| llama.cpp | 2026-12-19 | b13499 (Glimmer 1.5 vision via mmproj - nothing to change) | b13487 (18 Dec) |
+| audio.cpp | 2026-12-19 | release v0.9.8-mr3-acemusic (13 Dec, d6b1e19f), no newer; main read to eb242c10 (quote normalisation, Japanese frontend, Beat This - nothing to change) | main b33f06ae (18 Dec) |
+| Basalt (jesdga95/basalt) | 2026-12-19 | release v0.9.0 (18 Dec, e013a79b3), no newer; main read to 58307a5e (Gemma 4 converter files, mistral5 `--gpu-mode peer` on six cards - nothing to change) | v0.9.0 (18 Dec) |
 
 What each check covers:
 - **llama.cpp:** flags and defaults the server cards and launchers use; model support with per-model runtimes (which
@@ -23,4 +23,5 @@ What each check covers:
 
 Deferred: llama.cpp as a TTS engine on the panel's TTS page (decided 2026-12-14, revisit later).
 
-Last report: [reports/2026-12-18-upstream-check.md](../reports/2026-12-18-upstream-check.md).
+Last report: [reports/2026-12-18-upstream-check.md](../reports/2026-12-18-upstream-check.md). The 19 Dec check, at
+patch55's build, found nothing to change; it is noted in the patch55 plan's build section.
