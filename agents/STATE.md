@@ -80,6 +80,9 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
   - 19 Dec 02:36: item 18, the download dialogs' file rows as a grid with chips, an outlined chosen row, grouped by source;
     the F32-routers Drama 3 file read as Q4_K. Showcase "Download dialog showcase" waits for the owner's word. The
     Drama 3 label proposal is withdrawn.
+  - 19 Dec 02:46: item 18 approved.
+  - 19 Dec 02:50: showcase "Audio additions showcase" for items 4 (ACE Music), 5 (two voices) and 6 (voice check). It
+    waits for the owner's word. Still waiting too: "TTS Parameters showcase" (items 15-17).
 
 ## Previous closed patches
 
