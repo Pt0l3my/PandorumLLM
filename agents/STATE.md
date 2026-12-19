@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 22:20 UTC.
+Updated 2026-12-19 22:40 UTC.
 
 ## Versions
 
@@ -19,6 +19,10 @@ Updated 2026-12-19 22:20 UTC.
   from the checkpoint.
 - Item 3 (21:51, "yes and make that default on"): Qwen4 35B A3B's Build runs Basalt's two splice passes after it
   (`--hc-fp8`, then `--one-copy`) - Basalt's published layout, ~32 GiB; a switch, on by default.
+- Items 4-5 (22:04, "yeah, and add your recommendations as items"): Runtimes draws the panel's Python and llama.cpp's
+  own Python (python-build-standalone, patch54) as two fields - today the panel's sits under the label "llama.cpp's
+  Python" with the converter's packages; the panel's Python Update, the launcher and the .bat no longer capped at the
+  converter's lock's minors (a new launcher exe).
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
