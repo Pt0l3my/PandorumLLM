@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 16:00 UTC.
+Updated 2026-12-19 19:20 UTC.
 
 ## Versions
 
@@ -20,8 +20,13 @@ release trees twice each, only the baseline's two environment FAILs. Under the o
 
 ## patch58 (opened as patch57 2026-12-19 13:15; renumbered 15:48)
 
-[plans/v3.98-patch58.md](plans/v3.98-patch58.md) - BUILDING, PAUSED (the work copy, to be rebased on patch57 and
-bumped to 58). Built in the work copy: items 1, 2, 4-16 and 21; 17-20 not yet.
+[plans/v3.98-patch58.md](plans/v3.98-patch58.md) - BUILDING (the owner, 18:48: "start patch 58"). The work copy is on
+patch57, version patch58. Built and tested in it: items 1, 2, 4-20 and 22-30 (21 shipped as patch57). Next: the gate
+(old checks retold, a section per item), the docs, two gate runs on each tree, the packs.
+- Items 27-30 (19:00-19:16): Basalt's Imatrix drawn by llama.cpp Converter's list (its fit by the routed experts, Hugging
+  Face's only where they fit, a chosen one fetched first); a .safetensors the index does not name left out of Basalt's
+  fetch and of the Build's view; Check Now beside each Backend Engines title; the TTS Optimizer's request says what each
+  row costs in speed and frees in VRAM, and lists the rows to free VRAM with, CPU expert layers and disk placement last.
 - Item 1: Audio Transcription's menus (Transcription model, GPU for Audio Transcription) as wide as the TTS Model menu.
 - Item 2: an arrow key on a hovered TTS slider moves the page and loses the slider - the row's save redraws the whole TTS
   page, so the hovered row is replaced and the next key scrolls the page.
