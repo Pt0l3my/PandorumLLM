@@ -38,6 +38,10 @@ Updated 2026-12-19 07:40 UTC.
 - Item 14 (09:11): the Optimizer's line 1 waited behind the panel's own server warm-up (0.13x read, 1.55x real).
 - Item 15 (09:27): Ask a model's request names Expert placement as audio.cpp's bool while the row takes vram/disk;
   a no-change proposal shows as "4 -> 4".
+- Items 6, 15, 16 and 17 (09:39): one window for the Optimizer, fully in view; a dimmed row is not sent (overlap
+  without a window was); the changed-row mark covers the label; earlier runs reach Ask a model with their settings
+  and outcomes.
+- Drama 3 at 4 CPU layers (09:33): 2.27x median against 1.28x at 12, VRAM peak 22,422 MiB.
 - Drama 3 speed at 12 CPU layers: prefill 39% of the time, backbone step 16.6 ms a frame; next run 4 CPU layers.
 - Recorded only (the owner, 07:35). A hotfix build begun at 07:25 on a misread "yes" was stopped: nothing was delivered,
   and the work copies are patch55's again.
