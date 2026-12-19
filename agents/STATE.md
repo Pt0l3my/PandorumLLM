@@ -82,7 +82,7 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
     Drama 3 label proposal is withdrawn.
   - 19 Dec 02:46: item 18 approved.
   - 19 Dec 02:50: showcase "Audio additions showcase" for items 4 (ACE Music), 5 (two voices) and 6 (voice check). It
-    waits for the owner's word. Still waiting too: "TTS Parameters showcase" (items 15-17).
+    waits for the owner's word. Still waiting too: "TTS Parameters showcase" (items 15-17). Both approved 03:19.
   - 19 Dec 02:53:
     - item 17: the test lines are in the panel's dark text boxes;
     - item 19: hover glows cut off by their box (`.plab`, `.songlist`, buttons hiding their overflow) - panel-wide.
@@ -90,6 +90,10 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
     - item 17: Ask a model as Request and Response (Reset prompt, Save as .zip, proposed rows, Apply, plateau), the
       prompt's sections and budget, "To test" renamed Test, speeds as the terminals write them;
     - item 20: the vault lists' rows in boxes.
+  - 19 Dec 03:19: all approved ("okay let's go with your recommendations, all approved") - items 4, 5, 6 ("Audio
+    additions showcase" version 2), 15, 16, 17 ("TTS Parameters showcase" version 6, with the Optimizer's prompt as
+    recommended), 19 and 20. No showcase waits now. Still open: item 1 (an audio.cpp release with 28f42105), item 12's
+    MakoraTTS test and item 14's speed test on the owner's PC. Nothing is built before the owner's word.
 
 ## Previous closed patches
 
