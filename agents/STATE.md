@@ -130,8 +130,8 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
 ## Deferred to upcoming patches
 
 - **[plans/v3.98-patch55.md](plans/v3.98-patch55.md)** - **OPEN**, items 1-28 recorded, built by Claude on the owner's word.
-  - **Showcase** for items 22 and 26 ("Start-up wait and Quality check showcase", 19 Dec 04:07): it waits for the
-    owner's word.
+  - **Every showcase approved,** items 22 and 26 the last (19 Dec 04:11). Nothing waits on the owner but the word to
+    begin the build.
   - **Tested with the patch55 panel on the owner's PC:**
     - item 1 (it acts once a build carries `retry_on_token_limit`);
     - item 12's MakoraTTS;
