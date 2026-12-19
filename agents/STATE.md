@@ -73,6 +73,9 @@ Item 27 added 19 Dec 18:34 (Basalt converter's Imatrix drawn by llama.cpp Conver
 Item 28 added 19 Dec 18:40 (a checkpoint's safetensors its index does not name: not fetched, left out of Basalt's Build).
 Recorded, not built.
 
+Item 27 decided 18:43 (no Compute one or Calibration test on Basalt's list; Hugging Face's only where it fits); item 29
+added (Check now on Basalt's page). Nothing open before the build; it starts on the owner's word.
+
 ## patch56 (opened 2026-12-19 07:20; BUILT 12:55, under the owner's test)
 
 [plans/v3.98-patch56.md](plans/v3.98-patch56.md) - BUILDING since 10:49 (the owner: "let's do patch 56"). Work copy:
