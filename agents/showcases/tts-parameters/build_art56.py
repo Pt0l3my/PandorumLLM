@@ -92,6 +92,7 @@ script = """<script>
 </script>"""
 
 extra = ("\n:root{color-scheme:dark}\nbody{overflow-x:clip}\n"
+         ".plab{overflow:clip;overflow-clip-margin:16px}.songlist{padding:6px 10px}\n"
          ".ttsprm .pgrid{gap:0;margin-top:0}.ttsprm .pcell{margin-bottom:12px;box-shadow:inset 3px 0 0 var(--warn);padding-left:8px}"
          ".ttsprm .pgrp{margin:14px 0 10px;padding-top:12px}.ttsprm .pctl select,.ttsprm .pctl .selwrap{width:190px}"
          ".ttsprm .pctl input.ptext{width:190px}.ttsprm .pgrp:first-child{margin-top:4px;padding-top:0;border-top:0}"

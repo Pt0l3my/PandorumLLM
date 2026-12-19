@@ -83,6 +83,9 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
   - 19 Dec 02:46: item 18 approved.
   - 19 Dec 02:50: showcase "Audio additions showcase" for items 4 (ACE Music), 5 (two voices) and 6 (voice check). It
     waits for the owner's word. Still waiting too: "TTS Parameters showcase" (items 15-17).
+  - 19 Dec 02:53:
+    - item 17: the test lines are in the panel's dark text boxes;
+    - item 19: hover glows cut off by their box (`.plab`, `.songlist`, buttons hiding their overflow) - panel-wide.
 
 ## Previous closed patches
 

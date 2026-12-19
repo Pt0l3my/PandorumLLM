@@ -88,6 +88,7 @@ html = ("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta 
         "checkpoints and prompt sharing between slots - and shows the server cards with their new cache rows. Also called a prompt caching setup guide.\">\n"
         "<style>\n" + css +
         "\n:root{color-scheme:dark}\nbody{overflow-x:clip}\n"
+         ".plab{overflow:clip;overflow-clip-margin:16px}.songlist{padding:6px 10px}\n"
         "#tab-servers .slotgrid{display:grid}\n"
         "@media (max-width:700px){header,nav{display:none}.wrap{display:block}#ugpane-cache table{display:block;overflow-x:auto}}\n"
         "@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}\n</style></head>\n<body>\n"

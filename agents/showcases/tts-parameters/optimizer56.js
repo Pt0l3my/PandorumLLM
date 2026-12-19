@@ -86,7 +86,7 @@ window.__optInject = function () {
     ["[sighs] You want the whole story? Fine. My father kept bees on the hill above the river, and every spring the hives woke a little later than the year before. He said the mountain was holding its breath. When the dragon came, the bees were the first to go silent. I've thought about that every day since.", "maleoldkindly"]];
   const lines = LINES.map(function (l, i) {
     return '<div class="row opt-line"><span class="opt-n">' + (i + 1) + '</span>'
-      + '<textarea class="txt opt-text" rows="' + (l[0].length > 120 ? 3 : l[0].length > 60 ? 2 : 1) + '">' + esc(l[0]) + '</textarea>'
+      + '<textarea class="edit srved opt-text" rows="' + (l[0].length > 120 ? 3 : l[0].length > 60 ? 2 : 1) + '">' + esc(l[0]) + '</textarea>'
       + '<div class="opt-lv"><button class="stop opt-voice" title="pick this line\u2019s voice from the Sample Vault">\uD83C\uDF99 ' + esc(l[1]) + '</button>'
       + '<span class="hint opt-len">' + l[0].length + ' chars</span></div>'
       + '<button class="stop opt-x" title="remove this line">\u2715</button></div>';
@@ -194,16 +194,16 @@ window.__optInject = function () {
     ".opt-a{color:var(--dim)}.opt-b{color:#fff}.opt-b.ok,.opt-good{color:var(--ok)}",
     ".opt-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px}.opt-col{min-width:0}",
     ".optbox .ttsprm .pcell{box-shadow:none;padding-left:0}.optbox .ttsprm .pcell.optchg{box-shadow:inset 3px 0 0 var(--ok);padding-left:8px}",
-    ".opt-v{font-size:13px;color:#fff;gap:8px}.opt-takes .selwrap,.opt-takes select{width:80px!important}",
+    ".opt-v{font-size:13px;color:#fff;gap:8px}.opt-takes .selwrap,.opt-takes select,.opt-takes .selbtn{width:84px!important;min-width:0!important}",
     ".opt-src{font-size:10.5px;padding:1px 7px}.opt-src.opt-you{color:var(--acc)}.opt-src.opt-panel{color:var(--ok)}.opt-src.opt-audiocpp{color:var(--dim)}",
     ".opt-was{color:var(--dim);font-size:11px;margin-left:6px}",
     ".opt-drop{border:1.5px dashed color-mix(in srgb,var(--acc) 45%,transparent);border-radius:10px;padding:14px;margin:14px 0 4px;text-align:center}",
     // the two columns' rows at one height, so each row of Current sits level with its row in To test
     ".opt-cols .ttsprm .pcell{min-height:38px;box-sizing:border-box}.opt-h{min-height:34px;box-sizing:border-box}",
     ".opt-dropin{color:var(--dim);font-size:12.5px;line-height:1.9}.opt-dropic{font-size:16px;color:var(--acc)}",
-    ".opt-line{gap:10px;align-items:flex-start;margin:6px 0;flex-wrap:nowrap}.opt-n{width:16px;color:var(--dim);padding-top:7px;font-weight:700}",
-    ".opt-text{flex:1;min-width:0;resize:vertical;font:inherit;font-size:13px;line-height:1.45}",
-    ".opt-lv{display:flex;flex-direction:column;gap:3px;width:190px;flex:none}.opt-voice{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    ".opt-line{gap:10px;align-items:flex-start;margin:12px 0;flex-wrap:nowrap}.opt-n{width:16px;color:var(--dim);padding-top:7px;font-weight:700}",
+    ".opt-text{flex:1;min-width:0;resize:vertical;font:inherit;font-size:13px;line-height:1.45;padding:8px 11px!important}",
+    ".opt-lv{display:flex;flex-direction:column;gap:3px;width:190px;flex:none}.opt-voice{text-align:left;white-space:nowrap}",
     ".opt-len{font-size:11px;color:var(--dim)}.opt-x{min-width:0;padding:4px 9px}",
     ".opt-go{align-items:center;gap:16px;flex-wrap:wrap;margin:16px 0 6px}.opt-prog{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:12.5px}",
     ".opt-bar{display:inline-block;width:160px;height:6px;border-radius:3px;background:#22262e;overflow:hidden}.opt-bar span{display:block;height:100%;background:var(--acc)}",
