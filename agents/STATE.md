@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 15:40 UTC.
+Updated 2026-12-19 16:00 UTC.
 
 ## Versions
 
@@ -10,9 +10,16 @@ Updated 2026-12-19 15:40 UTC.
 - **Latest build on this branch:** `patch56` (final, gated) - `fleet-panel.py` sha256
   `e3eedbdb75f990aaecaf68b982584094134ef8b09db5ac1b295a1826c63cb31c`, at [`code/fleet-panel.py`](../code/fleet-panel.py).
 
-## patch57 (opened 2026-12-19 13:15)
+## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
-[plans/v3.98-patch57.md](plans/v3.98-patch57.md) - OPEN, recording items; the build starts on the owner's word.
+[plans/v3.98-patch57.md](plans/v3.98-patch57.md) - BUILDING, alone on patch56, the owner: "pause that
+patch and get this solved first". Basalt 0.9.0 (installed 14:43) sizes its KV from min(WDDM budget, NVML free); in a fleet
+start a server on a Basalt server's card now waits until it serves.
+
+## patch58 (opened as patch57 2026-12-19 13:15; renumbered 15:48)
+
+[plans/v3.98-patch58.md](plans/v3.98-patch58.md) - BUILDING, PAUSED (the work copy, to be rebased on patch57 and
+bumped to 58). Built in the work copy: items 1, 2, 4-16 and 21; 17-20 not yet.
 - Item 1: Audio Transcription's menus (Transcription model, GPU for Audio Transcription) as wide as the TTS Model menu.
 - Item 2: an arrow key on a hovered TTS slider moves the page and loses the slider - the row's save redraws the whole TTS
   page, so the hovered row is replaced and the next key scrolls the page.
