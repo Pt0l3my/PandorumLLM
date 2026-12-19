@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 23:00 UTC.
+Updated 2026-12-19 23:15 UTC.
 
 ## Versions
 
@@ -25,6 +25,8 @@ Updated 2026-12-19 23:00 UTC.
   converter's lock's minors (a new launcher exe).
 - Item 6 (22:20): Basalt servers start first and alone - before the TTS, song and lip-sync servers too, one at a time
   across cards, a llama.cpp server on the same card stopped and started again after it.
+- Item 7 (22:36): a Basalt card's RAM reserve defaults to Basalt's own 2048 (the panel's 0 since patch44 goes) - with
+  `ple-io=direct` and 2048 both his Basalt servers served.
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
