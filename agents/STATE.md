@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 12:55 UTC.
+Updated 2026-12-19 13:25 UTC.
 
 ## Versions
 
@@ -9,6 +9,16 @@ Updated 2026-12-19 12:55 UTC.
   (built 2026-12-19 12:55 by Claude on patch55; release and repo zips handed to the owner, **not** pushed to GitHub).
 - **Latest build on this branch:** `patch56` (final, gated) - `fleet-panel.py` sha256
   `e3eedbdb75f990aaecaf68b982584094134ef8b09db5ac1b295a1826c63cb31c`, at [`code/fleet-panel.py`](../code/fleet-panel.py).
+
+## patch57 (opened 2026-12-19 13:15)
+
+[plans/v3.98-patch57.md](plans/v3.98-patch57.md) - OPEN, recording items; the build starts on the owner's word.
+- Item 1: Audio Transcription's menus (Transcription model, GPU for Audio Transcription) as wide as the TTS Model menu.
+- Item 2: an arrow key on a hovered TTS slider moves the page and loses the slider - the row's save redraws the whole TTS
+  page, so the hovered row is replaced and the next key scrolls the page.
+- Item 3: run13 (4-bit backbone, 0 layers, recogniser on the CPU) still lost the 41.5 s line - Codec window was 0 on both
+  sides. audio.cpp's codec_backend is per session, so no per-line decode in RAM; to choose: A (the panel sets Codec window
+  16 where a long decode would not fit) or B (the whole codec on the CPU).
 
 ## patch56 (opened 2026-12-19 07:20; BUILT 12:55, under the owner's test)
 
