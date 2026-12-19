@@ -21,6 +21,20 @@ Updated 2026-12-19 02:27 UTC.
   - 14/14 new `v3.98 Beta patch54` checks green; 14/14 planted faults caught and recorded in the plan.
   - Python 3.10 grammar parse, `node --check`, and Playwright visual/interactive checks (5 areas including real drag-peek scroll + snap-back) passed with zero console/page errors.
 
+## Evaluation of patch54 (2026-12-19 03:50, Claude)
+
+[reports/2026-12-19-evaluation-patch54.md](reports/2026-12-19-evaluation-patch54.md) - a sound base; patch55 is built
+on it. Hashes, file set, line endings, Python 3.10 grammar and privacy are all clean. Claude's gate run: 7,093 ok,
+2 FAIL, 8 SKIP of 7,103 - the agent's 7,100 / 0 / 3, the difference pwsh and Wine.
+- **Four faults:**
+  - A: maker search ignores the base switches and can give a model the wrong base, by size alone;
+  - B: the Start pop-up for a card a Basalt Build holds says the run has ended;
+  - C: Basalt's Quality check looks for files Basalt does not have, and cannot run;
+  - D: a second PC keeps the AI PC's GitHub answers however old they are.
+- **Eleven smaller points:** listed in the report, among them duplicated code and the Sampler Guide and Permission
+  Tree not updated.
+- Not recorded as patch55 items until the owner says.
+
 ## Evaluation of patch53 (2026-12-18)
 
 [reports/2026-12-18-evaluation-patch53.md](reports/2026-12-18-evaluation-patch53.md) - all nine findings fixed, no new
