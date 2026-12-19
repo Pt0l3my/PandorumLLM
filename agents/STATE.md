@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 23:15 UTC.
+Updated 2026-12-19 23:25 UTC.
 
 ## Versions
 
@@ -27,6 +27,8 @@ Updated 2026-12-19 23:15 UTC.
   across cards, a llama.cpp server on the same card stopped and started again after it.
 - Item 7 (22:36): a Basalt card's RAM reserve defaults to Basalt's own 2048 (the panel's 0 since patch44 goes) - with
   `ple-io=direct` and 2048 both his Basalt servers served.
+- Item 8 (22:40): the allocator's Basalt rows - "Experts (backup) in RAM" when every expert lives on the card, the image
+  encoder's pinned RAM, "In shared memory · page-locked RAM", 0.7.2's in-RAM n-gram table read right.
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
