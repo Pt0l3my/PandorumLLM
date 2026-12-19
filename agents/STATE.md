@@ -24,6 +24,8 @@ Updated 2026-12-19 07:40 UTC.
   showcase's width, narrowing only when the browser is narrower.
 - Item 7 (07:57): Ask a model's prompt filled at open, rebuilt when Test's rows, lines or results change (an
   edited one kept), its box as wide as its column.
+- Item 8 (08:01): the first-start fit is per family - it was Drama3-small's and sent 0 CPU layers to the 22.9 GiB
+  package; fit per file, count the recogniser's real buffer, and stop the Optimizer from restarting failed rows.
 - Recorded only (the owner, 07:35). A hotfix build begun at 07:25 on a misread "yes" was stopped: nothing was delivered,
   and the work copies are patch55's again.
 
