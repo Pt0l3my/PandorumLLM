@@ -17,3 +17,10 @@ Published as the artifact "TTS Parameters showcase" (an artifact in the owner's 
 The examples on the page:
 - Drama 3's Prepared voices 24 is set by hand, and marked ⟳ restart.
 - Drama 3's auto placement reads "VRAM".
+
+Version 2 (19 Dec 02:29, patch55 items 16 and 17):
+- TTS Parameters' "Reset to <TTS> defaults" is a ↺, with Optimize beside it (the Converter's Build button).
+- A third view, `#optimizer`, shows the TTS Optimizer popup and the Sample Vault picker a line's 🎙 opens.
+- `optimizer56.js` draws them with the panel's own helpers (`hbox`, `songPlayerHtml`, `swToggle`, `qmTip`, the
+  `.tst-tbl` table) and item 15's rows. Every figure in it is an example.
+- `drive57.js` draws them in the running panel.

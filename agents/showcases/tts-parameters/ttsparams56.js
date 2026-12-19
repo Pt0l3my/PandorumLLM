@@ -38,18 +38,20 @@ window.__ttspInject = function (SESS) {
     const d = (o && o.description) || "";
     return (d ? "audio.cpp: " + d + "  " : "") + "Applied when the TTS server starts.";
   };
-  const rowHtml = function (fam, r, inUse) {
+  // um: the values set by hand for this TTS (the TTS page's own, or the Optimizer's right side); placedAs: auto's reading
+  const rowHtml = function (fam, r, inUse, um, placedAs) {
     const pk = SESS[fam] || { session: {}, cache: [] }, spec = pk.session || {};
     const name = r[2][0] === "*cache" ? (pk.cache || [])[0] : r[2].find(function (o) { return !!spec[o]; });
     const o = name ? spec[name] || {} : null;
-    const user = (USER[fam] || {})[name], pd = r[2][0] === "*cache" ? (name ? "16" : "") : (PANEL[fam] || {})[name];
+    const UM = um || USER[fam] || {};
+    const user = UM[name], pd = r[2][0] === "*cache" ? (name ? "16" : "") : (PANEL[fam] || {})[name];
     const flagShown = name ? name + ((pk.cache || []).length > 1 && r[2][0] === "*cache" ? " \u2026" : "") : r[2][0].replace("*cache", "reference_cache_slots");
     let dim = "", ctl;
     if (!name) dim = "Not taken by " + ttsPackShort(fam) + ".";
-    const placed = PLACED[fam] || "disk";
+    const placed = UM.disk_experts === "vram" ? "VRAM" : UM.disk_experts === "disk" ? "disk" : (placedAs || PLACED[fam] || "disk");
     if (!dim && (name === "expert_cache_size" || name === "pin_experts") && placed === "VRAM")
       dim = "Ignored while the experts are in VRAM - audio.cpp: \"ignored in resident mode\".";
-    if (!dim && name === "codec_overlap" && !Number((USER[fam] || {}).codec_window_frames || 0))
+    if (!dim && name === "codec_overlap" && !Number(UM.codec_window_frames || 0))
       dim = "Needs a Codec window above 0 - audio.cpp: \"needs codec_window_frames > 0\".";
     if (!dim && name === "reuse_reference_prefill" && placed !== "VRAM")
       dim = "Needs the experts in VRAM - audio.cpp: \"in an offline session with resident experts\".";
@@ -63,9 +65,11 @@ window.__ttspInject = function (SESS) {
       ctl = '<select ' + attrs + '><option value="">' + esc(first) + '</option>' + vals.map(function (v) {
         return '<option value="' + esc(v) + '"' + (user === v ? " selected" : "") + '>' + esc(v) + '</option>'; }).join("") + '</select>';
     } else if (k === "place") {
-      ctl = '<select ' + attrs + '><option value="">' + (name ? "auto: " + esc(placed) + " (panel)" : "\u2014") + '</option><option value="vram">VRAM</option><option value="disk">disk</option></select>';
+      ctl = '<select ' + attrs + '><option value="">' + (name ? "auto: " + esc(placed) + " (panel)" : "\u2014") + '</option>'
+        + ["vram", "disk"].map(function (v) { return '<option value="' + v + '"' + (user === v ? " selected" : "") + '>' + (v === "vram" ? "VRAM" : "disk") + '</option>'; }).join("") + '</select>';
     } else if (k === "auto3") {
-      ctl = '<select ' + attrs + '><option value="">' + (name ? "auto (panel)" : "\u2014") + '</option><option value="true">on</option><option value="false">off</option></select>';
+      ctl = '<select ' + attrs + '><option value="">' + (name ? "auto (panel)" : "\u2014") + '</option>'
+        + ["true", "false"].map(function (v) { return '<option value="' + v + '"' + (user === v ? " selected" : "") + '>' + (v === "true" ? "on" : "off") + '</option>'; }).join("") + '</select>';
     } else if (k === "bool") {
       const on = String(user !== undefined ? user : (pd !== undefined ? pd : def)) === "true";
       ctl = swToggle(on, attrs);
@@ -78,10 +82,11 @@ window.__ttspInject = function (SESS) {
     }
     const rst = inUse && user !== undefined ? '<span class="ttssamp-rst">(\u27F3 restart)</span>' : "";
     const why = dim || tipFor(fam, name, o) + (r[4] === "place" ? "  " + PLACED_WHY : "");
-    return '<div class="pcell ptight' + (dim ? " pdim" : "") + '" title="' + esc(why) + '">'
+    return '<div class="pcell ptight' + (dim ? " pdim" : "") + '" data-opt="' + esc(name || "") + '" data-taken="' + (name ? "1" : "0") + '" title="' + esc(why) + '">'
       + '<span class="plab hint">' + esc(r[1]) + ' ' + pgRefSpan(r[3], flagShown) + rst + '</span>'
       + '<span class="pctl">' + ctl + '</span></div>';
   };
+  window.__ttspRow = rowHtml; window.__ttspRows = ROWS; window.__ttspPanel = PANEL;
   window.ttsParamRows = function (fam) {
     const inUse = fam === ttsPick();
     let g = "", h = "";
@@ -102,8 +107,10 @@ window.__ttspInject = function (SESS) {
       + '<select class="txt ttsengsel" id="tts-samp-fam" data-act="ttsSampFamSel" style="max-width:250px;min-width:160px;flex:0 1 250px">'
       + ttsEngOpts(fam) + '</select>'
       + '<span class="ttssamp-pill' + (inUse ? ' on' : '') + '">' + (inUse ? 'IN USE' : 'NOT IN USE') + '</span>'
-      + '<button class="stop" data-act="ttsSampReset" data-fam="' + esc(fam) + '" title="clear the rows and chips set here, back to '
-      + esc(shortNm) + '&#39;s defaults">Reset to ' + esc(shortNm) + ' defaults</button></div>'
+      + '<button class="stop ttsprm-reset" data-act="ttsSampReset" data-fam="' + esc(fam) + '" title="Reset: clear the rows and chips set here, back to '
+      + esc(shortNm) + '&#39;s defaults" aria-label="Reset to ' + esc(shortNm) + ' defaults">\u21BA</button>'
+      + '<span class="cbgo"><button class="cbbuild" data-act="ttsOptOpen" data-fam="' + esc(fam) + '" title="Optimize: test '
+      + esc(shortNm) + '&#39;s settings on this PC, current against proposed">Optimize</button></span></div>'
       + '<div class="ttsprm-h">' + qmTip("Runtime", "How the TTS loads and runs: speed, weights, experts, voice cache, codec "
         + "and context. Sent as the model's session options when the TTS server starts, so a change to the TTS in use is "
         + "marked \u27F3 restart. Empty rows take the panel's value, or audio.cpp's.") + '</div>'
@@ -118,7 +125,9 @@ window.__ttspInject = function (SESS) {
     + ".ttsprm .pgrp{margin:14px 0 10px;padding-top:12px}.ttsprm .pctl select,.ttsprm .pctl .selwrap{width:190px}.ttsprm .pctl input.ptext{width:190px}.ttsprm .pgrp:first-child{margin-top:4px;padding-top:0;border-top:0}"
     + ".ttsprm-h{font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;margin:16px 0 4px;"
     + "padding-bottom:5px;border-bottom:1px solid var(--line, rgba(255,255,255,.12))}"
-    + ".ttsprm-h .qmtip{text-transform:uppercase}";
+    + ".ttsprm-h .qmtip{text-transform:uppercase}"
+    + "button.ttsprm-reset{font-size:19px;line-height:1;padding:4px 10px;min-width:0}"
+    + ".ttsprm .pcell.optchg{box-shadow:inset 3px 0 0 var(--acc)}";
   document.head.appendChild(css);
 
   // THE SAMPLER GUIDE: a section of its own on the TTS tab, before the sampler cards

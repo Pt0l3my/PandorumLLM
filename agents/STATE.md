@@ -69,6 +69,14 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
   - 19 Dec 01:52 and 02:00: item 14 (Drama 3 at speed: experts in VRAM, `cuda_perf`, a speed test on the owner's PC);
     item 15 (TTS Parameters: 19 runtime rows above the samplers, read from each TTS's spec, remembered per TTS, with
     9 Sampler Guide cards). Its showcase "TTS Parameters showcase" waits for the owner's word.
+  - 19 Dec 02:19-02:25:
+    - item 16: a first-start fit for each TTS, from facts, stepping down a rung on a refused start; rows set by hand are
+      kept;
+    - item 17: the TTS Optimizer - Current against To test on five test lines with ▶ for each take, a run folder and a
+      zip, a drop zone for settings files, and Ask a model;
+    - item 15: its settings now in `tts-parameters.json`, with ↺ and Optimize;
+    - item 14: the Drama 3 Q4 answer (the panel already offers two Q4 files).
+    - Showcase version 2 waits for the owner's word.
 
 ## Previous closed patches
 
