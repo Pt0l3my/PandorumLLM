@@ -53,6 +53,7 @@ Updated 2026-12-19 07:40 UTC.
   on their own, the log appended, focus/scroll/audio never touched.
 - Item 22 (10:04): Drama 3 at 0 CPU layers - ready 23,420 MiB, the codec's encode graph (786-828 MiB) refused;
   needs ~0.5-1 GB more; new row codec_encoder_chunk_samples; the fit counts the codec graphs and the driver's share.
+- Item 23 (10:13): GPU clock hold as an Optimizer row, for the TTS card only - per side, Apply writes ttsGpuClockHold.
 - Drama 3 speed at 12 CPU layers: prefill 39% of the time, backbone step 16.6 ms a frame; next run 4 CPU layers.
 - Recorded only (the owner, 07:35). A hotfix build begun at 07:25 on a misread "yes" was stopped: nothing was delivered,
   and the work copies are patch55's again.
