@@ -21,6 +21,15 @@ Updated 2026-12-19 02:27 UTC.
   - 14/14 new `v3.98 Beta patch54` checks green; 14/14 planted faults caught and recorded in the plan.
   - Python 3.10 grammar parse, `node --check`, and Playwright visual/interactive checks (5 areas including real drag-peek scroll + snap-back) passed with zero console/page errors.
 
+## The panel's own processes and its ports (2026-12-19 04:05, Claude)
+
+[reports/2026-12-19-own-processes-and-ports.md](reports/2026-12-19-own-processes-and-ports.md) - three of the owner's
+reports, their causes, and the fixes proposed. Not recorded as patch55 items until the owner says.
+- A kept Basalt server is read as another program's port: the check knows the panel's servers by name, and runs
+  before the kept ones are taken back.
+- A fast restart falls back to 50617: the previous session is known only by an HTTP answer within 0.9 s.
+- Remote Access on a fallback port: take 50607 back once it is free, and let open pages follow.
+
 ## Evaluation of patch54 (2026-12-19 03:50, Claude)
 
 [reports/2026-12-19-evaluation-patch54.md](reports/2026-12-19-evaluation-patch54.md) - a sound base; patch55 is built
