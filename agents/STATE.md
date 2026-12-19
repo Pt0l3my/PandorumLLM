@@ -74,7 +74,7 @@ Item 28 added 19 Dec 18:40 (a checkpoint's safetensors its index does not name: 
 Recorded, not built.
 
 Item 27 decided 18:43 (no Compute one or Calibration test on Basalt's list; Hugging Face's only where it fits); item 29
-added (Check now on Basalt's page). Nothing open before the build; it starts on the owner's word.
+added (Check Now beside every Backend Engines page's title, 18:46). Nothing open before the build; it starts on the owner's word.
 
 ## patch56 (opened 2026-12-19 07:20; BUILT 12:55, under the owner's test)
 
