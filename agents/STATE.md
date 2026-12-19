@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 14:50 UTC.
+Updated 2026-12-19 15:00 UTC.
 
 ## Versions
 
@@ -34,6 +34,11 @@ Updated 2026-12-19 14:50 UTC.
 - Item 16 (14:29, 14:35): a blue window flashes as a server stops - Windows PowerShell's console from the Hold clocks
   release task (powershell.exe -WindowStyle Hidden, run as the signed-in user); not Basalt's. Fix: the tasks as S4U
   running nvidia-smi directly; old tasks re-registered once (UAC).
+- Item 17 (14:42): Basalt's pack search - every model the installed Basalt's list names is a filter, pack link or not
+  (Muse Glimmer 1.5 30B's entry has none); packs matched by repository or file name. **Basalt 0.10.0 released 19 Dec
+  13:20 UTC** (Muse Glimmer 1.5 30B; Mistral 5 Nano peer mode up to six cards) - for the next upstream check.
+- Proposed 15:00, not an item: the panel's Basalt tables know mistral5 and museglimmer (both encode pictures in the
+  engine - BASALT_IN_ENGINE_VISION; their drafters - BASALT_DRAFTER_ARCHES).
 - Items 12-14 (14:09, "YES"): Panel song control's description for ACE Music (today empty, refused) and its Negative box
   greyed; the splitter guide's list from SONG_PACKS; ACE-Step's bridge row greyed and on.
 
