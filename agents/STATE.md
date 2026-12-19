@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 22:10 UTC.
+Updated 2026-12-19 22:20 UTC.
 
 ## Versions
 
@@ -17,6 +17,8 @@ Updated 2026-12-19 22:10 UTC.
   n-gram table, `--dense-i8 only`, `--head-i8`); the Dense projections row one menu (Q6_K / Q8_0 / int8 rows).
 - Item 2: the N-gram table menu's "24 GiB smaller" was convert.py's help text - ~9.6 GiB for Qwen4 35B A3B; the size
   from the checkpoint.
+- Item 3 (21:51, "yes and make that default on"): Qwen4 35B A3B's Build runs Basalt's two splice passes after it
+  (`--hc-fp8`, then `--one-copy`) - Basalt's published layout, ~32 GiB; a switch, on by default.
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
