@@ -86,6 +86,10 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
   - 19 Dec 02:53:
     - item 17: the test lines are in the panel's dark text boxes;
     - item 19: hover glows cut off by their box (`.plab`, `.songlist`, buttons hiding their overflow) - panel-wide.
+  - 19 Dec 03:10-03:16:
+    - item 17: Ask a model as Request and Response (Reset prompt, Save as .zip, proposed rows, Apply, plateau), the
+      prompt's sections and budget, "To test" renamed Test, speeds as the terminals write them;
+    - item 20: the vault lists' rows in boxes.
 
 ## Previous closed patches
 

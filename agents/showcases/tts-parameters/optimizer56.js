@@ -64,17 +64,17 @@ window.__optInject = function () {
     right += cell.replace(/<span class="ttssamp-rst">[^<]*<\/span>/, "");
   });
   const drop = '<div class="dropzone opt-drop" title="A settings file in the TTS Parameters\u2019 own format - saved from a run, '
-    + 'or written by an AI from a saved run. Its rows for this TTS load into To test, each checked against the TTS\u2019s spec.">'
+    + 'or written by an AI from a saved run. Its rows for this TTS load into Test, each checked against the TTS\u2019s spec.">'
     + '<div class="opt-dropin"><span class="opt-dropic">\u2913</span> Drop a settings file here<br>'
     + '<button class="stop opt-add">+ Add file</button></div></div>';
   const cols = '<div class="opt-cols">'
     + '<div class="opt-col">' + sec("Current", "What the TTS server runs with now: set by you, by the panel (its first-start fit "
         + "or its own values), or audio.cpp\u2019s default where nothing is set. Optimize runs these first, on the same lines.")
       + '<div class="ttsprm opt-ro"><div class="pgrid">' + left + '</div></div></div>'
-    + '<div class="opt-col">' + sec("To test", "What Optimize runs second. Change any row by hand, drop a settings file, take "
+    + '<div class="opt-col">' + sec("Test", "What Optimize runs second. Change any row by hand, drop a settings file, take "
         + "a model\u2019s answer, or press Fit to this PC. A row that differs from Current is marked green, with what it was.",
         '<span class="opt-hbtn"><button class="stop" title="the fastest rows this PC\u2019s free memory allows, from the file\u2019s size and the TTS\u2019s spec - '
-        + 'the same rungs the first start climbs down">Fit to this PC</button><button class="stop" title="To test back to Current">Same as current</button></span>')
+        + 'the same rungs the first start climbs down">Fit to this PC</button><button class="stop" title="Test back to Current">Same as current</button></span>')
       + '<div class="ttsprm"><div class="pgrid">' + right + '</div></div>' + drop + '</div>'
     + '</div>';
   // ---- the lines it speaks ----
@@ -96,7 +96,7 @@ window.__optInject = function () {
         + "and the median is kept: a runaway or a slow first graph does not decide the result. A warm-up line is spoken first on "
         + "each side and not counted.") + '<select class="txt" style="width:70px"><option>1</option><option selected>2</option><option>3</option></select></span>'
     + '<button class="stop" title="the panel\u2019s five lines and five voices from your Sample Vault">Panel\u2019s lines</button></div>';
-  const go = '<div class="cbgo-row opt-go"><span class="cbgo"><button class="cbbuild" title="Runs Current, then To test, on these lines: '
+  const go = '<div class="cbgo-row opt-go"><span class="cbgo"><button class="cbbuild" title="Runs Current, then Test, on these lines: '
     + 'the TTS server restarts for each, so a line SkyrimNet asks for meanwhile waits. After it, the server runs Current again '
     + 'until you press Apply.">Optimize</button></span>'
     + '<span class="opt-prog"><span class="opt-bar"><span style="width:100%"></span></span>done in 3 min 12 s \u00B7 2 sides \u00B7 5 lines \u00B7 2 takes</span></div>';
@@ -104,55 +104,133 @@ window.__optInject = function () {
   const R = [[1, "malenord", 15, "1.1", "1.48", "0.29"], [2, "femaleyoungeager", 79, "4.3", "4.92", "1.02"],
              [3, "malecommoner", 84, "4.6", "5.21", "1.05"], [4, "femalecommander", 168, "9.8", "10.6", "2.07"],
              [5, "maleoldkindly", 297, "17.6", "18.9", "3.71"]];
-  const x = function (a, t) { return (parseFloat(a) / parseFloat(t)).toFixed(1) + "\u00D7"; };
+  // the speed as the terminals write it: the bolt, two decimals, "x" (the Audio Terminal's "\u26A1 3.26x realtime")
+  const x = function (a, t) { return "\u26A1 " + (parseFloat(a) / parseFloat(t)).toFixed(2) + "x"; };
   const res = '<div class="headnow opt-boxes">'
-    + hbox("0.9\u00D7 \u2192 4.7\u00D7", "speed, median", "audio seconds a second of work, the median of every take")
+    + hbox("\u26A1 0.92x \u2192 4.71x", "speed, median", "seconds of audio a second of work - x realtime, as the terminals write it - the median of every take")
     + hbox("1.48 s \u2192 0.29 s", "shortest line", "line 1's time, start to finish")
     + hbox("7.8 \u2192 22.6 GiB", "VRAM peak", "the TTS card's peak while the lines were spoken")
     + hbox("14.2 \u2192 11.8 s", "load", "start to ready")
-    + hbox("0 / 0", "runaways", "takes the panel cut and asked again, Current / To test")
-    + hbox("0", "refused rungs", "To test started at once: nothing was stepped down")
+    + hbox("0 / 0", "runaways", "takes the panel cut and asked again, Current / Test")
+    + hbox("0", "refused rungs", "Test started at once: nothing was stepped down")
+    + hbox("0", "runs since a 5% gain", "the panel's own count of this TTS's runs on this PC since the last gain of 5% or more in median speed: at 5 or more, with nothing left to try, the plateau is likely")
     + '</div>'
     + '<div class="opt-tblw"><table class="tst-tbl opt-tbl"><thead><tr><th>#</th><th>Voice</th><th>Chars</th><th>Audio</th>'
-    + '<th>Current</th><th></th><th>To test</th><th></th><th>Gain</th></tr></thead><tbody>'
+    + '<th>Current</th><th></th><th>Test</th><th></th><th>Gain</th></tr></thead><tbody>'
     + R.map(function (r) {
         return '<tr><td>' + r[0] + '</td><td>' + esc(r[1]) + '</td><td>' + r[2] + '</td><td>' + r[3] + ' s</td>'
-          + '<td>' + r[4] + ' s <span class="opt-x2">' + x(r[3], r[4]) + '</span></td><td>' + P() + '</td>'
-          + '<td class="opt-good">' + r[5] + ' s <span class="opt-x2">' + x(r[3], r[5]) + '</span></td><td>' + P() + '</td>'
+          + '<td>' + r[4] + ' s<span class="opt-x2">' + x(r[3], r[4]) + '</span></td><td>' + P() + '</td>'
+          + '<td class="opt-good">' + r[5] + ' s<span class="opt-x2">' + x(r[3], r[5]) + '</span></td><td>' + P() + '</td>'
           + '<td class="opt-good">' + (parseFloat(r[4]) / parseFloat(r[5])).toFixed(1) + '\u00D7</td></tr>';
       }).join("")
     + '</tbody></table></div>'
     + '<div class="opt-parts">' + qmTip("Where the time went", "audio.cpp's own timing of each take, its median: preparing the voice, "
         + "generating the frames, decoding them to audio") + ' prepare ' + ab("212 ms", "64 ms", true) + ' \u00B7 generate '
         + ab("26 ms a frame", "5.8 ms a frame", true) + ' \u00B7 decode ' + ab("41 ms", "39 ms") + '</div>'
-    + '<div class="row opt-after"><button class="go">Apply To test</button><button class="stop">Keep Current</button>'
+    + '<div class="row opt-after"><button class="go">Apply Test</button><button class="stop">Keep Current</button>'
     + '<button class="stop" title="the run as a .zip: its facts, both settings files, the results, the server\u2019s log and a brief '
     + 'for an AI - to give a model of your choice; its answer is a settings file you can drop above">Save run (.zip)</button></div>';
-  // ---- ask a model ----
-  const ask = '<div class="row opt-ask">'
-    + '<span class="opt-askl">' + qmTip("Model", "A running LLM server, asked as the panel asks its own jobs: the run\u2019s facts, "
-        + "both settings and the results, with the rows this TTS takes and their bounds. It answers with a short reading and a "
-        + "settings file; the file\u2019s rows load into To test, each checked against the spec.") + '</span>'
+  // ---- ask a model: the Request (the prompt, editable) and the Response (its reading, its proposals) ----
+  const PROMPT = [
+    "# Task",
+    "You tune the runtime settings of one text-to-speech model that audio.cpp serves on this PC. The goal: the fastest speech that fits",
+    "this PC's memory, with no loss of quality. Change only the rows under \"Rows you may set\", within their values or bounds.",
+    "",
+    "# How audio.cpp speaks a line",
+    "- The TTS server loads the model once, with its session options (the rows below). A change needs a restart; the panel does it.",
+    "- Each line: prepare the voice (its sample encoded; kept after first use) -> prefill (sample, transcript and text) -> generate",
+    "  audio frames one at a time (Drama 3: 21.5 frames = 1 s of audio) -> decode the frames to a waveform (the codec).",
+    "- Speed is seconds of audio per second of work (x real time). Generating dominates long lines; preparing and prefill, short ones.",
+    "- Mixture-of-experts models (Drama 3, ZONOS2, ZONOS3) use 8 of 256 experts a layer for every frame. In VRAM they are fastest;",
+    "  layers on the CPU cost CPU time each frame; read from disk into a small cache, they miss on nearly every frame.",
+    "- Options audio.cpp says \"may change audio\" change the sampled take, not its quality on average. A runaway (a take cut and",
+    "  asked again) is a failure: a setting that causes runaways is worse, whatever its speed.",
+    "",
+    "# This PC",
+    "| Part   | Facts                                                                                   |",
+    "| GPU 2  | RTX 3090, 24.0 GiB, 23.4 GiB free at start, PCIe 4.0 x16, compute 8.6; shared with nothing |",
+    "| RAM    | 64 GiB DDR5-6000, 41 GiB free                                                            |",
+    "| Drive  | D:, NVMe - the model file                                                                |",
+    "| CPU    | 16 cores, 32 threads; the TTS server uses 8                                              |",
+    "| Build  | audio.cpp v0.9.8-mr3-acemusic, CUDA 13.3                                                 |",
+    "| Model  | Drama 3, drama-3-backbone-8bit-experts-Q4_K_S.gguf, 22.9 GiB: Q4_K experts, Q8_0 backbone |",
+    "",
+    "# Rows you may set (Drama 3's spec)",
+    "| Row               | Option            | Values / bounds | audio.cpp default | Current | Tested    |",
+    "| Speed preset      | perf_mode         | off, cuda_perf  | off               | off     | cuda_perf |",
+    "| Expert placement  | disk_experts      | true, false     | false             | true    | false     |",
+    "| CPU expert layers | cpu_expert_layers | 0 to 40         | 4                 | 0       | 4         |",
+    "| ...               |                   |                 |                   |         |           |",
+    "Each row's meaning, in audio.cpp's words and the panel's Sampler Guide:",
+    "## perf_mode - \"AR decode preset. cuda_perf enables fused MoE, 256-row attention buckets and device sampling ...\"",
+    "## ...",
+    "",
+    "# Results (5 lines, 2 takes each, the same voices and seeds)",
+    "| Line | Voice            | Chars | Audio s | Current s (xRT) | Tested s (xRT) | Voice check |",
+    "| 1    | malenord         | 15    | 1.1     | 1.48 (0.7)      | 0.29 (3.8)     | 0.90 / 0.91 |",
+    "| ...  |                  |       |         |                 |                |             |",
+    "Load 14.2 s -> 11.8 s. VRAM peak 7.8 -> 22.6 GiB of 24.0. Runaways 0 / 0. Refused rungs: none.",
+    "Where the time went (medians): prepare 212 -> 64 ms; generate 26 -> 5.8 ms a frame; decode 41 -> 39 ms.",
+    "",
+    "# Earlier runs of this TTS on this PC (newest first)",
+    "| Run              | What changed                                          | Median xRT | VRAM peak | Runaways |",
+    "| 2026-12-19 02:31 | experts in VRAM, 4 CPU layers, cuda_perf, reuse prefill | 4.7        | 22.6 GiB  | 0        |",
+    "Runs since the last gain of 5% or more: 0.",
+    "",
+    "# Plateau",
+    "A gain under 5% in median speed is not substantial. If 5 or more runs have passed without a substantial gain, and you see no",
+    "row left that would help, report as usual, then add the line \"Plateau likely reached: <why>\" and set \"plateau\": true.",
+    "",
+    "# Answer",
+    "1. A short reading, at most 150 words: what the results show, and why each change you propose should help.",
+    "2. Then exactly one JSON block in this format, with only the rows you change, every value a string:",
+    "```json",
+    "{\"schema\": \"pandorumllm.tts-parameters\", \"version\": 1, \"plateau\": false,",
+    " \"families\": {\"fish_drama3\": {\"rows\": {\"cpu_expert_layers\": \"2\"}, \"note\": \"one line: why\"}}}",
+    "```",
+    "Never propose a row that is not listed above, or a value outside its values or bounds."].join("\n");
+  const req = '<div class="opt-win"><div class="opt-winh"><span class="opt-wint">' + qmTip("Request", "What the model is sent - the default "
+      + "instruction, with this PC, both settings, the results and this TTS's earlier runs filled in. Edit it as you like; Reset prompt "
+      + "builds it again from the current run.") + '</span><span class="opt-hbtn"><button class="stop" title="the default instruction again, '
+      + 'with the current settings, results and hardware - your edits are dropped">Reset prompt</button>'
+      + '<button class="stop" title="the prompt as it stands, to paste into another AI">Copy prompt</button></span></div>'
+    + '<div class="row opt-ask"><span class="opt-askl">' + qmTip("Model", "A running LLM server, asked as the panel asks its own jobs - "
+      + "its call shows in the PandorumLLM terminal.") + '</span>'
     + '<select class="txt" style="width:220px"><option>GM \u00B7 port 1238</option><option>Dialogue \u00B7 port 1236</option></select>'
-    + swToggle(true, "", "Thinking") + '<button class="go">Ask</button>'
-    + '<button class="stop" title="the same prompt, to paste into another AI">Copy prompt</button></div>'
-    + '<div class="opt-reply"><div class="opt-rh">GM\u2019s answer \u00B7 14:02 \u00B7 3 rows loaded into To test</div>'
-    + '<div>Experts in VRAM took the generate step from 26 to 5.8 ms a frame; the card has 1.4 GiB left at its peak. '
-    + 'With 4 CPU expert layers the CPU adds 1.9 ms a frame - try 2, which the free memory allows. Reuse voice prefill cut '
-    + 'preparing from 212 to 64 ms; keep it. Codec window 32 with overlap would hide most of the decode on the long lines.</div>'
-    + '<div class="opt-rows"><span class="chip">cpu_expert_layers 4 \u2192 2</span><span class="chip">codec_window_frames 0 \u2192 32</span>'
-    + '<span class="chip">codec_overlap off \u2192 on</span></div></div>';
+    + swToggle(true, "", "Thinking") + '<button class="go">Ask</button></div>'
+    + '<textarea class="edit srved opt-prompt" rows="14" spellcheck="false">' + esc(PROMPT) + '</textarea></div>';
+  const prop = [["CPU expert layers", "TTS: Expert placement", "cpu_expert_layers", "4", "2"],
+                ["Codec window (frames)", "TTS: Codec and encoder", "codec_window_frames", "0", "32"],
+                ["Codec overlap", "TTS: Codec and encoder", "codec_overlap", "off", "on"]];
+  const res2 = '<div class="opt-win"><div class="opt-winh"><span class="opt-wint">' + qmTip("Response", "The model's reading, and the rows it "
+      + "proposes - each checked against this TTS's spec before it is shown.") + '</span><span class="opt-hbtn">'
+      + '<button class="stop" title="the Request, this Response, its settings file and the run, as one .zip - for a cloud AI if you like">Save as .zip</button></span></div>'
+    + '<div class="opt-reply"><div class="opt-rh">GM \u00B7 14:02 \u00B7 thought for 41 s</div>'
+    + '<div>Experts in VRAM took generating from 26 to 5.8 ms a frame, and the card has 1.4 GiB left at its peak. The 4 CPU expert '
+    + 'layers add about 1.9 ms a frame; 2 should fit the free memory and save most of that. Reuse voice prefill cut preparing from 212 '
+    + 'to 64 ms: keep it. On the two long lines the decode waits for the whole take - a codec window of 32 with overlap decodes while '
+    + 'it generates. No runaways, and the voice check is unchanged, so quality held.</div></div>'
+    + '<div class="opt-propw"><div class="opt-proph">' + qmTip("Proposed", "Each row the model would change: the value Test has now, and the one "
+      + "it proposes. Apply loads them into Test; Optimize tests them.") + '</div>'
+    + '<div class="opt-props">' + prop.map(function (r) {
+        return '<div class="opt-prop"><span class="opt-pl">' + esc(r[0]) + ' ' + pgRefSpan(r[1], r[2]) + '</span>'
+          + '<span class="opt-pv">' + esc(r[3]) + ' \u2192 <b>' + esc(r[4]) + '</b></span></div>'; }).join("") + '</div>'
+    + '<div class="row" style="margin-top:10px"><button class="go">Apply proposed settings</button></div></div>'
+    + '<div class="opt-plat"><b>\u26A0 Plateau likely reached</b> - how it reads when the model says so (another run\u2019s answer, shown as an '
+    + 'example): \u201C6 runs since the last gain of 5% or more; every row that could still help has been tried.\u201D The panel also counts '
+    + 'the runs itself, and says it under Results.</div></div>';
+  const ask = '<div class="opt-asks">' + req + res2 + '</div>';
   // ---- the run's log ----
   const LOG = [
-    ["02:31:04", "Optimize Drama 3 \u00B7 5 lines \u00B7 2 takes \u00B7 Current, then To test"],
+    ["02:31:04", "Optimize Drama 3 \u00B7 5 lines \u00B7 2 takes \u00B7 Current, then Test"],
     ["02:31:04", "Current: experts on disk, a cache of 8, pinned \u00B7 perf_mode off \u00B7 16 voices \u00B7 context 4096"],
     ["02:31:05", "TTS server stopping (pid 4412)"],
     ["02:31:19", "ready in 14.2 s \u00B7 22.9 GiB read at 1.6 GB/s \u00B7 VRAM 7.8 GiB \u00B7 pinned RAM 22.9 GiB"],
-    ["02:31:24", "warm-up (not counted): 3.1 s of audio in 4.0 s"],
-    ["02:31:26", "line 1 take 1 \u00B7 malenord \u00B7 1.1 s in 1.49 s \u00B7 prepare 212 ms \u00B7 generate 26 ms/frame \u00B7 decode 41 ms"],
-    ["02:33:40", "To test: experts in VRAM, 4 CPU layers \u00B7 perf_mode cuda_perf \u00B7 reuse voice prefill"],
+    ["02:31:24", "warm-up (not counted) \u00B7 \u26A1 0.78x realtime (4.00s \u2192 3.1s audio)"],
+    ["02:31:26", "line 1 take 1 \u00B7 malenord \u00B7 \u26A1 0.74x realtime (1.49s \u2192 1.1s audio) \u00B7 prepare 212 ms \u00B7 generate 26 ms/frame \u00B7 decode 41 ms"],
+    ["02:33:40", "Test: experts in VRAM, 4 CPU layers \u00B7 perf_mode cuda_perf \u00B7 reuse voice prefill"],
     ["02:33:52", "ready in 11.8 s \u00B7 VRAM 22.6 GiB \u00B7 1.4 GiB left"],
-    ["02:34:16", "done \u00B7 median 0.9\u00D7 \u2192 4.7\u00D7 real time \u00B7 the run saved as logs/tts-optimizer/2026-12-19-0231-fish_drama3"]];
+    ["02:34:16", "done \u00B7 median \u26A1 0.92x \u2192 4.71x realtime \u00B7 the run saved as logs/tts-optimizer/2026-12-19-0231-fish_drama3"]];
   const log = '<div class="opt-log">' + LOG.map(function (l) {
     return '<div><span class="opt-lt">' + l[0] + '</span> ' + esc(l[1]) + '</div>'; }).join("") + '<div class="opt-lt">\u2026 412 lines</div></div>';
 
@@ -168,7 +246,7 @@ window.__optInject = function () {
         + "add, remove or rewrite any.") + lines + go
     + sec("Results", "Both sides on the same lines, voices and seeds. Play any take; the run is kept in the panel\u2019s logs "
         + "folder until you delete it.") + res
-    + sec("Ask a model", "Have one of your running LLM servers read the run and propose rows.") + ask
+    + sec("Ask a model", "Have one of your running LLM servers read the run and propose rows: the Request is what it is sent, the Response what it answers.") + ask
     + sec("Run log", "Every step, the server\u2019s start and each take with audio.cpp\u2019s own timing - also in the saved run.") + log
     + '</div>';
   // ---- the Sample Vault picker for a line ----
@@ -198,7 +276,7 @@ window.__optInject = function () {
     ".opt-src{font-size:10.5px;padding:1px 7px}.opt-src.opt-you{color:var(--acc)}.opt-src.opt-panel{color:var(--ok)}.opt-src.opt-audiocpp{color:var(--dim)}",
     ".opt-was{color:var(--dim);font-size:11px;margin-left:6px}",
     ".opt-drop{border:1.5px dashed color-mix(in srgb,var(--acc) 45%,transparent);border-radius:10px;padding:14px;margin:14px 0 4px;text-align:center}",
-    // the two columns' rows at one height, so each row of Current sits level with its row in To test
+    // the two columns' rows at one height, so each row of Current sits level with its row in Test
     ".opt-cols .ttsprm .pcell{min-height:38px;box-sizing:border-box}.opt-h{min-height:34px;box-sizing:border-box}",
     ".opt-dropin{color:var(--dim);font-size:12.5px;line-height:1.9}.opt-dropic{font-size:16px;color:var(--acc)}",
     ".opt-line{gap:10px;align-items:flex-start;margin:12px 0;flex-wrap:nowrap}.opt-n{width:16px;color:var(--dim);padding-top:7px;font-weight:700}",
@@ -211,11 +289,31 @@ window.__optInject = function () {
     ".optbox .hbox{background:#12161d;border-radius:9px;padding:5px 11px;min-width:74px;text-align:center;box-sizing:border-box;border:1px solid color-mix(in srgb,var(--acc) 45%,transparent);box-shadow:0 0 12px -3px color-mix(in srgb,var(--acc) 70%,transparent)}",
     ".optbox .hbox .hb-v{color:#fff;font-size:14px;font-weight:600;line-height:1.25}.optbox .hbox .hb-l{color:var(--dim);font-size:10.5px;line-height:1.3}",
     ".optbox .headnow{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 10px}",
-    ".opt-tblw{overflow-x:auto}.opt-x2{color:var(--dim);font-size:11px;margin-left:4px}.optplay{min-width:0;padding:2px 8px}",
+    ".opt-tblw{overflow-x:auto}.opt-x2{font-size:13px;margin-left:8px;font-variant-numeric:tabular-nums;white-space:nowrap}.optplay{min-width:0;padding:2px 8px}",
     ".opt-parts{font-size:12.5px;margin:8px 0}.opt-after{gap:10px;margin-top:10px;flex-wrap:wrap}",
     ".opt-ask{gap:12px;align-items:center;flex-wrap:wrap}.opt-reply{margin-top:10px;background:#0d0f13;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.55}",
     ".opt-rh{color:var(--dim);font-size:11.5px;margin-bottom:4px}.opt-rows{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}",
+    ".opt-asks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:22px;align-items:start}",
+    ".opt-win{min-width:0}.opt-winh{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:34px;margin-bottom:6px}",
+    ".opt-wint{font-size:12.5px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}.opt-wint .qmtip{text-transform:uppercase}",
+    ".opt-prompt{width:100%;font-family:Consolas,ui-monospace,monospace!important;font-size:12px!important;line-height:1.5;margin-top:10px;white-space:pre-wrap;min-height:320px}",
+    ".opt-propw{margin-top:14px}.opt-proph{font-size:12px;font-weight:700;margin-bottom:6px}",
+    ".opt-props{display:flex;flex-direction:column;gap:6px}",
+    ".opt-prop{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;background:#101318;border-radius:9px;padding:7px 12px;"
+      + "box-shadow:0 0 16px -1px rgba(0,0,0,.9);font-size:13px}",
+    ".opt-pl{min-width:0}.opt-pv{font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--dim)}.opt-pv b{color:var(--ok)}",
+    ".opt-plat{margin-top:14px;font-size:12.5px;line-height:1.55;color:var(--warn);background:#16130a;border-radius:9px;padding:8px 12px}",
     ".opt-log{background:#0a0c10;border-radius:10px;padding:10px 12px;font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.6;max-height:220px;overflow:auto}",
-    ".opt-lt{color:var(--dim)}"].join("\n");
+    ".opt-lt{color:var(--dim)}",
+    // THE VAULT LISTS AS BOXES (item 20): each clip a box of its own with a black glow, as item 18's download rows, the
+    // ▶ inside it; chosen, the black glow gives way to the accent's around the whole box
+    ".vaultfield .songlist{display:flex;flex-direction:column;gap:10px;padding:8px 10px 10px}",
+    ".vaultfield .songrow{height:auto!important;min-height:50px;box-sizing:border-box;padding:7px 12px!important;border-bottom:none!important;"
+      + "border-radius:10px;background:#101318!important;box-shadow:0 0 16px -1px rgba(0,0,0,.9);transition:box-shadow .18s,background .18s}",
+    ".vaultfield .songrow:hover{background:#141820!important}",
+    // the page's rule that pulls a row's first button 16 px left (main .row > button:first-child) is not for a boxed row
+    ".vaultfield .songrow > button:first-child{margin-left:0!important}",
+    ".vaultfield .songrow.sel{background:#12160f!important;box-shadow:0 0 11px -2px color-mix(in srgb,var(--acc) 75%,transparent),"
+      + "0 0 3px 0 color-mix(in srgb,var(--acc) 55%,transparent)}"].join("\n");
   document.head.appendChild(css);
 };
