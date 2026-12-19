@@ -94,6 +94,10 @@ the owner wins - and the notes are corrected.
 
 **The code**
 - No duplicate code; deprecated code removed; notes describing a file's content kept true or removed.
+- **Selector menus: each value once** (the owner, restated 16 Dec, 19 Dec 08:36 and 09:54). The value a row runs
+  when nothing is set - the panel's, an engine's, a model's or the automatic card - is marked on that value's own
+  option, never added as a second entry. A separate first entry only where that value is not one of the menu's
+  values. New menus use the panel's one helper and pass the gate's menu check (patch56 item 12).
 - Choose the design that is more stable in the long run.
 - Measure before concluding; render before saying it is fixed; never argue theory against the owner's hardware
   observations.
