@@ -11,6 +11,11 @@ Published as the artifact "Caching Guide showcase" (an artifact in the owner's C
 Version 2 (19 Dec 00:03) puts the panel's blue reference text on every setting, and grey text on a flag with no
 Sampler Guide entry. The engine tables gain a Reference column.
 
+Version 3 (19 Dec 00:14), approved by the owner:
+- no grey reference is left: each flag the panel does not set opens the entry that covers it (patch55 item 11);
+- the Save idle slots row is gone; its line is under the RAM cache table;
+- llama.cpp's step 1 says what `--kv-unified-preempt` does.
+
 ## The pictures (not kept in the repo)
 
 The pictures were taken at 1920 and 1280 wide. Each shows the panel's header, the side navigation with User Guide on,

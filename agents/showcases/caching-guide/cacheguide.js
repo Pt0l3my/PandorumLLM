@@ -1,6 +1,7 @@
 // SHOWCASE (patch55 item 11): the User Guide's Caching Guide, drawn with the panel's own guide blocks (ugIntro, hgStep,
-// ugList), its blue reference text (pgRefSpan: a setting's [flag], opening its Sampler Guide entry), its grey text for a
-// flag with no entry, and the provider card's own Cache switch and chips (swToggle). Proposed parts carry an amber mark.
+// ugList), its blue reference text (pgRefSpan: a setting's [flag], opening its Sampler Guide entry; v3 puts every flag the
+// guide names into an entry, so none is grey), and the provider card's own Cache switch and chips (swToggle). Proposed parts
+// carry an amber mark.
 (function () {
   const Bd = function (x) { return "<b>" + x + "</b>"; };
   const C = function (x) { return "<code>" + x + "</code>"; };
@@ -9,9 +10,6 @@
   const N = function (x) { return '<span style="color:var(--acc)">' + x + "</span>"; };
   const W = function (x) { return '<span style="color:var(--warn)">' + x + "</span>"; };
   const R = function (entry, flag) { return pgRefSpan(entry, flag); };                 // blue: opens its Sampler Guide entry
-  const G = function (flag) {                                                          // grey: a flag with no entry (patch33's)
-    return '<span class="pnolink" title="the flag - it has no Sampler Guide card">[' + flag + "]</span>";
-  };
   const S = function (label, entry, flag) { return Bd(label) + " " + R(entry, flag); }; // a card row, as the card names it
   const table = function (head, rows) {
     return '<table style="width:100%;border-collapse:collapse;margin-top:8px;font-size:13px">'
@@ -36,8 +34,7 @@
       + Bd("prompt processing") + " in the speed figures, and on a long prompt it is most of the wait. Most of a prompt starts "
       + "exactly as the same provider's last one did. An engine that kept what it read reads only the new end.<br>"
       + "This guide shows where llama.cpp and Basalt keep a prompt, what each place costs, and how to set them on this panel. "
-      + "Blue " + R("Context size", "--ctx-size") + " text opens that setting in the Sampler Guide; grey " + G("--flag")
-      + " has no entry there.")
+      + "Blue " + R("Context size", "--ctx-size") + " text opens that setting in the Sampler Guide.")
     + hgStep(1, "What can be reused",
       ugList([
         Bd("The start of a prompt, token for token.") + " Reuse stops at the first token that differs; everything after it is read again. "
@@ -84,15 +81,18 @@
         S("Parallel slots", "Concurrency (parallel slots)", "--parallel") + " must be the providers with Cache on " + Bd("plus one") + ".",
         S("Unified KV cache", "Unified KV cache", "--kv-unified") + " puts every slot in one buffer the size of "
           + S("Context size", "Context size", "--ctx-size") + "; without it each slot gets an equal share. "
-          + S("KV limit per slot", "KV limit per slot", "--kv-unified-per-slot") + " caps one slot."]))
+          + S("KV limit per slot", "KV limit per slot", "--kv-unified-per-slot") + " caps one slot.",
+        "When that one buffer is full, llama.cpp pauses the newest request and reads it again later instead of failing it "
+          + R("Unified KV cache", "--kv-unified-preempt") + " - on by default, so it has no row."]))
     + hgStep(2, "System RAM: the prompt cache",
       table(["Row", "Reference", "llama.cpp's default", "On this panel"], [
         [Bd("No cache"), R("KV cache (offload)", "--cache-ram 0"), "8192 MiB", "on - nothing goes to RAM"],
-        [Bd("Prompt cache (MiB)") + P, R("KV cache (offload)", "--cache-ram"), "8192", "the size, with No cache off; -1 has no limit"],
-        [Bd("Save idle slots") + P, R("Save idle slots", "--cache-idle-slots"), "on", "an idle slot's prompt goes to RAM when a new request takes the slot"]])
+        [Bd("Prompt cache (MiB)") + P, R("KV cache (offload)", "--cache-ram"), "8192", "the size, with No cache off; -1 has no limit"]])
       + ugList([
         "With it on, a prompt a slot gives up is kept in RAM and brought back when a request starts the same way again.",
-        "It helps most where providers outnumber slots, or take turns in slot 0."]))
+        "It helps most where providers outnumber slots, or take turns in slot 0.",
+        "An idle slot's prompt is saved to RAM when a new request takes the slot " + R("KV cache (offload)", "--cache-idle-slots")
+          + " - on by default, so it has no row."]))
     + hgStep(3, "Disk: kept after a restart " + P,
       table(["Row", "Reference", "llama.cpp's default", "What it does"], [
         [Bd("Disk cache folder"), R("Disk prompt cache", "--cache-disk"), "off", "prompts the RAM cache drops are written here, and read back - also after a restart"],
@@ -119,7 +119,7 @@
         "Nothing to switch on: llama.cpp shares when " + Bd("all") + " of these hold -" + ugList([
           S("Parallel slots", "Concurrency (parallel slots)", "--parallel") + " 2 or more, and "
             + S("Unified KV cache", "Unified KV cache", "--kv-unified") + " on;",
-          "no " + G("--context-shift") + " and no " + G("--cache-reuse") + ";",
+          "no " + R("Prompt sharing", "--context-shift") + " and no " + R("Prompt sharing", "--cache-reuse") + ";",
           "a sliding-window model has " + S("Full-size SWA cache", "Sliding window attention", "--swa-full") + " on;",
           "the model's cache allows it (recurrent hybrids do not);",
           "the shared start is at least " + Bd("256 tokens") + "."]),
@@ -130,10 +130,10 @@
           + R("Prompt sharing", "prompt sharing") + " reference."]))
     + hgStep(6, "Left off on purpose",
       ugList([
-        G("--cache-reuse") + " reuses pieces of a prompt that moved, by shifting them; it turns prompt sharing off.",
-        G("--context-shift") + " drops the oldest tokens when the context is full; it turns prompt sharing off, and a SkyrimNet "
+        R("Prompt sharing", "--cache-reuse") + " reuses pieces of a prompt that moved, by shifting them; it turns prompt sharing off.",
+        R("Prompt sharing", "--context-shift") + " drops the oldest tokens when the context is full; it turns prompt sharing off, and a SkyrimNet "
           + "prompt that does not fit is better refused than cut.",
-        G("--slot-save-path") + " saves and restores a slot by hand, through " + C("/slots") + "; the RAM and disk caches do it for you."]));
+        R("Disk prompt cache", "--slot-save-path") + " saves and restores a slot by hand, through " + C("/slots") + "; the RAM and disk caches do it for you."]));
 
   const basalt = ugIntro("Basalt",
       "Basalt keeps a conversation as a whole: its slot, its checkpoints, and - when given room - a tier in RAM and one on disk. "
@@ -148,16 +148,16 @@
           + "then keeps its own slot, and Parallel requests must be the cached providers plus one, as on llama.cpp."]))
     + hgStep(2, "Checkpoints - on by default",
       table(["Setting", "Reference", "Basalt's default", "What it does"], [
-        [Bd("Checkpoints a conversation keeps"), G("prompt-cache"), "6", "0 reads every prompt from the start"],
+        [Bd("Checkpoints a conversation keeps"), R("Basalt: checkpoint pool", "prompt-cache"), "6", "0 reads every prompt from the start"],
         [Bd("Checkpoint pool (MiB)"), R("Basalt: checkpoint pool", "checkpoint-pool-mib"), "4096", "page-locked RAM all slots' checkpoints share; the oldest leaves first"],
-        [Bd("System prompt checkpoint (tokens)"), G("prompt-cache-root"), "2048", "a checkpoint at the end of a system prompt at least this long"]])
+        [Bd("System prompt checkpoint (tokens)"), R("Basalt: checkpoint pool", "prompt-cache-root"), "2048", "a checkpoint at the end of a system prompt at least this long"]])
       + ugList(["A prompt that differs before its end goes back to the nearest checkpoint, not to the start."]))
     + hgStep(3, "Parked conversations in RAM " + P,
       table(["Setting", "Reference", "Basalt's default", "What it does"], [
         [Bd("Conversation cache (MiB)"), R("Basalt: conversation cache", "conversation-cache-mib"), "0 (off)", "a conversation that leaves its slot is parked in page-locked RAM and brought back at its next turn"],
-        ["", G("conversation-cache-slots"), "4", "the most parked conversations"],
-        ["", G("conversation-cache-min-free-mib"), "2560", "RAM always left free"],
-        ["", G("conversation-cache-eviction"), "lru", C("value") + " evicts the one whose reuse saves least per MiB"]]))
+        ["", R("Basalt: conversation cache", "conversation-cache-slots"), "4", "the most parked conversations"],
+        ["", R("Basalt: conversation cache", "conversation-cache-min-free-mib"), "2560", "RAM always left free"],
+        ["", R("Basalt: conversation cache", "conversation-cache-eviction"), "lru", C("value") + " evicts the one whose reuse saves least per MiB"]]))
     + hgStep(4, "On disk: kept after a restart " + P,
       ugList([
         S("Conversation disk cache (MiB)", "Basalt: conversation disk cache", "conversation-cache-disk-mib") + " (off): conversations of at least 8,192 tokens are "

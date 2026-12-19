@@ -59,6 +59,10 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
     - three architecture names;
     - the Caching Guide (showcase published);
     - MakoraTTS, to test. Items 4, 5, 6 and 11 are shown before they are built.
+  - 19 Dec 00:13, approved by the owner:
+    - item 11: no grey reference left in the Caching Guide (showcase version 3);
+    - item 11: Save idle slots withdrawn; the disk cache rows shown with No cache off;
+    - item 13: the MoE cache fit switch (`--moe-cache-fit`).
 
 ## Previous closed patches
 

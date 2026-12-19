@@ -1,7 +1,10 @@
 # New llama.cpp and Basalt options, and the Caching Guide's grey references (2026-12-19)
 
 Asked by the owner at 00:09: why some reference text in the Caching Guide is grey, what the server cards should gain,
-and how many options llama.cpp and Basalt added. Nothing is recorded in a plan until the owner says so.
+and how many options llama.cpp and Basalt added.
+
+Approved by the owner at 00:13 ("alright I approve your recommendations, update the showcase"): recorded in
+patch55 items 11 and 13, and the Caching Guide showcase is at version 3.
 
 ## How many are new
 
