@@ -8,6 +8,8 @@ the owner wins - and the notes are corrected.
 - **Items reach a patch by its plan.** Each request becomes a numbered item in the open plan (`plans/`), with what was
   asked (paraphrased), what was found, what is proposed, and later what was built and what the full patch must check.
 - **"Save as item" means record only.** Otherwise a requested fix or feature is expected built.
+- **"Yes" means patch items** (the owner, 19 Dec 07:36: "from now on yes means patch items"). A yes to a question about
+  a fix, a hotfix or a build records it as items in the open plan. Nothing is built until the owner says to build.
 - **New features and new UI: a showcase first** - drawn in the panel itself with its own components (run the panel, add
   the proposal to the page, take pictures), published for the owner, built only on his word. Not when he says to just
   build. The prototype's code goes in `showcases/<item>/` with a short description of each picture, so whichever agent

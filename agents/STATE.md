@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 07:25 UTC.
+Updated 2026-12-19 07:40 UTC.
 
 ## Versions
 
@@ -17,6 +17,10 @@ Updated 2026-12-19 07:25 UTC.
   or Convert is pressed - llama.cpp's Converter, GGUF -> Basalt, and Basalt's Build pack. Nothing else in the Hub has
   the fault.
 - Items 2 and 3: patch55's items 5 and 6, carried; both wait for audio.cpp.
+- Item 4 (19 Dec 07:23): Hub maker search lists only a switched-on base's true fine-tunes and clean merges - its
+  architecture and shape (layers, experts, width). Upscales, REAP prunes and other architectures are left out.
+- Recorded only (the owner, 07:35). A hotfix build begun at 07:25 on a misread "yes" was stopped: nothing was delivered,
+  and the work copies are patch55's again.
 
 ## patch55 (built 2026-12-19, Claude)
 
