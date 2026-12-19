@@ -130,15 +130,17 @@ the panel must do to serve v1 and v2 side by side, candidate items deferred to b
 ## Deferred to upcoming patches
 
 - **[plans/v3.98-patch55.md](plans/v3.98-patch55.md)** - **OPEN**, items 1-28 recorded, built by Claude on the owner's word.
-  - **Before the build:** showcases for items 22 and 26.
-  - **On the owner's PC:**
-    - item 12's MakoraTTS test;
-    - item 14's Drama 3 speed test;
-    - item 28.2's fallback check while GitHub's limit is used up;
+  - **Showcase** for items 22 and 26 ("Start-up wait and Quality check showcase", 19 Dec 04:07): it waits for the
+    owner's word.
+  - **Tested with the patch55 panel on the owner's PC:**
+    - item 1 (it acts once a build carries `retry_on_token_limit`);
+    - item 12's MakoraTTS;
+    - item 14's speed test;
+    - item 6's WeSpeaker, once audio.cpp has a package for it;
     - patch54's five live checks.
-  - **Item 1** waits for an audio.cpp release with 28f42105.
-  - **At the build:** the weekly upstream check (llama.cpp b13487, audio.cpp v0.9.8-mr3-acemusic and Basalt v0.9.0
-    were last checked 18 Dec).
+  - **Item 28.2:** no separate check; the owner reports back if needed.
+  - **At the build:** the weekly upstream check. llama.cpp b13487, audio.cpp v0.9.8-mr3-acemusic and Basalt v0.9.0
+    were last checked 18 Dec.
 - **Later (for Claude):** SkyrimNet Actions v2 candidate items 1-6 ([notes/skyrimnet-actions-v2.md](notes/skyrimnet-actions-v2.md)).
 
 ## Upstream
