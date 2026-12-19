@@ -53556,7 +53556,17 @@ BASALT_VER_RX = re.compile(r"\bv?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)\b")
 
 
 def basalt_version_info(cfg=None, b="cuda"):
-    """{"version", "how", "why"}: a Basalt build's version and where it was read - "" with why it is not (yet)."""
+    """{"version", "how", "why"}: a Basalt build's version and where it was read - "" with why it is not (yet). A fork's
+    release where the panel's record of its install has the base version its own files say (hotfix1)."""
+    vi = _basalt_version_read(cfg, b)
+    rel = str(basalt_build_rec(b).get("release") or "")
+    if vi["version"] and "-" in rel and "-" not in vi["version"] and _semver(rel) == _semver(vi["version"]):
+        return dict(vi, version=rel, how=vi["how"] + ", its release by the panel's record of its install")
+    return vi
+
+
+def _basalt_version_read(cfg=None, b="cuda"):
+    """The version a build's own files say: its BUILD.json, else basalt.exe --version, asked once on a thread."""
     exe = basalt_exe(cfg, b)
     try:
         stt = os.stat(exe)
@@ -54367,6 +54377,22 @@ def basalt_cuda_dir(cfg=None):
 
 
 BASALT_CUDA_REC = "pandorum-cuda.json"        # the runtime's own copy: the line and the archive it was fetched from (v3.98 patch46)
+# A FORK'S RELEASE, RECORDED AT ITS INSTALL (v3.98 patch58 hotfix1; the owner, 19 Dec 20:56: "right after installation completed
+# it states there is an update with different name available"): the forks' basalt.exe says CMake's project version - 0.7.2,
+# 0.9.0 - and their archives hold no BUILD.json, while their releases are v0.7.2-ampere.1 and v0.9.0-ada.1. So the install
+# writes the release it put in place beside the build, and the version shown is the release's where its base is what
+# basalt.exe says - a copy put in by hand that says another version still shows its own
+BASALT_BUILD_REC = "pandorum-build.json"
+
+
+def basalt_build_rec(b="cuda"):
+    """The release the panel installed in a build's folder: {"release", "file", "sha"} - {} when none is recorded."""
+    try:
+        with open(os.path.join(basalt_dir(None, b), BASALT_BUILD_REC), encoding="utf-8") as f:
+            r = json.load(f)
+        return r if isinstance(r, dict) else {}
+    except (OSError, ValueError):
+        return {}
 
 
 def cudart_version(folder):
@@ -54836,10 +54862,12 @@ _BASALT_LOCK = {}                              # build -> {"key", "v"}
 
 def basalt_req_lock(cfg=None, b="cuda"):
     """A build's requirements.txt pins as a lock reads (basalt_lock's shape), from BASALT_REQ_LOCKS by the file's sha256 -
-    [] when it has none or the panel holds no row for it."""
+    [] when it has none or the panel holds no row for it. Its CRLF read as LF: the releases are built on Windows, whose
+    checkout writes CRLF, and the rows are the repository's LF file (hotfix1; the owner, 19 Dec 20:57: Basalt-Ampere's
+    Python refused)."""
     try:
         with open(os.path.join(basalt_dir(cfg, b), "requirements.txt"), "rb") as f:
-            rows = BASALT_REQ_LOCKS.get(hashlib.sha256(f.read()).hexdigest())
+            rows = BASALT_REQ_LOCKS.get(hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest())
     except OSError:
         return []
     return [{"name": n, "version": v, "wheels": [{"file": p.rsplit("/", 1)[-1], "url": CONV_ENV_HOST + p, "sha": sha, "size": size}
@@ -55086,6 +55114,8 @@ def basalt_install_worker(what="engine", want="", b="cuda"):
             # the release's files replace the last release's whole - none of them left behind to say what this one is not
             # (its flags.toml, its uv.lock: v3.98 patch58) - its Python and the CUDA runtime moved in first
             stage_swap(stage, dest, keep=(BASALT_ENV_DIRNAME, BASALT_PY_DIRNAME, BASALT_CUDA_DIRNAME), strict=True)
+            with open(os.path.join(dest, BASALT_BUILD_REC), "w", encoding="utf-8") as f:        # (hotfix1)
+                json.dump({"release": ver, "file": a["name"], "sha": asset_sha(a)}, f)
             try:
                 os.remove(zp)
             except OSError:
@@ -55621,6 +55651,71 @@ def api_basalt_status(body=None):
     return {"ok": True, "basalt": basalt_view(load_config())}
 
 
+def basalt_build_busy(cfg, b, every=False):
+    """The servers running on a build - every build's with every (the runtime they share): their names."""
+    return [s.get("label") or s.get("id") for s in cfg.get("slots", []) or []
+            if slot_engine(s) == "basalt" and slot_live(s) and (every or (slot_basalt_build(cfg, s) or "cuda") == b)]
+
+
+# UNINSTALL (v3.98 patch58 hotfix1; the owner, 19 Dec 21:05: "uninstall button next to install/update button for these parts
+# in backend engine pages"): a build - its folder's files but its Python (.venv, .python) and the CUDA 13 runtime (cuda13),
+# each with its own field - or a build's Python. A card's settings for the build, its packs, its launchers and Basalt's
+# converter (its own folder) stay. Refused while its server, any install or Build, or a Performance Test runs
+BASALT_PY_PARTS = (BASALT_ENV_DIRNAME, BASALT_PY_DIRNAME)
+
+
+def basalt_uninstall(b, what, confirm):
+    """Host only (its door is absent from REMOTE_POST_OK). {"ok"} or {"error"}: what could not be removed is named."""
+    if what not in ("engine", "python"):
+        return {"error": "Uninstall takes a Basalt build or its Python"}
+    if not confirm:
+        return {"error": "not confirmed"}
+    lab = BASALT_BUILDS[b]["label"]
+    if any(r["running"] for r in INSTALLS.values()):
+        return {"error": "an install or a Build is running - one thing at a time"}
+    job = PT.get("job")
+    if job and not job.done:
+        return {"error": "the Performance Test is running - stop it first"}
+    busy = basalt_build_busy(load_config(), b)
+    if busy:
+        return {"error": "%s server running: stop %s first - its files are in use" % (lab, ", ".join(busy))}
+    d = basalt_dir(None, b)
+    names = sorted(os.listdir(d)) if os.path.isdir(d) else []
+    gone = [n for n in names if (n in BASALT_PY_PARTS) == (what == "python") and n != BASALT_CUDA_DIRNAME]
+    if not gone:
+        return {"error": "%s%s is not installed" % (lab, "'s Python" if what == "python" else "")}
+
+    def _ro(fn, p, _x):                         # a read-only file - Windows' - made writable and removed again
+        os.chmod(p, 0o666)
+        fn(p)
+    left = []
+    for n in gone:
+        p = os.path.join(d, n)
+        try:
+            if os.path.isdir(p) and not os.path.islink(p):
+                shutil.rmtree(p, onerror=_ro)
+            else:
+                os.remove(p)
+        except OSError:
+            left.append(n)
+    try:
+        os.rmdir(d)                                # the folder too, once nothing is left in it
+    except OSError:
+        pass
+    with _BASALT_VER_LOCK:
+        _BASALT_VER.pop(b, None)
+    for c in (_BASALT_FLAGS, _BASALT_LOCK, _BASALT_NVCC):
+        c.pop(b, None)
+    pg = basalt_page(b)
+    INSTALLS[pg].update(_install_blank(), page=pg)
+    said = "%s%s uninstalled from %s" % (lab, "'s Python" if what == "python" else "", d)
+    panel_log("[basalt] " + said + (" - not removed, in use: " + ", ".join(left) if left else ""))
+    sse_notify("state")
+    if left:
+        return {"error": "%s - but %s could not be removed: a program has it open" % (said, ", ".join(left))}
+    return {"ok": True}
+
+
 def api_basalt_install(body=None):
     """Install / Update a build, its Python, or the CUDA runtime - on its page's button. Host only. build: cuda (Basalt),
     ada or ampere (v3.98 patch58, item 26); the runtime is Basalt's page's own."""
@@ -55637,6 +55732,8 @@ def api_basalt_install(body=None):
         if not INSTALLS[pg]["running"]:
             INSTALLS[pg].update(_install_blank(), page=pg)
         return {"ok": True}
+    if act == "uninstall":
+        return basalt_uninstall(b, str((body or {}).get("what") or ""), bool((body or {}).get("confirm")))
     what = str((body or {}).get("what") or "engine")
     if what not in ("engine", "python", "cuda"):
         return {"error": "Basalt's page installs the engine, its Python or the CUDA runtime"}
@@ -55649,9 +55746,7 @@ def api_basalt_install(body=None):
         return {"error": "another install is running - one at a time"}
     cfg = load_config()
     lab = BASALT_BUILDS[b]["label"]
-    # the servers whose files it changes: this build's - every build's for the runtime they share
-    busy = [s.get("label") or s.get("id") for s in cfg.get("slots", []) or []
-            if slot_engine(s) == "basalt" and slot_live(s) and (what == "cuda" or (slot_basalt_build(cfg, s) or "cuda") == b)]
+    busy = basalt_build_busy(cfg, b, every=what == "cuda")
     if busy:
         return {"error": "%s server running: stop %s first - its files are in use" % (lab, ", ".join(busy))}
     rec = INSTALLS[pg]
@@ -98784,7 +98879,8 @@ function basaltPyFieldHtml(b) {
     : '<button class="mandybtn' + (stale ? " updamb" : "") + '"' + at + (live && stale ? "" : " disabled")
       + ' title="' + esc(stale ? env.stale + " - Update makes it again" : "installed and current") + '">Update</button>'
       + (broken ? ' <button class="mandybtn mandyfix"' + at + (live ? "" : " disabled")
-          + ' title="make the environment again from nothing: its packages fetched again and checked">Rebuild</button>' : "");
+          + ' title="make the environment again from nothing: its packages fetched again and checked">Rebuild</button>' : "")
+      + (env.ok || own.version ? basaltUninstallBtn(b, "python", busy) : "");
   return instEngineField(lab + "’s Python", eng, "rt", btn, !env.ok ? [B.installed ? INST.err : INST.dim, B.installed ? "not installed" : "after " + lab]
                          : broken ? [INST.err, "fails its check - " + env.broken] : stale ? [INST.warn, env.stale] : null,
                          B.installed ? { field: "basaltpy", what: "a wheel " + lab + " pins" } : null)   // (v3.98 patch51, items 5 and 23)
@@ -106059,11 +106155,15 @@ function basaltAsk(force) {
 const BASALT_LINE = { id: "cuda13", label: "CUDA 13", short: "the build’s Windows x64 release",
                       who: "its Windows x64 release - built for CUDA 13" };
 function basaltVerKey(v) { return String(v || "").split(/[^0-9]+/).filter(Boolean).map(Number); }
+// newer or not - by the base version first; a fork's revision (-ampere.1) only where the version here carries one too, so
+// a fork installed before the panel recorded its release is not told the same release is newer (v3.98 patch58 hotfix1)
 function basaltBehind(B) {
   if (!B.installed || !B.version || !B.newest) return false;
-  const a = basaltVerKey(B.newest), b = basaltVerKey(B.version);
-  for (let i = 0; i < Math.max(a.length, b.length); i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0); }
-  return false;
+  const cmp = function (a, b) { for (let i = 0; i < Math.max(a.length, b.length); i++) { if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0); } return 0; };
+  const base = function (v) { return basaltVerKey(String(v).split("-")[0]); };
+  const c = cmp(base(B.newest), base(B.version));
+  if (c || String(B.version).indexOf("-") < 0) return c > 0;
+  return cmp(basaltVerKey(B.newest), basaltVerKey(B.version)) > 0;
 }
 function basaltEngField(B) {
   const cards = B.cards || [], lab = B.label || "Basalt", repo = B.repo || "jesdga95/basalt", forCards = B.for || "an RTX 50-series card";
@@ -106100,13 +106200,34 @@ function basaltCudaField(B) {
 }
 // BASALT'S BUILDS ON ITS PAGE (v3.98 patch58, item 26; the owner, 19 Dec 17:27: "Basalt / Basalt-Ada / Basalt-Ampere / Basalt
 // cuda runtime"): one field a build - its release, its version, the cards on this PC that run it - then the runtime they share
+// UNINSTALL (v3.98 patch58 hotfix1, the owner: "uninstall button next to install/update button"): beside the field's own
+// button, red as Rebuild; one window names what goes and what stays before anything is deleted
+function basaltUninstallBtn(b, what, busy) {
+  const lab = (basaltB(b) || {}).label || "Basalt";
+  return ' <button class="mandybtn mandyfix" data-hostonly data-act="basaltUninstall" data-w="' + what + '" data-b="' + b + '"' + (busy ? " disabled" : "")
+    + ' title="' + esc(what === "python" ? "delete " + lab + "\u2019s Python - its environment and its own CPython" : "delete " + lab + "\u2019s files - its Python and the CUDA 13 runtime stay")
+    + '">Uninstall</button>';
+}
+async function basaltUninstall(b, what) {
+  const B = basaltB(b) || {}, lab = B.label || "Basalt", py = what === "python", where = pathName(B.dir || "") || "its folder";
+  const msg = py
+    ? "Delete " + lab + "\u2019s Python - its environment (.venv) and its own CPython (.python) in " + where + "? " + lab
+      + " stays installed; its server cannot start until Install makes its Python again."
+    : "Delete " + lab + (B.version ? " " + B.version : "") + " - every file of its release in " + where + "? Kept: its Python (.venv, .python) and the "
+      + "CUDA 13 runtime (cuda13), each with its own field, a card\u2019s settings for " + lab + ", its packs and launchers.";
+  if (!await uiConfirm(msg, { okLabel: "Uninstall" })) return;
+  const r = await post("/api/basalt-install", { action: "uninstall", what: what, build: b, confirm: true });
+  if (r && r.error) uiAlert(r.error);
+  await load();
+  renderEngine();
+}
 function basaltBuildFieldHtml(b) {
   const B = basaltB(b) || {}, g = installFor(basaltPage(b)), busy = g.what === "basalt" && g.running, lab = B.label || "Basalt";
   const cards = (B.cards || []).length, behind = basaltBehind(B) || !!B.floor;
   const eBtn = '<button class="mandybtn" data-hostonly data-act="basaltEngPick" data-b="' + b + '"' + (busy || (B.installed && !behind) ? " disabled" : "")
     + ' title="' + esc(!B.installed ? "install " + lab : behind ? "a newer " + lab + " is published" : "installed and current") + '">' + (B.installed ? "Update" : "Install") + '</button>';
   const eFault = B.installed ? (B.floor ? [INST.err, "older than the panel runs"] : null) : [cards ? INST.err : INST.dim, "not installed"];
-  return instEngineField(lab + " CUDA", basaltEngField(B), "basalt", eBtn, eFault,
+  return instEngineField(lab + " CUDA", basaltEngField(B), "basalt", eBtn + (B.installed ? basaltUninstallBtn(b, "engine", busy) : ""), eFault,
       { field: basaltPage(b), link: B.newestUrl || "https://github.com/" + (B.repo || "jesdga95/basalt") + "/releases", what: lab + "’s Windows x64 zip" })     // (v3.98 patch51, item 5)
     + basaltInstallHtml(g, ["engine"]);
 }
@@ -110275,7 +110396,8 @@ document.addEventListener("click", ev => {
   if (d.act === "pwshCancel") { post("/api/pwsh", { action: "cancel" }); return; }
   // Settings > Backend Engines > Basalt and Runtimes (v3.98 patch43, patch44): its three installs, each on its own button
   if (d.act === "basaltInstall") { post("/api/basalt-install", { what: d.w, build: d.b || "cuda" }).then(function (r) { if (r && r.error) uiAlert(r.error); return load(); }).then(renderEngine); return; }   // a build's Python (Runtimes)
-  if (d.act === "basaltEngPick") { basaltEngPick(d.b || "cuda"); return; }       // a build and the runtime, through their window (v3.98 patch46, patch58)
+  if (d.act === "basaltEngPick") { basaltEngPick(d.b || "cuda"); return; }
+  if (d.act === "basaltUninstall") { basaltUninstall(d.b || "cuda", d.w); return; }      // (v3.98 patch58 hotfix1)       // a build and the runtime, through their window (v3.98 patch46, patch58)
   if (d.act === "basaltCudaPick") { basaltCudaPick(); return; }
   if (d.act === "dropDiscard") { post("/api/drop", { action: "discard", id: d.id }).then(function () { return stateRepull(); }); return; }   // (v3.98 patch51, item 5)
   if (d.act === "basaltCancel") {       // the build whose install runs (v3.98 patch58)

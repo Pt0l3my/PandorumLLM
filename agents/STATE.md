@@ -1,14 +1,14 @@
 # State
 
-Updated 2026-12-19 20:55 UTC.
+Updated 2026-12-19 21:55 UTC.
 
 ## Versions
 
 - **Public:** v3.97 Beta (`main`, tag `v3.97-beta`). v3.98 Beta was never released publicly.
 - **Latest built (local pre-release):** v3.98 Beta patch58 - `APP_PATCH = 58`, `APP_RELEASE_TAG = "v3.98-beta-patch58"`
   (built 2026-12-19 by Claude on patch57; release and repo zips handed to the owner 20:55, **not** pushed to GitHub).
-- **Latest build on this branch:** `patch58` (final, gated, delivered 19 Dec 20:55) - `fleet-panel.py` sha256
-  `5080df32b3e12827fb95d61956bc67761c5aac5ab2da51341ef2ab8f0859d570`, at [`code/fleet-panel.py`](../code/fleet-panel.py).
+- **Latest build on this branch:** `patch58 hotfix1` (gated, delivered 19 Dec 21:55, fleet-panel.py alone) - sha256
+  `f270fc3b7234701a40eb557ff8e45c8b5c48566e83917a431436c79fd82b16fd`, at [`code/fleet-panel.py`](../code/fleet-panel.py).
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
@@ -27,6 +27,9 @@ gate twice on each tree, only the baseline's two environment FAILs. Items 1, 2, 
   fetch and of the Build's view; Check Now beside each Backend Engines title; the TTS Optimizer's request says what each
   row costs in speed and frees in VRAM, and lists the rows to free VRAM with, CPU expert layers and disk placement last.
 - Found by the gate: a card's Basalt settings read without a config loaded (and wrote) one - fixed in the panel.
+- **Hotfix1** (delivered 21:55, fleet-panel.py alone, sha256 f270fc3b…): a fork's release recorded at its install (no
+  "Update available!" right after Basalt-Ada's or Basalt-Ampere's install); requirements.txt read with CRLF as LF
+  (Basalt-Ampere's Python refused); Uninstall beside Install / Update for each Basalt build and its Python.
 - Item 1: Audio Transcription's menus (Transcription model, GPU for Audio Transcription) as wide as the TTS Model menu.
 - Item 2: an arrow key on a hovered TTS slider moves the page and loses the slider - the row's save redraws the whole TTS
   page, so the hovered row is replaced and the next key scrolls the page.
