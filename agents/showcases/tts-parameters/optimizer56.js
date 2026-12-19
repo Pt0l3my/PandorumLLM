@@ -75,7 +75,7 @@ window.__optInject = function () {
         + "a model\u2019s answer, or press Fit to this PC. A row that differs from Current is marked green, with what it was.",
         '<span class="opt-hbtn"><button class="stop" title="the fastest rows this PC\u2019s free memory allows, from the file\u2019s size and the TTS\u2019s spec - '
         + 'the same rungs the first start climbs down">Fit to this PC</button><button class="stop" title="To test back to Current">Same as current</button></span>')
-      + drop + '<div class="ttsprm"><div class="pgrid">' + right + '</div></div></div>'
+      + '<div class="ttsprm"><div class="pgrid">' + right + '</div></div>' + drop + '</div>'
     + '</div>';
   // ---- the lines it speaks ----
   const LINES = [
@@ -197,7 +197,9 @@ window.__optInject = function () {
     ".opt-v{font-size:13px;color:#fff;gap:8px}.opt-takes .selwrap,.opt-takes select{width:80px!important}",
     ".opt-src{font-size:10.5px;padding:1px 7px}.opt-src.opt-you{color:var(--acc)}.opt-src.opt-panel{color:var(--ok)}.opt-src.opt-audiocpp{color:var(--dim)}",
     ".opt-was{color:var(--dim);font-size:11px;margin-left:6px}",
-    ".opt-drop{border:1.5px dashed color-mix(in srgb,var(--acc) 45%,transparent);border-radius:10px;padding:14px;margin:8px 0 10px;text-align:center}",
+    ".opt-drop{border:1.5px dashed color-mix(in srgb,var(--acc) 45%,transparent);border-radius:10px;padding:14px;margin:14px 0 4px;text-align:center}",
+    // the two columns' rows at one height, so each row of Current sits level with its row in To test
+    ".opt-cols .ttsprm .pcell{min-height:38px;box-sizing:border-box}.opt-h{min-height:34px;box-sizing:border-box}",
     ".opt-dropin{color:var(--dim);font-size:12.5px;line-height:1.9}.opt-dropic{font-size:16px;color:var(--acc)}",
     ".opt-line{gap:10px;align-items:flex-start;margin:6px 0;flex-wrap:nowrap}.opt-n{width:16px;color:var(--dim);padding-top:7px;font-weight:700}",
     ".opt-text{flex:1;min-width:0;resize:vertical;font:inherit;font-size:13px;line-height:1.45}",
