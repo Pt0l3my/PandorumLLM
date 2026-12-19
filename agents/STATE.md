@@ -12,7 +12,8 @@ Updated 2026-12-19 07:40 UTC.
 
 ## patch56 (opened 2026-12-19 07:20)
 
-[plans/v3.98-patch56.md](plans/v3.98-patch56.md) - recording; the build starts on the owner's word.
+[plans/v3.98-patch56.md](plans/v3.98-patch56.md) - BUILDING since 10:49 (the owner: "let's do patch 56"). Work copy:
+patch55 plus the saved items 1 and 4 draft. Showcase for items 19, 20 and 23 first.
 - Item 1: a Converter Build's own output is said to be a name clash once the Build finishes. Say it only when Build
   or Convert is pressed - llama.cpp's Converter, GGUF -> Basalt, and Basalt's Build pack. Nothing else in the Hub has
   the fault.
