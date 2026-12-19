@@ -15,6 +15,27 @@ should be. Twelve of the sixteen items work as specified. Four have faults that 
 
 There are also smaller points: duplicated code, and guides and the Permission Tree not updated.
 
+## What happens to these findings (the owner, 19 Dec 03:55)
+
+The owner approved every fix here, and they are part of patch55, built by Claude:
+- **Faults A-D:** patch55 items 24-27.
+- **The smaller points:** item 28 (point 14 is noted, with no change).
+- **Three reports of the owner's from the same morning**, also on the code this patch carries:
+  - Basalt's kept server read as another program's port: item 21.
+  - A fast restart moving the panel off 50607: item 22.
+  - Remote Access on a fallback port: item 23.
+  - Their causes: [2026-12-19-own-processes-and-ports.md](2026-12-19-own-processes-and-ports.md).
+
+For the Antigravity agent:
+- These are not to be fixed in another patch beside patch55: the same lines change in both.
+- Patch55's plan, [../plans/v3.98-patch55.md](../plans/v3.98-patch55.md), holds each fix and its gate. Patch55
+  starts on the owner's word.
+- A patch after it starts from patch55's tree once it closes.
+- Two habits from this patch, for the next one:
+  - Read an upstream tool before wiring it. Item 14g ran a script Basalt does not have.
+  - Test a new wire format against the real thing, not a fixture written to match the parser. Item 15b's HTML, and
+    item 25's payload fields.
+
 ## Packaging, gate, privacy
 
 - **Hashes:**

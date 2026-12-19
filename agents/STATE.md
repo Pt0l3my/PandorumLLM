@@ -24,7 +24,8 @@ Updated 2026-12-19 02:27 UTC.
 ## The panel's own processes and its ports (2026-12-19 04:05, Claude)
 
 [reports/2026-12-19-own-processes-and-ports.md](reports/2026-12-19-own-processes-and-ports.md) - three of the owner's
-reports, their causes, and the fixes proposed. Not recorded as patch55 items until the owner says.
+reports, their causes, and the fixes proposed. Approved 19 Dec 03:55 as patch55 items 21-23 (option a: the waiting
+page).
 - A kept Basalt server is read as another program's port: the check knows the panel's servers by name, and runs
   before the kept ones are taken back.
 - A fast restart falls back to 50617: the previous session is known only by an HTTP answer within 0.9 s.
@@ -42,7 +43,9 @@ on it. Hashes, file set, line endings, Python 3.10 grammar and privacy are all c
   - D: a second PC keeps the AI PC's GitHub answers however old they are.
 - **Eleven smaller points:** listed in the report, among them duplicated code and the Sampler Guide and Permission
   Tree not updated.
-- Not recorded as patch55 items until the owner says.
+- **All fixes approved** 19 Dec 03:55 ("approved all those fixes, also fix previous patch issues"; "only get the fixes
+  ready for now, they will be part of patch 55"). They are patch55 items 24-28, ready and not yet built. The report
+  says so for the Antigravity agent.
 
 ## Evaluation of patch53 (2026-12-18)
 

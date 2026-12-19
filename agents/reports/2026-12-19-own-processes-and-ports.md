@@ -1,7 +1,7 @@
 # The panel's own processes and its ports - three reports from the owner (2026-12-19 03:48)
 
-Written by Claude, read on patch54's `fleet-panel.py`. The line numbers below are patch54's. Nothing here is recorded as
-a patch55 item until the owner says.
+Written by Claude, read on patch54's `fleet-panel.py`. The line numbers below are patch54's. Approved by the owner on
+19 Dec 03:55, with option a for the waiting screen. They are patch55 items 21, 22 and 23, ready and not yet built.
 
 ## 1. "A port is taken" for the Basalt server the panel kept through its update
 
