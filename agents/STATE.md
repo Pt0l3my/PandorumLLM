@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 14:58 UTC.
+Updated 2026-12-20 14:52 UTC.
 
 ## Versions
 
@@ -11,7 +11,7 @@ Updated 2026-12-20 14:58 UTC.
 - **Latest build on this branch:** patch59 - sha256 `a90b8dcca943a70e2dda074402f471dd14914de6f11fc155f3a7ba2078eb15a4`,
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is new (sha256 `58550c93…aebe4`).
 
-## patch60 - items, not built (2026-12-20 12:08)
+## patch60 - items 1-17, showcase approved, not built (2026-12-20 14:51)
 
 [plans/v3.98-patch60.md](plans/v3.98-patch60.md) - the owner: "add them as patch 60 items" (12:08); item 9 13:01, item 10 13:28,
 item 11 13:31,
@@ -50,8 +50,8 @@ On patch59.
   and the model line's "?" (items 14, 16); the Permission Tree's Launch, Python's Update, Converter's Python, Hub ›
   Converter › Basalt (and Basalt's checkpoint view, never named there before), Log > Save and a new receipts entry; the
   Converter Guide's Start (Python, Basalt).
-- **Showcase:** ([showcases/patch60/](showcases/patch60/README.md)) items 1-13 approved (13:04, 14:00); items 14-16's view
-  (redrawn 14:26, 14:36, 14:44) waits for the owner's word. Then the word to begin.
+- **Showcase:** ([showcases/patch60/](showcases/patch60/README.md)) every view approved (13:04, 14:00, 14:51). The build
+  waits for the owner's word to begin.
 
 ## patch59 - BUILT and delivered (2026-12-20 03:20)
 
