@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 12:22 UTC.
+Updated 2026-12-20 13:05 UTC.
 
 ## Versions
 
@@ -24,6 +24,8 @@ Updated 2026-12-20 12:22 UTC.
   follows the lock's newest full set (3.15).
 - **Showcase:** items 4, 6 and 7 - created 12:19 ([showcases/patch60/](showcases/patch60/README.md)); waiting for the owner's
   word on it, then the word to begin.
+- **20 Dec 12:52, LLM Jobrunner's brief:** a read-only server list for the Remote PC - proposed as item 9, not recorded
+  (progress 13:05).
 
 ## patch59 - BUILT and delivered (2026-12-20 03:20)
 
