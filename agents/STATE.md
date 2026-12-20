@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 00:30 UTC.
+Updated 2026-12-20 00:35 UTC.
 
 ## Versions
 
@@ -38,7 +38,8 @@ Updated 2026-12-20 00:30 UTC.
   start; the card's warning for an n-gram table in RAM; one confirm before a start stops a server; a 5-minute limit on
   each launch wait; Uninstall for llama.cpp, audio.cpp, llama.cpp's Python, the CUDA 13 runtime and an old panel Python.
 - **Showcase** "Patch59 showcase" created 00:26 (items 1-4, 8, 10, 11, 13-18;
-  [showcases/patch59](showcases/patch59/README.md)) - waits for the owner's approval; then the word to build.
+  [showcases/patch59](showcases/patch59/README.md)) - **approved 00:32** (item 17 retold: no timer). Nothing waits but
+  the owner's word to begin the build.
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
