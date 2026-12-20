@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 12:25 UTC.
+Updated 2026-12-20 12:20 UTC.
 
 ## Versions
 
@@ -10,6 +10,19 @@ Updated 2026-12-20 12:25 UTC.
   GitHub).
 - **Latest build on this branch:** patch59 - sha256 `a90b8dcca943a70e2dda074402f471dd14914de6f11fc155f3a7ba2078eb15a4`,
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is new (sha256 `58550c93…aebe4`).
+
+## patch60 - items, not built (2026-12-20 12:08)
+
+[plans/v3.98-patch60.md](plans/v3.98-patch60.md) - the owner: "add them as patch 60 items". On patch59.
+- Items 1-3: Basalt's end of a load is its weights line, not its ready line; a Basalt server serves once its port answers
+  and its log has that line; "loaded in" from a server's own spawn.
+- Item 4: a Basalt start stopped by the GPUs' cap on page-locked RAM - the notice names the backup copy and Resident
+  budget. (Workaround told: Resident budget 4 on the 3090's card.)
+- Item 5: the owner's RAM watch - the RAM check reads again every 10 s, five times.
+- Items 6-8: Runtimes' llama.cpp's Python with the install's progress bar, its end repainted and true words while made
+  from another Python; the panel's Python's older python.org lines and their Uninstall removed; llama.cpp's own Python
+  follows the lock's newest full set (3.15).
+- **Showcase before the build:** items 4, 6 and 7.
 
 ## patch59 - BUILT and delivered (2026-12-20 03:20)
 
@@ -31,12 +44,7 @@ says what was built and how it was gated.
   (`f0410228…d90be5`), with their `.sha256.txt`.
 - **The owner's tests:** Launch All with both Basalt servers; a Qwen4 published-layout build (~32 GiB); the ⏩ speed tag
   with "⏩ Terminals" on; a pack switch on the 5090 card and its settings line.
-- **20 Dec 11:51, his Launch All:** the 3090's Basalt server stopped (Basalt's page-locked copy, not RAM) and three faults in
-  the start sequence - [reports/2026-12-20-launch-all-basalt-3090.md](reports/2026-12-20-launch-all-basalt-3090.md). Five
-  items proposed, not recorded.
-- **20 Dec 12:02, Runtimes:** llama.cpp's Python's update has no progress bar; the panel's Python lists older python.org
-  lines (one still under the converter's environment). Two more items proposed (progress 12:15); an eighth for the converter's Python held at 3.14
-  (progress 12:25).
+- **20 Dec 11:51-12:04, his reports on it:** patch60's items 1-8.
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
