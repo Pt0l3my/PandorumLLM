@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 22:06 UTC.
+Updated 2026-12-20 21:59 UTC.
 
 ## Versions
 
@@ -10,7 +10,7 @@ Updated 2026-12-20 22:06 UTC.
 - **Latest build on this branch:** patch61 - sha256 `d5d5aaa20e38f88eb73d7a0464704515e95b83c6baca18e18725ee702355440a`,
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is patch59's (sha256 `58550c93…aebe4`).
 
-## patch62 - items 1-8 recorded, showcase redrawn, waits for approval (2026-12-20 22:06)
+## patch62 - items 1-8 recorded, showcase redrawn, waits for approval (2026-12-20 21:59)
 
 [plans/v3.98-patch62.md](plans/v3.98-patch62.md) - the verifier (the owner, 20:57-21:16): every engine, Python and tool
 matched byte for byte against the release the panel would install, that release checked against its publisher's
@@ -23,7 +23,7 @@ Now renamed "Check for updates" (item 7, 21:30); "not verified - no published re
 the title's buttons in the accent, on its baseline, more room after the title than between them (items 1 and 7, 21:35,
 21:38, 21:40). Showcase "Patch62 showcase" created 21:19, redrawn 21:26, 21:32, 21:38, 21:42, 21:44 and 21:47 (Install ID ✅ green). Item 8 (21:56): a Basalt
 build's Python installed with the build, and at each update the newest Python that works with its pins, and its
-packages, updated in the same run; `#basaltpy` added 22:05.
+packages, updated in the same run; `#basaltpy` added 21:59.
 
 ## patch61 - built and delivered (2026-12-20 20:45)
 
