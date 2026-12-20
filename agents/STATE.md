@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 12:15 UTC.
+Updated 2026-12-20 12:25 UTC.
 
 ## Versions
 
@@ -35,7 +35,8 @@ says what was built and how it was gated.
   the start sequence - [reports/2026-12-20-launch-all-basalt-3090.md](reports/2026-12-20-launch-all-basalt-3090.md). Five
   items proposed, not recorded.
 - **20 Dec 12:02, Runtimes:** llama.cpp's Python's update has no progress bar; the panel's Python lists older python.org
-  lines (one still under the converter's environment). Two more items proposed (progress 12:15).
+  lines (one still under the converter's environment). Two more items proposed (progress 12:15); an eighth for the converter's Python held at 3.14
+  (progress 12:25).
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
