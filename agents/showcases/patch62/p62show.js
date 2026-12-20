@@ -1,0 +1,176 @@
+// patch62 showcase: the verifier - each engine, Python and tool matched against the release the panel would install
+// (items 1-4), drawn with the patch61 panel's own field builders and classes (pwshFieldHtml, pyFieldHtml, llPyFieldHtml,
+// instEngineField, instPill, instHead, tsectTip, engCheckHtml, installProgressHtml, srvTermPaint). The Runtimes values are
+// the owner's (his screenshots of 20 Dec 20:54 and 21:09); every other figure is an example. Nothing here is wired.
+(function () {
+  const css = '<style id="p62css">'
+    + '.p62cap{margin:22px 0 8px;color:var(--dim);font-size:12.5px;line-height:1.6;max-width:860px}.p62cap b{color:var(--txt)}'
+    + '.p62was{opacity:.6}'
+    + '.p62ask{margin:2px 0 14px;padding:9px 12px;border-radius:8px;background:rgba(255,255,255,.035);line-height:1.7;font-size:12.5px;max-width:820px}'
+    + '.p62ask .row{gap:8px;margin-top:6px}'
+    + '.p62term{max-height:none!important;height:auto!important;white-space:pre-wrap;overflow-wrap:anywhere}'
+    + '.p62card{display:inline-block;max-width:640px;padding:10px 12px;background:#12161d;border-radius:10px;font-size:12px;line-height:1.55;color:#dfe6ef;'
+    + 'border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);margin:6px 0 10px}'
+    + '.p62card code{font-size:11px}.p62card .ff{font:11.5px Consolas,"SF Mono",monospace;color:#cfe3f5}'
+    + '</style>';
+  const keep = { state: state, rcptPill: window.rcptPill, engCheckHtml: window.engCheckHtml, installFor: window.installFor };
+  const cap = function (t) { return '<div class="p62cap">' + t + '</div>'; };
+  const card = function (inner, max) { return '<div class="card set" style="max-width:' + (max || 860) + 'px">' + inner + '</div>'; };
+  const T = function (s) { return esc(s); };
+
+  // ---------------------------------------------------------------- the owner's Runtimes, as his screenshots show it
+  const pk40 = [];
+  ["annotated-doc", "anyio", "certifi", "charset-normalizer", "filelock", "fsspec", "gguf", "huggingface-hub", "idna", "jinja2", "markupsafe", "mpmath",
+   "networkx", "numpy", "packaging", "protobuf", "pyyaml", "regex", "requests", "safetensors", "sentencepiece", "sympy", "tokenizers", "torch", "tqdm",
+   "transformers", "typing-extensions", "urllib3", "mistral-common", "pydantic", "pydantic-core", "annotated-types", "typing-inspection", "jsonschema",
+   "jsonschema-specifications", "referencing", "rpds-py", "attrs", "pillow", "tiktoken"].forEach(function (n) { pk40.push([n, "x", "x"]); });
+  const owner = Object.assign({}, keep.state || {}, {
+    runtimes: { win: true,
+      ps: { ok: true, version: "7.7.1", own: true, path: "C:\\…\\powershell\\pwsh.EXE", dir: "powershell", latest: { ver: "7.7.1" }, releases: "https://github.com/PowerShell/PowerShell/releases" },
+      py: { version: "3.15.3", minor: "3.15", bits: 64, winget: true, latest: {}, lines: [{ minor: "3.15", latest: "3.15.3" }], path: "C:\\…\\Python315\\pythonw.exe" },
+      llpy: { state: "ok", python: "3.15.3", want: "2026-11-06", newest: "3.15", ownPython: { version: "3.15.3", xy: "315" }, pkgs: pk40, hasConv: true,
+              dir: "llama.cpp-convert-python" } },
+    installs: {} });
+  state = owner;
+  window.installFor = function () { return {}; };
+
+  const rtCard = function () {
+    return card(tsectTip("Runtimes", "What the panel and its launches run on.", engCheckHtml("rt"))
+      + '<div>' + pwshFieldHtml() + '</div><div>' + pyFieldHtml() + '</div><div>' + llPyFieldHtml() + '</div>');
+  };
+
+  // today: patch61's receipts as his PC has them - none for PowerShell, the panel's Python and llama.cpp's Python (its
+  // environment has one since his Reinstall, the row shows the worse)
+  owner.receipts = { pwsh: { state: "none", what: "PowerShell 7" }, python: { state: "none", what: "the panel's Python 3.15.3" },
+                     "llpy-python": { state: "none", what: "llama.cpp's own Python" }, "llpy-env": { state: "ok", what: "llama.cpp's Python environment", n: 4211 } };
+  window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg); };
+  window.rcptPill = keep.rcptPill;
+  const today = rtCard();
+
+  // proposed: the verified pill first (item 1), "installed by the panel" beside it, its logic corrected (item 4); Verify
+  // beside Check Now (item 3)
+  const V = {
+    pwsh: { v: "ok", rel: "7.7.1", tip: "Matched 20 Dec 21:40 against PowerShell 7.7.1 - PowerShell-7.7.1-win-x64.zip from github.com/PowerShell/PowerShell, "
+      + "its SHA-256 as GitHub publishes it (9f3a…0c21): 1,163 files, each byte for byte. Checked again at every panel start and every server launch.",
+      inst: true, instTip: "the panel's own copy, in its folder - its install record from v3.98 patch29, matched against its release" },
+    python: { v: "ok", rel: "python.org 3.15.3", tip: "Matched 20 Dec 21:41 against Python 3.15.3 for 64-bit Windows - python.org's installer as winget installs it "
+      + "(its SHA-256 in winget's package record), its packages unpacked by Windows into a scratch folder: 3,402 files, each byte for byte; Tcl/Tk and the test "
+      + "suite not installed here - not required. Python's compiled caches are in no release: removed, and written again from these files.",
+      inst: false, instTip: "no record of the panel installing it - installed by hand, or by winget before the panel kept one. It is verified: that is what counts" },
+    llpy: { v: "ok", rel: "3.15.3 · lock 2026-11-06", tip: "Matched 20 Dec 21:43: its Python against python-build-standalone 20261215's "
+      + "cpython-3.15.3+20261215-x86_64-pc-windows-msvc-install_only.tar.gz (the release's SHA256SUMS), 2,946 files; its 40 packages against the panel's lock 2026-11-06, "
+      + "each wheel's SHA-256 as the lock pins it, 4,211 files. pip's own records and launchers are its install's, not a release's - named, not compared.",
+      inst: true, instTip: "its install record from v3.98 patch54 (pandorum-python.json) and the lock's, matched against both - the Python and its packages" } };
+  const vPill = function (k) {
+    const x = V[k];
+    if (!x) return "";
+    return " " + instPill(x.v === "ok" ? "verified · " + x.rel : x.v === "diff" ? "differs from " + x.rel : "not verified - " + x.rel,
+                          x.v === "ok" ? INST.ok : x.v === "diff" ? INST.warn : INST.dim, x.tip)
+      + " " + instPill(x.inst ? "installed by the panel" : "not installed by the panel", INST.dim, x.instTip);
+  };
+  window.rcptPill = function (key) {
+    const k = Array.isArray(key) ? (key[0] === "llpy-python" ? "llpy" : key[0]) : key;
+    return vPill(k);
+  };
+  const verifyBtn = function (pg, busy) {
+    return ' <button class="stop engchk" title="Match every install on this page against the release the panel would install - downloads each once, its size said first"'
+      + (busy ? " disabled" : "") + '>' + (busy ? "Verifying..." : "Verify") + '</button>';
+  };
+  window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg) + verifyBtn(pg); };
+  const proposed = rtCard();
+
+  // ---------------------------------------------------------------- Verify, asked and running (items 2-3)
+  window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg) + verifyBtn(pg, true); };
+  const lf = function (name, ver, line, pill, extra) {
+    return instEngineField(name, { lineDefs: [{ id: line, label: line === "cu13" ? "CUDA 13" : line === "vk" ? "Vulkan" : "CPU", short: "" }], lines: { [line]: ver },
+      installedLine: line, version: ver, kind: "", engName: name, need: extra || "", rcpt: pill }, "llama", "", null);
+  };
+  V["llama:cuda"] = { v: "ok", rel: "b13518", inst: true, tip: "Matched against llama.cpp b13518 - llama-b13518-bin-win-cuda-13.1-x64.zip and cudart-llama-bin-win-cuda-13.1-x64.zip, "
+    + "GitHub's SHA-256 for each: 74 files, each byte for byte.", instTip: "installed by the panel" };
+  V["llama:vulkan"] = { v: "diff", rel: "b13518", inst: true, tip: "Against llama.cpp b13518 (llama-b13518-bin-win-vulkan-x64.zip): ggml-vulkan.dll - its content differs; "
+    + "ggml-vulkan.dll.bak - not in the release. Its servers start, and say so.", instTip: "installed by the panel" };
+  V["llama:cpu"] = { v: "nv", rel: "not a release the panel knows", inst: false, tip: "llama-server.exe says version b13502-dirty - a build of your own, not one llama.cpp publishes; "
+    + "nothing to match it against. It runs as it is.", instTip: "no record of the panel installing it" };
+  const ask = '<div class="p62ask">Verify matches the three llama.cpp installs here against their releases - each downloaded once more, checked against GitHub\'s SHA-256, '
+    + 'compared file by file and deleted after: <b>1.9 GB</b> (CUDA 13 b13518 1.48 GB · Vulkan b13518 0.42 GB). Nothing on an install is changed.'
+    + '<div class="row"><button class="go">Verify</button><button class="stop">Cancel</button></div></div>';
+  const run = installProgressHtml({ what: "verify", running: true, pct: 38, step: "matching llama.cpp CUDA 13 b13518 - 1 of 3 · 562 MB of 1.48 GB", at: Date.now() / 1000 },
+                                  "Verifying llama.cpp", "verifyCancel");
+  window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg) + verifyBtn(pg, false); };
+  const llAsk = card(tsectTip("llama.cpp", "", engCheckHtml("llama")) + ask
+    + lf("llama.cpp CUDA", "b13518", "cu13", "llama:cuda", "Every llama.cpp server on CUDA runs it")
+    + lf("llama.cpp Vulkan", "b13518", "vk", "llama:vulkan", "Every llama.cpp server on Vulkan runs it")
+    + lf("llama.cpp CPU", "b13502", "cpu", "llama:cpu", "Every llama.cpp server on the CPU runs it"));
+  window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg) + verifyBtn(pg, true); };
+  V["llama:cuda"].v = "run"; const okCuda = V["llama:cuda"];
+  const vPill0 = vPill;
+  window.rcptPill = function (key) {
+    if (key === "llama:cuda") return " " + instPill("being matched", INST.dim, "downloading its release to match it") + " " + instPill("installed by the panel", INST.dim, "");
+    return vPill0(key);
+  };
+  const llRun = card(tsectTip("llama.cpp", "", engCheckHtml("llama")) + '<div style="margin:2px 0 14px;max-width:820px">' + run + '</div>'
+    + lf("llama.cpp CUDA", "b13518", "cu13", "llama:cuda", "Every llama.cpp server on CUDA runs it")
+    + lf("llama.cpp Vulkan", "b13518", "vk", "llama:vulkan", "Every llama.cpp server on Vulkan runs it")
+    + lf("llama.cpp CPU", "b13502", "cpu", "llama:cpu", "Every llama.cpp server on the CPU runs it"));
+  okCuda.v = "ok";
+  window.rcptPill = function (key) { return vPill0(key); };
+  window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg) + verifyBtn(pg, false); };
+  const llDone = card(tsectTip("llama.cpp", "", engCheckHtml("llama"))
+    + lf("llama.cpp CUDA", "b13518", "cu13", "llama:cuda", "Every llama.cpp server on CUDA runs it")
+    + lf("llama.cpp Vulkan", "b13518", "vk", "llama:vulkan", "Every llama.cpp server on Vulkan runs it")
+    + lf("llama.cpp CPU", "b13502", "cpu", "llama:cpu", "Every llama.cpp server on the CPU runs it"));
+  const diffCard = '<div class="p62card"><b>differs from b13518</b> - against llama.cpp b13518, <code>llama-b13518-bin-win-vulkan-x64.zip</code>:'
+    + '<br><span class="ff">ggml-vulkan.dll</span> - its content differs'
+    + '<br><span class="ff">ggml-vulkan.dll.bak</span> - not in the release'
+    + '<br><span style="color:var(--dim)">Its servers start, and say so. Repair installs b13518 again, then matches it.</span></div>';
+
+  // ---------------------------------------------------------------- a start that finds a difference: warned, and goes on
+  const st = SRVT;
+  const notesWas = st.notes;
+  const t0 = Math.floor(new Date(2026, 11, 20, 21, 52, 4).getTime() / 1000);
+  st.notes = [
+    { id: 1, sid: "slot1", kind: "ok", label: "Server 1", at: t0, text: "llama.cpp CUDA 13 b13518 and PowerShell 7.7.1 - verified" },
+    { id: 2, sid: "slot2", kind: "warn", label: "Server 2", at: t0 + 3, text: "\u26A0 llama.cpp Vulkan b13518 differs from its release - ggml-vulkan.dll changed, ggml-vulkan.dll.bak added · the start goes on" },
+    { id: 3, sid: "slot3", kind: "ok", label: "Server 3", at: t0 + 9, text: "Basalt 0.10.0, the CUDA 13 runtime, Basalt's Python 3.13.11 and its 14 packages, PowerShell 7.7.1 - verified" },
+    { id: 4, sid: "tts", kind: "warn", label: "TTS", at: t0 + 15, text: "audio.cpp CUDA - not verified: being matched at the panel's start · the start goes on" }];
+  const pre = document.createElement("pre");
+  pre.id = "srvterm"; pre.className = "tail srvtermbox p62term";
+  const wrap = $("srvterm");
+  if (wrap) wrap.id = "srvterm-real";
+  document.body.appendChild(pre);
+  srvTermPaint();
+  const term = '<div class="srvterm">' + pre.outerHTML.replace(' id="srvterm"', "") + '</div>';
+  pre.remove();
+  if (wrap) wrap.id = "srvterm";
+  st.notes = notesWas;
+  const errs = '<pre class="tail p62term" style="padding:10px 12px">[2026-12-20 21:52:07] WARN  [verify] Server 2: llama.cpp Vulkan b13518 differs from its release - '
+    + 'ggml-vulkan.dll (content), ggml-vulkan.dll.bak (added) - the start went on</pre>';
+
+  state = keep.state; window.rcptPill = keep.rcptPill; window.engCheckHtml = keep.engCheckHtml; window.installFor = keep.installFor;
+
+  window.__r1 = css
+    + cap("<b>Settings › Backend Engines › Runtimes, today</b> - patch61, as your screenshots of 20:54 and 21:09 show it: no receipt for PowerShell 7, "
+          + "the panel's Python or llama.cpp's Python - its Reinstall gave its packages one, not its Python, and the row shows the worse")
+    + '<div class="p62was">' + today + '</div>'
+    + cap("<b>Proposed</b> - each install first says whether it is <b>verified</b>: byte for byte the release the panel would install, that release checked "
+          + "against its publisher's SHA-256 (item 1; hover a pill for what it was matched against). <b>Installed by the panel</b> stays beside it as extra "
+          + "information (item 4): given where the panel installed it, or where its own install record from an earlier patch is there and the files match - "
+          + "the panel's Python has none, and is verified all the same. <b>Verify</b> beside Check Now (item 3).")
+    + proposed;
+  window.__v1 = css
+    + cap("<b>Verify pressed</b> on Backend Engines › llama.cpp (item 3) - the downloads' size said first, in the page; nothing starts until Verify here")
+    + llAsk
+    + cap("<b>Running</b> - the subtab's own bar and Stop, each pill as it finishes")
+    + llRun
+    + cap("<b>Done</b> - verified; one that <b>differs</b> (its card: what differs, and Repair); one <b>not verified</b>: a build of your own, nothing published to match it against")
+    + llDone + diffCard
+    + cap("<b>Automatic</b> (item 2), with no download once an install is matched: at every install, update or reinstall; at every panel start, every install "
+          + "by content, in the background; at every server or tool start, the engines and Pythons it runs. An install never matched yet is matched at the panel's "
+          + "start - its release downloaded once, in the background.");
+  window.__s1 = css
+    + cap("<b>A start finds a difference</b> (item 2; your answer: warn and start) - the Server Terminal says what each start runs and whether it matched; "
+          + "a difference is warned and the start goes on")
+    + card(term, 980)
+    + cap("<b>Log › Errors</b> - the same, once per start")
+    + card(errs, 980);
+})();

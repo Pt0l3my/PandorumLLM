@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 20:56 UTC.
+Updated 2026-12-20 21:20 UTC.
 
 ## Versions
 
@@ -10,14 +10,22 @@ Updated 2026-12-20 20:56 UTC.
 - **Latest build on this branch:** patch61 - sha256 `d5d5aaa20e38f88eb73d7a0464704515e95b83c6baca18e18725ee702355440a`,
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is patch59's (sha256 `58550c93…aebe4`).
 
+## patch62 - items 1-5 recorded, showcase created, waits for approval (2026-12-20 21:20)
+
+[plans/v3.98-patch62.md](plans/v3.98-patch62.md) - the verifier (the owner, 20:57-21:16): every engine, Python and tool
+matched byte for byte against the release the panel would install, that release checked against its publisher's
+SHA-256 (item 1); automatic at every install or update, every panel start, and every server or tool start for what it
+runs - a difference warned, the start going on (item 2); Verify beside each Backend Engines subtab's title (item 3);
+"installed by the panel" kept as extra information, its logic corrected - an earlier patch's install record plus a match
+gives it, and Reinstall fetches llama.cpp's and Basalt's Python again (item 4: his 21:09 report); the guides (item 5).
+Showcase "Patch62 showcase" created 21:19.
+
 ## patch61 - built and delivered (2026-12-20 20:45)
 
 Built on the owner's "begin patch 61" (19:36): items 1-15 as approved; gated twice per tree (only the two environment
 FAILs), every new check with a negative control; release and repo zips with their sha256 files delivered. Build notes in
 the plan's Build section. 20:32: the owner asked whether Basalt-Ampere really cannot run Gemma 4 - read again, it cannot
 (the FP8 prompt path; see the plan); item 14 stands.
-Offered at 20:54, not taken up: Runtimes' "not installed by the panel" pill on installs that predate patch60's
-receipts - reworded "no install receipt", and a receipt earned by checking (see progress, 20:54).
 
 ### What patch61 holds
 
