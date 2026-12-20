@@ -14,7 +14,7 @@ const fs = require("fs"), path = require("path");
   out.header = await p.evaluate(() => document.querySelector("header").outerHTML);
   out.css = await p.evaluate(() => Array.from(document.querySelectorAll("style")).map(s => s.textContent).join("\n"));
   await p.addScriptTag({ content: fs.readFileSync(path.join(__dirname, "p60show.js"), "utf8") });
-  const parts = ["__p1", "__p2", "__n1", "__n2", "__n3", "__n4", "__s1"];
+  const parts = ["__p1", "__p2", "__n1", "__n2", "__n3", "__n4", "__s1", "__q1"];
   for (const k of parts) out[k] = await p.evaluate(k => window[k] || "", k);
   fs.writeFileSync(path.join(outDir, "p60.json"), JSON.stringify(out));
   console.log("parts:", parts.map(k => k + ":" + (out[k] || "").length).join(" "));

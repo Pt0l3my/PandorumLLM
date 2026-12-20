@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 13:20 UTC.
+Updated 2026-12-20 13:32 UTC.
 
 ## Versions
 
@@ -13,7 +13,8 @@ Updated 2026-12-20 13:20 UTC.
 
 ## patch60 - items, not built (2026-12-20 12:08)
 
-[plans/v3.98-patch60.md](plans/v3.98-patch60.md) - the owner: "add them as patch 60 items" (12:08); item 9 13:01. On patch59.
+[plans/v3.98-patch60.md](plans/v3.98-patch60.md) - the owner: "add them as patch 60 items" (12:08); item 9 13:01, item 10 13:28.
+On patch59.
 - Items 1-3: Basalt's end of a load is its weights line, not its ready line; a Basalt server serves once its port answers
   and its log has that line; "loaded in" from a server's own spawn.
 - Item 4: a Basalt start stopped by the GPUs' cap on page-locked RAM - the notice names the backup copy and Resident
@@ -25,8 +26,10 @@ Updated 2026-12-20 13:20 UTC.
 - Item 9 (13:01): a read-only server list for programs on another PC - `/fleet.json` on the panel's port, a switch on
   the Remote Access page, off by default (LLM Jobrunner's brief).
   Jobrunner's reply, what will be built: [reports/2026-12-20-server-list-for-jobrunner.md](reports/2026-12-20-server-list-for-jobrunner.md).
-- **Showcase:** items 4, 6, 7 and 9 ([showcases/patch60/](showcases/patch60/README.md)) - approved 13:04 ("that'll work").
-  Nothing waits but the word to begin.
+- Item 10 (13:28): install receipts - a receipt of each install the panel runs (source, the checksum it matched, each file),
+  a stat-only check at start, a full one on Verify; nothing sensitive in what it writes; nothing intrusive.
+- **Showcase:** ([showcases/patch60/](showcases/patch60/README.md)) items 1-9 approved 13:04; item 10's view added 13:30, waiting
+  for the owner's word. Then the word to begin.
 
 ## patch59 - BUILT and delivered (2026-12-20 03:20)
 

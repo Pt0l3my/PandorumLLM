@@ -179,4 +179,60 @@
     + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">Headers: <code>Content-Type: application/json; charset=utf-8</code>, '
     + '<code>Cache-Control: no-store</code>, no CORS. Any other method on the path: 405. Off: 404. A LAN PC with Remote Access off is refused at the door, '
     + 'as for every page of the panel.</div>';
+
+  // ------------------------------------------------------------------ item 10: install receipts
+  const engRec = function (o) {
+    return Object.assign({}, pyEngine(), { engName: o.name, lineDefs: [o.line], lines: { [o.line.id]: o.ver }, tree: {}, installedLine: o.line.id, version: o.ver,
+      behind: false, next: "", err: "", use: null, kind: o.kind || "", need: o.need, dir: o.dir || "", headTip: o.tip || "" });
+  };
+  const B = function (t, tip, cls) { return ' <button class="mandybtn' + (cls ? " " + cls : "") + '" title="' + esc(tip || "") + '">' + esc(t) + '</button>'; };
+  const ll = { id: "cu124", label: "CUDA 12.4", short: "ggml-org's Windows build, with its CUDA runtime", who: "llama.cpp's own CUDA 12.4 build for 64-bit Windows, from github.com" };
+  const fieldOk = instEngineField("llama.cpp", engRec({ name: "llama.cpp", line: ll, ver: "b13518", kind: "CUDA 12.4", need: "Every llama.cpp server runs it", dir: "<panel folder>\\llama.cpp" }), "rt",
+      B("Update", "installed and current") + uninstallBtn("llama", "cuda", "engine", false, "delete this build's folder")
+      + " " + instPill("installed by the panel · checked 20 Dec 13:40", INST.ok, "From github.com, ggml-org/llama.cpp release b13518 - its two archives matched the sha256 the release states; "
+        + "92 files put in place, each kept with its size and sha256 in the panel's install receipts. Checked by size and date at each start; Verify reads each file again"), null);
+  const fieldChg = instEngineField("llama.cpp", engRec({ name: "llama.cpp", line: ll, ver: "b13518", kind: "CUDA 12.4", need: "Every llama.cpp server runs it", dir: "<panel folder>\\llama.cpp" }), "rt",
+      B("Verify", "read each of the 92 files again and compare its sha256 with the receipt's") + B("Reinstall", "the release's archives again, checked, in place of what is there")
+      + B("Keep as my own", "mark this change as yours: the field stops warning, the receipt stays as the panel wrote it, and a later change shows again")
+      + " " + instPill("changed since the panel installed it - 2 files", INST.warn, "llama-server.exe: its content differs from the receipt (Verify, 20 Dec 13:42); ggml-extra.dll: added, not in the install"), null)
+    + '<div class="hint" style="width:auto;line-height:1.7;margin:-4px 0 10px;color:var(--warn)">llama-server.exe - its content differs from what the panel installed (Verify, 20 Dec 13:42)'
+    + '<br>ggml-extra.dll - added; the install did not put it here</div>';
+  const fieldOwn = instEngineField("llama.cpp", engRec({ name: "llama.cpp", line: ll, ver: "b13518", kind: "CUDA 12.4", need: "Every llama.cpp server runs it", dir: "<panel folder>\\llama.cpp" }), "rt",
+      B("Verify", "") + B("Reinstall", "") + " " + instPill("your own - changed since the panel installed it, kept by you 20 Dec 13:45", INST.dim,
+        "2 files differ from the panel's receipt, as you kept them; a later change shows again"), null);
+  const ac = { id: "cu124", label: "CUDA 12.4", short: "audio.cpp's Windows build", who: "audio.cpp's own CUDA build for 64-bit Windows, from github.com" };
+  const fieldNone = instEngineField("audio.cpp", engRec({ name: "audio.cpp", line: ac, ver: "v0.9.8", kind: "CUDA 12.4", need: "The TTS and song servers run it", dir: "<panel folder>\\audio.cpp" }), "rt",
+      B("Reinstall", "the release's archive again, checked - the panel keeps a receipt of it") + " " + instPill("not installed by the panel", INST.dim,
+        "No receipt: installed by hand, or before patch60. The panel does not adopt files it finds - Reinstall from here gives one"), null);
+  const pyRow = '<div class="card set">' + instEngineField("The panel’s Python", Object.assign({}, pyEngine(), { engName: "The panel’s Python",
+      lineDefs: [{ id: "3.15", label: "Python 3.15", short: "python.org, by winget", who: "python.org’s Python, installed and updated by winget" }], lines: { "3.15": "3.15.4" }, tree: {},
+      installedLine: "3.15", version: "3.15.4", behind: false, next: "", kind: "64-bit", err: "", need: "The panel runs on it", use: null }), "rt",
+      '<button class="mandybtn" disabled>Update</button> ' + instPill("updated outside the panel - it installed 3.15.3", INST.dim,
+        "winget installed Python.Python.3.15 3.15.3 at the panel's request; 3.15.4 is here now. Windows and winget update it, and other programs share it, so the panel keeps no file hashes for it"), null) + '</div>';
+  const verifying = installProgressHtml({ running: true, pct: 46, step: "checking ggml-cuda.dll - file 41 of 92", eta: 12 }, "Verifying llama.cpp CUDA 12.4", "");
+  const rec = '{"version": 1,\n "installs": {\n  "llama/cuda": {\n'
+    + '   "source": {"host": "github.com", "repo": "ggml-org/llama.cpp", "release": "b13518",\n'
+    + '              "files": [{"name": "llama-b13518-bin-win-cuda-12.4-x64.zip", "sha256": "3f2a…e91c"},\n'
+    + '                        {"name": "cudart-llama-bin-win-cuda-12.4-x64.zip", "sha256": "77d0…1b5a"}]},\n'
+    + '   "folder": {"setting": "llamacppPath", "inPanel": "llama.cpp"},\n'
+    + '   "installed": "2026-12-20T13:40:12", "panel": "v3.98-p60 Beta",\n'
+    + '   "files": {"llama-server.exe": [8123904, "2026-12-20T13:40:10", "9b1c…04aa"],\n'
+    + '             "ggml-cuda.dll": [412337664, "2026-12-20T13:40:11", "c03e…7f21"],\n'
+    + '             "…": "90 more"},\n'
+    + '   "kept": null},\n'
+    + '  "python/panel": {"winget": "Python.Python.3.15", "installed": "3.15.3", "at": "2026-12-19T21:10:05"}\n'
+    + ' }}';
+  window.__q1 = '<div class="p60cap"><b>Installed by the panel, checked</b> - the receipt matches (hover the pill)</div><div class="card set">' + fieldOk + '</div>'
+    + '<div class="p60cap"><b>Changed since the panel installed it</b> - which files, and what to do</div><div class="card set">' + fieldChg + '</div>'
+    + '<div class="p60cap"><b>Verify pressed</b> - each listed file read again, one install at a time</div><div class="card set">' + fieldChg + verifying + '</div>'
+    + '<div class="p60cap"><b>Kept as your own</b> - no warning; a later change shows again</div><div class="card set">' + fieldOwn + '</div>'
+    + '<div class="p60cap"><b>Not installed by the panel</b> - by hand, or before patch60: never adopted</div><div class="card set">' + fieldNone + '</div>'
+    + '<div class="p60cap"><b>The panel’s own Python</b> - winget’s: the version it asked for, no file hashes</div>' + pyRow
+    + '<div class="p60cap"><b>The Server Terminal</b> - once per change, at a launch on a changed engine; the launch goes ahead</div>'
+    + '<pre class="tail srvtermbox" style="max-height:none;white-space:pre-wrap;word-break:break-word"><span class="nt nt-warn">[13:44:02] Server 2: example card A - '
+    + 'llama.cpp changed since the panel installed it: llama-server.exe (content), ggml-extra.dll (added) - launching it as it is</span></pre>'
+    + '<div class="p60cap"><b>install-receipts.json</b>, in the panel’s folder - files named inside their install’s folder, no drive, user or machine names (every value invented)</div>'
+    + '<div class="p60term">' + esc(rec) + '</div>'
+    + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">The quick check compares size and date only, at start and when Backend Engines or Runtimes opens; '
+    + 'it opens no file. Nothing is watched, nothing runs on a timer, nothing is deleted, moved or blocked, and no network call is made for it.</div>';
 })();

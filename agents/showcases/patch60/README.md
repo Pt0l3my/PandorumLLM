@@ -1,7 +1,7 @@
-# patch60 showcase (items 4, 6, 7 and 9, with the lines items 1-3, 5 and 8 change)
+# patch60 showcase (items 4, 6, 7, 9 and 10, with the lines items 1-3, 5 and 8 change)
 
-Created as the artifact "Patch60 showcase" (in the owner's Claude account) on 20 Dec 12:19; `#serverlist` added 13:15.
-It has three views:
+Created as the artifact "Patch60 showcase" (in the owner's Claude account) on 20 Dec 12:19; `#serverlist` added 13:15, `#receipts` 13:30.
+It has four views:
 
 - `#runtimes` - Settings › Backend Engines › Runtimes:
   - item 7: the panel's Python today (every python.org Python in the registry, each with winget's Uninstall) and proposed
@@ -16,6 +16,8 @@ It has three views:
   - item 5: a start whose first RAM reading is short (an example).
 - `#serverlist` - item 9: the "Server list" switch under Remote Access's own, on and off, and the document a program reads
   at `/fleet.json`, every value invented.
+- `#receipts` - item 10: an engine field checked, changed (which files), with Verify running, kept as your own, and not
+  installed by the panel; the panel's own Python; the Server Terminal line; an invented `install-receipts.json`.
 
 The files:
 
