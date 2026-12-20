@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 12:20 UTC.
+Updated 2026-12-20 12:22 UTC.
 
 ## Versions
 
@@ -22,7 +22,8 @@ Updated 2026-12-20 12:20 UTC.
 - Items 6-8: Runtimes' llama.cpp's Python with the install's progress bar, its end repainted and true words while made
   from another Python; the panel's Python's older python.org lines and their Uninstall removed; llama.cpp's own Python
   follows the lock's newest full set (3.15).
-- **Showcase before the build:** items 4, 6 and 7.
+- **Showcase:** items 4, 6 and 7 - created 12:19 ([showcases/patch60/](showcases/patch60/README.md)); waiting for the owner's
+  word on it, then the word to begin.
 
 ## patch59 - BUILT and delivered (2026-12-20 03:20)
 

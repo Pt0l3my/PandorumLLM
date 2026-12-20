@@ -1,0 +1,142 @@
+// patch60 showcase: items 4, 6 and 7 (with the terminal lines items 2, 3 and 5 change), drawn with the patch59 panel's own
+// helpers and classes. Every figure is an example. Nothing here is wired: the controls are inert copies of the panel's.
+(function () {
+  const css = '<style id="p60css">'
+    + '.p60cap{margin:20px 0 8px;color:var(--dim);font-size:12.5px}.p60cap b{color:var(--txt)}'
+    + '.p60was{opacity:.55}'
+    + '.p60term{font:12px Consolas,monospace;background:#0a0c10;border-radius:8px;padding:10px 12px;color:#c9ced6;overflow-x:auto;white-space:pre-wrap;word-break:break-word;line-height:1.7;'
+    + 'box-shadow:0 0 0 1px #1d2026}'
+    + '.p60term .ok{color:var(--ok)}.p60term .wa{color:var(--warn)}.p60term .er{color:#ff5d5d}.p60term .dm{color:#7d8592}.p60term .nw{background:rgba(242,193,78,.10)}'
+    + '.p60tip{max-width:640px;padding:10px 12px;border-radius:8px;background:#14171d;box-shadow:0 0 0 1px #2b2f37;line-height:1.6;font-size:12.5px}'
+    + '.p60tip .nw{color:var(--warn)}'
+    + '.p60chip{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}'
+    + '</style>';
+  const T = function (cls, s) { return '<span class="' + cls + '">' + esc(s) + '</span>'; };
+
+  // ------------------------------------------------------------------ item 7: the panel's Python, today and proposed
+  const base = pyEngine();
+  const panelPy = Object.assign({}, base, {
+    engName: "The panel’s Python",
+    lineDefs: [{ id: "3.15", label: "Python 3.15", set: {}, short: "python.org, by winget", who: "python.org’s Python, installed and updated by winget" }],
+    lines: { "3.15": "3.15.3" }, tree: {}, installedLine: "3.15", version: "3.15.3", behind: false, next: "", kind: "64-bit", err: "",
+    need: "The panel runs on it", use: { what: "py", path: "%LOCALAPPDATA%\\Programs\\Python\\Python315\\pythonw.exe" },
+    headTip: "The Python the panel runs on. Its updates are winget’s - Windows’ own installer." });
+  const panelBtn = '<button class="mandybtn" disabled title="installed and current">Update</button>';
+  const panelField = instEngineField("The panel’s Python", panelPy, "rt", panelBtn, null);
+  const old = pyOldHtml({ old: [
+    { minor: "3.13", version: "3.13.14", path: "%LOCALAPPDATA%\\Programs\\Python\\Python313\\" },
+    { minor: "3.12", version: "3.12.10", path: "%LOCALAPPDATA%\\Programs\\Python\\Python312\\" },
+    { minor: "3.11", version: "3.11.9", path: "%LOCALAPPDATA%\\Programs\\Python\\Python311\\" }], rm: {} });
+  window.__p1 = css + '<div class="p60pair"><div><div class="p60cap"><b>Today</b> - every python.org Python in Windows’ registry, each with winget’s Uninstall</div>'
+    + '<div class="card set p60was">' + panelField + old + '</div></div>'
+    + '<div><div class="p60cap"><b>Proposed</b> - the Python the panel runs on, alone</div><div class="card set">' + panelField + '</div></div></div>';
+
+  // ------------------------------------------------------------------ items 6 and 8: llama.cpp's Python
+  const pk = [["annotated-doc", "0.0.5"], ["anyio", "4.16.0"], ["certifi", "2026.10.23"], ["charset-normalizer", "3.5.2"], ["click", "8.5.0"],
+    ["filelock", "4.2.9"], ["fsspec", "2026.9.0"], ["huggingface-hub", "1.3.0"], ["numpy", "2.5.5"], ["safetensors", "0.8.0"], ["sentencepiece", "0.2.3"],
+    ["tokenizers", "0.22.2"], ["torch", "2.15.0"], ["transformers", "5.4.0"]];
+  PY_OPEN.p60a = false; PY_OPEN.p60c = false; PY_OPEN.p60d = false;
+  const tree = function (fold, id, n, lockTip, warn) {
+    const t = {};
+    t[id] = [[1, pyFoldHead(fold, "Converter’s packages", n, "What llama.cpp's converter imports, at the versions the panel's lock names for Python " + id),
+      instPill("the panel’s lock 2026-11-06", warn ? INST.warn : INST.ok, lockTip || "")]];
+    return t;
+  };
+  const llField = function (o) {
+    const eng = Object.assign({}, pyEngine(), { engName: "llama.cpp’s Python", lineDefs: o.lines, lines: o.vers, tree: o.tree, installedLine: o.inst, version: o.ver,
+      behind: false, next: "", err: "", use: null, kind: "64-bit", need: o.need, dir: "C:\\PandorumLLM\\llama.cpp-convert-python",
+      headTip: "llama.cpp's converter (Hub › Converter) is a Python program: an environment in the panel's folder, made from its own Python beside it - "
+        + "python-build-standalone's CPython, from github.com, checked against its release's SHA256SUMS. Its packages are the panel's lock 2026-11-06, "
+        + "each wheel from PyPI checked against its sha256." });
+    return instEngineField("llama.cpp’s Python", eng, "rt", o.btn + uninstallBtn("llpy", "", "python", !!o.busy, "delete llama.cpp’s Python - its environment and its own CPython")
+      + (o.pill || ""), null);
+  };
+  const pbs = function (id) { return pbsLine(id, "llama.cpp’s converter’s own Python"); };
+  const pyorg = { id: "3.13", label: "Python 3.13", short: "python.org’s - the environment was made from it before the converter had its own",
+                  who: "python.org’s Python 3.13.14 - the panel’s Python when the environment was made; the converter has its own now" };
+  const upd = function (t) { return '<button class="mandybtn updamb" title="' + esc(t) + '">Update</button>'; };
+  // (a) made from python.org's Python - before its update
+  const fa = llField({ lines: [pyorg], vers: { "3.13": "3.13.14" }, inst: "3.13", ver: "3.13.14", tree: tree("p60a", "3.13", 40),
+    btn: upd("its own Python 3.15.3 and the lock's packages for it"),
+    pill: " " + instPill("Update available! - made from python.org’s Python 3.13.14; the converter has its own now (~167 MiB to download)", INST.warn),
+    need: "llama.cpp’s converter runs on it - made from python.org’s Python 3.13.14 until Update gives it its own (3.15.3), apart from the panel’s" });
+  // (b) installing - the bar, as on Hub › Converter
+  const fb = llField({ lines: [pyorg], vers: { "3.13": "3.13.14" }, inst: "3.13", ver: "3.13.14", tree: tree("p60a", "3.13", 40), busy: true,
+    btn: '<button class="mandybtn updamb" disabled title="the converter\'s Python install is running - one download per page">Update</button>',
+    pill: " " + instPill("Update available! - made from python.org’s Python 3.13.14; the converter has its own now (~167 MiB to download)", INST.warn),
+    need: "llama.cpp’s converter runs on it - made from python.org’s Python 3.13.14 until Update gives it its own (3.15.3), apart from the panel’s" })
+    + convFieldEnd({ what: "convenv", running: true, pct: 38, step: "downloading torch-2.15.0-cp315-cp315-win_amd64.whl - file 13 of 40", eta: 70 },
+                   "Installing llama.cpp’s Python", "Not updated - the environment in place serves on");
+  // (c) its end - repainted at once, as installed
+  const fc = llField({ lines: [pbs("3.15")], vers: { "3.15": "3.15.3" }, inst: "3.15", ver: "3.15.3", tree: tree("p60c", "3.15", 40),
+    btn: '<button class="mandybtn" title="the converter\'s packages, at the versions the panel\'s lock names">Reinstall</button>', pill: "",
+    need: "llama.cpp’s converter runs on it - a Python of its own (3.15.3), apart from the panel’s" })
+    + convFieldEnd({ what: "convenv", done: true, model: "the converter’s Python - Python 3.15.3, 40 packages, each checked against its sha256" }, "", "");
+  // (d) item 8 - an environment on 3.14 (his PC after 12:03), offered 3.15
+  const fd = llField({ lines: [pbs("3.15"), pbs("3.14")], vers: { "3.15": "3.15.3", "3.14": "3.14.11" }, inst: "3.14", ver: "3.14.11", tree: tree("p60d", "3.14", 40),
+    btn: upd("its own Python 3.15.3 and the lock's packages for it"),
+    pill: " " + instPill("Update available! - Python 3.15 is the converter’s newest (~167 MiB to download)", INST.warn),
+    need: "llama.cpp’s converter runs on it - a Python of its own (3.14.11), apart from the panel’s" });
+  window.__p2 = '<div class="p60cap"><b>Before its update</b> - made from python.org’s Python 3.13.14: its line, its packages under it, and no “line not recorded”</div>'
+    + '<div class="card set">' + fa + '</div>'
+    + '<div class="p60cap"><b>Update pressed</b> - the progress bar with Stop, as on Hub › Converter, in place of the changing label</div>'
+    + '<div class="card set">' + fb + '</div>'
+    + '<div class="p60cap"><b>At its end</b> - the field repaints as installed, with no Update</div>'
+    + '<div class="card set">' + fc + '</div>'
+    + '<div class="p60cap"><b>Item 8</b> - an environment on 3.14 (yours since 12:03) is offered the lock’s newest, 3.15</div>'
+    + '<div class="card set">' + fd + '</div>';
+
+  // ------------------------------------------------------------------ item 4 (and the lines items 2, 3 and 5 change)
+  const chip = function (txt) { return '<span class="nfshort nf-e">' + esc(txt) + '</span>'; };
+  const srv = function (rows) {
+    return '<pre class="tail srvtermbox" style="max-height:none;white-space:pre-wrap;word-break:break-word">' + rows.map(function (r) {
+      return '<span class="nt nt-' + r[0] + '">[' + r[1] + '] Server 3: ASUS RTX 3090 - ' + esc(r[2]) + '</span>' + (r[3] ? '<span class="nt nt-' + r[0] + '" style="background:rgba(242,193,78,.10)">' + esc(r[3]) + '</span>' : "");
+    }).join("\n") + '</pre>';
+  };
+  const oom = "Basalt: startup: the GPU reported out of memory after the checkpoint pool (631 MiB page-locked, 5046 MiB of host RAM free)";
+  const why = " - Basalt page-locked 5.98 GiB of experts as a backup copy, and Windows caps the RAM the GPUs page-lock: half the RAM by default, "
+    + "across the cards. Resident budget (GiB) on this card caps the copy - its last start that served here page-locked 2.29 GiB.";
+  window.__n1 = '<div class="p60pair"><div><div class="p60cap"><b>Today</b> - the card, beside its port</div>'
+    + '<div class="card set p60was"><div class="p60chip"><b>Server 3</b>' + instPill("stopped", INST.err) + chip("stopped before serving - startup: the GPU reported out of memory after the…") + '</div></div></div>'
+    + '<div><div class="p60cap"><b>Proposed</b></div>'
+    + '<div class="card set"><div class="p60chip"><b>Server 3</b>' + instPill("stopped", INST.err) + chip("stopped before serving - the GPUs’ page-locked RAM is capped") + '</div></div></div></div>'
+    + '<div class="p60cap"><b>Today</b> - the Server Terminal of the 11:47 start</div><div class="p60was">'
+    + srv([["log", "11:47:29", "✅ serving on :1238 - loaded in 28 s"], ["warn", "11:47:30", "Basalt: deferred checkpoint copy off: cannot create the deferred checkpoint stream: out of memory"],
+           ["error", "11:47:30", oom], ["warn", "11:47:31", "⚠ warm-up did not finish: <urlopen error [WinError 10061] No connection could be made because the target machine actively refused it>"],
+           ["error", "11:47:33", "✖ exited (exit 1)"]]) + '</div>'
+    + '<div class="p60cap"><b>Proposed</b> - no ✅ and no warm-up for a start that did not serve (item 2); the error says what capped it (item 4, highlighted)</div>'
+    + srv([["warn", "11:47:30", "Basalt: deferred checkpoint copy off: cannot create the deferred checkpoint stream: out of memory"],
+           ["error", "11:47:30", oom, why], ["error", "11:47:33", "✖ exited (exit 1)"]]);
+  const tipNow = "Replies read every expert from the card - Basalt: “experts live in VRAM … RAM 0.0 GiB (0%)”. This is a page-locked copy for the cache slots "
+    + "Basalt lends to a long prompt's read (up to 3.45 GiB) or to an image (up to 3.53 GiB). While lent, those experts come from this copy over the card's "
+    + "PCIe link (6.7 GB/s, its probe), and from the SSD for the 468 of 4036 lendable slots it does not cover.";
+  const tipNew = " Basalt sizes the copy from the RAM free as it starts, so a start with more RAM free takes more - and Windows caps what the GPUs page-lock "
+    + "together. Resident budget (GiB), under Experts and memory, caps it.";
+  window.__n2 = '<div class="p60cap"><b>The “Experts (backup) in RAM” row’s “?”</b> - the sentence added</div>'
+    + '<div class="p60tip">' + esc(tipNow) + '<span class="nw">' + esc(tipNew) + '</span></div>';
+  window.__n3 = '<div class="p60cap"><b>The fleet terminal of the 11:47 Launch All</b> - the lines items 1, 2 and 3 change, highlighted</div>'
+    + '<div class="p60term">'
+    + '[11:46:50] ▶ Server 1: GIGABYTE RTX 5090 starting - Launch All\n'
+    + '[11:46:52] WAIT  the next start - for Server 1: GIGABYTE RTX 5090: a Basalt server loads alone - the wait ends when it serves, its process ends or it is stopped\n'
+    + '[11:47:02]       the next start - the wait is over\n'
+    + T("nw", "[11:47:02]       Server 1: GIGABYTE RTX 5090 serves") + T("dm", "      ← once its log says “weights loaded”, not at its “ready” line (item 1)") + "\n"
+    + '[11:47:02] ▶ Server 3: ASUS RTX 3090 starting - Launch All\n'
+    + '[11:47:04] WAIT  the next start - for Server 3: ASUS RTX 3090: a Basalt server loads alone - the wait ends when it serves, its process ends or it is stopped\n'
+    + '[11:47:30]       the next start - the wait is over\n'
+    + T("er nw", "[11:47:30]       Server 3: ASUS RTX 3090 did not serve - startup: the GPU reported out of memory after the checkpoint pool") + T("dm", "      ← today: “serves” (item 2)") + "\n"
+    + '[11:47:31] SPAWN Server 2: GIGABYTE RTX 5090 -> &lt;panel folder&gt;\\generated-launchers\\slot2.ps1\n'
+    + T("er", "[11:47:33] ✖ Server 3: ASUS RTX 3090 exited (exit 1)") + "\n"
+    + T("ok nw", "[11:47:37] ✅ Server 2: GIGABYTE RTX 5090 serving on :1237 - loaded in 6 s") + T("dm", "      ← today: “loaded in 46 s” (item 3)") + "\n"
+    + '</div>';
+  window.__n4 = '<div class="p60cap"><b>Item 5</b> - a Basalt start whose first RAM reading is short (an example)</div>'
+    + '<div class="p60term">'
+    + '[18:02:10] STOP  Server 4: ASUS RTX 3090 - Server 3: ASUS RTX 3090 starts on its card first; it starts again once Server 3: ASUS RTX 3090 serves or fails\n'
+    + '[18:02:10] WAIT  Server 3: ASUS RTX 3090 - for Server 4: ASUS RTX 3090: the stopped servers let go of the card\n'
+    + '[18:02:13]       Server 3: ASUS RTX 3090 - the wait is over\n'
+    + T("wa nw", "[18:02:13] WAIT RAM  Server 3: ASUS RTX 3090 needs ~6.1 GiB, Windows has 5.2 GiB available - read again in 10 s (1 of 5)") + "\n"
+    + T("wa nw", "[18:02:23] WAIT RAM  Server 3: ASUS RTX 3090 needs ~6.1 GiB, Windows has 5.8 GiB available - read again in 10 s (2 of 5)") + "\n"
+    + T("nw", "[18:02:33]       RAM enough for Server 3: ASUS RTX 3090 - 6.6 GiB available") + "\n"
+    + '[18:02:33] ▶ Server 3: ASUS RTX 3090 starting - its card\'s Start\n'
+    + '</div><div class="hint" style="width:auto;margin-top:8px;line-height:1.6">Still short after the fifth reading: “✖ Server 3: ASUS RTX 3090 not started - '
+    + 'it needs ~6.1 GiB of RAM and Windows has 5.4 GiB available …”, with the settings that free the most - as today’s single reading says it.</div>';
+})();

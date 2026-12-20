@@ -1,0 +1,25 @@
+# patch60 showcase (items 4, 6 and 7, with the lines items 1-3, 5 and 8 change)
+
+Created as the artifact "Patch60 showcase" (in the owner's Claude account) on 20 Dec 12:19. It has two views:
+
+- `#runtimes` - Settings › Backend Engines › Runtimes:
+  - item 7: the panel's Python today (every python.org Python in the registry, each with winget's Uninstall) and proposed
+    (the Python it runs on, alone);
+  - item 6: llama.cpp's Python before its update (made from python.org's 3.13.14, its line and packages, no "line not
+    recorded"), with Update pressed (Hub › Converter's progress bar with Stop), and at its end (repainted as installed);
+  - item 8: an environment on 3.14 offered the lock's newest, 3.15.
+- `#notice` - the 11:47 start of Server 3:
+  - item 4: the card's notice, the Server Terminal line today and proposed, and the "Experts (backup) in RAM" row's "?"
+    with its added sentence;
+  - items 1-3: the fleet terminal of that Launch All, the lines that change marked;
+  - item 5: a start whose first RAM reading is short (an example).
+
+The files:
+
+- `p60show.js` draws every part with the patch59 panel's own helpers: `instEngineField`, `instPill`, `pyEngine`,
+  `pyOldHtml`, `pyFoldHead`, `pbsLine`, `uninstallBtn`, `convFieldEnd`, `installProgressHtml`. Every figure is an
+  example; paths are neutral (`%LOCALAPPDATA%`).
+- `p60drive.js OUT_DIR` draws them in a running patch59 panel at 127.0.0.1:50607 (a scratch copy, its own folder) and
+  saves the HTML, the panel's CSS, header and nav.
+- `p60page.py IN_JSON OUT_HTML` makes the page.
+- Checked at 1440 and 400 px: no overflow, no page errors; swept (0 findings).
