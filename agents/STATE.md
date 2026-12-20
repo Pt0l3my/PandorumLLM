@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 00:20 UTC.
+Updated 2026-12-20 00:40 UTC.
 
 ## Versions
 
@@ -31,6 +31,9 @@ Updated 2026-12-20 00:20 UTC.
   encoder's pinned RAM, "In shared memory · page-locked RAM", 0.7.2's in-RAM n-gram table read right.
 - Item 9 (23:57): the Audio Speed tag never shows - `spoken_keep` drops the stretch lines from the Proxy terminal's
   speech tail. Item 10: a queued row's seconds without its ⏳ wait.
+- Items 11-13 (00:05-00:07, "fix it please"; "Fix the other things you noticed"): the 5090 card's reserve lost on a pack
+  switch (cause not found - the recall's line names what it changed; the page's sequence re-run at the build); the Proxy
+  Watch's notes name a Basalt server's pack and engine; a card's "stopped before serving" notices end once it serves.
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
