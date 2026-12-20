@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 20:45 UTC.
+Updated 2026-12-20 20:56 UTC.
 
 ## Versions
 
@@ -16,6 +16,8 @@ Built on the owner's "begin patch 61" (19:36): items 1-15 as approved; gated twi
 FAILs), every new check with a negative control; release and repo zips with their sha256 files delivered. Build notes in
 the plan's Build section. 20:32: the owner asked whether Basalt-Ampere really cannot run Gemma 4 - read again, it cannot
 (the FP8 prompt path; see the plan); item 14 stands.
+Offered at 20:54, not taken up: Runtimes' "not installed by the panel" pill on installs that predate patch60's
+receipts - reworded "no install receipt", and a receipt earned by checking (see progress, 20:54).
 
 ### What patch61 holds
 
