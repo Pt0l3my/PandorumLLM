@@ -12,47 +12,59 @@ def inert(h):
 header = re.sub(r"<img[^>]*>", "", inert(d["header"]))
 header = re.sub(r'(<span class="ver[^"]*" id="ver")[^>]*>', r"\1>", header)
 nav = inert(d["nav"]).replace('class="on"', 'class=""')
-VIEWS = [("runtimes", "Verified and installed (items 1, 3, 4)"), ("verify", "Verify, and when it runs (items 2-3)"),
+VIEWS = [("runtimes", "Verified and Install ID (items 1, 3, 4)"), ("verify", "Verify, and when it runs (items 2-3)"),
          ("starts", "A start that finds a difference (item 2)")]
 strip = '<div class="subtabs" style="margin:10px 0 0;flex-wrap:wrap">' + "".join(
     '<button class="p62tab" data-v="' + v + '">' + n + '</button>' for v, n in VIEWS) + '</div>'
 note = ('<div class="card" style="margin:0 0 16px;border:1px solid var(--warn);max-width:920px">'
         '<b style="font-size:1.05em;color:var(--warn)">Showcase - patch62, not built</b>'
         '<div class="hint" style="margin-top:6px;line-height:1.7">Drawn by the patch61 panel\'s own field builders and styles. The Runtimes values are '
-        'yours (your screenshots of 20:54 and 21:09); <b>every other figure is an example</b>. The controls are copies and do nothing; hover a pill for its "?".'
+        'yours (your screenshots of 20:54 and 21:09); <b>every other figure is an example</b>. The controls are copies and do nothing; hover or click a label for its tooltip.'
         '<div style="margin-top:4px">&bull; <b>Item 1 - verified:</b> every file of an engine, Python or tool byte for byte the release the panel would '
         'install, that release checked against its publisher\'s SHA-256 - GitHub\'s for the engines, the CUDA runtime and PowerShell; python-build-standalone\'s '
         'for the engines\' Pythons; the panel\'s lock for their packages; python.org\'s installer, as winget installs it, for the panel\'s Python.</div>'
         '<div style="margin-top:4px">&bull; <b>Item 2 - automatic:</b> at every install or update, at every panel start, and at every server or tool start for '
         'what it runs. A difference is warned, and the start goes on.</div>'
         '<div style="margin-top:4px">&bull; <b>Item 3 - Verify</b> beside each Backend Engines subtab\'s title, next to Check Now.</div>'
-        '<div style="margin-top:4px">&bull; <b>Item 4 - installed by the panel</b> stays, as extra information - given also where the panel\'s own install '
-        'record from an earlier patch is there and the files match; Reinstall fetches llama.cpp\'s and Basalt\'s Python again too.</div></div>'
+        '<div style="margin-top:4px">&bull; <b>Item 4 - Install ID:</b> &#9989; or N/A, beside the verified label, as extra information - &#9989; once an install or '
+        'update through the panel gives one; an update or reinstall of llama.cpp\'s and Basalt\'s Python fetches the Python again too, so the whole install has it.</div>'
+        '<div style="margin-top:4px">&bull; <b>Item 6 - no "?" inside a label</b>, anywhere in the panel: a label with an explanation shows it on '
+        'hover, and a click keeps it open.</div></div>'
         + strip + '</div>')
 script = """<script>
-// a pill's "?": the panel's hover card (#qm-pop) on hover
+// a label's tooltip: the panel's hover card (#qm-pop) on hover, pinned by a click on the label - a click elsewhere closes it
 {
-  let pop = null, at = null;
-  const hide = function () { if (pop) { pop.remove(); pop = null; at = null; } };
-  document.addEventListener("mouseover", function (e) {
-    const el = e.target.closest ? e.target.closest("[title]") : null;
-    if (!el || el === at || !el.getAttribute("title")) return;
+  let pop = null, at = null, pinned = false;
+  const hide = function () { if (pop) { pop.remove(); pop = null; at = null; pinned = false; } };
+  const open = function (el) {
     hide();
     at = el;
     pop = document.createElement("div");
     pop.id = "qm-pop";
-    pop.textContent = el.getAttribute("title");
+    pop.style.whiteSpace = "pre-line";
+    pop.textContent = el.getAttribute("data-tip");
     document.body.appendChild(pop);
     pop.style.maxWidth = "560px";
     const r = el.getBoundingClientRect();
     pop.style.left = Math.max(8, Math.min(window.innerWidth - pop.offsetWidth - 8, r.left - 12)) + "px";
     pop.style.top = (r.bottom + 8 + window.scrollY) + "px";
+  };
+  document.querySelectorAll("[title]").forEach(function (el) { el.setAttribute("data-tip", el.getAttribute("title")); el.removeAttribute("title"); });
+  document.addEventListener("mouseover", function (e) {
+    const el = e.target.closest ? e.target.closest("[data-tip]") : null;
+    if (!el || el === at || pinned) return;
+    open(el);
   });
   document.addEventListener("mouseout", function (e) {
-    const el = e.target.closest ? e.target.closest("[title]") : null;
-    if (el && el === at && !(e.relatedTarget && el.contains(e.relatedTarget))) hide();
+    const el = e.target.closest ? e.target.closest("[data-tip]") : null;
+    if (!pinned && el && el === at && !(e.relatedTarget && el.contains(e.relatedTarget))) hide();
   });
-  addEventListener("scroll", hide, { passive: true });
+  document.addEventListener("click", function (e) {
+    const el = e.target.closest ? e.target.closest("[data-tip]") : null;
+    if (el) { if (at !== el) open(el); pinned = true; e.preventDefault(); return; }
+    if (pop && !(e.target.closest && e.target.closest("#qm-pop"))) hide();
+  });
+  addEventListener("scroll", function () { if (!pinned) hide(); }, { passive: true });
 }
 {
   const ids = ["runtimes", "verify", "starts"];
@@ -67,7 +79,7 @@ script = """<script>
   show(location.hash.slice(1));
 }
 </script>"""
-extra = (":root{color-scheme:dark}\nbody{overflow-x:clip}\n.p62v > *{max-width:1240px}\n"
+extra = (":root{color-scheme:dark}\nbody{overflow-x:clip}\n.p62v > *{max-width:1240px}\n.p62v .mandy[data-tip],.p62tip{cursor:help}\n"
          "#qm-pop{position:absolute;z-index:50;padding:8px 11px;line-height:1.5}\n"
          "@media (max-width:700px){header,nav{display:none}.wrap{display:block}main{box-sizing:border-box;max-width:100vw;"
          "padding-left:max(12px,env(safe-area-inset-left,0px))!important;padding-right:max(12px,env(safe-area-inset-right,0px))!important}"
@@ -76,7 +88,7 @@ extra = (":root{color-scheme:dark}\nbody{overflow-x:clip}\n.p62v > *{max-width:1
 html = ("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
         "<title>Patch62 showcase</title>\n"
         "<meta name=\"claude:search\" content=\"A showcase of a proposed verifier for a local AI control panel: each engine, Python and tool matched byte "
-        "for byte against the release the panel would install, verified and installed-by-the-panel labels, a Verify button on each settings page, and "
+        "for byte against the release the panel would install, verified and install ID labels, a Verify button on each settings page, and "
         "start-up warnings. Dark panel mock-ups drawn with the panel's own styles.\">\n"
         "<style>\n" + d["css"] + "\n" + extra + "</style></head>\n<body>\n" + header + "\n<div class=\"wrap\">\n" + nav + "\n<main>\n" + note
         + '<div class="p62v" data-v="runtimes" style="max-width:1240px">' + inert(d["__r1"]) + "</div>"

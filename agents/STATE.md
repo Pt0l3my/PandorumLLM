@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 21:20 UTC.
+Updated 2026-12-20 21:27 UTC.
 
 ## Versions
 
@@ -10,15 +10,16 @@ Updated 2026-12-20 21:20 UTC.
 - **Latest build on this branch:** patch61 - sha256 `d5d5aaa20e38f88eb73d7a0464704515e95b83c6baca18e18725ee702355440a`,
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is patch59's (sha256 `58550c93…aebe4`).
 
-## patch62 - items 1-5 recorded, showcase created, waits for approval (2026-12-20 21:20)
+## patch62 - items 1-6 recorded, showcase redrawn, waits for approval (2026-12-20 21:27)
 
 [plans/v3.98-patch62.md](plans/v3.98-patch62.md) - the verifier (the owner, 20:57-21:16): every engine, Python and tool
 matched byte for byte against the release the panel would install, that release checked against its publisher's
 SHA-256 (item 1); automatic at every install or update, every panel start, and every server or tool start for what it
 runs - a difference warned, the start going on (item 2); Verify beside each Backend Engines subtab's title (item 3);
-"installed by the panel" kept as extra information, its logic corrected - an earlier patch's install record plus a match
-gives it, and Reinstall fetches llama.cpp's and Basalt's Python again (item 4: his 21:09 report); the guides (item 5).
-Showcase "Patch62 showcase" created 21:19.
+"Install ID: ✅ / N/A" in place of "installed by the panel", given only by an install or update through the panel, an
+update of llama.cpp's or Basalt's Python fetching the Python too (item 4: his 21:09 and 21:22); the guides (item 5); no "?"
+inside any label - its tooltip on hover, kept open by a click (item 6, 21:24, global). Showcase "Patch62 showcase" created
+21:19, redrawn 21:26.
 
 ## patch61 - built and delivered (2026-12-20 20:45)
 

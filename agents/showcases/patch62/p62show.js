@@ -47,26 +47,35 @@
   window.rcptPill = keep.rcptPill;
   const today = rtCard();
 
-  // proposed: the verified pill first (item 1), "installed by the panel" beside it, its logic corrected (item 4); Verify
+  // proposed: the verified pill first (item 1), the Install ID beside it (item 4); Verify
   // beside Check Now (item 3)
   const V = {
     pwsh: { v: "ok", rel: "7.7.1", tip: "Matched 20 Dec 21:40 against PowerShell 7.7.1 - PowerShell-7.7.1-win-x64.zip from github.com/PowerShell/PowerShell, "
       + "its SHA-256 as GitHub publishes it (9f3a…0c21): 1,163 files, each byte for byte. Checked again at every panel start and every server launch.",
-      inst: true, instTip: "the panel's own copy, in its folder - its install record from v3.98 patch29, matched against its release" },
+      inst: false, instTip: "installed before the panel gave install IDs - its next update through the panel gives it one" },
     python: { v: "ok", rel: "python.org 3.15.3", tip: "Matched 20 Dec 21:41 against Python 3.15.3 for 64-bit Windows - python.org's installer as winget installs it "
       + "(its SHA-256 in winget's package record), its packages unpacked by Windows into a scratch folder: 3,402 files, each byte for byte; Tcl/Tk and the test "
       + "suite not installed here - not required. Python's compiled caches are in no release: removed, and written again from these files.",
-      inst: false, instTip: "no record of the panel installing it - installed by hand, or by winget before the panel kept one. It is verified: that is what counts" },
+      inst: false, instTip: "not installed or updated through the panel since it gave install IDs - verified all the same, which is what counts" },
     llpy: { v: "ok", rel: "3.15.3 · lock 2026-11-06", tip: "Matched 20 Dec 21:43: its Python against python-build-standalone 20261215's "
       + "cpython-3.15.3+20261215-x86_64-pc-windows-msvc-install_only.tar.gz (the release's SHA256SUMS), 2,946 files; its 40 packages against the panel's lock 2026-11-06, "
       + "each wheel's SHA-256 as the lock pins it, 4,211 files. pip's own records and launchers are its install's, not a release's - named, not compared.",
-      inst: true, instTip: "its install record from v3.98 patch54 (pandorum-python.json) and the lock's, matched against both - the Python and its packages" } };
+      inst: true, id: "a41c07e9", instTip: "Install ID a41c07e9 - updated through the panel 20 Dec 21:05: its Python (python-build-standalone 20261215) and its 40 packages (the lock 2026-11-06), both parts - an update fetches the Python again too" } };
+  // THE TWO LABELS' TOOLTIPS - on hover, and pinned by a click on the label itself; no "?" marker (the owner, 21:23-21:24):
+  // what the label means, then this install's own facts
+  const VER_TIP = "Verified: every file of this install is byte for byte the release the panel would install for it - that release "
+    + "downloaded from its publisher and checked against the publisher's SHA-256. Matched at every panel start, every install or update, "
+    + "and every start of a server or tool that runs it. Differs: a file changed, missing or added since - the start goes on and says so. "
+    + "Not verified: nothing published to match it against, or not matched yet.";
+  const ID_TIP = "Install ID: \u2705 - the panel installed or updated this itself and gave it an ID. N/A - installed before the panel "
+    + "gave install IDs, by hand, or by another installer; its next install or update through the panel gives it one. Information only - "
+    + "what counts is Verified.";
   const vPill = function (k) {
     const x = V[k];
     if (!x) return "";
     return " " + instPill(x.v === "ok" ? "verified · " + x.rel : x.v === "diff" ? "differs from " + x.rel : "not verified - " + x.rel,
-                          x.v === "ok" ? INST.ok : x.v === "diff" ? INST.warn : INST.dim, x.tip)
-      + " " + instPill(x.inst ? "installed by the panel" : "not installed by the panel", INST.dim, x.instTip);
+                          x.v === "ok" ? INST.ok : x.v === "diff" ? INST.warn : INST.dim, VER_TIP + "\n\nThis one: " + x.tip, "p62tip")
+      + " " + instPill("Install ID: " + (x.inst ? "\u2705" : "N/A"), INST.dim, ID_TIP + "\n\nThis one: " + x.instTip, "p62tip");
   };
   window.rcptPill = function (key) {
     const k = Array.isArray(key) ? (key[0] === "llpy-python" ? "llpy" : key[0]) : key;
@@ -77,6 +86,8 @@
       + (busy ? " disabled" : "") + '>' + (busy ? "Verifying..." : "Verify") + '</button>';
   };
   window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg) + verifyBtn(pg); };
+  keep.instHead = window.instHead;
+  window.instHead = function (text, tip) { return keep.instHead(text, tip).replace('<span class="qm">?</span>', "").replace(" qmtip", ""); };
   const proposed = rtCard();
 
   // ---------------------------------------------------------------- Verify, asked and running (items 2-3)
@@ -86,11 +97,11 @@
       installedLine: line, version: ver, kind: "", engName: name, need: extra || "", rcpt: pill }, "llama", "", null);
   };
   V["llama:cuda"] = { v: "ok", rel: "b13518", inst: true, tip: "Matched against llama.cpp b13518 - llama-b13518-bin-win-cuda-13.1-x64.zip and cudart-llama-bin-win-cuda-13.1-x64.zip, "
-    + "GitHub's SHA-256 for each: 74 files, each byte for byte.", instTip: "installed by the panel" };
+    + "GitHub's SHA-256 for each: 74 files, each byte for byte.", instTip: "Install ID 5d2e8b30 - installed through the panel 18 Dec 14:12, llama.cpp b13518 from github.com" };
   V["llama:vulkan"] = { v: "diff", rel: "b13518", inst: true, tip: "Against llama.cpp b13518 (llama-b13518-bin-win-vulkan-x64.zip): ggml-vulkan.dll - its content differs; "
-    + "ggml-vulkan.dll.bak - not in the release. Its servers start, and say so.", instTip: "installed by the panel" };
+    + "ggml-vulkan.dll.bak - not in the release. Its servers start, and say so.", instTip: "Install ID 0c94f1d7 - installed through the panel 18 Dec 14:15, llama.cpp b13518 from github.com" };
   V["llama:cpu"] = { v: "nv", rel: "not a release the panel knows", inst: false, tip: "llama-server.exe says version b13502-dirty - a build of your own, not one llama.cpp publishes; "
-    + "nothing to match it against. It runs as it is.", instTip: "no record of the panel installing it" };
+    + "nothing to match it against. It runs as it is.", instTip: "not installed through the panel - put in by hand" };
   const ask = '<div class="p62ask">Verify matches the three llama.cpp installs here against their releases - each downloaded once more, checked against GitHub\'s SHA-256, '
     + 'compared file by file and deleted after: <b>1.9 GB</b> (CUDA 13 b13518 1.48 GB · Vulkan b13518 0.42 GB). Nothing on an install is changed.'
     + '<div class="row"><button class="go">Verify</button><button class="stop">Cancel</button></div></div>';
@@ -105,7 +116,8 @@
   V["llama:cuda"].v = "run"; const okCuda = V["llama:cuda"];
   const vPill0 = vPill;
   window.rcptPill = function (key) {
-    if (key === "llama:cuda") return " " + instPill("being matched", INST.dim, "downloading its release to match it") + " " + instPill("installed by the panel", INST.dim, "");
+    if (key === "llama:cuda") return " " + instPill("being matched", INST.dim, VER_TIP + "\n\nThis one: downloading its release to match it", "p62tip")
+      + " " + instPill("Install ID: \u2705", INST.dim, ID_TIP + "\n\nThis one: " + V["llama:cuda"].instTip, "p62tip");
     return vPill0(key);
   };
   const llRun = card(tsectTip("llama.cpp", "", engCheckHtml("llama")) + '<div style="margin:2px 0 14px;max-width:820px">' + run + '</div>'
@@ -146,16 +158,17 @@
   const errs = '<pre class="tail p62term" style="padding:10px 12px">[2026-12-20 21:52:07] WARN  [verify] Server 2: llama.cpp Vulkan b13518 differs from its release - '
     + 'ggml-vulkan.dll (content), ggml-vulkan.dll.bak (added) - the start went on</pre>';
 
-  state = keep.state; window.rcptPill = keep.rcptPill; window.engCheckHtml = keep.engCheckHtml; window.installFor = keep.installFor;
+  state = keep.state; window.instHead = keep.instHead; window.rcptPill = keep.rcptPill; window.engCheckHtml = keep.engCheckHtml; window.installFor = keep.installFor;
 
   window.__r1 = css
     + cap("<b>Settings › Backend Engines › Runtimes, today</b> - patch61, as your screenshots of 20:54 and 21:09 show it: no receipt for PowerShell 7, "
           + "the panel's Python or llama.cpp's Python - its Reinstall gave its packages one, not its Python, and the row shows the worse")
     + '<div class="p62was">' + today + '</div>'
     + cap("<b>Proposed</b> - each install first says whether it is <b>verified</b>: byte for byte the release the panel would install, that release checked "
-          + "against its publisher's SHA-256 (item 1; hover a pill for what it was matched against). <b>Installed by the panel</b> stays beside it as extra "
-          + "information (item 4): given where the panel installed it, or where its own install record from an earlier patch is there and the files match - "
-          + "the panel's Python has none, and is verified all the same. <b>Verify</b> beside Check Now (item 3).")
+          + "against its publisher's SHA-256 (item 1). <b>Install ID</b> beside it, as extra information (item 4): "
+          + "\u2705 once an install or update through the panel gives one, its ID in its tooltip; N/A until then. llama.cpp's Python shows it as your 21:05 "
+          + "update would have left it, with the fix - an update fetches its Python again too. <b>Verify</b> beside Check Now (item 3). "
+          + "<b>No \"?\" inside a label</b>, anywhere in the panel (item 6): hover a label for its tooltip, click it to keep it open.")
     + proposed;
   window.__v1 = css
     + cap("<b>Verify pressed</b> on Backend Engines › llama.cpp (item 3) - the downloads' size said first, in the page; nothing starts until Verify here")
