@@ -254,6 +254,48 @@
     ["ok", "\u2705 llama.cpp's converter b13530 - its Python 3.15.4 and 40 packages (transformers 5.16.2 from PyPI, the rest the panel's lock), verified"]]);
   const cfail = blog([["", "\uD83E\uDDEA the new environment, beside the one in place: the converter's own model list - did not pass: ImportError in transformers' tokenizers glue"],
     ["py", "\u26A0 the environment in place kept - the converter runs as before; b13530's models that need transformers 5.16 wait for the panel's lock"]]);
+  // ---------------------------------------------------------------- Permissions › Remote Access: one switch each (item 11)
+  const rmDraw = function (r) {
+    const box = document.createElement("div");
+    box.id = "p62rm";
+    box.innerHTML = permSettingsHtml();
+    document.body.appendChild(box);
+    const g = function (id) { return document.getElementById(id); };
+    const on = r.mode === "lan";
+    g("netmode-on").classList.toggle("on", on); g("netmode-off").classList.toggle("on", !on);
+    g("netmode-state").innerHTML = on ? '<span style="color:var(--ok)">ON - other PCs on your LAN can open the read-only view</span>' : "OFF - only this PC can open the panel";
+    g("netmode-url").innerHTML = on && r.lanUrl ? ('Open from another PC at: <b class="hb" style="color:#4da3ff;text-shadow:0 0 7px rgba(77,163,255,.6),0 0 2px rgba(77,163,255,.9)">' + esc(r.lanUrl) + '</b>') : "";
+    g("netmode-note").innerHTML = on ? "" : '<span style="color:var(--warn)">Remote access is OFF - only this PC can open the panel.</span>';
+    try { trustPaint(r); } catch (x) {}
+    if (r.trustHostIp) g("trust-ip").setAttribute("value", r.trustHostIp);
+    try { fleetListPaint(r); } catch (x) {}
+    const today = box.innerHTML;
+    // proposed: each pair and its state words become one switch beside the title; the repeated OFF line goes; the
+    // addresses and a real warning stay
+    [["netmode", on], ["fleetlist", !!r.fleetList], ["trust", r.trustHost === true]].forEach(function (x) {
+      const b = g(x[0] + "-on"), st = g(x[0] + "-state");
+      const tmp = document.createElement("span");
+      tmp.innerHTML = swToggle(x[1], 'data-hostonly title=""', "");
+      b.parentNode.insertBefore(tmp.firstChild, b);
+      g(x[0] + "-on").remove(); g(x[0] + "-off").remove(); st.remove();
+    });
+    g("netmode-note").remove();
+    if (r.trustHost === true && !on) {
+      const w = document.createElement("div");
+      w.style.cssText = "margin-top:8px;line-height:1.5";
+      w.innerHTML = '<span style="color:var(--warn)">\u26A0 Trust my host is on, but Remote Access is off - nothing reaches this panel</span>';
+      const row = g("card-trust").querySelector(".row");
+      row.parentNode.insertBefore(w, row.nextSibling);
+    }
+    const prop = box.innerHTML;
+    box.remove();
+    return [today, prop];
+  };
+  const rOff = rmDraw({ mode: "localhost", lanUrl: "", port: 50607, fleetList: false, trustHost: false, trustHostIp: "", hostVer: {}, mine: {} });
+  const rOn = rmDraw({ mode: "lan", lanUrl: "http://192.0.2.20:50607/", port: 50607, fleetList: true, trustHost: true, trustHostIp: "192.0.2.10",
+                       hostVer: { tag: "v3.98-beta-patch62", build: "62", differs: false }, mine: {} });
+  const rWarn = rmDraw({ mode: "localhost", lanUrl: "", port: 50607, fleetList: false, trustHost: true, trustHostIp: "192.0.2.10",
+                         hostVer: { tag: "v3.98-beta-patch62", build: "62", differs: false }, mine: {} });
   state = keep.state; window.instHead = keep.instHead; window.rcptPill = keep.rcptPill; window.engCheckHtml = keep.engCheckHtml; window.installFor = keep.installFor;
 
   window.__r1 = css
@@ -309,6 +351,16 @@
     + card(clog, 980)
     + cap("<b>A new set that fails the converter's test</b> - the one in place is kept, and said")
     + card(cfail, 980);
+  window.__m1 = css
+    + cap("<b>Settings › Permissions › Remote Access, today</b> - as your screenshot of 22:20: an On and an Off button each, and the state in words beside them")
+    + '<div class="p62was">' + rOff[0] + '</div>'
+    + cap("<b>Proposed</b> (item 11) - one switch beside each title, no words beside it; the orange line that repeats it goes. "
+          + "Switching Remote Access on still asks first, and the switch goes back if you decline")
+    + '<div class="p62new">' + rOff[1] + '</div>'
+    + cap("<b>Switched on</b> - what each one opens stays said: the address other PCs open, the server list's address")
+    + '<div class="p62new">' + rOn[1] + '</div>'
+    + cap("<b>A real warning stays</b> - Trust my host on while Remote Access is off: nothing reaches this panel")
+    + '<div class="p62new">' + rWarn[1] + '</div>';
   window.__s1 = css
     + cap("<b>A start finds a difference</b> (item 2; your answer: warn and start) - the Server Terminal says what each start runs and whether it matched; "
           + "a difference is warned and the start goes on")
