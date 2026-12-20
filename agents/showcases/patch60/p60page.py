@@ -26,8 +26,8 @@ NOTES = {
     "receipts": "<b>Item 10:</b> the panel keeps a receipt of each install it runs - where it came from, the checksum it matched, each file it put in place - "
                 "and its logs say when an engine, a runtime or a Python changed since, or was not installed by it: a line per install in each session's "
                 "panel.log, and a content check in every Log &rsaquo; Save archive. No buttons; no paths, names or addresses in what it writes.",
-    "labels": "<b>Item 11:</b> a label that wraps keeps one joined background across its lines, and its last line's background ends with its text - "
-              "everywhere in the panel. Drawn in a narrow card so the labels wrap.",
+    "labels": "<b>Item 11:</b> a label that wraps keeps its box as before, and its background stops at the end of its text instead of running on "
+              "to the end of the row - everywhere in the panel. Two ways to draw it, A and B. Drawn in a narrow card so the labels wrap.",
 }
 strip = '<div class="subtabs" style="margin:8px 0 0;flex-wrap:wrap">' + "".join(
     '<button class="p60tab" data-v="' + v + '">' + n + '</button>' for v, n in VIEWS) + '</div>'

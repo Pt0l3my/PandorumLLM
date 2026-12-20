@@ -238,8 +238,12 @@
   // joined lines: solid fills (today's colours laid over the field's #0d0f13) so where two lines meet nothing darkens
   const fitCss = '<style id="p60fit">.p60o{background:none!important;padding:0!important;border-radius:0!important;line-height:16px}'
     + '.p60i{padding:3px 6px;border-radius:4px;-webkit-box-decoration-break:clone;box-decoration-break:clone}'
+    + '.p60j{text-align:justify;text-align-last:left}'
     + '.p60narrow{max-width:520px}</style>';
   const BG = {}; BG[INST.warn] = "#282312"; BG[INST.ok] = "#193026"; BG[INST.dim] = "#1f232a"; BG[INST.err] = "#282312";
+  const fitPillJ = function (text, colour) {         // B: the wrapped lines justified, so their right ends line up as the box's did
+    return fitPill(text, colour).replace('class="mandy p60o"', 'class="mandy p60o p60j"');
+  };
   const fitPill = function (text, colour) {          // proposed: the outer stays the row's item, the colour on the text's own inline box
     return instPill(text, colour).replace(/^<span class="mandy"/, '<span class="mandy p60o"').replace(/>([^<]*)<\/span>$/, function (_m, t) {
       return '><span class="p60i" style="background:' + BG[colour] + (colour === INST.dim ? ";box-shadow:inset 0 0 0 1px #2e333c" : "") + '">' + t + '</span></span>';
@@ -255,8 +259,11 @@
   window.__f1 = fitCss
     + '<div class="p60pair"><div><div class="p60cap"><b>Today</b> - a label that wraps fills the row on every line</div>'
     + '<div class="card set p60narrow">' + longs.map(function (l) { return head(instPill(l[0], l[1])); }).join("") + '</div></div>'
-    + '<div><div class="p60cap"><b>Proposed</b> - the lines join; the last one ends with its text</div>'
+    + '<div><div class="p60cap"><b>Proposed A</b> - the box as before; the last line ends with its text, each other line at its last word</div>'
     + '<div class="card set p60narrow">' + longs.map(function (l) { return head(fitPill(l[0], l[1])); }).join("") + '</div></div></div>'
+    + '<div class="p60pair"><div><div class="p60cap"><b>Proposed B</b> - the box as before, its right edge straight; only the last line ends with its text '
+    + '(the other lines’ words spaced out to reach the edge)</div>'
+    + '<div class="card set p60narrow">' + longs.map(function (l) { return head(fitPillJ(l[0], l[1])); }).join("") + '</div></div><div></div></div>'
     + '<div class="p60cap"><b>A label that fits</b> - as today</div><div class="card set p60narrow">'
     + head(fitPill("Installed 3.15.3 · 64-bit", INST.ok)) + '</div>'
     + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">Every label in the panel - the engines’ and runtimes’ pills, the Hub’s, the download dialogs’ '

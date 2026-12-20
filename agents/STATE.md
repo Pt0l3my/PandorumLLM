@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 13:40 UTC.
+Updated 2026-12-20 13:42 UTC.
 
 ## Versions
 
@@ -29,7 +29,8 @@ item 11 13:31. On patch59.
 - Item 10 (13:28, retold 13:34): install receipts - a receipt of each install the panel runs (source, the checksum it
   matched, each file); no buttons - the verdict in each session's panel.log (a stat check at start) and a content check
   in every Log › Save archive; nothing sensitive in what it writes; nothing intrusive.
-- Item 11 (13:31, 13:36): a wrapped label keeps one joined background, its last line ending with its text - everywhere.
+- Item 11 (13:31-13:40): a wrapped label's background stops at the end of its text, not the row's - everywhere. A or B,
+  the owner's pick (showcase `#labels`).
 - **Showcase:** ([showcases/patch60/](showcases/patch60/README.md)) items 1-9 approved 13:04; items 10 and 11's views added 13:30
   and 13:34, redrawn 13:38, waiting for the owner's word. Then the word to begin.
 
