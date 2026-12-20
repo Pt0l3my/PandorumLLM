@@ -201,6 +201,28 @@
     ["py", "\uD83D\uDC0D Basalt-Ada's Python: 0.9.0 pins 9 packages - the newest Python with every one is 3.14 (3.14.5); none here yet"],
     ["ok", "\u2705 Python 3.14.5 for Basalt-Ada"],
     ["ok", "\u2705 Basalt-Ada's environment - 9 packages as 0.9.0 pins them, each checked against PyPI's sha256"]]);
+  // ---------------------------------------------------------------- llama.cpp's Python: on the Converter page alone, and following its converter (items 9-10)
+  window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg) + verifyBtn(pg); };
+  const rtNoLl = '<div class="p62new">' + card(tsectTip("Runtimes", "What the panel and its launches run on.", engCheckHtml("rt"))
+    + '<div>' + pwshFieldHtml() + '</div><div>' + pyFieldHtml() + '</div>') + '</div>';
+  const cEnv = { state: "ok", python: "3.15.3", pkgs: pk40.map(function (r) { return [r[0], "", ""]; }), want: "2026-11-06", dir: "llama.cpp-convert-python", base: "3.15.3" };
+  const cS = { env: cEnv, python: { state: "ok", mods: [], differ: [], weak: [] }, test: { ok: true }, has: true, custom: false };
+  window.rcptPill = function (key) { return vPill(Array.isArray(key) ? (key[0] === "llpy-python" ? "llpy" : key[0]) : key); };
+  const keepCtl = window.convEnvCtl;
+  window.convEnvCtl = function (e, noConv, rt) { return keepCtl(e, noConv, rt) + uninstallBtn("llpy", "", "python", false, "delete llama.cpp's Python - its environment and its own CPython"); };
+  let cField = "";
+  try { cField = convPyField(cS).replace(" Runtimes shows it too", ""); } catch (x) { cField = '<div class="hint">' + esc(String(x)) + '</div>'; }
+  window.convEnvCtl = keepCtl;
+  const clog = blog([["", "\uD83D\uDCE6 llama.cpp b13530's converter (an example) - its files from GitHub at its commit, each checked against its git id"],
+    ["py", "\uD83D\uDC0D llama.cpp's Python: b13530's converter asks for 12 packages (requirements-convert_hf_to_gguf.txt, gguf-py) - the panel's "
+          + "lock meets all but one: transformers>=5.16.0,<6 - the lock has 5.15.0"],
+    ["", "\u2B07 transformers-5.16.2-py3-none-any.whl (12.1 MB) - the newest inside b13530's range, PyPI's sha256 checked"],
+    ["py", "\uD83D\uDC0D Python 3.15.4 (python-build-standalone 20261218) is newer than the 3.15.3 here - the newest the lock covers in full is 3.15"],
+    ["", "\u2B07 cpython-3.15.4+20261218-x86_64-pc-windows-msvc-install_only.tar.gz (31 MB) - its SHA256SUMS checked"],
+    ["", "\uD83E\uDDEA the new environment, beside the one in place: every package imported, the converter's own model list - passed"],
+    ["ok", "\u2705 llama.cpp's converter b13530 - its Python 3.15.4 and 40 packages (transformers 5.16.2 from PyPI, the rest the panel's lock), verified"]]);
+  const cfail = blog([["", "\uD83E\uDDEA the new environment, beside the one in place: the converter's own model list - did not pass: ImportError in transformers' tokenizers glue"],
+    ["py", "\u26A0 the environment in place kept - the converter runs as before; b13530's models that need transformers 5.16 wait for the panel's lock"]]);
   state = keep.state; window.instHead = keep.instHead; window.rcptPill = keep.rcptPill; window.engCheckHtml = keep.engCheckHtml; window.installFor = keep.installFor;
 
   window.__r1 = css
@@ -239,6 +261,19 @@
     + cap("<b>Check for updates</b> also asks for each build's newest Python - on Runtimes its Update lights, amber, with why "
           + "(drawn by today's own field: Basalt-Ampere's Python, an example)")
     + '<div class="p62new">' + card(bpy) + '</div>';
+  window.__c1 = css
+    + cap("<b>Runtimes</b> (item 10) - the panel's own runtimes alone: PowerShell 7 and the panel's Python; llama.cpp's Python leaves it "
+          + "(Basalt's builds' Pythons stay, as today - not drawn)")
+    + rtNoLl
+    + cap("<b>Hub › Converter</b> - llama.cpp's Python where its converter is, as today, now with <b>Uninstall</b> (it was Runtimes' alone), "
+          + "its verified and Install ID labels")
+    + '<div class="p62new">' + card(cField) + '</div>'
+    + cap("<b>The converter brings its Python</b> (item 9) - a converter install or update, the same run: llama.cpp's own requirements "
+          + "read at its commit, the panel's lock where it meets them, the newest inside llama.cpp's range from PyPI where it does not, "
+          + "the newest Python, then the converter's own test before the swap. Versions are examples")
+    + card(clog, 980)
+    + cap("<b>A new set that fails the converter's test</b> - the one in place is kept, and said")
+    + card(cfail, 980);
   window.__s1 = css
     + cap("<b>A start finds a difference</b> (item 2; your answer: warn and start) - the Server Terminal says what each start runs and whether it matched; "
           + "a difference is warned and the start goes on")
