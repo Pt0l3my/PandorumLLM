@@ -26,8 +26,8 @@ NOTES = {
     "receipts": "<b>Item 10:</b> the panel keeps a receipt of each install it runs - where it came from, the checksum it matched, each file it put in place - "
                 "and its logs say when an engine, a runtime or a Python changed since, or was not installed by it: a line per install in each session's "
                 "panel.log, and a content check in every Log &rsaquo; Save archive. No buttons; no paths, names or addresses in what it writes.",
-    "labels": "<b>Item 11:</b> a label that wraps keeps its box as before, and its background stops at the end of its text instead of running on "
-              "to the end of the row - everywhere in the panel. Two ways to draw it, A and B. Drawn in a narrow card so the labels wrap.",
+    "labels": "<b>Item 11:</b> a label that wraps stays exactly as it is - its text, spacing, colours and box - and its fill stops where its text ends "
+              "instead of running on to the end of the row, everywhere in the panel. Drawn in a narrow card so the labels wrap.",
 }
 strip = '<div class="subtabs" style="margin:8px 0 0;flex-wrap:wrap">' + "".join(
     '<button class="p60tab" data-v="' + v + '">' + n + '</button>' for v, n in VIEWS) + '</div>'
@@ -43,6 +43,33 @@ views = ('<div class="p60v" data-v="runtimes">' + inert(d["__p1"]) + inert(d["__
          + '<div class="p60v" data-v="receipts" hidden>' + inert(d["__q1"]) + '</div>'
          + '<div class="p60v" data-v="labels" hidden>' + inert(d["__f1"]) + '</div>')
 script = """<script>
+// ITEM 11'S FITTER, as the panel would run it: a wrapped label's fill cut after its text's last line, nothing else changed
+function labelFit(el) {
+  el.style.clipPath = "";
+  const r = el.getBoundingClientRect();
+  if (!r.width) return;
+  const rg = document.createRange();
+  rg.selectNodeContents(el);
+  const rs = Array.from(rg.getClientRects()).filter(function (x) { return x.width > 0 && x.height > 0; });
+  if (rs.length < 2) return;
+  const last = rs[rs.length - 1];
+  const prev = rs.filter(function (x) { return x.top < last.top - 2; }).pop();
+  if (!prev) return;                                        // one line: as it is
+  const cs = getComputedStyle(el);
+  const pr = parseFloat(cs.paddingRight) || 0, rad = Math.min(parseFloat(cs.borderTopRightRadius) || 0, 6);
+  const W = r.width, H = r.height;
+  const x = Math.min(W, last.right - r.left + pr), y = (prev.bottom + last.top) / 2 - r.top;
+  if (x >= W - 2 * rad - 1) return;                         // the last line reaches the edge: nothing to cut
+  const k = rad, f = function (n) { return n.toFixed(2); };
+  el.style.clipPath = "path('M " + f(k) + " 0 H " + f(W - k) + " A " + k + " " + k + " 0 0 1 " + f(W) + " " + f(k)
+    + " V " + f(y - k) + " A " + k + " " + k + " 0 0 1 " + f(W - k) + " " + f(y) + " H " + f(x + k)
+    + " A " + k + " " + k + " 0 0 0 " + f(x) + " " + f(y + k) + " V " + f(H - k) + " A " + k + " " + k + " 0 0 1 " + f(x - k) + " " + f(H)
+    + " H " + f(k) + " A " + k + " " + k + " 0 0 1 0 " + f(H - k) + " V " + f(k) + " A " + k + " " + k + " 0 0 1 " + f(k) + " 0 Z')";
+}
+{
+  const ro = typeof ResizeObserver === "function" ? new ResizeObserver(function (es) { es.forEach(function (e) { labelFit(e.target); }); }) : null;
+  document.querySelectorAll(".p60fit .mandy").forEach(function (el) { if (ro) ro.observe(el); labelFit(el); });
+}
 {
   const ids = ["runtimes", "notice", "serverlist", "receipts", "labels"];
   const show = function (v) {
