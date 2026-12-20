@@ -32,9 +32,9 @@ NOTES = {
                "A server with no GPU stands in the servers' band with no line to a GPU.",
     "convpy": "<b>Item 13:</b> on Hub &rsaquo; Converter &rsaquo; Basalt, Basalt's Python gets the controls its Runtimes field has - Install, Update, "
               "Rebuild - and its progress bar while it installs.",
-    "mxfp8": "<b>Items 14 and 15:</b> the Build's &ldquo;Experts in MXFP8&rdquo; is three cards in the Hub's filter-card style - None, All and Layer ranges, "
-             "one on - with the map's Experts cells picking the layers; never typed. Below it, item 15: a file the index names beside the shards "
-             "goes into the Build's view under a shard's name.",
+    "mxfp8": "<b>Items 14 and 15:</b> the Build's &ldquo;Experts in MXFP8&rdquo; is one card in the Hub's filter-card style with three toggles - None, "
+             "Layers, All - each turning the other two off; with Layers on, a click on a layer's Experts cell in the map makes it MXFP8 and a second "
+             "click takes it back. Never typed. Below it, item 15: a file the index names beside the shards goes into the Build's view under a shard's name.",
 }
 strip = '<div class="subtabs" style="margin:8px 0 0;flex-wrap:wrap">' + "".join(
     '<button class="p60tab" data-v="' + v + '">' + n + '</button>' for v, n in VIEWS) + '</div>'

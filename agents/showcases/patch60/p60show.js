@@ -304,45 +304,54 @@
   // ------------------------------------------------------------------ item 14: the MXFP8 layers, picked - no typed list
   const g4 = { type: "gemma4", moe: true, layers: 30 };
   const mxTip = "The layers whose routed experts are MXFP8, rounded once from BF16 - the others NVFP4. A click on an expert cell in the map sets its layer";
-  const mxTipNew = "The layers whose routed experts are MXFP8, rounded once from BF16 - the others NVFP4. One card is on: None, All, or Layer ranges, "
-    + "picked in the map below (a click on a layer's Experts cell sets that layer, a shift-click every layer from the last one clicked to it)";
+  const mxTipNew = "The layers whose routed experts are MXFP8, rounded once from BF16 - the others NVFP4. One toggle is on: None, Layers or All. "
+    + "With Layers on, a click on a layer's Experts cell in the map below makes it MXFP8, and a second click takes it back to NVFP4";
   const swM = swToggle(true, "");
   const rowsToday = '<div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr))">'
     + bconvRow("MLP in NVFP4", "mlp-nvfp4", swM, "The MLP's projections as NVFP4; the attention's stay FP8")
     + bconvRow("Experts in MXFP8 at layers", "experts-mxfp8", '<input class="edit" style="width:160px" placeholder="e.g. 0,5,10-12">', mxTip) + '</div>';
-  // the Hub's filter cards (hubbase), their dot the switch - exactly one on
-  const card = function (on, name, sub, foot, tip) {
-    return '<button class="hubbase' + (on ? " on" : "") + '" aria-pressed="' + on + '" title="' + tip + '">'
-      + '<span class="hubbase-top"><b>' + name + '</b><span class="hubdot"></span></span><span class="hubbase-sub">' + sub + '</span>'
-      + '<span class="hubbase-repo" style="overflow-wrap:break-word">' + foot + '</span></button>';
-  };
-  const mxCards = function (mode, picked) {
-    return '<div class="hubbases" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));max-width:720px">'
-      + card(mode === "none", "None", "NVFP4 at every layer", "convert.py&#39;s default", "every layer&#39;s experts NVFP4 - no --experts-mxfp8")
-      + card(mode === "all", "All", "MXFP8 at every layer", "--experts-mxfp8 0-29", "every layer&#39;s experts MXFP8")
-      + card(mode === "ranges", "Layer ranges", mode === "ranges" ? picked : "pick them in the map below",
-             mode === "ranges" ? "--experts-mxfp8 0-1,28-29" : "a click or shift-click in the map", "the layers picked in the map below MXFP8, the others NVFP4")
-      + '</div>';
+  // one large card in the Hub's filter-card style (hubbase), its own title the row's label; inside it three toggles (the
+  // shared .swrow switch-and-words row), each turning the other two off.
+  // The card glows while MXFP8 is in use (Layers with a layer picked, or All). Its box is the hubbase one: the build widens
+  // the button.hubbase rules to .hubbase, so this div is drawn by the same rules - here the same values inline.
+  const mxCard = function (mode, picked) {
+    const on = mode === "all" || (mode === "layers" && !!picked);
+    const tg = function (m, lab, tip) { return swToggle(mode === m, 'title="' + tip + '"', lab); };
+    const sub = mode === "none" ? "NVFP4 at every layer - convert.py&#39;s default"
+      : mode === "all" ? "MXFP8 at every layer"
+      : picked ? picked : "no layer picked yet - click the Experts cells in the map below";
+    const flag = mode === "none" || !picked && mode === "layers" ? "no --experts-mxfp8" : mode === "all" ? "--experts-mxfp8 0-29" : "--experts-mxfp8 0-1,28-29";
+    return '<div class="hubbase' + (on ? " on" : "") + '" style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:10px;max-width:560px;'
+      + (on ? "background:#1b1f14;border:1px solid var(--acc);box-shadow:0 0 12px -4px var(--acc)" : "background:#111215;border:1px solid var(--edge)") + '">'
+      + '<span class="hubbase-top"><span><b>Experts in MXFP8</b> <span class="pnolink" title="Basalt’s converter’s own name for it">[experts-mxfp8]</span> '
+      + qmTip("", mxTipNew) + '</span><span class="hubdot"></span></span>'
+      + '<span class="hubbase-sub">' + sub + '</span>'
+      + '<span class="swrow" style="display:flex;flex-wrap:wrap;gap:6px 22px">'
+      + tg("none", "None", "every layer&#39;s experts NVFP4")
+      + tg("layers", "Layers", "the layers clicked in the map below MXFP8, the others NVFP4")
+      + tg("all", "All", "every layer&#39;s experts MXFP8") + '</span>'
+      + '<span class="hubbase-repo" style="overflow-wrap:break-word">' + flag + '</span></div>';
   };
   const rowsNew = function (mode, picked) {
     return '<div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr))">'
       + bconvRow("MLP in NVFP4", "mlp-nvfp4", swM, "The MLP's projections as NVFP4; the attention's stay FP8") + '</div>'
-      + '<div class="pgrid" style="grid-template-columns:minmax(0,1fr)">' + bconvRow("Experts in MXFP8", "experts-mxfp8", mxCards(mode, picked), mxTipNew) + '</div>';
+      + '<div class="pgrid" style="grid-template-columns:minmax(0,1fr)"><div class="pcell stack">' + mxCard(mode, picked) + '</div></div>';
   };
   const mapOf = function (mx) { return bcvMapHtml(g4, { mlpNvfp4: "on", expertsMxfp8: mx }); };
   const tens = '<h4 class="hubh3" style="margin-top:10px">2 &middot; Tensors</h4>';
   window.__x1 = '<div class="p60cap"><b>Hub › Converter › Basalt › Build</b> - Gemma 4 26B A4B, 30 layers</div>'
     + '<div class="p60cap"><b>Today</b> - a typed list, passed to convert.py as typed</div>'
     + '<div class="card set p60was">' + rowsToday + tens + mapOf("") + '</div>'
-    + '<div class="p60cap"><b>Proposed</b> - None on: every layer&#39;s experts NVFP4</div>'
+    + '<div class="p60cap"><b>Proposed</b> - None on: every layer&#39;s experts NVFP4; the map&#39;s Experts cells only show</div>'
     + '<div class="card set">' + rowsNew("none") + tens + mapOf("") + '</div>'
-    + '<div class="p60cap"><b>Proposed</b> - All on: every layer&#39;s experts MXFP8</div>'
+    + '<div class="p60cap"><b>Proposed</b> - Layers on: layers 0, 1, 28 and 29 clicked in the map; a second click takes one back to NVFP4</div>'
+    + '<div class="card set">' + rowsNew("layers", 'MXFP8 at 4 of 30 layers: <b style="white-space:nowrap">0-1</b>, <b style="white-space:nowrap">28-29</b>') + tens + mapOf("0-1,28-29") + '</div>'
+    + '<div class="p60cap"><b>Proposed</b> - All on: every layer&#39;s experts MXFP8; the map&#39;s Experts cells only show</div>'
     + '<div class="card set">' + rowsNew("all") + tens + mapOf("0-29") + '</div>'
-    + '<div class="p60cap"><b>Proposed</b> - Layer ranges on: layer 0 clicked, then 1 shift-clicked; 28 clicked, then 29 shift-clicked</div>'
-    + '<div class="card set">' + rowsNew("ranges", 'MXFP8 at 4 of 30 layers: <b style="white-space:nowrap">0-1</b>, <b style="white-space:nowrap">28-29</b>') + tens + mapOf("0-1,28-29") + '</div>'
-    + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">A click on an Experts cell while None or All is on turns Layer ranges on, '
-    + 'starting from what was set. convert.py gets <code>--experts-mxfp8</code> written from the layers set by one formatter - never typed text. '
-    + 'The cards show only for a reader that takes the flag and a checkpoint with routed experts.</div>'
+    + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">Each toggle turns the other two off; one is always on, None by default. '
+    + 'The map&#39;s Experts cells can be clicked only while Layers is on. Layers on with no layer clicked builds as None. '
+    + 'convert.py gets <code>--experts-mxfp8</code> written from the layers set by one formatter - never typed text. '
+    + 'The card shows only for a reader that takes the flag and a checkpoint with routed experts.</div>'
     // item 15: a file the index names beside the shards, linked into the view under a shard's name
     + '<div class="p60cap" style="margin-top:18px"><b>Item 15 - Today</b> - Gemma 4 26B A4B Untied: the Build stops one second in</div>'
     + '<div class="card set p60was"><span class="hint" style="width:auto;color:var(--err)">convert.py: model-lmhead.safetensors is not a model-NNNNN-of-NNNNN '
