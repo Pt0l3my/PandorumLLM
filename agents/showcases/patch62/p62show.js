@@ -481,7 +481,7 @@
     return ORD(a) - ORD(b) || (Number(a.port) || 1e9) - (Number(b.port) || 1e9) || (a.title < b.title ? -1 : 1);
   });
   const srv = function (n, gpu, ps) { return { id: "slot" + n, label: "server " + n, port: 1235 + n, gpuId: gpu || "", providers: ps || [] }; };
-  const netDraw = function (st, prop) {
+  const netDraw = function (st, prop, post) {
     state = Object.assign({}, keep.state, { slots: [] }, st);
     const host = document.createElement("div");
     host.style.cssText = "position:absolute;left:-9999px;top:0;width:1600px";
@@ -504,6 +504,7 @@
       if (e) e.id = id + "-p62aside";
       return [e, id];
     });
+    if (post && wrap) post(wrap);
     netEqualize(); drawNetLines();
     own.forEach(function (o) { if (o[0]) o[0].id = o[1]; });
     const h = host.innerHTML;
@@ -620,4 +621,44 @@
     + '<div class="p62was">' + pcard(provToday) + '</div>'
     + cap("<b>Proposed</b> (item 16) - four columns (the owner, 23:34); All off and Dialogue Only across the top as today; the Servers menu as today")
     + '<div class="p62new">' + pcard(provProp) + '</div>';
+  // ---------------------------------------------------------------- item 17: switched-off providers on Live Network
+  // Live Network by the panel's own netCard on stand-in state (GM linked to server 1 and switched off; Test1-3 unallocated);
+  // the Provider page by its own renderProviders. The proposed hiding and greying are this showcase's stand-ins for buildNet's.
+  const isTest = function (p) { return /^Test[123]$/.test(String(p.title || "")); };
+  const GMp = Object.assign({}, provs.filter(function (p) { return p.title === "GM"; })[0], { enabled: false });
+  const DLp = provs.filter(function (p) { return p.title === "Dialogue"; })[0];
+  const rest = provs.filter(function (p) { return p.title !== "GM" && p.title !== "Dialogue"; });
+  const offToday = { gpus: [G0], routing: [srv(1, "GPU-0", [DLp, GMp]), srv(2), srv(3)], unallocated: rest };
+  const offProp = { gpus: [G0], routing: [srv(1, "GPU-0", [DLp, GMp]), srv(2), srv(3)],
+                    unallocated: rest.map(function (p) { return isTest(p) ? Object.assign({}, p, { enabled: false }) : p; })
+                                     .filter(function (p) { return p.enabled !== false; }) };
+  const greyOff = function (wrap) {
+    wrap.querySelectorAll('.netbox.prov[data-id="' + GMp.id + '"]').forEach(function (b) {
+      b.style.opacity = ".38"; b.style.filter = "grayscale(1)";
+      b.setAttribute("title", "GM is switched off - it stays on server 1, and serves nothing until it is switched on (Provider page)");
+    });
+  };
+  // the Provider page's Test1 card, on (today) and off (proposed)
+  const provPage = function (on) {
+    const t1 = provs.filter(function (p) { return p.title === "Test1"; })[0];
+    state = Object.assign({}, keep.state, { routing: [], unallocated: [Object.assign({}, t1, { enabled: on })] });
+    renderProviders(true);
+    const pane = document.getElementById("pmpane-providers");
+    const card = pane ? pane.querySelector(".card") : null;
+    const h = card ? card.outerHTML : "";
+    state = keep.state;
+    return h;
+  };
+  const tOn = provPage(true), tOff = provPage(false);
+  renderProviders(true);
+  window.__p1 = css
+    + cap("<b>Provider page, today</b> - the test providers arrive switched on")
+    + '<div class="p62was">' + card(tOn, 1240) + '</div>'
+    + cap("<b>Proposed</b> (item 17) - Test1, Test2 and Test3 arrive switched off; the power button turns one on")
+    + '<div class="p62new">' + card(tOff, 1240) + '</div>'
+    + cap("<b>Live Network, today</b> - GM switched off but drawn as if on, under server 1; Test1, Test2 and Test3 among the providers")
+    + '<div class="p62was">' + netDraw(offToday, false) + '</div>'
+    + cap("<b>Proposed</b> (item 17) - a switched-off provider on no server is not drawn (Test1-3 gone from the providers); one on a server "
+          + "stays on it, greyed - GM under server 1. Switched on again, it is drawn as before")
+    + '<div class="p62new">' + netDraw(offProp, false, greyOff) + '</div>';
 })();
