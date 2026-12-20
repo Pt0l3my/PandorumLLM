@@ -12,6 +12,8 @@
     + '.p62card{display:inline-block;max-width:640px;padding:10px 12px;background:#12161d;border-radius:10px;font-size:12px;line-height:1.55;color:#dfe6ef;'
     + 'border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);margin:6px 0 10px}'
     + '.p62card code{font-size:11px}.p62card .ff{font:11.5px Consolas,"SF Mono",monospace;color:#cfe3f5}'
+    + '.p62new .tsect{display:flex;align-items:center;flex-wrap:wrap;row-gap:6px}.p62new .tsect .qm{margin-left:6px}'
+    + '.p62new .tsect .engchk{margin:0 0 0 14px;color:var(--acc)}.p62new .tsect .engchk[disabled]{opacity:.55}'
     + '</style>';
   const keep = { state: state, rcptPill: window.rcptPill, engCheckHtml: window.engCheckHtml, installFor: window.installFor };
   const cap = function (t) { return '<div class="p62cap">' + t + '</div>'; };
@@ -66,15 +68,18 @@
   const VER_TIP = "Verified: every file of this install is byte for byte the release the panel would install for it - that release "
     + "downloaded from its publisher and checked against the publisher's SHA-256. Matched at every panel start, every install or update, "
     + "and every start of a server or tool that runs it. Differs: a file changed, missing or added since - the start goes on and says so. "
-    + "Not verified: nothing published to match it against, or not matched yet.";
+    + "Not verified - no published release: the release this install says it is was never published, so there is nothing to match it "
+    + "against. Not verified - not checked yet: it is matched at the panel's next start, or now with Verify All.";
+  const NC_TIP = "not matched against its release yet - it is at the panel's next start, or now with Verify All.";
   const ID_TIP = "Install ID: \u2705 - the panel installed or updated this itself and gave it an ID. N/A - installed before the panel "
     + "gave install IDs, by hand, or by another installer; its next install or update through the panel gives it one. Information only - "
     + "what counts is Verified.";
   const vPill = function (k) {
     const x = V[k];
     if (!x) return "";
-    return " " + instPill(x.v === "ok" ? "verified · " + x.rel : x.v === "diff" ? "differs from " + x.rel : "not verified - " + x.rel,
-                          x.v === "ok" ? INST.ok : x.v === "diff" ? INST.warn : INST.dim, VER_TIP + "\n\nThis one: " + x.tip, "p62tip")
+    const nc = x.v === "nc";
+    return " " + instPill(x.v === "ok" ? "verified · " + x.rel : x.v === "diff" ? "differs from " + x.rel : nc ? "not verified - not checked yet" : "not verified - " + x.rel,
+                          x.v === "ok" ? INST.ok : INST.warn, VER_TIP + "\n\nThis one: " + (nc ? NC_TIP : x.tip), "p62tip")
       + " " + instPill("Install ID: " + (x.inst ? "\u2705" : "N/A"), INST.dim, ID_TIP + "\n\nThis one: " + x.instTip, "p62tip");
   };
   window.rcptPill = function (key) {
@@ -91,7 +96,7 @@
   window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg) + verifyBtn(pg); };
   keep.instHead = window.instHead;
   window.instHead = function (text, tip) { return keep.instHead(text, tip).replace('<span class="qm">?</span>', "").replace(" qmtip", ""); };
-  const proposed = rtCard();
+  const proposed = '<div class="p62new">' + rtCard() + '</div>';
 
   // ---------------------------------------------------------------- Verify, asked and running (items 2-3)
   window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg) + verifyBtn(pg, true); };
@@ -103,18 +108,21 @@
     + "GitHub's SHA-256 for each: 74 files, each byte for byte.", instTip: "Install ID 5d2e8b30 - installed through the panel 18 Dec 14:12, llama.cpp b13518 from github.com" };
   V["llama:vulkan"] = { v: "diff", rel: "b13518", inst: true, tip: "Against llama.cpp b13518 (llama-b13518-bin-win-vulkan-x64.zip): ggml-vulkan.dll - its content differs; "
     + "ggml-vulkan.dll.bak - not in the release. Its servers start, and say so.", instTip: "Install ID 0c94f1d7 - installed through the panel 18 Dec 14:15, llama.cpp b13518 from github.com" };
-  V["llama:cpu"] = { v: "nv", rel: "not a release the panel knows", inst: false, tip: "llama-server.exe says version b13502-dirty - a build of your own, not one llama.cpp publishes; "
-    + "nothing to match it against. It runs as it is.", instTip: "not installed through the panel - put in by hand" };
+  V["llama:cpu"] = { v: "nv", rel: "no published release", inst: false, tip: "llama-server.exe reports b13502-dirty - a build from source, which llama.cpp never "
+    + "published; nothing to compare it with. It runs as it is.", instTip: "not installed through the panel - put in by hand" };
+  // before its first match: each of the three not checked yet (the ask and the run views)
+  const vSave = { cuda: V["llama:cuda"].v, vk: V["llama:vulkan"].v, cpu: V["llama:cpu"].v };
+  V["llama:cuda"].v = V["llama:vulkan"].v = V["llama:cpu"].v = "nc";
   const ask = '<div class="p62ask">Verify All matches the three llama.cpp installs here against their releases - each downloaded once more, checked against GitHub\'s SHA-256, '
-    + 'compared file by file and deleted after: <b>1.9 GB</b> (CUDA 13 b13518 1.48 GB · Vulkan b13518 0.42 GB). Nothing on an install is changed.'
+    + 'compared file by file and deleted after: <b>1.9 GB</b> (CUDA 13 b13518 1.48 GB · Vulkan b13518 0.42 GB); the CPU build reports b13502-dirty, which llama.cpp never published - nothing to download for it. Nothing on an install is changed.'
     + '<div class="row"><button class="go">Start</button><button class="stop">Cancel</button></div></div>';
   const run = installProgressHtml({ what: "verify", running: true, pct: 38, step: "matching llama.cpp CUDA 13 b13518 - 1 of 3 · 562 MB of 1.48 GB", at: Date.now() / 1000 },
                                   "Verifying llama.cpp", "verifyCancel");
   window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg) + verifyBtn(pg, false); };
-  const llAsk = card(tsectTip("llama.cpp", "", engCheckHtml("llama")) + ask
+  const llAsk = '<div class="p62new">' + card(tsectTip("llama.cpp", "", engCheckHtml("llama")) + ask
     + lf("llama.cpp CUDA", "b13518", "cu13", "llama:cuda", "Every llama.cpp server on CUDA runs it")
     + lf("llama.cpp Vulkan", "b13518", "vk", "llama:vulkan", "Every llama.cpp server on Vulkan runs it")
-    + lf("llama.cpp CPU", "b13502", "cpu", "llama:cpu", "Every llama.cpp server on the CPU runs it"));
+    + lf("llama.cpp CPU", "b13502", "cpu", "llama:cpu", "Every llama.cpp server on the CPU runs it")) + '</div>';
   window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg) + verifyBtn(pg, true); };
   V["llama:cuda"].v = "run"; const okCuda = V["llama:cuda"];
   const vPill0 = vPill;
@@ -123,17 +131,17 @@
       + " " + instPill("Install ID: \u2705", INST.dim, ID_TIP + "\n\nThis one: " + V["llama:cuda"].instTip, "p62tip");
     return vPill0(key);
   };
-  const llRun = card(tsectTip("llama.cpp", "", engCheckHtml("llama")) + '<div style="margin:2px 0 14px;max-width:820px">' + run + '</div>'
+  const llRun = '<div class="p62new">' + card(tsectTip("llama.cpp", "", engCheckHtml("llama")) + '<div style="margin:2px 0 14px;max-width:820px">' + run + '</div>'
     + lf("llama.cpp CUDA", "b13518", "cu13", "llama:cuda", "Every llama.cpp server on CUDA runs it")
     + lf("llama.cpp Vulkan", "b13518", "vk", "llama:vulkan", "Every llama.cpp server on Vulkan runs it")
-    + lf("llama.cpp CPU", "b13502", "cpu", "llama:cpu", "Every llama.cpp server on the CPU runs it"));
-  okCuda.v = "ok";
+    + lf("llama.cpp CPU", "b13502", "cpu", "llama:cpu", "Every llama.cpp server on the CPU runs it")) + '</div>';
+  V["llama:cuda"].v = vSave.cuda; V["llama:vulkan"].v = vSave.vk; V["llama:cpu"].v = vSave.cpu;
   window.rcptPill = function (key) { return vPill0(key); };
   window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg) + verifyBtn(pg, false); };
-  const llDone = card(tsectTip("llama.cpp", "", engCheckHtml("llama"))
+  const llDone = '<div class="p62new">' + card(tsectTip("llama.cpp", "", engCheckHtml("llama"))
     + lf("llama.cpp CUDA", "b13518", "cu13", "llama:cuda", "Every llama.cpp server on CUDA runs it")
     + lf("llama.cpp Vulkan", "b13518", "vk", "llama:vulkan", "Every llama.cpp server on Vulkan runs it")
-    + lf("llama.cpp CPU", "b13502", "cpu", "llama:cpu", "Every llama.cpp server on the CPU runs it"));
+    + lf("llama.cpp CPU", "b13502", "cpu", "llama:cpu", "Every llama.cpp server on the CPU runs it")) + '</div>';
   const diffCard = '<div class="p62card"><b>differs from b13518</b> - against llama.cpp b13518, <code>llama-b13518-bin-win-vulkan-x64.zip</code>:'
     + '<br><span class="ff">ggml-vulkan.dll</span> - its content differs'
     + '<br><span class="ff">ggml-vulkan.dll.bak</span> - not in the release'
@@ -147,7 +155,7 @@
     { id: 1, sid: "slot1", kind: "ok", label: "Server 1", at: t0, text: "llama.cpp CUDA 13 b13518 and PowerShell 7.7.1 - verified" },
     { id: 2, sid: "slot2", kind: "warn", label: "Server 2", at: t0 + 3, text: "\u26A0 llama.cpp Vulkan b13518 differs from its release - ggml-vulkan.dll changed, ggml-vulkan.dll.bak added · the start goes on" },
     { id: 3, sid: "slot3", kind: "ok", label: "Server 3", at: t0 + 9, text: "Basalt 0.10.0, the CUDA 13 runtime, Basalt's Python 3.13.11 and its 14 packages, PowerShell 7.7.1 - verified" },
-    { id: 4, sid: "tts", kind: "warn", label: "TTS", at: t0 + 15, text: "audio.cpp CUDA - not verified: being matched at the panel's start · the start goes on" }];
+    { id: 4, sid: "tts", kind: "warn", label: "TTS", at: t0 + 15, text: "audio.cpp CUDA - not verified, not checked yet: it is matched at the panel's start · the start goes on" }];
   const pre = document.createElement("pre");
   pre.id = "srvterm"; pre.className = "tail srvtermbox p62term";
   const wrap = $("srvterm");
@@ -171,14 +179,18 @@
           + "against its publisher's SHA-256 (item 1). <b>Install ID</b> beside it, as extra information (item 4): "
           + "\u2705 once an install or update through the panel gives one, its ID in its tooltip; N/A until then. llama.cpp's Python shows it as your 21:05 "
           + "update would have left it, with the fix - an update fetches its Python again too. <b>Verify All</b> beside <b>Check for updates</b> - Check Now renamed (items 3 and 7). "
-          + "<b>No \"?\" inside a label</b>, anywhere in the panel (item 6): hover a label for its tooltip, click it to keep it open.")
+          + "<b>No \"?\" inside a label</b>, anywhere in the panel (item 6): hover a label for its tooltip, click it to keep it open. "
+          + "The title's buttons in the accent, centred on its line (item 7).")
     + proposed;
   window.__v1 = css
-    + cap("<b>Verify All pressed</b> on Backend Engines › llama.cpp (item 3) - the downloads' size said first, in the page; nothing starts until Start here")
+    + cap("<b>Verify All pressed</b> on Backend Engines › llama.cpp (item 3) - the three never matched yet, each <b>not checked yet</b> (yellow); "
+          + "the downloads' size said first, in the page; nothing starts until Start here. <b>Check for updates</b> and <b>Verify All</b> in the accent, "
+          + "centred on the title's line (item 7)")
     + llAsk
     + cap("<b>Running</b> - the subtab's own bar and Stop, each pill as it finishes")
     + llRun
-    + cap("<b>Done</b> - verified; one that <b>differs</b> (its card: what differs, and Repair); one <b>not verified</b>: a build of your own, nothing published to match it against")
+    + cap("<b>Done</b> - verified; one that <b>differs</b> (its card: what differs, and Repair); one <b>not verified - no published release</b> (yellow): "
+          + "it reports b13502-dirty, a build from source llama.cpp never published, so there is nothing to match it against")
     + llDone + diffCard
     + cap("<b>Automatic</b> (item 2), with no download once an install is matched: at every install, update or reinstall; at every panel start, every install "
           + "by content, in the background; at every server or tool start, the engines and Pythons it runs. An install never matched yet is matched at the panel's "
