@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 23:47 UTC.
+Updated 2026-12-20 23:55 UTC.
 
 ## Versions
 
@@ -11,6 +11,9 @@ Updated 2026-12-20 23:47 UTC.
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is patch59's (sha256 `58550c93…aebe4`).
 
 ## patch62 - items 1-17 and every view approved (22:01, 22:28, 23:08, 23:47); not built - waits for the word to begin
+
+- Patch62 is to be the public release (the owner, 23:48). Eight pre-release points raised 23:55 - see the plan's "Before the
+  public release"; his word awaited.
 
 - 23:19: the Audio Speed tag - patch61 draws it only with "⏩ Terminals" on (off by default); 23:28: item 15 moves it to the
   terminals' Options, on by default, its figure in the realtime ink; item 16 (retold 23:34): Providers in 4 columns,
