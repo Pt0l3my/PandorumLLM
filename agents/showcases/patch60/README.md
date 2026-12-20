@@ -1,7 +1,7 @@
 # patch60 showcase (items 4, 6, 7 and 9-14, with the lines items 1-3, 5 and 8 change)
 
 Created as the artifact "Patch60 showcase" (in the owner's Claude account) on 20 Dec 12:19; `#serverlist` added 13:15, `#receipts` 13:30,
-`#labels` 13:34, `#network` 13:56, `#convpy` 13:58, `#mxfp8` 14:14. It has eight views:
+`#labels` 13:34, `#network` 13:56, `#convpy` 13:58, `#mxfp8` 14:14 (redrawn 14:40). It has eight views:
 
 - `#runtimes` - Settings › Backend Engines › Runtimes:
   - item 7: the panel's Python today (every python.org Python in the registry, each with winget's Uninstall) and proposed
@@ -27,8 +27,12 @@ Created as the artifact "Patch60 showcase" (in the owner's Claude account) on 20
   between boxes are left out.
 - `#convpy` - item 13: Basalt's Python on Hub › Converter's Basalt card, today (a label alone) and with its Runtimes
   controls - current, stale, and Install pressed with its bar.
-- `#mxfp8` - item 14: the Basalt Build's "Experts in MXFP8 at layers" today (a typed box) and proposed (what is set, with
-  None and All), with the panel's own map (`bcvMapHtml`) for a 30-layer Gemma 4 - nothing set, and four layers picked.
+- `#mxfp8` - items 14 and 15 (redrawn 14:40 on the owner's 14:21 word):
+  - item 14: the Basalt Build's "Experts in MXFP8 at layers" today (a typed box) and proposed: three cards in the Hub's
+    filter-card style (`hubbase`) - None, All, Layer ranges, one on - with the panel's own map (`bcvMapHtml`) for a
+    30-layer Gemma 4 under each;
+  - item 15: convert.py's refusal of the Untied checkpoint today, and the note under the model when its side file goes
+    into the view under a shard's name.
 
 The files:
 

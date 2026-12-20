@@ -12,7 +12,7 @@ def inert(h):
 header = re.sub(r"<img[^>]*>", "", inert(d["header"]))
 header = re.sub(r'(<span class="ver[^"]*" id="ver")[^>]*>', r"\1>", header)
 nav = inert(d["nav"]).replace('class="on"', 'class=""')
-VIEWS = [("runtimes", "Runtimes (items 6, 7, 8)"), ("notice", "Basalt start stopped (item 4, with 1-3 and 5)"), ("serverlist", "Server list (item 9)"), ("receipts", "Install receipts (item 10)"), ("labels", "Label backgrounds (item 11)"), ("network", "Live Network (item 12)"), ("convpy", "Basalt's Python on Converter (item 13)"), ("mxfp8", "MXFP8 layers (item 14)")]
+VIEWS = [("runtimes", "Runtimes (items 6, 7, 8)"), ("notice", "Basalt start stopped (item 4, with 1-3 and 5)"), ("serverlist", "Server list (item 9)"), ("receipts", "Install receipts (item 10)"), ("labels", "Label backgrounds (item 11)"), ("network", "Live Network (item 12)"), ("convpy", "Basalt's Python on Converter (item 13)"), ("mxfp8", "Basalt Build (items 14, 15)")]
 NOTES = {
     "runtimes": "Settings &rsaquo; Backend Engines &rsaquo; Runtimes. <b>Item 7:</b> the panel's Python shows only the Python it runs on - the older "
                 "python.org Pythons and their Uninstall go. <b>Item 6:</b> llama.cpp's Python's update shows Hub &rsaquo; Converter's progress bar with Stop, "
@@ -32,8 +32,9 @@ NOTES = {
                "A server with no GPU stands in the servers' band with no line to a GPU.",
     "convpy": "<b>Item 13:</b> on Hub &rsaquo; Converter &rsaquo; Basalt, Basalt's Python gets the controls its Runtimes field has - Install, Update, "
               "Rebuild - and its progress bar while it installs.",
-    "mxfp8": "<b>Item 14:</b> the Build's &ldquo;Experts in MXFP8 at layers&rdquo; is picked, never typed: the row says what is set, with None and All, and the "
-             "map's Experts cells pick the layers - a click one layer, a shift-click a range.",
+    "mxfp8": "<b>Items 14 and 15:</b> the Build's &ldquo;Experts in MXFP8&rdquo; is three cards in the Hub's filter-card style - None, All and Layer ranges, "
+             "one on - with the map's Experts cells picking the layers; never typed. Below it, item 15: a file the index names beside the shards "
+             "goes into the Build's view under a shard's name.",
 }
 strip = '<div class="subtabs" style="margin:8px 0 0;flex-wrap:wrap">' + "".join(
     '<button class="p60tab" data-v="' + v + '">' + n + '</button>' for v, n in VIEWS) + '</div>'

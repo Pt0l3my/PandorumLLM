@@ -304,29 +304,50 @@
   // ------------------------------------------------------------------ item 14: the MXFP8 layers, picked - no typed list
   const g4 = { type: "gemma4", moe: true, layers: 30 };
   const mxTip = "The layers whose routed experts are MXFP8, rounded once from BF16 - the others NVFP4. A click on an expert cell in the map sets its layer";
-  const mxTipNew = "The layers whose routed experts are MXFP8, rounded once from BF16 - the others NVFP4. Pick them in the map below: a click on a layer's Experts "
-    + "cell sets that layer, a shift-click every layer from the last one clicked to it. None and All set them all";
+  const mxTipNew = "The layers whose routed experts are MXFP8, rounded once from BF16 - the others NVFP4. One card is on: None, All, or Layer ranges, "
+    + "picked in the map below (a click on a layer's Experts cell sets that layer, a shift-click every layer from the last one clicked to it)";
   const swM = swToggle(true, "");
   const rowsToday = '<div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr))">'
     + bconvRow("MLP in NVFP4", "mlp-nvfp4", swM, "The MLP's projections as NVFP4; the attention's stay FP8")
     + bconvRow("Experts in MXFP8 at layers", "experts-mxfp8", '<input class="edit" style="width:160px" placeholder="e.g. 0,5,10-12">', mxTip) + '</div>';
-  const pick = function (words) {
-    return '<span class="hint" style="width:auto">' + words + '</span> <button class="mandybtn" title="every layer back to NVFP4">None</button>'
-      + ' <button class="mandybtn" title="every layer MXFP8">All</button>';
+  // the Hub's filter cards (hubbase), their dot the switch - exactly one on
+  const card = function (on, name, sub, foot, tip) {
+    return '<button class="hubbase' + (on ? " on" : "") + '" aria-pressed="' + on + '" title="' + tip + '">'
+      + '<span class="hubbase-top"><b>' + name + '</b><span class="hubdot"></span></span><span class="hubbase-sub">' + sub + '</span>'
+      + '<span class="hubbase-repo" style="overflow-wrap:break-word">' + foot + '</span></button>';
   };
-  const rowsNew = function (words) {
+  const mxCards = function (mode, picked) {
+    return '<div class="hubbases" style="grid-template-columns:repeat(auto-fill,minmax(220px,1fr));max-width:720px">'
+      + card(mode === "none", "None", "NVFP4 at every layer", "convert.py&#39;s default", "every layer&#39;s experts NVFP4 - no --experts-mxfp8")
+      + card(mode === "all", "All", "MXFP8 at every layer", "--experts-mxfp8 0-29", "every layer&#39;s experts MXFP8")
+      + card(mode === "ranges", "Layer ranges", mode === "ranges" ? picked : "pick them in the map below",
+             mode === "ranges" ? "--experts-mxfp8 0-1,28-29" : "a click or shift-click in the map", "the layers picked in the map below MXFP8, the others NVFP4")
+      + '</div>';
+  };
+  const rowsNew = function (mode, picked) {
     return '<div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr))">'
-      + bconvRow("MLP in NVFP4", "mlp-nvfp4", swM, "The MLP's projections as NVFP4; the attention's stay FP8")
-      + bconvRow("Experts in MXFP8 at layers", "experts-mxfp8", pick(words), mxTipNew) + '</div>';
+      + bconvRow("MLP in NVFP4", "mlp-nvfp4", swM, "The MLP's projections as NVFP4; the attention's stay FP8") + '</div>'
+      + '<div class="pgrid" style="grid-template-columns:minmax(0,1fr)">' + bconvRow("Experts in MXFP8", "experts-mxfp8", mxCards(mode, picked), mxTipNew) + '</div>';
   };
   const mapOf = function (mx) { return bcvMapHtml(g4, { mlpNvfp4: "on", expertsMxfp8: mx }); };
+  const tens = '<h4 class="hubh3" style="margin-top:10px">2 &middot; Tensors</h4>';
   window.__x1 = '<div class="p60cap"><b>Hub › Converter › Basalt › Build</b> - Gemma 4 26B A4B, 30 layers</div>'
     + '<div class="p60cap"><b>Today</b> - a typed list, passed to convert.py as typed</div>'
-    + '<div class="card set p60was">' + rowsToday + '<h4 class="hubh3" style="margin-top:10px">2 &middot; Tensors</h4>' + mapOf("") + '</div>'
-    + '<div class="p60cap"><b>Proposed</b> - nothing set: the row says so, with None and All</div>'
-    + '<div class="card set">' + rowsNew("NVFP4 at every layer") + '<h4 class="hubh3" style="margin-top:10px">2 &middot; Tensors</h4>' + mapOf("") + '</div>'
-    + '<div class="p60cap"><b>Proposed</b> - layer 0 clicked, then layer 1 shift-clicked; layer 28 clicked, then 29 shift-clicked</div>'
-    + '<div class="card set">' + rowsNew("MXFP8 at 4 of 30 layers: <b>0-1, 28-29</b>") + '<h4 class="hubh3" style="margin-top:10px">2 &middot; Tensors</h4>' + mapOf("0-1,28-29") + '</div>'
-    + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">convert.py gets <code>--experts-mxfp8 0-1,28-29</code>, written from the picked layers by one '
-    + 'formatter - never typed text, so it cannot hold a mistake.</div>';
+    + '<div class="card set p60was">' + rowsToday + tens + mapOf("") + '</div>'
+    + '<div class="p60cap"><b>Proposed</b> - None on: every layer&#39;s experts NVFP4</div>'
+    + '<div class="card set">' + rowsNew("none") + tens + mapOf("") + '</div>'
+    + '<div class="p60cap"><b>Proposed</b> - All on: every layer&#39;s experts MXFP8</div>'
+    + '<div class="card set">' + rowsNew("all") + tens + mapOf("0-29") + '</div>'
+    + '<div class="p60cap"><b>Proposed</b> - Layer ranges on: layer 0 clicked, then 1 shift-clicked; 28 clicked, then 29 shift-clicked</div>'
+    + '<div class="card set">' + rowsNew("ranges", 'MXFP8 at 4 of 30 layers: <b style="white-space:nowrap">0-1</b>, <b style="white-space:nowrap">28-29</b>') + tens + mapOf("0-1,28-29") + '</div>'
+    + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">A click on an Experts cell while None or All is on turns Layer ranges on, '
+    + 'starting from what was set. convert.py gets <code>--experts-mxfp8</code> written from the layers set by one formatter - never typed text. '
+    + 'The cards show only for a reader that takes the flag and a checkpoint with routed experts.</div>'
+    // item 15: a file the index names beside the shards, linked into the view under a shard's name
+    + '<div class="p60cap" style="margin-top:18px"><b>Item 15 - Today</b> - Gemma 4 26B A4B Untied: the Build stops one second in</div>'
+    + '<div class="card set p60was"><span class="hint" style="width:auto;color:var(--err)">convert.py: model-lmhead.safetensors is not a model-NNNNN-of-NNNNN '
+    + 'shard and holds lm_head.weight, which would be dropped</span></div>'
+    + '<div class="p60cap"><b>Item 15 - Proposed</b> - the note under the model; the Build runs</div>'
+    + '<div class="card set"><div class="hint" style="width:auto;margin-top:2px">model-lmhead.safetensors holds lm_head.weight beside the shards - convert.py '
+    + 'reads it in the view as model-00003-of-00003.safetensors, hard-linked; nothing in the checkpoint renamed or copied.</div></div>';
 })();
