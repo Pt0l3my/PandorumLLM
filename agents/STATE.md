@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 23:20 UTC.
+Updated 2026-12-20 23:14 UTC.
 
 ## Versions
 
@@ -10,7 +10,7 @@ Updated 2026-12-20 23:20 UTC.
 - **Latest build on this branch:** patch61 - sha256 `d5d5aaa20e38f88eb73d7a0464704515e95b83c6baca18e18725ee702355440a`,
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is patch59's (sha256 `58550c93…aebe4`).
 
-## patch62 - items 1-13 approved (22:01, 22:28, 23:08), not built; item 12 retold and item 14 recorded 23:20 - approval awaited
+## patch62 - items 1-13 approved (22:01, 22:28, 23:08), not built; item 12 retold and item 14 recorded 23:14 - approval awaited
 
 - 22:34: the repeated red cards are the other PC's empty `/v1/systemone` probe after each server start (22:43: probably
   Jobrunner) - items 12 (probe as a dim line) and 13 (the same answer folded, with its count).
