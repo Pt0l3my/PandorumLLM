@@ -265,4 +265,65 @@
         .map(function (f, i) { return '<div class="p61exp-row' + (i ? "" : " sel") + '">' + esc(f) + '</div>'; }).join("")
     + '</div><div class="hint" style="width:auto;margin-top:8px">The panel finds the file itself - the Final Check&#39;s own path, or the row&#39;s pack name '
     + 'in the Models Folder - and asks Explorer to select it; nothing is moved or changed. A remote viewer&#39;s page has no File.</div></div>';
+
+  // ------------------------------------------------------------------ item 7: the Quality check's Reference list - the Imatrix list's layout
+  const MB = 1048576;
+  const refRow = function (on, title, meta, match, size, btn, dis) {
+    return '<div class="hubrowx' + (on ? " convsel" : "") + '"><div class="hubgrid" title="' + (dis ? "not this pack&#39;s" : "use it") + '"' + (dis ? ' style="opacity:.75"' : "") + '>'
+      + '<span class="convpick"><span class="hubdot"></span></span><span><span class="hubtitle hubmono">' + title + '</span>'
+      + (meta ? '<span class="hubmeta"><span class="hubfield">' + meta + '</span></span>' : "") + '</span>'
+      + '<span>' + match + '</span><span class="hubnum">' + size + '</span><span>' + (btn || "") + '</span></div></div>';
+  };
+  const grp = function (label, rows) { return rows.length ? '<div class="cbimgrp">' + label + '</div>' + rows.join("") : ""; };
+  const mt = function (v, t) { return '<span style="color:' + hubVc(v) + '">' + t + '</span>'; };
+  const famTip = "Built from Google&#39;s gemma-4-26B-A4B-it. Your pack is a fine-tune of that model, so its scores hold the fine-tune&#39;s own difference from Google&#39;s "
+    + "model as well as the rounding. A reference built from the fine-tune&#39;s own BF16 checkpoint measures the rounding alone";
+  const refList = function (st) {
+    const g26 = refRow(st.hfOn, "ref_gemma4_26b_assistant.safetensors", "<span>jesdga/basalt-quality-v2 · gemma4-26b-a4b</span><span>Basalt&#39;s author&#39;s</span>"
+      + "<span>417 conversations</span><span>220,423 assistant rows</span><span>vLLM 0.34.0</span>",
+      st.official ? mt("ok", "built from this checkpoint - its index&#39;s SHA-256 is this pack&#39;s") : mt("note", "built from google/gemma-4-26B-A4B-it - the same model family") + " " + qmTip("", famTip),
+      hubGb(96421070), '<button class="stop">Get now</button>');
+    const here = st.got ? [refRow(st.pick === "got", "ref_gemma4_26b_assistant.safetensors", "<span>from jesdga/basalt-quality-v2 · gemma4-26b-a4b</span><span>417 conversations</span><span>220,423 assistant rows</span><span>vLLM 0.34.0</span>",
+      mt("note", "built from google/gemma-4-26B-A4B-it - the same model family") + " " + qmTip("", famTip), hubGb(96421070), "")] : [];
+    const added = st.own ? [refRow(st.pick === "own", "added/ref_irrlicht_untied_assistant.safetensors", "<span>417 conversations</span><span>220,423 assistant rows</span><span>vLLM 0.34.0</span>",
+        mt("ok", "built from this checkpoint - its index&#39;s SHA-256 is this pack&#39;s"), hubGb(95.7 * MB), ""),
+      refRow(false, "added/ref_qwen4_35b_assistant.safetensors", "<span>417 conversations</span><span>205,459 assistant rows</span>", mt("bad", "another model - Qwen4 35B A3B, another vocabulary"), hubGb(202788010), "", true)] : [];
+    return '<div class="hublist cbimlist"><div class="hubfit" style="--hubcols:24px minmax(260px, 1fr) minmax(200px, 340px) max-content max-content">'
+      + '<div class="hubgrid hubth"><span></span><span>Reference</span><span>Matches the pack</span><span>Size</span><span></span></div>'
+      + grp("IN THE REFERENCES FOLDER", here) + grp("ADDED", added)
+      + grp(qmTip("ON HUGGING FACE", "Basalt&#39;s author&#39;s published references (jesdga/basalt-quality-v2) - the assistant-only file of each model, listed where its model is this pack&#39;s "
+          + "family. Chosen here, Quality check gets it first, checked against its checksum, into the References folder; Get now fetches it now."), st.got ? [] : [g26])
+      + '<div class="cbimgrp">OTHER</div>' + refRow(st.pick === "none", "None", "<span>Quality check waits for a reference</span>", '<span class="hint">-</span>', "", "")
+      + '</div></div>'
+      + '<div class="lipsdrop convimdrop"><div class="hubrow" style="justify-content:center;margin:0"><span class="lipsdroptitle" style="color:var(--acc)">'
+      + qmTip("Drop a reference here", ".safetensors - Basalt&#39;s quality-suite reference: read and matched by its own header, and listed under Added")
+      + '</span><button class="stop">Add manually</button><button class="stop">Look again</button>' + qmTip("", "Asks Hugging Face again now - an answer is otherwise kept 15 minutes.") + '</div></div>';
+  };
+  const refTip = "A reference: the BF16 model&#39;s own answers on Basalt&#39;s fixed set of 417 conversations, as one .safetensors. Basalt&#39;s author publishes them for Gemma 4 12B, 26B A4B and 31B, "
+    + "Qwen3.6 35B A3B, Qwen4 35B A3B, Mistral 5 Nano and Muse Glimmer 1.5 30B, each built from the official checkpoint. For a fine-tune, one built from its own BF16 checkpoint "
+    + "measures the rounding alone - Basalt&#39;s tools/quality_suite with vLLM (Linux or WSL2); the panel installs nothing for it.";
+  const qCard = function (st) {
+    const name = st.official ? "Gemma-4-26B-A4B-it.F8-EXP-NVFP4.basalt" : "Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt";
+    const refName = st.pick === "own" ? "ref_irrlicht_untied_assistant.safetensors" : st.pick === "none" ? "" : "ref_gemma4_26b_assistant.safetensors";
+    return '<div class="card set"><h4 class="hubh3" style="margin-top:0">' + qmTip("Quality check", BCV_Q_TIP) + '</h4>'
+      + '<div class="pgrid" style="grid-template-columns:1fr;gap:12px;margin-top:6px">'
+      + bconvRow("Reference", "--quality", refList(st), refTip)
+      + bconvRow("Smoke", "--smoke", swToggle(true, ""), "Basalt's own short slice of the conversations: minutes rather than an hour.") + '</div>'
+      + (refName ? '<div class="bcvcmd" style="margin-top:10px">basalt-bench --model ' + esc(name) + ' --quality ' + esc(refName) + ' --smoke -o json</div>'
+        + '<div class="hint" style="width:auto;margin-top:6px"><b>Runs on</b> RTX 3090 - held as a Build’s card while it runs'
+        + (st.hfOn ? " &middot; gets the reference first (92 MiB)" : "") + '</div>' : "")
+      + '<div class="row" style="gap:10px;margin-top:12px;align-items:center"><button class="mandybtn"' + (refName ? "" : " disabled") + '>Quality check</button>'
+      + (refName ? "" : '<span class="hint" style="width:auto;color:var(--warn)">pick a reference first</span>') + '</div></div>';
+  };
+  BCONV.form = Object.assign({}, BCONV.form || {}, { qref: "", qsmoke: "on" });
+  const qToday = bcvQualityHtml({ cards: [{ id: "g1", label: "RTX 3090", busy: [] }], bench: true }, {}, { name: "Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt", path: "x" }, false, false);
+  window.__r1 = '<div class="p61cap"><b>Hub › Converter › Basalt › Build › Quality check</b> - under the Final Check of a pack just built</div>'
+    + '<div class="p61cap"><b>Today</b> - a box and Choose…: any file, unread and unmatched</div>'
+    + '<div class="card set p61was">' + qToday + '</div>'
+    + '<div class="p61cap"><b>Proposed - your Untied pack, nothing fetched yet</b>: the published Gemma 4 26B A4B reference is offered, amber - it was built from Google&#39;s model, '
+    + 'not from this fine-tune; chosen here, Quality check gets it first</div>' + qCard({ hfOn: true, pick: "hf" })
+    + '<div class="p61cap"><b>Proposed - after Get now, and two references of your own added</b>: one built from the fine-tune&#39;s own checkpoint (green - it measures '
+    + 'the rounding alone), and a Qwen4 one that is another model (red, not chosen)</div>' + qCard({ got: true, own: true, pick: "own" })
+    + '<div class="p61cap"><b>Proposed - a pack of Google&#39;s own gemma-4-26B-A4B-it</b>: the published reference is green - its checkpoint&#39;s index matches</div>'
+    + qCard({ official: true, hfOn: false, pick: "none" });
 })();

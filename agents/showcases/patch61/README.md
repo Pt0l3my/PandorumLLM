@@ -1,6 +1,6 @@
 # patch61 showcase (items 1-5: the Basalt Build map's tensor names and layer titles; the size estimate)
 
-Created as the artifact "Patch61 showcase" (in the owner's Claude account) on 20 Dec 16:58; `#file` added 17:24. Two tabs:
+Created as the artifact "Patch61 showcase" (in the owner's Claude account) on 20 Dec 16:58; `#file` added 17:24, `#refs` 17:40. Three tabs:
 
 `#map` - items 1-5:
 
@@ -29,3 +29,8 @@ The files:
   saves the HTML, the panel's CSS, header and nav.
 - `p61page.py IN_JSON OUT_HTML` makes the page, with the panel's hover card (`#qm-pop`) on hover.
 - Checked at 1440 and 400 px: no overflow, no page errors; swept (0 findings).
+
+`#refs` - item 7: the Quality check today (the panel's own `bcvQualityHtml`) and its Reference as a list in the Imatrix
+list's layout - the Untied pack with the published Gemma 4 26B A4B reference offered (amber: built from Google's model);
+after Get now with two references of the user's own added (one built from the fine-tune's checkpoint, green; a Qwen4 one,
+red); and a pack of Google's own checkpoint (the published reference green). The two added files are examples.

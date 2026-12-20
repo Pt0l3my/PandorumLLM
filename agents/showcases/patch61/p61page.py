@@ -12,7 +12,7 @@ def inert(h):
 header = re.sub(r"<img[^>]*>", "", inert(d["header"]))
 header = re.sub(r'(<span class="ver[^"]*" id="ver")[^>]*>', r"\1>", header)
 nav = inert(d["nav"]).replace('class="on"', 'class=""')
-VIEWS = [("map", "Build map (items 1-5)"), ("file", "File button (item 6)")]
+VIEWS = [("map", "Build map (items 1-5)"), ("file", "File button (item 6)"), ("refs", "Quality references (item 7)")]
 strip = '<div class="subtabs" style="margin:10px 0 0;flex-wrap:wrap">' + "".join(
     '<button class="p61tab" data-v="' + v + '">' + n + '</button>' for v, n in VIEWS) + '</div>'
 note = ('<div class="card" style="margin:0 0 16px;box-shadow:0 0 0 1px var(--warn);max-width:920px">'
@@ -25,7 +25,9 @@ note = ('<div class="card" style="margin:0 0 16px;box-shadow:0 0 0 1px var(--war
         'checkpoint: the output head (lm_head, or embed_tokens when tied), the embeddings, the norms and the vision tower. No row is added. '
         '<b>Item 5:</b> the size estimate counts an untied head once.</div>'
         '<div style="margin-top:4px">&bull; <b>Item 6:</b> a <b>File</b> button for a built pack - in Build History beside Log, and at the end of the '
-        'Final Check\'s line - opens Windows\' Explorer on its folder with the pack selected.</div></div>'
+        'Final Check\'s line - opens Windows\' Explorer on its folder with the pack selected.</div>'
+        '<div style="margin-top:4px">&bull; <b>Item 7:</b> the Quality check\'s Reference becomes a list like the Build\'s Imatrix: Basalt\'s published references '
+        'on Hugging Face with Get now, your own added, each matched to the pack by its own header.</div></div>'
         + strip + '</div>')
 script = """<script>
 // the panel's hover card (#qm-pop, tipPop): a map cell's tensors on hover
@@ -53,7 +55,7 @@ script = """<script>
   addEventListener("scroll", hide, { passive: true });
 }
 {
-  const ids = ["map", "file"];
+  const ids = ["map", "file", "refs"];
   const show = function (v) {
     if (ids.indexOf(v) < 0) v = "map";
     document.querySelectorAll(".p61v").forEach(function (e) { e.hidden = e.getAttribute("data-v") !== v; });
@@ -77,9 +79,10 @@ html = ("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta 
         "<title>Patch61 showcase</title>\n"
         "<meta name=\"claude:search\" content=\"A showcase of a proposed tensor map for a local AI control panel's model converter: layer titles from the "
         "model's attention kinds, rows named by their tensors, hover cards with each tensor's shape, form and pack name, and a strip for the output head, "
-        "embeddings, norms and vision tower; and a File button that shows a built pack in Windows Explorer. Dark panel mock-ups drawn with the panel's own styles.\">\n"
+        "embeddings, norms and vision tower; a File button that shows a built pack in Windows Explorer; and a quality-reference list with published references and your own. Dark panel mock-ups drawn with the panel's own styles.\">\n"
         "<style>\n" + d["css"] + "\n" + extra + "</style></head>\n<body>\n" + header + "\n<div class=\"wrap\">\n" + nav + "\n<main>\n" + note
         + '<div class="p61v" data-v="map" style="max-width:1240px">' + inert(d["__m1"]) + inert(d["__m2"]) + inert(d["__m3"]) + "</div>"
-        + '<div class="p61v" data-v="file" style="max-width:1240px" hidden>' + inert(d["__f1"]) + "</div>\n</main>\n</div>\n" + script + "\n</body></html>\n")
+        + '<div class="p61v" data-v="file" style="max-width:1240px" hidden>' + inert(d["__f1"]) + "</div>"
+        + '<div class="p61v" data-v="refs" style="max-width:1240px" hidden>' + inert(d["__r1"]) + "</div>\n</main>\n</div>\n" + script + "\n</body></html>\n")
 open(sys.argv[2], "w", encoding="utf-8").write(html)
 print(len(html))
