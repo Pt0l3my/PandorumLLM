@@ -58,8 +58,8 @@ from urllib.error import HTTPError, URLError
 
 APP_NAME    = "PandorumLLM"
 APP_VERSION = "v3.98 Beta"
-APP_RELEASE_TAG = "v3.98-beta-patch58"  # the tag this build ships under
-APP_PATCH = 58                               # patch number; 0 = none
+APP_RELEASE_TAG = "v3.98-beta-patch59"  # the tag this build ships under
+APP_PATCH = 59                               # patch number; 0 = none
 # SIZES AS THE PAGE SAYS THEM (v3.98 patch12, the owner: "let the server do what it wants but we report accurate binary
 # sizes on our UI (1 MB = 1,048,576)"): 1,024, 1,048,576 and 1,073,741,824 bytes, as Windows Explorer counts them,
 # wherever a size reaches the page - a line the server writes included; the server's own arithmetic (room checks,
@@ -11489,6 +11489,7 @@ def api_state():
             "rocmFound": rocm_found_view(cfg),         # AMD's ROCm, found - the page asks Yes or No (v3.98 patch32)
             "runtimes": runtimes_view(cfg),            # what the panel and its launches run on (v3.98 patch29)
             "basalt": basalt_view(cfg),                # the second LLM engine: what is here, its packs, its card's table (v3.98 patch43)
+            "fleetSeq": fleet_seq_view(),              # a start's sequence: what it waits for, the audio still to start (v3.98 patch59)
             "clockHold": clock_hold_view(),            # each card's held clocks (v3.98 patch51, item 26)
             # WHAT THE HOST KNOWS ABOUT ITS OWN VERSION, so a remote viewer can
             # show the same colour the host shows: green for the newest release,
@@ -11629,7 +11630,6 @@ PS_ZIP_ARCH = {"amd64": "x64", "x86_64": "x64", "arm64": "arm64"}
 PS_RELEASES_ASKED = 30                         # releases read from GitHub's list: previews and older lines among them
 PS_LATEST_TTL, PS_LATEST_RETRY = 21600.0, 60.0 # an answer is kept six hours, a failed ask a minute - as the panel's own update check
 _PS_LATEST = {"ver": "", "name": "", "bytes": 0, "sha": "", "url": "", "at": 0.0, "err": ""}
-_RT_PY = {}                                    # what Runtimes says of the panel's own Python, kept
 
 
 def ps_ver_key(v):
@@ -11793,12 +11793,14 @@ def ps_latest(force=False):
 # window of its own and ends the panel - the servers are left running. The script waits for the panel's process to
 # end, runs winget (Windows' own installer: Python from python.org, checked against the sha256 in its package record -
 # the owner's choice for Python: "If winget can do that then it should work for us"), and starts PandorumLLM again.
-# The package is python-winget.txt's, the one the launcher installs: the newest Python the Converter's packages are
-# made for. The latest version is winget's own answer (winget show --versions), asked as the page opens when an ask is
-# due, as PowerShell 7's is. A Python newer than the package's is offered nothing.
+# The package is python-winget.txt's, the one the launcher installs where there is no Python: the newest finished line
+# at the release. The latest version is winget's own answer (winget show --versions), asked as the page opens when an ask
+# is due, as PowerShell 7's is - every line from the one in use up (v3.98 patch59, item 5: no longer the converter's
+# sets; the converter runs on its own Python, conv_py_minor).
 PY_UPDATE_SCRIPT = "python-update.cmd"
 _PY_LATEST = {"id": "", "ver": "", "at": 0.0, "err": ""}
 _PY_LINES = {}                                 # "3.15" -> {"ver", "err"}: winget's newest finished version of each line
+PY_LINES_MAX = 8                               # how many lines from the one in use up winget is asked for, at most (v3.98 patch59)
 
 
 def latest_due(rec, now=None):
@@ -11818,15 +11820,6 @@ def py_versions(text):
     return sorted({ln.strip() for ln in str(text or "").splitlines() if py_ver_key(ln)}, key=py_ver_key, reverse=True)
 
 
-def py_line_minors(running=None):
-    """PYTHON'S LINES (v3.98 patch29, the owner: "always install the latest python with an existing set"): the minors
-    the Converter's lock has a set for, from the Python in use up, newest first - "3.15", "3.14", "3.13" on 3.13. None
-    when the Python in use is newer than every set."""
-    run_k = tuple(sys.version_info[:2]) if running is None else py_ver_key(running)[:2]
-    ks = sorted((tuple(int(x) for x in conv_env_pyname(xy).split(".")) for xy in CONV_ENV_PYS), reverse=True)
-    return ["%d.%d" % k for k in ks if run_k and k >= run_k]
-
-
 def winget_exe():
     """winget where Windows puts it - the App Installer's alias in this user's WindowsApps - or "". The launcher's own
     rule (launcher-win.cpp): a file of that name beside the panel or anywhere on PATH is never run (the review)."""
@@ -11839,29 +11832,42 @@ def winget_exe():
 WINGET_IN_SCRIPT = '"%LOCALAPPDATA%\\Microsoft\\WindowsApps\\winget.exe"'
 
 
+def py_carried(text, minor):
+    """Does winget's answer for a line name any version of it - a preview counts: the line is carried, not yet finished."""
+    return bool(re.search(r"(?m)^\s*%s\.\d+" % re.escape(minor), str(text or "")))
+
+
 def py_latest(force=False, run=None, running=None):
-    """The newest Python that has a set, as winget last said: each of py_line_minors' packages asked for its versions
-    - now only with force - and the newest line winget carries a finished version of is the answer; each line's own
-    in _PY_LINES. run: the gate's stand-in for winget."""
+    """EVERY PYTHON LINE (v3.98 patch59, item 5; the owner, 19 Dec 22:04: "yeah" - to dropping patch29's tie to the
+    converter's sets): winget asked for Python.Python.3.<n> from the minor in use up - now only with force - until a
+    package it does not carry; each line's newest finished version (no alpha, beta or rc) in _PY_LINES, and the newest
+    line's is the answer. run: the gate's stand-in for winget."""
     if force:
         exe = winget_exe() if run is None else "winget"
+        run_k = tuple(sys.version_info[:2]) if running is None else py_ver_key(running)[:2]
         got, lines = {"id": "", "ver": "", "err": ""}, {}
         if not exe:
             got["err"] = "winget is not on this PC"
-        for minor in (py_line_minors(running) if exe else ()):
+        for n in (range(run_k[1], run_k[1] + PY_LINES_MAX) if exe and run_k else ()):
+            minor = "%d.%d" % (run_k[0], n)
             pid = "Python.Python." + minor
             try:
                 cmd = [exe, "show", "--versions", "-e", "--id", pid, "--source", "winget", "--disable-interactivity"]
                 out = run(cmd) if run else subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace",
                                                           timeout=90, **NOWIN).stdout
-                vers = [v for v in py_versions(out) if v.startswith(minor + ".")]
-                lines[minor] = {"ver": vers[0], "err": ""} if vers else {"ver": "", "err": "winget named no version of %s" % pid}
             except Exception as ex:
                 lines[minor] = {"ver": "", "err": "winget did not answer: %s" % log_scrub(str(ex))[:120]}
-            if lines[minor]["ver"] and not got["ver"]:
-                got = {"id": pid, "ver": lines[minor]["ver"], "err": ""}
+                break
+            if not py_carried(out, minor):      # the first line winget does not carry ends the ask
+                if not lines:
+                    lines[minor] = {"ver": "", "err": "winget named no version of %s" % pid}
+                break
+            vers = [v for v in py_versions(out) if v.startswith(minor + ".")]
+            lines[minor] = {"ver": vers[0], "err": ""} if vers else {"ver": "", "err": "winget names no finished %s yet" % pid}
+            if vers:
+                got = {"id": pid, "ver": vers[0], "err": ""}
         if exe and not got["ver"]:
-            got["err"] = next((l["err"] for l in lines.values() if l["err"]), "") or "the Python in use is newer than every set the Converter has"
+            got["err"] = next((l["err"] for l in lines.values() if l["err"]), "") or "winget named no Python"
         _PY_LINES.clear()
         _PY_LINES.update(lines)
         _PY_LATEST.update(got, at=time.time())
@@ -11869,30 +11875,20 @@ def py_latest(force=False, run=None, running=None):
 
 
 def py_lines_view(running=None):
-    """Runtimes' rows for Python: each line with a set, newest first - its version at winget, and its set's main
-    packages (CONV_ENV_TOP) with what each was in the set of the Python in use, then the rest of the set in the lock's
-    order ("rest"; v3.98 patch44: the page folds the whole set from its head, so it counts rows and rest itself); then that
-    Python's own line when it has no set."""
-    run_m = "%d.%d" % tuple(sys.version_info[:2]) if running is None else ".".join(str(x) for x in py_ver_key(running)[:2])
-    here = {r["name"]: r["version"] for r in conv_env_set(run_m.replace(".", ""))}
-    out = []
-    for minor in py_line_minors(running):
-        rows = {r["name"]: r["version"] for r in conv_env_set(minor.replace(".", ""))}
-        rest = [{"name": n, "ver": v, "was": here.get(n) or ""} for n, v in rows.items() if n not in CONV_ENV_TOP]
-        out.append({"minor": minor, "latest": (_PY_LINES.get(minor) or {}).get("ver") or "", "set": "built",
-                    "rows": [{"name": n, "ver": rows[n], "was": here.get(n) or ""} for n in CONV_ENV_TOP if n in rows],
-                    "rest": rest})
-    if run_m not in [l["minor"] for l in out]:
-        out.append({"minor": run_m, "latest": "", "set": "none", "rows": [],
-                    "why": "the Converter's packages are made for Python %s to %s" % (conv_env_pyname(CONV_ENV_PYS[0]), conv_env_pyname(CONV_ENV_PYS[-1]))})
-    return out
+    """Runtimes' rows for the panel's Python, newest first: each line winget named a finished version of, and the line
+    in use - before winget has answered too (v3.98 patch59, items 4 and 5: a line of previews alone is no row; no packages
+    under them - the panel runs on Python's standard library alone; the converter's are llama.cpp's Python's field)."""
+    run_k = tuple(sys.version_info[:2]) if running is None else py_ver_key(running)[:2]
+    key = lambda m: tuple(int(x) for x in m.split("."))
+    mins = {m for m, l in _PY_LINES.items() if l.get("ver") and run_k and key(m) >= run_k} | ({"%d.%d" % run_k} if run_k else set())
+    return [{"minor": m, "latest": (_PY_LINES.get(m) or {}).get("ver") or ""} for m in sorted(mins, key=key, reverse=True)]
 
 
 def py_update_plan(running=None, latest=None, pid=None):
     """What Update would do: {"to", "minor", "how", "args"} - how "upgrade" when the panel runs on the line's own minor,
     "install" (beside the Python in use, for this user) when it runs on an older one - or {} when there is nothing:
-    no answer from winget, the Python in use as new or newer, or a minor past the line's. The line is the newest
-    with a set that winget carries (py_latest, v3.98 patch29)."""
+    no answer from winget, the Python in use as new or newer, or a minor past the line's. The line is the newest that
+    winget carries a finished version of (py_latest, v3.98 patch59)."""
     run_k = tuple(sys.version_info[:3]) if running is None else py_ver_key(running)
     late = py_ver_key(_PY_LATEST.get("ver") if latest is None else latest)
     if not run_k or not late or late <= run_k:
@@ -12044,12 +12040,10 @@ def runtimes_view(cfg=None):
     late = dict(_PS_LATEST)
     late.pop("url", None)
     have, new = ps_ver_key(PS_STATE.get("version")), ps_ver_key(late.get("ver"))
-    if "why" not in _RT_PY:                     # the Python the panel runs on does not change under it: asked once
-        try:
-            _RT_PY["why"] = conv_env_base()[1]
-        except Exception:
-            _RT_PY["why"] = ""
-    why = _RT_PY["why"]
+    try:                                        # llama.cpp's Python: its own field (v3.98 patch59, item 4)
+        llpy = dict(conv_env_state(), hasConv=bool(conv_root(cfg or load_config())[0]))
+    except Exception as ex:
+        llpy = {"state": "absent", "why": log_scrub(str(ex))[:160], "pkgs": [], "ownPython": {}}
     return {"win": os.name == "nt",
             "ps": {"ok": PS_STATE.get("ok"), "version": PS_STATE.get("version") or "", "path": PS_STATE.get("path") or "",
                    "fault": PS_STATE.get("fault") or "", "at": PS_STATE.get("at") or 0, "latest": late,
@@ -12058,10 +12052,10 @@ def runtimes_view(cfg=None):
                    "dir": ps_own_root()},
             "py": {"version": platform.python_version(), "bits": 64 if sys.maxsize > 2 ** 32 else 32,
                    "latest": {k: _PY_LATEST.get(k) for k in ("ver", "err", "id")}, "update": py_update_plan(), "winget": bool(winget_exe()),
-                   "path": sys.executable or "", "floor": "3.10", "convWhy": why, "url": PY_DOWNLOADS,
+                   "path": sys.executable or "", "floor": "3.10", "url": PY_DOWNLOADS,
                    "minor": "%d.%d" % tuple(sys.version_info[:2]), "lines": py_lines_view(), "updated": py_update_outcome(),
-                   "conv": "%s to %s" % (conv_env_pyname(CONV_ENV_PYS[0]), conv_env_pyname(CONV_ENV_PYS[-1])),
-                   "convOwn": conv_py_state()}}
+                   "old": py_old_lines(), "rm": dict(_PY_RM)},
+            "llpy": llpy}
 
 
 def ps_install_worker(anyos=False, want=""):
@@ -12189,7 +12183,7 @@ def api_python(body):
         return {"error": "winget is Windows' installer"}
     plan = py_update_plan()
     if not plan:
-        return {"error": "Python %s is here, and winget names nothing newer that the Converter has a set for" % ".".join(str(x) for x in sys.version_info[:3])}
+        return {"error": "Python %s is here, and winget names no newer finished Python" % ".".join(str(x) for x in sys.version_info[:3])}
     if not winget_exe():
         return {"error": "winget is not on this PC - python.org's installer is the way"}
     if A2F_PROC.get("pid"):                     # it runs on the panel's own Python and ends with the panel (the review)
@@ -12775,7 +12769,8 @@ def api_action(body, mode):
         for p0 in _ports47:
             _ST_CACHE.pop(p0, None)    # the next state read asks this port, not the cache (p36)
     # its panel.log line is fleet.log's and its servers.log's now, with what asked (v3.98 patch18)
-    _by = {"llm": "the LLM button"}.get(str(body.get("by") or ""), "its card's " + ("Start" if mode == "launch" else "Stop"))
+    _by = {"llm": "the LLM button", "all": "Launch All", "basalt": "a Basalt start on its card"}.get(
+        str(body.get("by") or ""), "its card's " + ("Start" if mode == "launch" else "Stop"))
     try:
         _lab = next((x.get("label") or sid for x in load_config_cached().get("slots", []) or [] if x.get("id") == sid), sid)
     except Exception:
@@ -12852,6 +12847,17 @@ def api_action(body, mode):
                 if _up: PROXY.note_load(_up)
         except Exception: pass
         server_resolve(sid, "refused")              # its Start's own checks passed: what held it is gone
+        # A BASALT CARD'S OWN START IS THE SEQUENCE'S (v3.98 patch59, item 6): its checks passed, the panel waits for what is
+        # loading, stops a llama.cpp server on its card - asked on the page - and checks its RAM before it starts
+        _s59 = next((x for x in load_config().get("slots", []) or [] if x.get("id") == sid), None)
+        if not body.get("seq") and _s59 and slot_engine(_s59) == "basalt":
+            if not _FLEET_LOCK.acquire(blocking=False):
+                return {"error": "a launch is running - its Basalt servers start one at a time; Start this one once it is done"}
+            _st59 = [] if body.get("confirm") else seq_card_llama(load_config(), _s59)       # a stop not asked on the page: none
+            _sk59 = [{"id": sid, "label": _lab, "stops": [o.get("label") or o.get("id") for o in _st59]}] if _st59 else []
+            threading.Thread(target=fleet_seq_run, args=("slot", [] if _sk59 else [sid], _sk59, []),
+                             kwargs={"release": _FLEET_LOCK.release}, daemon=True).start()
+            return {"ok": True, "seq": True}
         stack_event(sid, "\u25B6 %s starting - %s" % (_lab, _by))
     with _SLOT_ACT_LOCK:
         out = {"log": run_fleet(args, say=lambda _ln: stack_event("", _ln))}   # the launcher's own words, a line each, as it says them
@@ -13147,6 +13153,10 @@ def stack_watch(cfg, seen):
         if st == "serving":
             _la = max(SLOT_LAUNCH_AT.get(sid, 0.0), FLEET_RUN["at"] if sid in FLEET_RUN["want"] else 0.0)
             server_resolve(sid, "run")           # a launch that failed before is over: it serves
+            # and what its stops left - Basalt's "stopped before serving", a Stop's "still running" (v3.98 patch59, item 13;
+            # the owner, 20 Dec: "these notifications can be cleared from the top of the server card once it's running"):
+            # the terminal keeps each line and its dot
+            server_resolve(sid, "stop")
             stack_event(sid, "\u2705 %s serving on :%s%s" % (label, port, (" - loaded in %s" % hub_took(_la))
                                                               if _la and now - _la < 3600 else ""))
             if _la and now - _la < 3600 and slot_engine(s) == "basalt":
@@ -15382,10 +15392,16 @@ def _stamp_log(text):
 def api_launch_stack(body):
     if not _FLEET_LOCK.acquire(blocking=False):
         return {"error": "a launch is already running"}
+    handed = []
+
+    def run(job):                               # the sequence in its own thread, the lock its to release (item 6)
+        handed.append(1)
+        threading.Thread(target=job, kwargs={"release": _FLEET_LOCK.release}, daemon=True).start()
     try:
-        return _api_launch_stack(body)
+        return _api_launch_stack(body, run)
     finally:
-        _FLEET_LOCK.release()
+        if not handed:
+            _FLEET_LOCK.release()
 
 
 def fleet_start_order(slots):
@@ -15400,35 +15416,16 @@ def fleet_wait_for(cfg, s, after):
     """The port a server waits for before the fleet launcher starts it, or 0 - and why, in s["waitWhy"], which the launcher
     says. llama.cpp's --fit sizes a load by the card's free memory, and a Vulkan driver without VK_EXT_memory_budget
     reports free as the whole card - two servers loading at once on it would each count the other's share as free. So on
-    such a card each one waits for the one before it to serve. (v3.96 patch2)"""
+    such a card each one waits for the one before it to serve. (v3.96 patch2) A Basalt server is no longer waited for
+    here (v3.98 patch57's card wait and patch45's cache-folder wait): the panel starts every Basalt server itself, one at a
+    time, before the fleet launcher starts the rest (fleet_seq_run, v3.98 patch59, item 6)."""
     s.pop("waitWhy", None)
     if not s.get("script"):
         return 0
     port = int(parse_ps1_port(s["script"]) or s.get("port") or 0)
     g = gpu_by_id(cfg, s.get("gpuId"))
     waits = []                                    # (port, why), the first said
-    # A SERVER ON A BASALT SERVER'S CARD WAITS FOR IT (v3.98 patch57, item 21; the owner, 19 Dec 15:41: "get it fixed, bypass
-    # that"): Basalt 0.9.0 sizes its KV by the smaller of Windows' per-process budget and the card's free memory (0.8.0: the
-    # card's), and the llama.cpp server started 3 s after it on the same 5090 had loaded before Basalt read the card - its
-    # 24,576-token fp16 KV no longer fitted (15:30: 3,426 MiB needed, 2,844 available). The next server on a Basalt server's
-    # card starts once Basalt serves, so Basalt reads the card with only what was there before the fleet start; no setting
-    # changes. A fleet start starts every Basalt server first (fleet_start_order), wherever it sits in the list
-    if g:
-        bk = "basalt-card:" + str(g.get("id") or "")
-        if after.get(bk):
-            waits.append((after[bk], "the Basalt server on this card sizes its KV first"))
-        if slot_engine(s) == "basalt":
-            after[bk] = port
-    # TWO PACKS, ONE BASALT CACHE FOLDER (v3.98 patch45): Basalt names the folder by the pack's meta section, so two packs of
-    # one base share it - one engine.log, whose lines Basalt prints into each loading server's console. The second
-    # starts once the first serves, so each load's lines are its own.
-    if slot_engine(s) == "basalt" and slot_basalt(s).get("model"):
-        meta = basalt_pack(str(slot_basalt(s)["model"])).get("meta") or ""
-        if meta:
-            prev, after["basalt:" + meta] = after.get("basalt:" + meta, 0), port
-            if prev:
-                waits.append((prev, "it shares Basalt's cache folder with the server before it"))
-    elif g:
+    if g and slot_engine(s) != "basalt":
         _be16 = gpu_backend(g, cfg)
         # SYCL's fallback reports free as total on some cards (Arc A770, llama.cpp's SYCL guide): each waits too (v3.98 patch16)
         if _be16 in ("sycl",) or (_be16 == "vulkan" and not g.get("vkBudget", True)):
@@ -15441,7 +15438,271 @@ def fleet_wait_for(cfg, s, after):
     return waits[0][0]
 
 
-def _api_launch_stack(body):
+# BASALT FIRST AND ALONE (v3.98 patch59, items 6, 14, 16 and 17; the owner, 19 Dec 22:20: "basalt server is priority in
+# launch order. If something else was launched before a basalt server, make the panel wait for that server to finish
+# launch, and only start basalt server afterwards. If it's another LLM server on the same GPU, shut the other server down
+# first, then launch basalt server, let it finish basalt server launch, then relaunch the other LLM server ... if two basalt
+# servers are to be launched from two different GPUs ... wait for one to finish first"; 20 Dec 00:28: "doesn't the panel know
+# when a server is up and running? I don't think we need a predetermined timer"). Basalt reads Windows' available RAM - the
+# file cache counted as available - and its card's free memory as it loads, and stops itself under its 1 GiB load floor: on
+# 19 Dec 22:07 both of his stopped at 844 and 616 MiB while the TTS, song and lip-sync servers loaded beside them. So a start
+# - Launch All, the LLM button, a Basalt card's own Start - starts its Basalt servers in the panel, one at a time, ahead of
+# everything else: each once nothing else loads (seq_loading); a llama.cpp server on its card stopped first - asked once on
+# the page (item 16) - and started again once it serves or fails; its RAM checked once against what it needs (item 14).
+# Every wait ends on a server's own state: it serves, its process ends, or it is stopped - never on a timer (item 17). Then
+# the fleet launcher starts the rest, the Basalt servers left out (-NoBasalt), and Launch All the TTS, song and lip-sync
+# servers. The fleet terminal says each wait and how it ended.
+FLEET_SEQ = {"running": False, "by": "", "at": 0.0, "wait": "", "queued": []}
+BASALT_RAM_RESERVE_MIB = 2048            # Basalt's own RAM reserve, the card's row left empty (item 7)
+SEQ_TICK_S = 1.0
+BASALT_LOAD_FLOOR_MIB = 1024             # Basalt's RAM load check (19 Dec 22:07: 844 and 616 MiB "against the 1024 MiB floor")
+BASALT_CKPT_POOL_MIB = 4096              # its Checkpoint pool left empty (BASALT_PARAMS)
+BASALT_RAM_REST_MIB = 1024               # the token embedding and the draft codebooks, with no run to read them from
+
+
+def seq_up(s):
+    """A server's port - its launcher's, else its card's."""
+    return int((parse_ps1_port(s["script"]) if s.get("script") else None) or s.get("port") or 0)
+
+
+def seq_slot_loading(cfg, s):
+    """Whether an LLM server is loading: its port says so, or a start of it is in flight - spawned, not served, not exited,
+    not stopped (slot_start_in_flight)."""
+    st = slot_status(seq_up(s)) or {}
+    if st.get("state") == "serving":
+        return False
+    with _PROJ_LOCK:
+        ent = dict(_PROJ.get(s.get("id")) or {})
+    return st.get("state") == "loading" or slot_start_in_flight(cfg, s, st, ent)
+
+
+def seq_loading(cfg, skip=()):
+    """What is loading now, [(key, label)]: an LLM server, the TTS, song or lip-sync server - each until it serves, its process
+    ends (the status reads reap it) or it is stopped (item 17)."""
+    out = [(s.get("id"), s.get("label") or s.get("id")) for s in cfg.get("slots") or []
+           if s.get("id") not in skip and s.get("script") and seq_slot_loading(cfg, s)]
+    if TTS_PROC.get("pid") and (tts_server_status(cfg).get("state") != "serving") and TTS_PROC.get("pid") and not TTS_PROC.get("stopping"):
+        out.append(("tts", "the TTS server"))
+    if SONG_PROC.get("pid") and (song_server_status(cfg).get("state") != "serving") and SONG_PROC.get("pid") and not SONG_PROC.get("stopping"):
+        out.append(("song", "the song server"))
+    if A2F_PROC.get("pid") and not A2F_PROC.get("listening") and not A2F_PROC.get("stopping"):
+        out.append(("lips", "the lip-sync server"))
+    return out
+
+
+def seq_card_llama(cfg, s):
+    """The llama.cpp servers up on a Basalt server's card - pinned to it or pooling it - that its start stops first."""
+    gid = str(s.get("gpuId") or "")
+    return [o for o in cfg.get("slots") or [] if gid and o.get("id") != s.get("id") and slot_engine(o) == "llama" and o.get("script")
+            and _card_has(cfg, o, gid) and (slot_live(o) or seq_slot_loading(cfg, o))]
+
+
+def seq_basalt_due(cfg, by, sid=""):
+    """The Basalt servers a start starts, in the list's order: a card's own Start its card; Launch All and the LLM button
+    every Basalt card with a model and a launcher, not held and not up."""
+    return [s for s in cfg.get("slots") or [] if slot_engine(s) == "basalt" and (s.get("id") == sid if by == "slot" else
+            (not s.get("hold") and s.get("script") and (slot_chosen_model(s) or slot_user_launcher(s)) and not slot_live(s)))]
+
+
+def api_launch_plan(body):
+    """What a start will stop, for the page's one question (item 16): [{"id", "label", "card", "stops": [{"id", "label"}]}] -
+    each Basalt server it starts that has a llama.cpp server up on its card."""
+    b = body or {}
+    by = str(b.get("by") or "")
+    cfg = load_config()
+    out = []
+    for s in seq_basalt_due(cfg, by if by in ("all", "llm", "slot") else "llm", str(b.get("slot") or "")):
+        st = seq_card_llama(cfg, s)
+        if st:
+            g = gpu_by_id(cfg, s.get("gpuId")) or {}
+            out.append({"id": s.get("id"), "label": s.get("label") or s.get("id"), "card": gpu_label(g) if g else "",
+                        "stops": [{"id": o.get("id"), "label": o.get("label") or o.get("id")} for o in st]})
+    return {"stops": out}
+
+
+def seq_halted(sid=""):
+    """A start's sequence called off: Terminate, the LLM button's stop, or - for one Basalt server - its own Stop, each
+    after the sequence began."""
+    at = FLEET_SEQ["at"]
+    if TERMINATED_AT[0] >= at:
+        return "Terminate"
+    for k, v in list(STOP_ASKED.items()):
+        if v and v[0] >= at and (v[1] == "the LLM button" or (sid and k == sid)):
+            return v[1]
+    return ""
+
+
+def seq_wait(what, items, why, say, sid=""):
+    """A wait with no timer (item 17): until items() is empty - each thing it waits for serves, ends or is stopped - or the
+    sequence is called off. The fleet terminal says what it waits for, and again when that changes. "" when it ended, else
+    what called it off."""
+    seen = None
+    while True:
+        h = seq_halted(sid)
+        if h:
+            return h
+        now = items()
+        if not now:
+            if seen:
+                say("", "      %s - the wait is over" % what)
+            FLEET_SEQ["wait"] = ""
+            return ""
+        names = ", ".join(n for _k, n in now)
+        if names != seen:
+            seen = names
+            FLEET_SEQ["wait"] = "%s - for %s" % (what, names)
+            say("", "WAIT  %s - for %s: %s" % (what, names, why))
+        time.sleep(SEQ_TICK_S)
+
+
+def basalt_run_log(cfg, sid):
+    """A Basalt card's newest server log of a Basalt run - its own engine's (v3.98 patch50, item 14) - or None."""
+    path = _latest_srv_log(sid, log_dir(cfg))
+    if path and srv_log_engine(path) == "llama":
+        path = next(iter(srv_logs_of(sid, log_dir(cfg), "basalt")), None)
+    return path
+
+
+def basalt_eng_of(start, t0, pack):
+    """A Basalt start's parts in its engine.log: where its start lines say the log is, else by the pack's meta."""
+    return basalt_engine_start(start.get("log") or basalt_engine_log(basalt_pack(pack).get("meta")), t0, pack)
+
+
+def basalt_ram_need(cfg, s):
+    """What a Basalt start needs of Windows' available RAM, in MiB (item 14): its parts held in RAM - from this pack's last
+    run on this card (its checkpoints, token embedding, draft codebooks and image encoder), else from the pack's header and
+    the card - the n-gram table when Per-layer embeddings is RAM, Basalt's 1 GiB load floor and the card's RAM reserve.
+    The backup experts are left out: Basalt sizes them to what is free above the reserve. {"need", "rows": [(label, MiB,
+    the setting that frees it)], "from"}."""
+    b = slot_basalt(s, cfg)
+    pack = str(b.get("model") or "")
+    pk = basalt_pack(pack) if pack else {}
+    num = lambda k, d: int(str(b.get(k) or "").strip()) if str(b.get(k) or "").strip().isdigit() else d
+    vis = str(b.get("vision") or "off") != "off" and pk.get("vision")
+    rows, src = [], "the pack's header and the card"
+    path = basalt_run_log(cfg, s.get("id"))
+    st = basalt_start_lines(path) if path else {}
+    E = (basalt_eng_of(st, _sess_header_time(path), pack).get("parts") or {}) if st and pack else {}
+    if E.get("checkpoints") or E.get("embRam"):
+        src = "this pack's last run on this card"
+        rows += [("checkpoints", E.get("checkpoints") or 0.0, "a smaller Checkpoint pool"),
+                 ("token embedding", E.get("embRam") or 0.0, ""), ("draft codebooks", E.get("codebooks") or 0.0, "")]
+        if vis:
+            rows.append(("image encoder", E.get("imgEnc") or pk["vision"] / 1048576.0, "Vision off"))
+    else:
+        rows += [("checkpoints", float(num("checkpoint-pool-mib", BASALT_CKPT_POOL_MIB)), "a smaller Checkpoint pool"),
+                 ("the rest", float(BASALT_RAM_REST_MIB), "")]
+        if vis:
+            rows.append(("image encoder", pk["vision"] / 1048576.0, "Vision off"))
+    if str(b.get("ple-io") or "direct") == "ram" and pk.get("pleBytes"):
+        rows.append(("n-gram table", pk["pleBytes"] / 1048576.0, "Per-layer embeddings direct"))
+    rows += [("Basalt's load floor", float(BASALT_LOAD_FLOOR_MIB), ""), ("RAM reserve", float(num("ram-reserve-mib", BASALT_RAM_RESERVE_MIB)), "")]
+    rows = [r for r in rows if r[1] > 0]
+    return {"need": sum(r[1] for r in rows), "rows": rows, "from": src}
+
+
+def basalt_ram_short(cfg, s, mem=None):
+    """The RAM check before a Basalt start (item 14), read once - after every wait for what was loading: "" when it fits, else
+    what is said, with both figures and the settings that free the most, largest first."""
+    m = _mem_status() if mem is None else mem
+    if not m.get("total"):
+        return ""
+    n = basalt_ram_need(cfg, s)
+    if n["need"] <= m["avail"]:
+        return ""
+    frees = sorted([r for r in n["rows"] if r[2]], key=lambda r: -r[1])
+    return ("it needs ~%.1f GiB of RAM and Windows has %.1f GiB available (%s: %s)%s" % (
+        n["need"] / 1024.0, m["avail"] / 1024.0, n["from"], ", ".join("%s %.1f GiB" % (r[0], r[1] / 1024.0) for r in n["rows"]),
+        (" - frees the most: " + "; ".join("%s (%.1f GiB)" % (r[2], r[1] / 1024.0) for r in frees)) if frees else ""))
+
+
+def seq_basalt_one(sid, by, say):
+    """One Basalt server's start in the sequence: its waits, its card's llama.cpp servers stopped and started again, its RAM
+    check, its start and the wait for it. Its outcome: served, failed, stopped, short, or not started."""
+    cfg = load_config()
+    s = next((x for x in cfg.get("slots") or [] if x.get("id") == sid), None)
+    if not s:
+        return "not started"
+    lab = s.get("label") or sid
+    h = seq_wait(lab, lambda: seq_loading(load_config_cached(), skip=(sid,)),
+                 "a Basalt server starts once nothing else loads - it reads Windows' free RAM and its card's as it loads", say, sid)
+    if h:
+        say(sid, "✖ %s not started - %s stopped the start" % (lab, h))
+        return "stopped"
+    stops = seq_card_llama(load_config(), s)
+    for o in stops:
+        say("", "STOP  %s - %s starts on its card first; it starts again once %s serves or fails" % (o.get("label") or o.get("id"), lab, lab))
+        api_action({"slot": o.get("id"), "by": "basalt"}, "stop")
+    if stops:
+        seq_wait(lab, lambda: [(o.get("id"), o.get("label") or o.get("id")) for o in stops
+                               if slot_live(o) or slot_stop_in_flight(o.get("id"))], "the stopped servers let go of the card", say, sid)
+    out = "short"
+    short = basalt_ram_short(load_config(), s)
+    if short:
+        say(sid, "✖ %s not started - %s" % (lab, short), kind="error", key="ram", field="card", short="not enough RAM")
+        panel_log("[basalt] %s not started - %s" % (lab, short))
+    else:
+        r = api_action({"slot": sid, "by": by, "seq": True}, "launch")
+        if r.get("error"):
+            out = "not started"
+        else:
+            asked = START_ASKED.get(sid, time.time())
+
+            def pending():
+                c = load_config_cached()
+                x = next((y for y in c.get("slots") or [] if y.get("id") == sid), {})
+                return [(sid, lab)] if x and seq_slot_loading(c, x) else []
+            h = seq_wait("the next start", pending, "a Basalt server loads alone - the wait ends when it serves, its process ends or it is "
+                         "stopped", say, sid)
+            st = (slot_status(seq_up(s)) or {}).get("state")
+            stop = STOP_ASKED.get(sid)
+            out = ("stopped" if h or (stop and stop[0] >= asked) else "served" if st == "serving" else "failed")
+            say("", "      %s %s" % (lab, {"served": "serves", "failed": "did not serve - its process ended", "stopped": "was stopped"}[out]))
+    for o in stops:                              # started again however the Basalt start went (item 6)
+        if seq_halted():
+            break
+        say("", "START %s again - %s %s" % (o.get("label") or o.get("id"), lab, {"served": "serves", "short": "was not started"}.get(out, "did not serve")))
+        api_action({"slot": o.get("id"), "by": "basalt"}, "launch")
+    return out
+
+
+def fleet_seq_run(by, basalt, skipped, audio, after=None, release=None):
+    """A start's sequence (item 6): its Basalt servers one at a time, then - after(), the fleet launcher's run for the rest -
+    then Launch All's audio servers. Run in its own thread by the routes, which hand it the fleet's lock to release."""
+    say = lambda sid, text, **k: stack_event(sid, text, **k)
+    FLEET_SEQ.update(running=True, by=by, at=time.time(), wait="", queued=list(audio))
+    try:
+        for x in skipped:
+            say(x["id"], "✖ %s not started - stopping %s on its card was not confirmed" % (x["label"], ", ".join(x["stops"])))
+        for sid in basalt:
+            if seq_halted(sid):
+                break
+            seq_basalt_one(sid, by, say)
+        if after and not seq_halted():
+            after()
+        for what in audio:
+            FLEET_SEQ["queued"] = [a for a in FLEET_SEQ["queued"] if a != what]
+            if seq_halted():
+                break
+            r = (api_tts_server({"action": "start"}) if what == "tts" else api_song_server({"action": "start"}) if what == "song"
+                 else api_a2f_server({"action": "start"}))
+            if r and r.get("error"):
+                say("", "✖ %s not started - %s" % ({"tts": "The TTS server", "song": "The song server"}.get(what, "The lip-sync server"), r["error"]))
+    finally:
+        FLEET_SEQ.update(running=False, wait="", queued=[])
+        if release:
+            release()
+        sse_notify("state")
+
+
+def fleet_seq_view():
+    """The sequence as the page reads it: whether it runs, what it waits for, the audio servers still to start."""
+    return {"running": FLEET_SEQ["running"], "wait": FLEET_SEQ["wait"], "queued": list(FLEET_SEQ["queued"])}
+
+
+def _api_launch_stack(body, run=None):
+    """Launch All's and the LLM button's start: each server's checks, holds and launcher, then the sequence (fleet_seq_run) -
+    run(job) starts it in its own thread; with no run (the gate) it runs here."""
     _by = "Launch All" if str((body or {}).get("by") or "") == "all" else "the LLM button"
     lines = []
 
@@ -15535,17 +15796,33 @@ def _api_launch_stack(body):
             SLOT_LAUNCH_AT[_x7] = FLEET_RUN["at"]
     except Exception:
         FLEET_RUN.update(said=True, want=())
-    _run7 = run_fleet([], say=lambda _ln: stack_event("", _ln))   # the launcher's own words, a line each, as it says them
-    lines.append(_stamp_log(_run7))
-    if _run7.startswith("ERROR: "):
-        # the fleet launcher never ran: no card's log will come, so none waits for one (v3.97 patch7)
-        try:
-            for _s in load_config().get("slots", []) or []:
-                if slot_chosen_model(_s) and not _s.get("hold"):
-                    SLOT_LAUNCH_ERR[_s["id"]] = (time.time(), _run7[7:])
-        except Exception:
-            pass
-    return dict({"log": "\n".join(lines)}, **({"portFault": _pf7} if _pf7 else {}))
+
+    def rest():
+        # the rest of the stack: the fleet launcher, the Basalt servers left out - the sequence started them (item 6)
+        _run7 = run_fleet(["-NoBasalt"], say=lambda _ln: stack_event("", _ln))   # the launcher's own words, a line each, as it says them
+        if _run7.startswith("ERROR: "):
+            # the fleet launcher never ran: no card's log will come, so none waits for one (v3.97 patch7)
+            try:
+                for _s in load_config().get("slots", []) or []:
+                    if slot_chosen_model(_s) and not _s.get("hold") and slot_engine(_s) != "basalt":
+                        SLOT_LAUNCH_ERR[_s["id"]] = (time.time(), _run7[7:])
+            except Exception:
+                pass
+    _cf59 = load_config()
+    _skip = {str(x) for x in (body or {}).get("skip") or []}       # a stop not confirmed on the page (item 16)
+    _due = seq_basalt_due(_cf59, "all")
+    _skipped = [{"id": s["id"], "label": s.get("label") or s["id"], "stops": [o.get("label") or o.get("id") for o in seq_card_llama(_cf59, s)]}
+                for s in _due if s["id"] in _skip]
+    _audio = [a for a in (body or {}).get("audio") or [] if a in ("tts", "song", "lips")] if _by == "Launch All" else []
+    _ids59 = [s["id"] for s in _due if s["id"] not in _skip]
+
+    def job(release=None):
+        fleet_seq_run("all" if _by == "Launch All" else "llm", _ids59, _skipped, _audio, rest, release=release)
+    if run:
+        run(job)
+    else:
+        job()
+    return dict({"log": "\n".join(lines), "seq": True}, **({"portFault": _pf7} if _pf7 else {}))
 
 def tts_echo_wav(path):
     """An inner-monologue echo baked into the wav: two decaying taps (~130/260 ms),
@@ -17844,9 +18121,8 @@ def _proj_view_basalt(cfg, s, res, free):
         return view
     defs = {k: dflt for k, _w, _ki, _o, dflt, _g, _l, _t in BASALT_PARAMS}
 
-    def bv(k):                          # what the start is given: the card's, else the panel's default, else Basalt's
-        v = str(b.get(k) or "").strip() or str(BASALT_PANEL_DEFAULT.get(k, "") or "").strip()
-        return v if v else ""
+    def bv(k):                          # what the start is given: the card's, else Basalt's own ("")
+        return str(b.get(k) or "").strip()
     try:
         ctx = int(bv("max-context") or defs.get("max-context") or 0)
     except ValueError:
@@ -18343,7 +18619,7 @@ def api_edit(body):
                 if _moved47:                   # its set on the card it moves to, when it ran there before - else as it stands
                     _ch47, _how47 = card_set_recall(cfg, s, inherit=False)
                     if _how47:
-                        server_note(s.get("id"), "log", "settings kept for this model on this card with this GPU")
+                        server_note(s.get("id"), "log", "settings %s" % _how47.replace(" on this card", " on this card with this GPU", 1))
                         regen_slot_script(cfg, s, force=_ch47)
                     card_set_keep(cfg, s)
                 _tpp = s.setdefault("params", {})        # its own card leaves its pool (v3.91 patch7)
@@ -21224,7 +21500,20 @@ def card_set_recall(cfg, s, inherit=True):
     src.clear()
     src.update(want)
     src.update(keep)
-    return changed, how
+    return changed, how + card_set_said(eng, old, want, changed)
+
+
+def card_set_said(eng, old, new, changed):
+    """WHAT A RECALL CHANGED (v3.98 patch59, item 11; the owner, 20 Dec: "I noticed that one, I thought I was crazy"): its
+    line names each row it changed by the row's label, old -> new - " - RAM reserve (MiB) 2048 -> Basalt's default" - up to
+    eight, then how many more; " - nothing changed" when none. A row lost on a pack switch is seen where it happens."""
+    if not changed:
+        return " - nothing changed"
+    bas = str(eng or "").startswith("basalt")
+    labs = {k: lab for k, _w, _ki, _o, _d, _g, lab, _t in BASALT_PARAMS} if bas else {x[0]: x[1] for x in SERVER_PARAMS}
+    say = lambda v: str(v)[:40] if str(v if v is not None else "").strip() else ("Basalt's default" if bas else "the default")
+    rows = ["%s %s \u2192 %s" % (labs.get(k, k), say(old.get(k)), say(new.get(k))) for k in changed[:8]]
+    return " - " + ", ".join(rows) + (" and %d more" % (len(changed) - 8) if len(changed) > 8 else "")
 
 
 def api_slot_params(body):
@@ -37912,17 +38201,35 @@ BASALT_CONV_BASES = (
     ("google/gemma-4-26B-A4B-it", "Gemma 4 26B A4B", "google/gemma-4-26B-A4B-it-assistant", (), ()),
     ("google/gemma-4-12B-it", "Gemma 4 12B", "google/gemma-4-12B-it-assistant", (), ()),
     ("Qwen/Qwen3.6-35B-A3B", "Qwen3.6 35B A3B", "", (), ()),
-    ("Qwen/Qwen4-35B-A3B", "Qwen4 35B A3B", "RadixArk/Qwen4-35B-A3B-Dflash2", (), ()),
+    ("Qwen/Qwen4-35B-A3B", "Qwen4 35B A3B", "RadixArk/Qwen4-35B-A3B-Dflash2", ("--ple-q iq4_nl", "--dense-i8 only", "--head-i8", "--one-copy"), ()),
     ("meta-models/Muse-Glimmer-1.5-30B", "Muse Glimmer 1.5 30B", "meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant", (),
      ("meta-models/Muse-Glimmer-1.5-30B-NVFP4",)),
     ("Qwen/Qwen3.8-27B", "Qwen3.8 27B", "z-lab/Qwen3.8-27B-DFlash2", (), ("nvidia/Qwen3.8-27B-NVFP4", "QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4")),
     ("mistralai/NemoChonk-Nano-95B-A7B-Preview", "Mistral 5 Nano", "", (), ()),
     ("thinkingmachines/Inkling-2-Mini", "Inkling 2 Mini", "", (), ()))
+# BASALT'S PUBLISHED PACKS (v3.98 patch59, item 1; the owner, 19 Dec 21:46: "make the defaults match those as well from
+# basalt's HF repo specs"): the pack Basalt publishes of each base - its file, about its size where its bytes were read, and
+# what it holds - read 19 Dec from its docs/model-file (v0.10.0) and the Hugging Face cards of jesdga's packs. A base's
+# flags above are that pack's, as far as one convert.py run and the published layout's two passes build it (item 3).
+BASALT_PUBLISHED = {
+    "google/gemma-4-31B-it": ("Gemma-4-31B-it-NVFP4-F8.basalt", "~24.3 GiB", "the MLP as NVFP4, the attention and the head as FP8 rows, "
+                              "its assistant drafter inside"),
+    "google/gemma-4-26B-A4B-it": ("Gemma-4-26B-A4B-it-NVFP4-F8.basalt", "~17.2 GiB", "its routed experts NVFP4, the rest FP8 rows, its "
+                                  "assistant drafter inside"),
+    "google/gemma-4-12B-it": ("Gemma-4-12B-it-F8.basalt", "", "FP8 rows, text only"),
+    "Qwen/Qwen3.6-35B-A3B": ("Qwen3.6-35B-A3B-NVFP4.basalt", "", "its experts and MLP NVFP4, the attention Q8_0, the head FP8 rows, its "
+                             "MTP drafter inside"),
+    "Qwen/Qwen4-35B-A3B": ("Qwen4-35B-A3B-NVFP4.basalt", "~32.0 GiB", "its routed experts NVFP4, the dense projections and the output "
+                           "head as int8 rows, the n-gram table IQ4_NL, vision, MTP and DFlash 2 inside"),
+    "Qwen/Qwen3.8-27B": ("Qwen3.8-27B-QUASAR-NVFP4.basalt", "", "from QUASAR's NVFP4 release, its DFlash 2 drafter inside"),
+    "mistralai/NemoChonk-Nano-95B-A7B-Preview": ("Mistral-5-Nano-Preview-MXFP4.basalt", "", "its release's experts MXFP4, as stored"),
+    "thinkingmachines/Inkling-2-Mini": ("Inkling-2-Mini-NVFP4-MX8.basalt", "", "its release's own formats")}
 # BASALT'S CONVERTER'S CHECKPOINT READERS (v3.98 patch51, item 7), by a checkpoint's config.json model_type, as convert.py
 # dispatches at v0.8.0 (its main(), checkpoint_*.py and qwen4moe_spec.TEXT_TYPES; read, never run). takes: what the reader
 # converts from - "bf16" (FP16 and FP32 read alike), "fp8", "nvfp4" ("an NVFP4 ... safetensors checkpoint") or "release"
 # (its publisher's own release, in that release's format). flags: the Build rows it takes - mlpNvfp4 --mlp-nvfp4,
-# expertsMxfp8 --experts-mxfp8 (a MoE's), head --head, denseQ8 --dense-q8-0, pleQ --ple-q, headI8 --head-i8, expertStats
+# expertsMxfp8 --experts-mxfp8 (a MoE's), head --head, dense --dense-q8-0 or --dense-i8 only (v3.98 patch59, item 1), pleQ
+# --ple-q, headI8 --head-i8, layout the published layout's two passes (item 3), expertStats
 # --expert-stats, noVision --no-vision (convert_sources.from_checkpoint's alone: "--no-vision leaves it out"; the other
 # readers pack the vision tower a checkpoint has). Any other model_type convert.py hands to its Qwen3.5 dense reader, which takes NVFP4 alone.
 # gpu: where the reader rounds on a card (item 11) - "fp4q" (fp4q_cuda.dll) or "torch" (--expert-device cuda); none, the CPU alone.
@@ -37941,7 +38248,7 @@ BASALT_CK_READERS = {
     "deepseek_v41": {"label": "DeepSeek V4.1", "takes": ("release",), "flags": ()}}
 for _t in ("qwen4_moe", "qwen4_moe_text", "qwen4_exp", "qwen4_exp_text", "qwen4", "qwen4_text"):
     BASALT_CK_READERS[_t] = {"label": "Qwen4 MoE", "takes": ("bf16", "fp8"),
-                             "flags": ("expertsMxfp8", "denseQ8", "pleQ", "headI8", "expertStats", "noVision"), "gpu": "torch"}
+                             "flags": ("expertsMxfp8", "dense", "pleQ", "headI8", "layout", "expertStats", "noVision"), "gpu": "torch"}
 BASALT_CK_TAKES = {"bf16": "BF16", "fp8": "FP8", "nvfp4": "NVFP4", "release": "its publisher's own release"}
 BASALT_CONV_KEEP = (".safetensors", ".json", ".jinja", ".model", ".txt")      # a checkpoint's files fetched: weights, config, tokenizer
 BASALT_CONV_LOG = []                                    # the last run's lines, for the page
@@ -38389,13 +38696,36 @@ def basalt_ck_judge(mt, prec, drafter=False):
 
 
 def basalt_ck_shape(c):
-    """What the Build's rows and map read of a config.json: layers, experts, the hidden and expert widths, vision."""
+    """What the Build's rows and map read of a config.json: layers, experts, the hidden and expert widths, vision, and Qwen4's
+    n-gram table's size (basalt_ple_size)."""
     tc = c.get("text_config") if isinstance(c.get("text_config"), dict) else c
     num = lambda *ks: next((int(tc[k]) for k in ks if isinstance(tc.get(k), int) and not isinstance(tc.get(k), bool)), 0)
     experts = num("num_experts", "num_local_experts", "n_routed_experts")
     return {"layers": num("num_hidden_layers", "n_layers"), "experts": experts,
             "moe": bool(experts or tc.get("enable_moe_block")), "hidden": num("hidden_size"),
-            "ff": num("moe_intermediate_size", "expert_intermediate_size"), "vision": bool(c.get("vision_config"))}
+            "ff": num("moe_intermediate_size", "expert_intermediate_size"), "vision": bool(c.get("vision_config")),
+            "ple": basalt_ple_size(tc)}
+
+
+# THE N-GRAM TABLE'S SIZE (v3.98 patch59, item 2; the owner, 19 Dec 21:47: "24 GiB smaller isn't really true"): by Basalt's
+# own rule (tools/convert/qwen4moe_spec.py at v0.10.0: ple_rows, ple_head_dim) - one table for each of ple_layer_ids, its
+# rows its heads' vocabularies (heads_per_ngram for each order above the unigram, each the prime after
+# ngram_vocab_size_base) padded to make_ngram_vocab_size_divisible_by, its rows ple_embed_dim / heads wide. The primes are
+# read as their base (each a few rows past it): about. IQ4_NL is 18 bytes for 32 values, Q8_0 34. Qwen4-35B-A3B: one table
+# of ~160,000,000 rows of 128 - ~10.7 GiB and ~20.3 GiB, as Basalt's docs give them.
+def basalt_ple_size(tc):
+    """{rows, iq4, q8} - the table's rows and its bytes in each form - or None where the config holds no n-gram table."""
+    try:
+        ids = tc.get("ple_layer_ids") or ()
+        heads = int(tc["heads_per_ngram"]) * (int(tc["ngram_size"]) - 1)
+        div, base = int(tc["make_ngram_vocab_size_divisible_by"]), int(tc["ngram_vocab_size_base"])
+        dim = int(tc.get("ple_embed_dim") or tc["hidden_size"]) // heads
+    except (KeyError, TypeError, ValueError, ZeroDivisionError):
+        return None
+    if not isinstance(ids, list) or not ids or heads <= 0 or div <= 0 or dim <= 0 or dim % 32:
+        return None
+    rows = len(ids) * -(-heads * base // div) * div
+    return {"rows": rows, "iq4": rows * dim // 32 * 18, "q8": rows * dim // 32 * 34}
 
 
 def basalt_conv_local(cfg=None):
@@ -38684,6 +39014,7 @@ def basalt_conv_state(cfg=None, gguf=False):
             "dir": bconv_dir(), "fetching": bool(g.get("running")) and g.get("what") == "bconvget",
             "python": {"ok": env["ok"], "why": env["why"], "version": env["python"]},
             "bases": [{"repo": r, "label": n, "drafter": dr, "flags": list(fl), "here": here.get(r.split("/")[-1].lower(), ""),
+                       "pub": list(BASALT_PUBLISHED.get(r) or ()),                                 # (v3.98 patch59, item 1)
                        "drafterHere": here.get(dr.split("/")[-1].lower(), "") if dr else "", "releases": list(rel)}
                       for r, n, dr, fl, rel in BASALT_CONV_BASES],
             "readers": BASALT_CK_READERS, "final": dict(BASALT_CONV_FINAL),
@@ -39059,8 +39390,10 @@ def basalt_conv_args(b, cfg):
         a += ["--experts-mxfp8", ex]
     if "head" in fl and b.get("head") in ("fp8", "nvfp4"):
         a += ["--head", b["head"]]
-    if on("denseQ8"):
+    if "dense" in fl and b.get("dense") == "q8":                   # one menu: Q6_K, Q8_0 or int8 rows (v3.98 patch59, item 1)
         a.append("--dense-q8-0")
+    elif "dense" in fl and b.get("dense") == "i8":
+        a += ["--dense-i8", "only"]
     if "pleQ" in fl and b.get("pleQ") in ("iq4_nl", "q8_0"):
         a += ["--ple-q", b["pleQ"]]
     if on("headI8"):
@@ -39259,6 +39592,41 @@ def basalt_conv_plan(b, cfg):
         return None, why, None
     dev = basalt_conv_device(cfg, src)
     return a + dev["args"], "", dev
+
+
+# BASALT'S PUBLISHED LAYOUT (v3.98 patch59, item 3; the owner, 19 Dec 21:51: "yes and make that default on"): Basalt builds
+# its Qwen4 pack in five runs (docs/model-file/qwen4-35b-a3b.md at v0.10.0); one convert.py --checkpoint run takes the
+# table, the int8 dense rows, the int8 head and the drafter (item 1), and the last two are passes over the pack:
+# --splice --hc-fp8 (the hyper-connections as FP8 rows - convert_splice refuses a second int8 head, so the head is the
+# Build's) and --one-copy (each tensor once; it takes a qwen4exp pack with an hc_fp8 section alone). Both since 0.9.0.
+def basalt_conv_steps(b, args, dev, out):
+    """[(what, convert.py's arguments, the pack it writes)] - the Build to <pack>.step1.basalt, --splice --hc-fp8 to .step2,
+    --one-copy to the pack - or [] when the layout is off or not its reader's."""
+    src = (dev or {}).get("src") or {}
+    if not out or str(b.get("layout")) != "on" or "layout" not in BASALT_CK_READERS.get(src.get("type"), {}).get("flags", ()):
+        return []
+    stem = out[:-len(BASALT_PACK_EXT)]
+    s1, s2 = stem + ".step1" + BASALT_PACK_EXT, stem + ".step2" + BASALT_PACK_EXT
+    a1 = list(args)
+    a1[a1.index("--out") + 1] = s1
+    return [("the Build", a1, s1), ("the hyper-connections as FP8 rows", ["--splice", s1, "--checkpoint", args[1], "--hc-fp8", "--out", s2], s2),
+            ("one copy of each tensor", ["--one-copy", "--splice", s2, "--out", out], out)]
+
+
+def basalt_conv_need(est, steps, src):
+    """The disk a run needs: the pack, or two packs while a step reads one and writes the next - from the Build's estimate,
+    or half the checkpoint's bytes where the panel cannot say (a BF16 checkpoint's NVFP4 pack is about that)."""
+    one = est or int(((src or {}).get("bytes") or 0) // 2)
+    return one * (2 if len(steps) > 1 else 1)
+
+
+def basalt_partials_drop(out):
+    """A stopped step's staging file(s) - convert.py's ".<pack>.<hex>.partial" beside it - deleted."""
+    for f in glob.glob(glob.escape(os.path.join(os.path.dirname(out), "." + os.path.basename(out) + ".")) + "*.partial"):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
 
 
 def basalt_conv_final(out):
@@ -39536,10 +39904,15 @@ def basalt_conv_run(b, cfg=None):
     title = ("Checking %s" if dry else "Verifying %s" if ver else "Converting to %s" if gguf else "Building %s") % (
         repo_leaf(out) if out else repo_leaf(args[args.index("--verify") + 1]) if ver else "the pack")
     est = basalt_conv_estimate(cfg, b, args, dev["src"] if dev else None) if out else 0
-    if out and est:
-        dc = basalt_disk_check(est, cfg)
+    steps = (basalt_conv_steps(b, args, dev, out) if not gguf else []) or [("", args, out)]       # (item 3)
+    for _w, _a, so in steps[:-1]:
+        if os.path.exists(so):
+            return {"error": "%s is in the Models Folder from an earlier Build - its last good step: delete it, or change Pack file" % os.path.basename(so)}
+    need = basalt_conv_need(est, steps, dev["src"] if dev else None) if out else 0
+    if out and need:
+        dc = basalt_disk_check(need, cfg)
         if not dc["ok"]:
-            return {"error": dc["why"]}
+            return {"error": dc["why"] + (" - its published layout holds two packs at once while a step runs" if len(steps) > 1 else "")}
     _BCONV_HOLD.update(cardId=(dev.get("cardId") or "") if dev else "",
                        card=(dev.get("card") or "") if dev else "",
                        title=repo_leaf(out) if out else title)
@@ -39558,6 +39931,7 @@ def basalt_conv_run(b, cfg=None):
     st_ahead = str((cfg.get("settings") or {}).get("convAhead") or "on").strip().lower() != "off"
     simd = str((cfg.get("settings") or {}).get("bconvSimd") or "on") != "off"
     view = args[1] if not gguf and dev and dev["src"].get("view") else ""
+    stops = []                                    # each step's watch, ended with the run (item 3)
 
     def run():
         install_bind("bconv")
@@ -39585,68 +39959,96 @@ def basalt_conv_run(b, cfg=None):
             say = basalt_numpy_say(py, env)
             if say:
                 BASALT_CONV_LOG.append(say + (" - its AVX2 and AVX-512 paths off (NPY_DISABLE_CPU_FEATURES)" if not simd else ""))
-            p = subprocess.Popen([py, conv] + args, cwd=os.path.dirname(conv), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                 stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", env=env,
-                                 start_new_session=os.name != "nt",          # its group, ended whole (conv_proc_kill)
-                                 creationflags=(CONV_LOW if low else NOWIN.get("creationflags", 0)) if os.name == "nt" else 0)   # no window
-            _BCONV_PROC["p"] = p
-            job_take(p)
-            W = {"n": 0, "last": "", "line": "", "logp": logp}    # what convert.py has said: its sections written (item 16)
-            if out:
-                threading.Thread(target=basalt_conv_watch, args=(out, est, stop, HIGGS_INSTALL._rec(), W, p), daemon=True).start()
-            # its CPU, reads and writes on the step line - convert.py and its workers, as a llama.cpp Build tool's (rc10)
-            threading.Thread(target=conv_pace, args=(p, HIGGS_INSTALL._rec(), "convert.py"), daemon=True).start()
-            # READ AHEAD (v3.98 patch51, item 17; the owner 15 Dec 23:11: "it uses less than 1 CPU core", as llama.cpp's
-            # converter did): before each tensor's rows go to the workers convert.py takes its largest value on one
-            # thread (checkpoint_gemma4._row_amax), through a memory map - a page fault at a time - and every worker then
-            # reads it again. With the source in the system's file cache both are reads of RAM: the panel reads it ahead
-            # in large blocks as llama.cpp's Convert does (conv_ahead), its place the pack's growth, by Converter Options'
-            # switch
-            if out and not gguf and st_ahead:
-                ahead[0] = conv_ahead_start(cfg, [dev["src"]["path"]] + ([args[args.index("--drafter") + 1]] if "--drafter" in args else []),
-                                            lambda: W.get("seen", 0), est, lambda m: BASALT_CONV_LOG.append(m), by_offset=True)
-            # line by line: a log saved while it runs holds what convert.py has said (rc10: the owner's was empty)
-            with open(logp, "a", encoding="utf-8", buffering=1) as lf:
-                lf.write("[%s] %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), log_scrub("convert.py " + " ".join(args))))
-                for m in list(BASALT_CONV_LOG):       # what was said before it started: the view, the card, numpy (item 22)
-                    lf.write("%s\n" % log_scrub(m))
-                if est:
-                    lf.write("the pack about %s\n" % _hub_gb(est))
-                for ln in p.stdout:
-                    ln = ln.rstrip()
-                    if not ln:
-                        continue
-                    BASALT_CONV_LOG.append(log_scrub(ln)[:400])
-                    del BASALT_CONV_LOG[:-400]
-                    m = BCONV_SEC_RX.match(ln)
-                    if m:
-                        W.update(n=W["n"] + 1, last=m.group(1))
-                    else:
-                        W["line"] = ln.strip()
-                    HIGGS_INSTALL.update(step=log_scrub(ln)[:160] if not out else basalt_conv_say(W, 0, 0, 0), at=time.time())
-                    lf.write("[%s] %s\n" % (time.strftime("%H:%M:%S"), ln))      # each line's time (item 20)
-            code = p.wait()
+            def one(sa, so, pre, first):
+                """One convert.py run of the Build's steps (item 3): its lines streamed, the pack it writes watched."""
+                ev = threading.Event()
+                stops.append(ev)
+                p = subprocess.Popen([py, conv] + sa, cwd=os.path.dirname(conv), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                     stdin=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace", env=env,
+                                     start_new_session=os.name != "nt",          # its group, ended whole (conv_proc_kill)
+                                     creationflags=(CONV_LOW if low else NOWIN.get("creationflags", 0)) if os.name == "nt" else 0)   # no window
+                _BCONV_PROC["p"] = p
+                job_take(p)
+                W = {"n": 0, "last": "", "line": "", "logp": logp}    # what convert.py has said: its sections written (item 16)
+                if so:
+                    threading.Thread(target=basalt_conv_watch, args=(so, est, ev, HIGGS_INSTALL._rec(), W, p), daemon=True).start()
+                # its CPU, reads and writes on the step line - convert.py and its workers, as a llama.cpp Build tool's (rc10)
+                threading.Thread(target=conv_pace, args=(p, HIGGS_INSTALL._rec(), "convert.py"), daemon=True).start()
+                # READ AHEAD (v3.98 patch51, item 17; the owner 15 Dec 23:11: "it uses less than 1 CPU core", as llama.cpp's
+                # converter did): before each tensor's rows go to the workers convert.py takes its largest value on one
+                # thread (checkpoint_gemma4._row_amax), through a memory map - a page fault at a time - and every worker then
+                # reads it again. With the source in the system's file cache both are reads of RAM: the panel reads it ahead
+                # in large blocks as llama.cpp's Convert does (conv_ahead), its place the pack's growth, by Converter Options'
+                # switch. The Build's first step alone reads the checkpoint (item 3)
+                if first and so and not gguf and st_ahead:
+                    ahead[0] = conv_ahead_start(cfg, [dev["src"]["path"]] + ([sa[sa.index("--drafter") + 1]] if "--drafter" in sa else []),
+                                                lambda: W.get("seen", 0), est, lambda m: BASALT_CONV_LOG.append(m), by_offset=True)
+                # line by line: a log saved while it runs holds what convert.py has said (rc10: the owner's was empty)
+                with open(logp, "a", encoding="utf-8", buffering=1) as lf:
+                    lf.write("[%s] %s%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), pre, log_scrub("convert.py " + " ".join(sa))))
+                    if first:
+                        for m in list(BASALT_CONV_LOG):   # what was said before it started: the view, the card, numpy (item 22)
+                            lf.write("%s\n" % log_scrub(m))
+                        if est:
+                            lf.write("the pack about %s\n" % _hub_gb(est))
+                    for ln in p.stdout:
+                        ln = ln.rstrip()
+                        if not ln:
+                            continue
+                        BASALT_CONV_LOG.append(log_scrub(ln)[:400])
+                        del BASALT_CONV_LOG[:-400]
+                        m = BCONV_SEC_RX.match(ln)
+                        if m:
+                            W.update(n=W["n"] + 1, last=m.group(1))
+                        else:
+                            W["line"] = ln.strip()
+                        HIGGS_INSTALL.update(step=pre + (log_scrub(ln)[:160] if not so else basalt_conv_say(W, 0, 0, 0)), at=time.time())
+                        lf.write("[%s] %s\n" % (time.strftime("%H:%M:%S"), ln))      # each line's time (item 20)
+                code = p.wait()
+                ev.set()
+                return code, W
+
+            for k, (lab, sa, so) in enumerate(steps):
+                pre = "step %d of %d - %s: " % (k + 1, len(steps), lab) if len(steps) > 1 else ""
+                if pre:
+                    BASALT_CONV_LOG.append(pre + "convert.py " + " ".join(sa[:2]))
+                code, W = one(sa, so, pre, k == 0)
+                if k == 0 and ahead[0]:
+                    ahead[0].set()                  # the checkpoint read: the later steps read the pack
+                kept = " - the last good pack is kept: %s" % os.path.basename(steps[k - 1][2]) if k else ""
+                if W.get("stall"):                      # ended by the watch: why (item 19)
+                    BASALT_CONV_LOG.append(W["stall"])
+                    with open(logp, "a", encoding="utf-8") as lf2:
+                        lf2.write(W["stall"] + "\n")
+                    raise RuntimeError(W["stall"] + kept)
+                if HIGGS_INSTALL.get("cancel"):
+                    if so:
+                        basalt_partials_drop(so)        # the stopped step's staging file (item 3)
+                    if kept:
+                        panel_log("Basalt's converter: cancelled at %s%s" % (pre.rstrip(": "), kept))
+                    raise RuntimeError("cancelled")
+                if code:
+                    gone = W.get("ended") or []
+                    if kept:
+                        panel_log("Basalt's converter: %s failed%s" % (pre.rstrip(": "), kept))
+                    raise RuntimeError("Basalt's converter ended with exit code %d - its last line: %s%s%s" % (
+                        code, BASALT_CONV_LOG[-1] if BASALT_CONV_LOG else "none",
+                        "; %d of its processes ended before it (%s)" % (len(gone), "; ".join(proc_code_said(c) for _q, c in gone[:3])) if gone else "",
+                        kept))
+                if k:                                   # the step before: read whole by this one, its file deleted (item 3)
+                    try:
+                        os.remove(steps[k - 1][2])
+                    except OSError as ex:
+                        BASALT_CONV_LOG.append("%s not deleted: %s" % (os.path.basename(steps[k - 1][2]), ex))
             stop.set()
-            if W.get("stall"):                      # ended by the watch: why (item 19)
-                BASALT_CONV_LOG.append(W["stall"])
-                with open(logp, "a", encoding="utf-8") as lf2:
-                    lf2.write(W["stall"] + "\n")
-                raise RuntimeError(W["stall"])
-            if HIGGS_INSTALL.get("cancel"):
-                raise RuntimeError("cancelled")
-            if code:
-                gone = W.get("ended") or []
-                raise RuntimeError("Basalt's converter ended with exit code %d - its last line: %s%s" % (
-                    code, BASALT_CONV_LOG[-1] if BASALT_CONV_LOG else "none",
-                    "; %d of its processes ended before it (%s)" % (len(gone), "; ".join(proc_code_said(c) for _q, c in gone[:3])) if gone else ""))
             with _PACKS_LOCK:
                 _PACKS_LIST["t"] = 0.0
-            if "--out" in args and not dry and not ver:
-                basalt_conv_final(args[args.index("--out") + 1])
+            if out:
+                basalt_conv_final(out)
             _dur = hub_took(t0)
             HIGGS_INSTALL.update(running=False, done=True, step="", pct=100.0,
                                  model=("checked - nothing written" if dry else "%s read back against its GGUF - nothing written" % repo_leaf(args[1]) if ver
-                                        else "%s written (%s)" % (repo_leaf(args[args.index("--out") + 1]), _dur)), eta=None)
+                                        else "%s written (%s)" % (repo_leaf(out), _dur)), eta=None)
             if not dry and not ver:
                 bconv_hist_add(bconv_hist_rec(b, gguf, out, dev, _dur, ""), cfg)
         except Exception as e:
@@ -39657,6 +40059,8 @@ def basalt_conv_run(b, cfg=None):
         finally:
             _BCONV_HOLD.update(cardId="", card="", title="")
             stop.set()
+            for ev in stops:
+                ev.set()
             if ahead[0]:
                 ahead[0].set()
             if view:
@@ -39695,8 +40099,11 @@ def api_basalt_conv(body=None):
         if why:
             return {"why": why}
         est = basalt_conv_estimate(cfg, b, args, dev["src"] if dev else None)
-        dc = basalt_disk_check(est, cfg)
-        return {"cmd": "python convert.py " + subprocess.list2cmdline(args), "where": dev["say"],
+        steps = basalt_conv_steps(b, args, dev, args[args.index("--out") + 1])           # the published layout's three runs (item 3)
+        dc = basalt_disk_check(basalt_conv_need(est, steps or [None], dev["src"] if dev else None), cfg)
+        cmd = ("\n".join("%d  python convert.py %s" % (k + 1, subprocess.list2cmdline(sa)) for k, (_w, sa, _o) in enumerate(steps)) if steps
+               else "python convert.py " + subprocess.list2cmdline(args))
+        return {"cmd": cmd, "where": dev["say"],
                 "est": dc["est"], "free": dc["free"], "diskOk": dc["ok"], "diskWhy": dc["why"]}
     if act == "keep_read":
         return {"ok": True, "state": bconv_keep_read()}
@@ -40533,9 +40940,6 @@ CONV_ENV_LOCK = (
      "0cf3cae568d36aa9576b28dfb35f11328f1cb974ca7647d9475ebb86c75ac6e3", 135717, "310 311 312 313 314 315", ">=3.10", 885132),
 )
 CONV_ENV_PYS = tuple(sorted({x for r in CONV_ENV_LOCK for x in r[5].split()}, key=int))   # "310" ... "315" (v3.98 patch29)
-# the packages the converter and its lock are asked for by name (gate-tools/conv-env-lock.in) - the rest are what these
-# need. Runtimes names these under a Python's line (v3.98 patch29).
-CONV_ENV_TOP = ("torch", "transformers", "tokenizers", "huggingface-hub", "numpy", "sentencepiece", "protobuf", "tqdm", "pyyaml", "requests")
 # the deepest path the lock's wheels write under site-packages, their .pyc files counted: transformers'
 # models/audio_spectrogram_transformer/__pycache__/feature_extraction_audio_spectrogram_transformer.cpython-3XY.pyc, 126;
 # torch's headers 119 (read from each wheel's zip directory, 6 Nov) - Windows refuses a path past 259 characters while
@@ -40719,7 +41123,8 @@ def conv_env_room_why(rows):
 def conv_env_state():
     """The environment as its field shows it (v3.98 patch12): absent; ok; update - made from another lock; broken - its
     python gone, or the Python it was made from. With the lock's packages against what it holds, and what an install
-    takes for the Python the panel runs on."""
+    takes for the Python it is made from - the converter's own on Windows (v3.98 patch54). Hub › Converter's Python field
+    and Runtimes' llama.cpp's Python read it (v3.98 patch59, item 4)."""
     d = conv_env_dir()
     conv_mend(d, CONV_ENV_REC)
     base, why = conv_env_base()
@@ -40764,7 +41169,7 @@ def conv_env_plan():
 
 def conv_env_install(body, cfg=None):
     """Install or update the converter's Python (v3.98 patch12), once the page's one confirmation is given: the lock's
-    wheels for the Python the panel runs on, into an environment built beside the one in place and swapped in only once
+    wheels for the Python it is made from (conv_env_base), into an environment built beside the one in place and swapped in only once
     it passes its test. One download at a time, on the Converter's own record; what the plan asked, asked again."""
     cfg = cfg or load_config()
     b = body or {}
@@ -40915,7 +41320,7 @@ def conv_env_worker(base, xy, rows):
                 _hi_download(r["url"], dest, r["file"], r["sha"], n=i, hosts=CONV_ENV_HOSTS)
                 _hi_got(r["file"])
             HIGGS_INSTALL.update(pct=100.0 * i / len(rows), at=time.time())
-        # 2. the environment, made by the Python the panel runs on, isolated from the user's own variables
+        # 2. the environment, made by its base Python (conv_env_base), isolated from the user's own variables
         env = conv_env_clean()
         rc, tail = _conv_env_run([base, "-I", "-m", "venv", stage], "making the environment with Python %s" % ver, 900,
                                  os.path.dirname(d), env)
@@ -53973,8 +54378,8 @@ def list_packs(cfg, wait=True):
 # docs/configuration/index.md, every row. (key - Basalt's setting; where it goes in the config file: "entry" the
 # model's entry, "engine" an engine flag (written in the model's entry, which takes it), "server" the server block;
 # kind; options or (lowest, highest); Basalt's default, said on the card and never written; group; label; what it does.)
-# A value left empty is not written: Basalt's own default stands, and the card shows it greyed - but for the panel's own
-# defaults (BASALT_PANEL_DEFAULT), written while the card leaves the row empty.
+# A value left empty is not written: Basalt's own default stands, and the card shows it greyed. The panel has no defaults of
+# its own since v3.98 patch59 (item 7: the RAM reserve's 0 went - Basalt's 2048 stands).
 BASALT_PARAMS = (
     ("vision", "entry", "sel", ("off", "dynamic", "cpu"), "off", "", "Vision",
      "Image input, from the projector inside the pack. dynamic: the encoder shares the card and is loaded when a "
@@ -53985,7 +54390,7 @@ BASALT_PARAMS = (
      "else dflash2. Whether drafting runs at all is the Draft window: 0 or 1 turns it off."),
     ("ple-io", "engine", "sel", ("direct", "ram"), "direct", "", "Per-layer embeddings",
      "The n-gram table of Qwen4-35B-A3B, DeepSeek and Hy4-flash: direct reads the rows it needs from the SSD, ram "
-     "holds the whole table in memory."),
+     "holds the whole table in memory - page-locked, for the server's life (Qwen4-35B-A3B's is ~10.7 GiB at IQ4_NL)."),
     ("vram-reserve-mib", "engine", "int", (0, 1048576), "the model's own", "GPU", "VRAM reserve (MiB)",
      "VRAM kept free on the card for graphs, scratch and the head. Raise it on a card that also drives the desktop."),
     ("expert-cache", "engine", "text", r"^(auto|\d{1,7})$", "auto", "Experts and memory", "Expert cache",
@@ -53994,12 +54399,12 @@ BASALT_PARAMS = (
      "Keep the experts the card does not hold in page-locked RAM."),
     ("resident-budget-gib", "engine", "int", (0, 4096), "auto", "Experts and memory", "Resident budget (GiB)",
      "At most this many GiB of experts in RAM, the hottest first."),
-    ("ram-reserve-mib", "engine", "int", (0, 4194304), "0 - the panel's", "Experts and memory", "RAM reserve (MiB)",
-     "Basalt's RAM guard. Under this much free RAM a new request waits up to 30 s for RAM to come back; with free RAM "
-     "under 1 GiB or half of this - on Windows, under it for 10 s straight - a running request is stopped with an "
-     "error. 0 turns the guard off: the panel's default, written while this is empty (Basalt's own is 2048). With 0 "
-     "the expert tiers may take all free RAM as the model loads - for a pack whose experts do not all fit on the card "
-     "(DeepSeek, Hy4-flash), set a reserve."),
+    ("ram-reserve-mib", "engine", "int", (0, 4194304), str(BASALT_RAM_RESERVE_MIB), "Experts and memory", "RAM reserve (MiB)",
+     "Basalt's RAM guard, 2048 by default. Under this much free RAM a new request waits up to 30 s for RAM to come back; "
+     "with free RAM under 1 GiB or half of this - on Windows, under it for 10 s straight - a running request is stopped "
+     "with an error. Basalt never page-locks into it as it loads: its expert cache and file-read staging leave it free "
+     "for the rest of the fleet. 0 turns the guard off - on a PC whose RAM the fleet fills, Basalt's page-locked RAM "
+     "then takes what the others need."),
     ("checkpoint-pool-mib", "engine", "int", (0, 4194304), "4096", "Experts and memory", "Checkpoint pool (MiB)",
      "Page-locked RAM the conversation checkpoints of every slot share, held from the start."),
     ("max-context", "engine", "int", (256, 4194304), "8192", "Context and cache", "Max context",
@@ -54195,17 +54600,10 @@ def _semver(v):
     return tuple(int(x or 0) for x in m.groups()) if m else ()
 
 
-# THE PANEL'S OWN DEFAULTS (v3.98 patch44, the owner 11 Dec 19:45: "Let's set this to 0 by default"): written into the
-# config while the card leaves the row empty. RAM reserve: Basalt's 2048 MiB guard held requests back on a PC with
-# 2 GiB free while the server's own figures were steady; 0 turns the guard off.
-BASALT_PANEL_DEFAULT = {"ram-reserve-mib": "0"}
-
-
 def basalt_param_defs():
     """The table as the page draws it - what a card's build takes, the card's own state says (basaltOff)."""
     return [{"key": k, "where": w, "kind": kind, "opts": list(o) if kind == "sel" else [],
-             "lim": list(o) if kind in ("int", "num") else [], "def": d, "group": g, "label": lab, "tip": tip,
-             "panel": k in BASALT_PANEL_DEFAULT}                     # its unset option is the panel's default (v3.98 patch45)
+             "lim": list(o) if kind in ("int", "num") else [], "def": d, "group": g, "label": lab, "tip": tip}
             for k, w, kind, o, d, g, lab, tip in BASALT_PARAMS]
 
 
@@ -54272,7 +54670,7 @@ def basalt_config(cfg, s):
     C = basalt_caps(cfg, slot_basalt_build(cfg, s) or "cuda")   # what this card's build takes (v3.98 patch58, item 25)
     entry, server = {"model": str(b.get("model") or "")}, {}
     for key, where, kind, _o, _d, _g, _lab, _tip in BASALT_PARAMS:
-        v, why = basalt_param_ok(key, b.get(key) if str(b.get(key) or "").strip() else BASALT_PANEL_DEFAULT.get(key, ""))
+        v, why = basalt_param_ok(key, b.get(key) if str(b.get(key) or "").strip() else "")
         if why or v == "" or basalt_key_why(key, C) or basalt_opt_why(key, v, C):
             continue
         if kind == "sel" and v == "true":
@@ -55312,7 +55710,9 @@ def basalt_view(cfg=None):
                 rec = json.load(f)
         except (OSError, ValueError):
             rec = {}
+    _m59 = _mem_status()
     return dict(basalt_build_view(cfg, "cuda"),
+                ram={"avail": _m59.get("avail") or 0, "total": _m59.get("total") or 0},     # Windows' available RAM (item 15)
                 builds={b: basalt_build_view(cfg, b) for b in BASALT_BUILDS if b != "cuda"},
                 fallback=[[k, lab] for _g, k, lab in BASALT_PACK_SAMPLING],                    # the card's report (item 27)
                 cuda={"dir": cuda, "own": bool(cuda) and os.path.basename(cuda) == BASALT_CUDA_DIRNAME,
@@ -55514,9 +55914,7 @@ def basalt_report(cfg, s):
     rep = {"engine": "basalt", "any": False, "exited": False, "ready": st == "serving", "oom": False, "final": st == "serving",
            "where": {}, "why": "", "model": os.path.basename(str(slot_basalt(s).get("model") or "")),
            "at": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(la)) if la else ""}
-    path = _latest_srv_log(sid, log_dir(cfg))
-    if path and srv_log_engine(path) == "llama":           # its own engine's runs (v3.98 patch50, item 14)
-        path = next(iter(srv_logs_of(sid, log_dir(cfg), "basalt")), None)
+    path = basalt_run_log(cfg, sid)                # its own engine's runs (v3.98 patch50, item 14)
     t0 = 0.0
     if path and (not la or _sess_header_time(path) >= la - 2.0):
         rep["start"] = basalt_start_lines(path)
@@ -55526,7 +55924,7 @@ def basalt_report(cfg, s):
     if rep.get("start") and pack:
         # its start's parts in engine.log (v3.98 patch48, item 9): where Basalt said the log is, else by the pack's meta
         pk = basalt_pack(pack)
-        eng = basalt_engine_start(rep["start"].get("log") or basalt_engine_log(pk.get("meta")), t0, pack)
+        eng = basalt_eng_of(rep["start"], t0, pack)
         if eng.get("parts"):
             rep["eng"] = eng["parts"]
         if eng.get("ple"):
@@ -55657,63 +56055,234 @@ def basalt_build_busy(cfg, b, every=False):
             if slot_engine(s) == "basalt" and slot_live(s) and (every or (slot_basalt_build(cfg, s) or "cuda") == b)]
 
 
-# UNINSTALL (v3.98 patch58 hotfix1; the owner, 19 Dec 21:05: "uninstall button next to install/update button for these parts
-# in backend engine pages"): a build - its folder's files but its Python (.venv, .python) and the CUDA 13 runtime (cuda13),
-# each with its own field - or a build's Python. A card's settings for the build, its packs, its launchers and Basalt's
-# converter (its own folder) stay. Refused while its server, any install or Build, or a Performance Test runs
+# UNINSTALL, ONE DOOR (v3.98 patch58 hotfix1, the owner, 19 Dec 21:05: "uninstall button next to install/update button for
+# these parts in backend engine pages" - Basalt's builds; v3.98 patch59, item 18, 20 Dec 00:19: "yes add the hotfix items as
+# well"): what the panel installed, on its field's Uninstall - a llama.cpp or audio.cpp build, a Basalt build (its folder's
+# files but its Python and the CUDA 13 runtime, each its own field) or its Python, llama.cpp's Python (its environment and
+# its own CPython), the CUDA 13 runtime in Basalt's folder, and an older line of the panel's Python (winget's uninstall, as
+# Update runs winget - never the line in use). Asked first: what goes, its size, what stays - the page's window says it;
+# removed once confirmed. Refused while an install, an update or a Build runs, while the Performance Test runs, and while
+# a server it runs is up. A card's settings, packs, models and launchers stay. Host only: /api/uninstall is absent from
+# REMOTE_POST_OK.
 BASALT_PY_PARTS = (BASALT_ENV_DIRNAME, BASALT_PY_DIRNAME)
+UNINSTALL_BACKENDS = {"llama": ("cuda", "vulkan", "rocm", "sycl"), "acpp": ("cuda", "vulkan", "rocm", "cpu")}
+UNINSTALL_KEEP = {"llama": "your models, launchers and cards' settings",
+                  "acpp": "your voices, models and the TTS and Song Generator settings",
+                  "basalt": "a card's settings for it, its packs, its launchers and Basalt's converter",
+                  "llpy": "llama.cpp's converter itself and its Builds' files",
+                  "cuda13": "the Basalt builds, and llama.cpp's own CUDA folder"}
+_PY_RM = {"minor": "", "running": False, "ok": None, "say": ""}   # an older Python line's uninstall, winget's (item 18)
+_PY_OLD = {"at": 0.0, "v": []}                                     # this PC's Python lines, read from the registry, kept a minute
 
 
-def basalt_uninstall(b, what, confirm):
-    """Host only (its door is absent from REMOTE_POST_OK). {"ok"} or {"error"}: what could not be removed is named."""
-    if what not in ("engine", "python"):
-        return {"error": "Uninstall takes a Basalt build or its Python"}
-    if not confirm:
-        return {"error": "not confirmed"}
-    lab = BASALT_BUILDS[b]["label"]
-    if any(r["running"] for r in INSTALLS.values()):
-        return {"error": "an install or a Build is running - one thing at a time"}
+def py_installed_lines(found=None):
+    """Python.org's Pythons on this PC, by their registry entries (PEP 514: Software\\Python\\PythonCore, this user's and
+    this PC's): [{"minor", "version", "path"}], newest first - the 64-bit lines winget's Python.Python.3.<n> names alone
+    (not 3.12-32, not a free-threaded 3.13t), an entry whose folder is gone left out. found: the gate's stand-in for the
+    registry, [(tag, version, folder)]."""
+    if found is None:
+        found = []
+        try:
+            import winreg
+        except ImportError:
+            winreg = None
+        for hive in ((winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE) if winreg else ()):
+            try:
+                k = winreg.OpenKey(hive, r"Software\Python\PythonCore", 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
+            except OSError:
+                continue
+            with k:
+                for n in itertools.count():
+                    try:
+                        tag = winreg.EnumKey(k, n)
+                    except OSError:
+                        break
+                    try:
+                        with winreg.OpenKey(k, tag + r"\InstallPath") as ip:
+                            path = str(winreg.QueryValueEx(ip, "")[0] or "")
+                        with winreg.OpenKey(k, tag) as t:
+                            try:
+                                ver = str(winreg.QueryValueEx(t, "Version")[0] or "")
+                            except OSError:
+                                ver = ""
+                    except OSError:
+                        continue
+                    found.append((tag, ver, path))
+    out, seen = [], set()
+    for tag, ver, path in found:
+        if not re.match(r"^3\.\d{1,2}$", str(tag)) or not path or not os.path.isdir(path):
+            continue
+        k = (tag, os.path.normcase(os.path.abspath(path)))
+        if k not in seen:
+            seen.add(k)
+            out.append({"minor": tag, "version": ver or tag, "path": path})
+    return sorted(out, key=lambda r: int(r["minor"].split(".")[1]), reverse=True)
+
+
+def py_old_lines():
+    """The panel's Python's older lines, for Runtimes: every 64-bit python.org line here but the one the panel runs on."""
+    if time.time() - _PY_OLD["at"] > 60.0:
+        try:
+            _PY_OLD.update(v=py_installed_lines(), at=time.time())
+        except Exception:
+            _PY_OLD.update(v=[], at=time.time())
+    run_m = "%d.%d" % tuple(sys.version_info[:2])
+    here = os.path.normcase(os.path.dirname(os.path.abspath(sys.executable or "")))
+    return [r for r in _PY_OLD["v"] if r["minor"] != run_m and os.path.normcase(os.path.abspath(r["path"])) != here]
+
+
+def _un_plan(label, paths, held, kind, **more):
+    """An Uninstall's plan from what it removes: refused while what holds it runs, or when nothing is there."""
+    if held:
+        return {"error": "%s is in use: stop %s first - its files are in use" % (label, "; ".join(held))}
+    here = [p for p in paths if os.path.lexists(p) and not (os.path.isdir(p) and not os.listdir(p))]
+    if not here:
+        return {"error": "%s is not installed" % label}
+    size = sum(_path_bytes(p) for p in here)
+    return dict(more, label=label, paths=here, bytes=size, keep=UNINSTALL_KEEP.get(kind, ""),
+                say="Deleted: %s (~%s)." % ("; ".join(log_scrub(p) for p in here), _hub_gb(size)))
+
+
+def uninstall_plan(kind, ident, what, cfg=None):
+    """What an Uninstall removes - {"label", "paths", "bytes", "keep", "say"} - or {"error"}, why it is refused."""
+    cfg = cfg or load_config()
+    if any(r["running"] for r in INSTALLS.values()) or _PY_RM["running"]:
+        return {"error": "an install, an update or a Build is running - one thing at a time"}
     job = PT.get("job")
     if job and not job.done:
         return {"error": "the Performance Test is running - stop it first"}
-    busy = basalt_build_busy(load_config(), b)
-    if busy:
-        return {"error": "%s server running: stop %s first - its files are in use" % (lab, ", ".join(busy))}
-    d = basalt_dir(None, b)
-    names = sorted(os.listdir(d)) if os.path.isdir(d) else []
-    gone = [n for n in names if (n in BASALT_PY_PARTS) == (what == "python") and n != BASALT_CUDA_DIRNAME]
-    if not gone:
-        return {"error": "%s%s is not installed" % (lab, "'s Python" if what == "python" else "")}
+    if kind in UNINSTALL_BACKENDS:
+        if ident not in UNINSTALL_BACKENDS[kind] or what != "engine":
+            return {"error": "Uninstall takes a llama.cpp or audio.cpp build by its backend"}
+        d = engine_dir(cfg, kind, ident)
+        held = list(updater_locks(cfg).get(UPD_GUARD_KEYS[(kind, ident)]) or [])
+        if kind == "llama" and ident == "cuda" and basalt_cuda_dir(cfg) == d:   # Basalt's CUDA 13 runtime, while its own folder has none
+            held += ["%s - Basalt, on its CUDA 13 runtime" % n for n in basalt_build_busy(cfg, "cuda", every=True)]
+        return _un_plan("%s %s" % ("llama.cpp" if kind == "llama" else "audio.cpp", BACKEND_NAMES[ident]), [d], held, kind)
+    if kind == "basalt":
+        if ident not in BASALT_BUILDS or what not in ("engine", "python"):
+            return {"error": "Uninstall takes a Basalt build or its Python"}
+        lab = BASALT_BUILDS[ident]["label"]
+        d = basalt_dir(None, ident)
+        names = sorted(os.listdir(d)) if os.path.isdir(d) else []
+        return _un_plan("%s%s" % (lab, "'s Python" if what == "python" else ""),
+                        [os.path.join(d, n) for n in names if (n in BASALT_PY_PARTS) == (what == "python") and n != BASALT_CUDA_DIRNAME],
+                        basalt_build_busy(cfg, ident), kind)
+    if kind == "llpy":
+        held = ["the Converter's Build of %s" % w for w in conv_build_locks().values()]
+        return _un_plan("llama.cpp's Python", [conv_env_dir(), conv_py_dir()], held, kind)
+    if kind == "cuda13":
+        return _un_plan("The CUDA 13 runtime", [os.path.join(basalt_dir(cfg), BASALT_CUDA_DIRNAME)],
+                        basalt_build_busy(cfg, "cuda", every=True), kind)
+    if kind == "pyline":
+        run_m = "%d.%d" % tuple(sys.version_info[:2])
+        if not re.match(r"^3\.\d{1,2}$", ident or ""):
+            return {"error": "Uninstall takes a Python line, as 3.14"}
+        if ident == run_m:
+            return {"error": "the panel runs on Python %s - its own line is never uninstalled" % run_m}
+        row = next((r for r in py_old_lines() if r["minor"] == ident), None)
+        if not row:
+            return {"error": "Python %s is not installed - or not as python.org's 64-bit Python" % ident}
+        if not winget_exe():
+            return {"error": "winget is not on this PC - uninstall Python %s from Windows' Installed apps" % ident}
+        size = _path_bytes(row["path"])
+        return {"label": "Python %s" % row["version"], "paths": [], "bytes": size, "minor": ident,
+                "keep": "the Python %s the panel runs on, and every Python of the panel's own making" % run_m,
+                "say": "winget uninstalls it - Python.Python.%s, in %s (~%s). The panel keeps running and Runtimes says when it is done; "
+                       "Windows asks for administrator rights where it was installed for every user." % (ident, log_scrub(row["path"]), _hub_gb(size))}
+    return {"error": "Uninstall takes llama, acpp, basalt, llpy, cuda13 or pyline"}
+
+
+def py_line_uninstall(minor, run=None):
+    """An older line of the panel's Python uninstalled by winget, in its own thread - its answer on Runtimes and in the
+    panel's log. run: the gate's stand-in for winget."""
+    pid = "Python.Python." + minor
+    _PY_RM.update(minor=minor, running=True, ok=None, say="winget is uninstalling %s..." % pid)
+    sse_notify("state")
+    try:
+        cmd = [winget_exe() if run is None else "winget", "uninstall", "--id", pid, "--exact", "--disable-interactivity"]
+        p = run(cmd) if run else subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900, **NOWIN)
+        tail = [ln.strip() for ln in str(p.stdout or "").splitlines() if ln.strip()][-1:]
+        ok, say = p.returncode == 0, ("Python %s uninstalled by winget" % minor if p.returncode == 0
+                                      else "winget did not uninstall Python %s (exit %s): %s" % (minor, p.returncode, log_scrub(" ".join(tail))[:160]))
+    except Exception as ex:
+        ok, say = False, "winget did not answer: %s" % log_scrub(str(ex))[:160]
+    _PY_OLD["at"] = 0.0
+    _PY_RM.update(running=False, ok=ok, say=say)
+    panel_log("[python] " + say)
+    sse_notify("state")
+    return ok
+
+
+def engine_uninstall(kind, ident, what, confirm, cfg=None):
+    """Host only (its door is absent from REMOTE_POST_OK). {"ok"} or {"error"}: what could not be removed is named."""
+    if not confirm:
+        return {"error": "not confirmed"}
+    cfg = cfg or load_config()
+    plan = uninstall_plan(kind, ident, what, cfg)
+    if plan.get("error"):
+        return plan
+    if kind == "pyline":
+        threading.Thread(target=py_line_uninstall, args=(ident,), daemon=True).start()
+        return {"ok": True, "started": True}
 
     def _ro(fn, p, _x):                         # a read-only file - Windows' - made writable and removed again
         os.chmod(p, 0o666)
         fn(p)
     left = []
-    for n in gone:
-        p = os.path.join(d, n)
+    for p in plan["paths"]:
         try:
             if os.path.isdir(p) and not os.path.islink(p):
                 shutil.rmtree(p, onerror=_ro)
             else:
                 os.remove(p)
         except OSError:
-            left.append(n)
-    try:
-        os.rmdir(d)                                # the folder too, once nothing is left in it
-    except OSError:
-        pass
-    with _BASALT_VER_LOCK:
-        _BASALT_VER.pop(b, None)
-    for c in (_BASALT_FLAGS, _BASALT_LOCK, _BASALT_NVCC):
-        c.pop(b, None)
-    pg = basalt_page(b)
-    INSTALLS[pg].update(_install_blank(), page=pg)
-    said = "%s%s uninstalled from %s" % (lab, "'s Python" if what == "python" else "", d)
-    panel_log("[basalt] " + said + (" - not removed, in use: " + ", ".join(left) if left else ""))
+            left.append(os.path.basename(p))
+    if kind in UNINSTALL_BACKENDS:              # its install record: the version and the line it wrote (llama_install, acpp_record)
+        rec = ENGINES[(kind, ident)]
+        with CFG_LOCK:
+            c = load_config()
+            s2 = c.setdefault("settings", {})
+            for k in (rec.get("ver"), rec.get("line"), rec.get("build")):
+                if k:
+                    s2.pop(k, None)
+            save_config(c)
+        exe = llama_exe(cfg, ident) if kind == "llama" else ""
+        for cache, key in ((_LLAMA_LOCAL, exe), (_LLAMA_COMMIT, exe), (_DEP_SEEN, ("dev" if kind == "llama" else "adev", ident)),
+                           (ACPP_ILLEGAL, ident if kind == "acpp" else None)):
+            cache.pop(key, None)
+    elif kind == "basalt":
+        try:
+            os.rmdir(basalt_dir(None, ident))   # the folder too, once nothing is left in it
+        except OSError:
+            pass
+        with _BASALT_VER_LOCK:
+            _BASALT_VER.pop(ident, None)
+        for c in (_BASALT_FLAGS, _BASALT_LOCK, _BASALT_NVCC):
+            c.pop(ident, None)
+        pg = basalt_page(ident)
+        INSTALLS[pg].update(_install_blank(), page=pg)
+    elif kind == "llpy":
+        with _CONV_LOCK:
+            _CONV["py"] = None                  # its check's answer was the python just removed
+    said = "%s uninstalled - %s" % (plan["label"], plan["say"])
+    panel_log("[uninstall] " + said + (" - not removed, in use: " + ", ".join(left) if left else ""))
     sse_notify("state")
     if left:
         return {"error": "%s - but %s could not be removed: a program has it open" % (said, ", ".join(left))}
     return {"ok": True}
+
+
+def api_uninstall(body=None):
+    """/api/uninstall: {"action": "plan" | "go", "kind", "id", "what", "confirm"} - the plan the page's window says, then
+    the removal once confirmed (item 18)."""
+    b = body or {}
+    kind, ident, what = str(b.get("kind") or ""), str(b.get("id") or ""), str(b.get("what") or "engine")
+    if b.get("action") == "plan":
+        return uninstall_plan(kind, ident, what)
+    if b.get("action") == "go":
+        return engine_uninstall(kind, ident, what, bool(b.get("confirm")))
+    return {"error": "Uninstall: plan or go"}
 
 
 def api_basalt_install(body=None):
@@ -55732,8 +56301,6 @@ def api_basalt_install(body=None):
         if not INSTALLS[pg]["running"]:
             INSTALLS[pg].update(_install_blank(), page=pg)
         return {"ok": True}
-    if act == "uninstall":
-        return basalt_uninstall(b, str((body or {}).get("what") or ""), bool((body or {}).get("confirm")))
     what = str((body or {}).get("what") or "engine")
     if what not in ("engine", "python", "cuda"):
         return {"error": "Basalt's page installs the engine, its Python or the CUDA runtime"}
@@ -70777,7 +71344,22 @@ BASALT_ENG_PARTS = (
     ("kvCtx", 1.0, re.compile(r"\bcontext (\d+) x \d+ sessions")),
     ("kvSessions", 1.0, re.compile(r"\bcontext \d+ x (\d+) sessions")),
     ("reserve", 1.0, re.compile(r"\bVRAM reserve:\s*(\d+)\s*MiB")),
+    # WHAT THE RAM ROWS ARE (v3.98 patch59, item 8; the owner, 19 Dec: "then maybe we could point out those fact in allocator
+    # UI, such as "Experts (backup) in RAM""). Each wording read in Basalt 0.7.2 (Basalt-Ampere), 0.9.0 and 0.10.0 - the same
+    # in all three: src/core/ram_table.cpp (the n-gram table's RamTable::kNgramPart), qwen4exp's load/vision.cpp,
+    # load/dispatch.cpp, serve/prompt.cpp and load/prefill.cpp, core/expert_source(_complement).cpp, and the PCIe probe
+    # (load/engine_run.cpp; 0.7.2 load/qfn_run.cpp), said just before the block's planning line and read with it
+    ("pleRam", 1024.0, re.compile(r"\bn-gram table ([\d.]+) GiB: its RAM taken")),
+    ("imgEnc", 1.0, re.compile(r"\bimage encoder staged: ([\d.]+) MiB of weights in pinned memory")),
+    ("imgBorrow", 1024.0, re.compile(r"\ban image borrows up to ([\d.]+) GiB of expert-cache slots")),
+    ("liveRam", 1024.0, re.compile(r"\bexperts live in VRAM [\d.]+ GiB \([\d.]+%\), peer GPU [\d.]+ GiB \([\d.]+%\), RAM ([\d.]+) GiB")),
+    ("liveRamPct", 1.0, re.compile(r"\bexperts live in VRAM [^;]*?, RAM [\d.]+ GiB[^(;]*\(([\d.]+)%\)")),
+    ("promptBorrow", 1024.0, re.compile(r"\bprompt path borrows \d+ (?:CUDA\d+ )?cache slots \(([\d.]+) GiB\)")),
+    ("lendKept", 1.0, re.compile(r"\b(\d+) of the prompt path's \d+ lendable slots keep their experts in RAM")),
+    ("lendAll", 1.0, re.compile(r"\bof the prompt path's (\d+) lendable slots keep their experts in RAM")),
+    ("pcie", 1.0, re.compile(r"\bPCIe probe: ([\d.]+) GB/s host->device")),
 )
+BASALT_ENG_PROBE = "PCIe probe: "          # said before a block's planning line: carried into the block it precedes (item 8)
 BASALT_ENG_RESERVE_WHY_RX = re.compile(r"\bVRAM reserve:\s*\d+\s*MiB\s*\(([^)]+)\)")
 BASALT_ENG_KVPREC_RX = re.compile(r"\bcontext \d+ x \d+ sessions,\s*([A-Za-z0-9._-]+)\s+KV")
 BASALT_ENG_DRAFT_RX = re.compile(r"\bdflash2: lane \d+: .*?([\d.]+) MiB on the device")
@@ -70813,17 +71395,21 @@ def basalt_engine_start(path, t0, pack):
         return {}
     yr, name = time.localtime(t0 or time.time()).tm_year, re.split(r"[\\/]", pack)[-1].lower()
     blocks, pos, last = [], off, off
+    probe = None
     for raw in data.split(b"\n"):
         ln = raw.decode("utf-8", "replace").rstrip("\r")
         if BASALT_ENG_PLAN in ln:
             m = BASALT_STAMP_RX.match(ln)
             t = basalt_stamp_time(m, yr) if m else None
             if t is not None and (not t0 or t >= t0 - 5.0):
-                blocks.append([pos, []])
+                blocks.append([probe[0], [probe[1]]] if probe else [pos, []])     # its PCIe probe, said just before it (item 8)
             else:
                 blocks.append(None)
+            probe = None
         elif blocks and blocks[-1] is not None:
             blocks[-1][1].append(ln)
+        if BASALT_ENG_PROBE in ln:
+            probe = (pos, ln)                  # where it is: a read again starts there
         last = pos
         pos += len(raw) + 1
     out, at = {}, last
@@ -70857,6 +71443,8 @@ def basalt_engine_start(path, t0, pack):
                 tail = m.group(1)
                 tail = tail[tail.lower().rfind(".basalt") + 7:] if ".basalt" in tail.lower() else tail
                 ple = "ram" if re.search(r"\bRAM\b", tail) else "disk"
+        if parts.get("pleRam"):
+            ple = "ram"                        # "n-gram table X GiB: its RAM taken" - Basalt 0.7.2 on (item 8)
         out, at = {"parts": parts, "ple": ple, "done": done}, blk[0]
         break
     with _BASALT_ENG_LOCK:
@@ -71817,8 +72405,10 @@ def spoken_keep(l):
     the order the player's lines were said in (PLAYER_ORDER_MARK, v3.98 patch50, item 3), or a seam. THE CLOSING LINE TOO (v3.98 patch50, item 2; the owner, 14 Dec: a line whose audio was made, its row never
     gained its figure): the splice steps over a thought's block from its "(thought): " line to its "Thought voiced"
     line (v3.98 patch1), so a thought voiced while a spoken line waited for the engine, its closing line not served,
-    had the step run on past the spoken line's own figure. It wears a plain wave: no spoken line to the splice."""
-    return ("\u3030\ufe0f" in l or "x realtime" in l or "hold:" in l
+    had the step run on past the spoken line's own figure. It wears a plain wave: no spoken line to the splice. AND ITS
+    STRETCH (v3.98 patch59, item 9; the owner, 19 Dec: "everything seemed to work except for speed indicator on TTS"): the
+    Audio Speed line under a realtime line - "stretch: N ms (+N% audio speed)" - which the page's tag is read from."""
+    return ("\u3030\ufe0f" in l or "x realtime" in l or "hold:" in l or "% audio speed)" in l
             or ("\U0001F4AD" in l and ("(thought): " in l or "Thought voiced" in l)) or PLAYER_ORDER_MARK in l
             or l.startswith(SEAM_MARK))
 
@@ -72148,7 +72738,7 @@ PT_RUNS = (3, 1, 5)
 PT_START_S = 600                # a start: launch to serving
 PT_CLEAR_S = 60                 # a stopped server's memory back to the card's baseline
 PT_CLEAR_MIB = 256
-PT_BASALT_FLOOR_MIB = 2048      # the test's Basalt servers keep Basalt's RAM floor (the owner, 11:53: "Sure")
+PT_BASALT_FLOOR_MIB = BASALT_RAM_RESERVE_MIB      # the test's Basalt servers keep Basalt's RAM floor (the owner, 11:53: "Sure")
 PT_SHORT = 64                   # an answer ending under this many tokens is marked: Basalt has no ignore_eos
 PT_REASON_BUDGET = 1024
 PT_STAGE_SIZE = 10000           # the stages are measured at the 10k prompt
@@ -73233,7 +73823,7 @@ def provider_route(p, slot, up, gpu_ids):
             "slot": cached_slot_map(slot).get(pid),
             "upstream": "http://127.0.0.1:%d" % int(up), "server": str(up),
             "slotId": str((slot or {}).get("id") or ""),                        # its log (patch63)
-            "modelPath": str(((slot or {}).get("params") or {}).get("model") or "")}   # its kind (patch63)
+            "modelPath": slot_model_path(slot)}       # its kind (patch63) - a Basalt card's pack (v3.98 patch59, item 12)
 
 
 def panel_route(pid, cfg=None):
@@ -73500,6 +74090,19 @@ def dash_rows(rows, sess=None):
 # about one request, a row under that request in the Proxy terminal. A report lights no card field: a limit doing its
 # job would glow for ever. Its words name the field.
 WATCH_WAIT_MIN_S = 2.0           # a wait at the server shorter than this is no report: HTTP and the template take time too
+
+
+def watch_wait_ms(ms, timings):
+    """A request's wait for its server's slot, in ms - its time at the proxy less the server's own for its prompt and its
+    reply - when it is one the row's \u23f3 mark says: at least WATCH_WAIT_MIN_S and more than the server's own; else
+    None. The mark's figure, and the row's own seconds less it (v3.98 patch59, item 10)."""
+    T = timings or {}
+    try:
+        own = float(T["prompt_ms"]) + float(T["predicted_ms"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    wait = float(ms or 0) - own
+    return wait if wait >= WATCH_WAIT_MIN_S * 1000 and wait > own else None
 WATCH_CANCELS = 3                # SkyrimNet giving up this many times in a row on one provider
 WATCH_SLOW_TOKENS = 32           # a reply shorter than this says nothing of a server's speed
 WATCH_SLOW_KEEP = 20             # a server's usual speed: the median of its last replies
@@ -73525,7 +74128,7 @@ _WATCH = {"infl": {}, "cancel": {}, "speed": {}, "tts": [], "ttsSaid": False, "k
 # kind, its symbol, what the mark says on hover - the page is handed it and draws what it is given. The sentence
 # itself stays where it was: the server card's note and servers.log (watch_note).
 WATCH_MARKS = (
-    ("wait", "\u23f3", "waited this long at its server beyond llama.cpp's own time for its prompt and its reply"),
+    ("wait", "\u23f3", "waited this long at its server beyond the server's own time for its prompt and its reply - the row's seconds are the server's own"),
     ("cut", "\u2702\ufe0f", "ended for length (llama.cpp's finish_reason): the tokens written - of the limit, where it ended under it"),
     ("think", "\U0001F9E0", "every token spent thinking, nothing said"),
     ("empty", "\u2b1c", "an empty reply: the model stopped by its own stop token"),
@@ -73751,21 +74354,17 @@ def watch_reply(rt, fin, said, think, inp, out, timings, ms, cancel):
             watch_note(sid, "token", "%s wrote the template token %s into a reply (%s's) - SkyrimNet received it as text. It is the "
                        "model's or its chat template's; the proxy forwards a reply as it is" % (model, tok, title))
         T = timings or {}
-        # 2: waiting for a free slot - the time at the server that llama.cpp spent on neither the prompt nor the reply
-        try:
-            own = float(T["prompt_ms"]) + float(T["predicted_ms"])
-        except (KeyError, TypeError, ValueError):
-            own = None
-        if own is not None:
-            wait = float(ms or 0) - own
-            if wait >= WATCH_WAIT_MIN_S * 1000 and wait > own:
-                slots = slot_parallel(_watch_slot(sid) or {})
-                infl = list(fin.get("infl") or ())
-                rows.append(watch_mark("wait", "%.1f s" % (wait / 1000.0)))
-                watch_note(sid, "wait", "%s's request took %.1f s more than llama.cpp's own time for its prompt and its reply. %s has %d "
-                           "parallel slot%s, and the proxy had %d request%s there at once (%s)"
-                           % (title, wait / 1000.0, label, slots, "" if slots == 1 else "s", len(infl), "" if len(infl) == 1 else "s",
-                              _watch_titles(infl) or "none"))
+        # 2: waiting for a free slot - the time at the server that it spent on neither the prompt nor the reply
+        wait = watch_wait_ms(ms, timings)
+        if wait is not None:
+            slots = slot_parallel(_watch_slot(sid) or {})
+            infl = list(fin.get("infl") or ())
+            rows.append(watch_mark("wait", "%.1f s" % (wait / 1000.0)))
+            # the engine's own words (v3.98 patch59, item 12): a Basalt server's time is Basalt's
+            watch_note(sid, "wait", "%s's request took %.1f s more than %s own time for its prompt and its reply. %s has %d "
+                       "parallel slot%s, and the proxy had %d request%s there at once (%s)"
+                       % (title, wait / 1000.0, "Basalt's" if rt.get("engine") == "basalt" else "the server's", label, slots,
+                          "" if slots == 1 else "s", len(infl), "" if len(infl) == 1 else "s", _watch_titles(infl) or "none"))
         # h: slower than this server's usual
         try:
             n_pred = int(T.get("predicted_n") or n_out)
@@ -74307,9 +74906,13 @@ class ProxyManager:
         emoji = rt.get("emoji") or "\u2022"
         # a drilldown record wears its provider's title with the drill mark, so the
         # provider filter still owns it and the eye still knows whose traffic it is
+        # A ROW THAT WAITED SHOWS ITS OWN TIME (v3.98 patch59, item 10; the owner, 19 Dec: "I would rather see individual job
+        # periods instead of stacked times"): the request's time less its wait for the server's slot - the wait its \u23f3
+        # mark says (watch_wait_ms). The record keeps the whole time: the payload, the statistics, the Performance Test
+        _wt = watch_wait_ms(ms, timings) if fin is not None and not rt.get("direct") else None
         line = proxy_line_text(emoji, rt["title"] + (DRILL_MARK if drill else ""),
                                rt["server"], inp, out, tn, pf, dc,
-                               ms / 1000.0,
+                               ((ms - _wt) if _wt else ms) / 1000.0,
                                ("+%d ms" % wait_ms) if wait_ms > 0 else "",
                                cached=(met["cached"] if rt.get("slot") is not None
                                        else None),
@@ -76807,6 +77410,8 @@ class Handler(BaseHTTPRequestHandler):
             "/api/logs-save": api_logs_save,                                     # Save this session (v3.98 patch28)
             "/api/session-new": api_session_new,                                 # Begin a new session (v3.98 patch42)
             "/api/basalt-status": api_basalt_status, "/api/basalt-install": api_basalt_install,   # Basalt's page (v3.98 patch43)
+            "/api/uninstall": api_uninstall,                                     # every engine's, runtime's and Python's (v3.98 patch59, item 18)
+            "/api/launch-plan": api_launch_plan,                                 # what a start will stop, asked once (item 16)
             "/api/basalt-conv": api_basalt_conv,                                                    # Hub > Converter > Basalt (v3.98 patch44)
             "/api/slot-engine": api_slot_engine, "/api/slot-basalt": api_slot_basalt,             # a card's engine and its Basalt settings
             "/api/slot-hold": api_slot_hold,                                                    # its card's clocks held (item 26; this PC only)
@@ -80259,7 +80864,7 @@ body.tmaxidle #navfly { display: none; }
   <img src="/icon.ico?v=210" style="width:26px;height:26px;border-radius:6px" alt=""><h1 title="Pure awesomeness">PandorumLLM</h1><span class="ver" id="ver" data-act="verClick" role="button" tabindex="0"></span>
   <span id="fleet-dot" style="font-size:17px" title="fleet status: not running">⚫</span>
   <div class="lcluster" id="lcluster">
-    <button class="go" id="launchAllBtn" data-hostonly onclick="launchAll(this)" title="start every LLM server, the TTS server and the song server - and lip sync, when it is set to start with Launch All"><span class="lletters"><span class="alt">L</span><span class="alt">a</span><span class="alt">u</span><span class="alt">n</span><span class="alt">c</span><span class="alt">h</span></span><span class="lall">All</span><svg class="arcsvg" xmlns="http://www.w3.org/2000/svg"></svg></button>
+    <button class="go" id="launchAllBtn" data-hostonly onclick="launchAll(this)" title="start every LLM server - its Basalt servers first, one at a time - then the TTS server and the song server, and lip sync when it is set to start with Launch All"><span class="lletters"><span class="alt">L</span><span class="alt">a</span><span class="alt">u</span><span class="alt">n</span><span class="alt">c</span><span class="alt">h</span></span><span class="lall">All</span><svg class="arcsvg" xmlns="http://www.w3.org/2000/svg"></svg></button>
     <div class="lrow">
       <button class="go" id="launchBtn" data-hostonly onclick="launchStack(this)" title="start every server card with its chosen model"><span class="alt">L</span><span class="alt">L</span><span class="alt">M</span><svg class="arcsvg" xmlns="http://www.w3.org/2000/svg"></svg></button>
       <button class="go" id="launchTtsBtn" data-hostonly onclick="launchTts(this)" title="start the TTS server with the chosen voice"><span class="alt">T</span><span class="alt">T</span><span class="alt">S</span><svg class="arcsvg" xmlns="http://www.w3.org/2000/svg"></svg></button>
@@ -81050,7 +81655,7 @@ function showPsub(s) {
 const PERM_TREE = {
   host: [
     ["FLEET AND SERVERS", [
-      "Launch / Terminate / Exit the fleet",
+      "Launch / Terminate / Exit the fleet - Launch All, the LLM button and a Basalt card's Start start Basalt servers first and one at a time; a llama.cpp server on a Basalt server's card is stopped first, only after you say yes, and started again once Basalt serves or fails",
       "Create & edit launcher templates (.ps1)",
       "Assign launchers, swap models",
       "Edit sampler params, reset them, thinking source",
@@ -81081,11 +81686,11 @@ const PERM_TREE = {
       "Hub's Untagged RP models: each maker on the Makers list asked for its own models too, on Search, each answer kept a while"]],
     ["ENGINES AND RUNTIMES", [
       "TTS Samplers & Sampler Guide: reads model_specs/<family>.json inside your installed audio.cpp folder (read-only, no network); Audio Speed time-stretches finished WAV files locally in memory with Python's standard library",
-      "Installing or updating llama.cpp and audio.cpp on Settings > Backend Engines: each build from github.com - its CUDA, Vulkan, ROCm, SYCL or CPU one - only while no server runs it",
+      "Installing or updating llama.cpp and audio.cpp on Settings > Backend Engines: each build from github.com - its CUDA, Vulkan, ROCm, SYCL or CPU one - only while no server runs it; Uninstall deletes a build's folder, and llama.cpp's Python, a Basalt build or its Python and the CUDA 13 runtime in Basalt's folder theirs, each after a window that names what goes and its size, only while nothing runs on it - your models, launchers and settings stay",
       "Basalt on Settings > Backend Engines, each on its own button and only while no Basalt server runs: its release from github.com; its own Python inside its folder - python-build-standalone's CPython from github.com, checked against its release's SHA256SUMS - and the environment made from it (Basalt's Python, on Runtimes), with the packages Basalt's uv.lock pins, from PyPI's file host, each checked against the lock's sha256; the CUDA 13 runtime from llama.cpp's release on github.com when none is here; with Update the Converter with Basalt on, its converter - tools/convert, the tools/ files it imports and data/draft-vocab - for the same version in the same go. Each through a window that names what it fetches, its size and GitHub's sha256, and only that is installed. A Basalt server keeps a cache of its own under your user folder (.cache\\\\basalt) - Basalt's, not the panel's",
       "PowerShell 7 installed or updated as the panel's own copy, from github.com, beside any other on this PC - nothing of Windows' is changed",
       "Hold clocks on a server card, this PC only: the first time it is switched on for a card, Windows asks (UAC) to register two tasks in Task Scheduler's PandorumLLM folder - hold and release, your own, run with highest privileges whether you are signed in or not, with no password stored, so no window shows - each running NVIDIA's nvidia-smi.exe (System32 or NVIDIA's folder) with fixed arguments: -lgc and -lmc at the card's top clocks, and -rgc and -rmc. The panel starts them with schtasks while a server with it on runs and when the last one stops; the cards it holds are kept in clock-hold.json in the panel's folder. Switching it off leaves the tasks; Task Scheduler removes them",
-      "Python's Update: the panel closes, winget - Windows' own installer - installs it from python.org, and the panel starts again; the llama.cpp and audio.cpp servers keep running - the Lip Sync server, which runs on the panel's Python, is stopped by hand first",
+      "Python's Update: the panel closes, winget - Windows' own installer - installs it from python.org, and the panel starts again; the llama.cpp and audio.cpp servers keep running - the Lip Sync server, which runs on the panel's Python, is stopped by hand first. An older python.org Python the panel no longer runs on can be uninstalled by winget from Runtimes - never the one it runs on",
       "Before the panel starts, the launcher checks Python and PowerShell 7 and says what it found; its Install Python starts winget",
       "Checking for newer audio.cpp, llama.cpp, Basalt, PowerShell 7 and PandorumLLM releases (asks github.com), and for a newer Python (asks winget). GitHub's answers are kept in github-answers.json in the panel's folder, so a restart reads them; nothing is asked of GitHub's API while its hourly limit for this network is used up - the releases' own pages on github.com are read instead (releases.atom, each release's page and its file list). An optional GitHub token, set on Settings > Backend Engines, is kept in fleet-config.json, never shown on a page or written to a log, and sent to api.github.com alone. On a second PC, the AI PC's panel is asked first for the answers it keeps",
       "Updating PandorumLLM itself: fetches the release from github.com, checks it against the published sha256, replaces files inside the PandorumLLM folder only, keeps a backup of the previous version in logs, and restarts"]],
@@ -82328,6 +82933,7 @@ const UG_ROUTES = {
   "eng:llama": function () { goSettings("eng", "llama"); },
   "eng:acpp": function () { goSettings("eng", "acpp"); },
   "eng:basalt": function () { goSettings("eng", "basalt"); },                          // (v3.98 patch46)
+  "eng:rt": function () { goSettings("eng", "rt"); },                                  // Runtimes (v3.98 patch59, item 4)
   folders: function () { goSettings("folders"); },
   "folders:acpp": function () { goSettings("folders"); ugFlRow("#set-ttsAcppDir"); },
   "folders:rocm": function () { goSettings("folders"); ugFlRow("#set-rocmDir"); },     // (v3.98 patch16)
@@ -84443,9 +85049,10 @@ function renderConvGuide() {
               + 'llama.cpp is updated, the field offers ' + B("Update") + ' - or, with ' + B("Update the Converter with llama.cpp") + ' on, at the foot of '
               + gL("Settings › Backend Engines › llama.cpp", "eng:llama") + ', llama.cpp&#39;s own update brings it, its window saying so.',
             B("Python") + ' - the packages the converter needs, torch and transformers among them, ' + (env.bytes ? B("~" + hubGb(env.bytes)) + ' ' : '')
-              + 'from PyPI, each checked against the checksum the panel carries. They go into a private environment of the panel&#39;s own, made from the '
-              + 'Python the panel runs on; your own Python is never touched. The field lists every package with the version required and the version '
-              + 'installed, and offers ' + B("Update") + ' when the panel needs another version.',
+              + 'from PyPI, each checked against the checksum the panel carries. They go into a private environment made from the converter&#39;s '
+              + 'own Python - python-build-standalone&#39;s, from GitHub, apart from the Python the panel runs on; your own Python is never touched. '
+              + 'The field lists every package with the version required and the version installed, and offers ' + B("Update") + ' when the panel needs '
+              + 'another version. ' + gL("Settings › Backend Engines › Runtimes", "eng:rt") + ' shows it as llama.cpp&#39;s Python.',
             B("Basalt") + ' - ' + gL("Hub › Converter › Basalt", "conv:basalt") + ' has a ' + B("Converter") + ' field of its own: Basalt&#39;s own converter for '
               + 'your Basalt&#39;s version, from Basalt&#39;s repository on GitHub, every file checked before it is used, run with Basalt&#39;s Python - or, with '
               + B("Update the Converter with Basalt") + ' on, at the foot of ' + gL("Settings › Backend Engines › Basalt", "eng:basalt")
@@ -84621,9 +85228,9 @@ function renderConvGuide() {
         + hgStep(4, "Python 3.10 or later", 'The panel and its converter environment need Python 3.10 or later. Install a newer Python from python.org and '
           + 'start the panel with it.')
         + hgStep(5, "The Python cannot be installed here", 'The ' + gL("Python", "conv:py") + ' field says why, in place of its Install:'
-          + ugList(['the panel runs on a Python the converter&#39;s packages are not made for - before 3.10 or after 3.15, a free-threaded, a '
-              + '32-bit or an ARM64 one, or a release one of them excludes. Start the panel with python.org&#39;s standard 64-bit Python;',
-            'an embedded Python, which cannot make an environment. Install Python from python.org;',
+          + ugList(['off Windows only, where the environment is made from the Python the panel runs on: a Python the converter&#39;s packages '
+              + 'are not made for - before 3.10 or after 3.15, a free-threaded, a 32-bit or an ARM64 one, or a release one of them excludes - or an '
+              + 'embedded one, which cannot make an environment. On Windows the converter has its own Python;',
             'the panel&#39;s folder is too deep for the paths the packages write, with Windows&#39; long paths off. Move the panel to a shorter '
               + 'folder, or switch on long paths.']))
         + hgStep(6, "Not enough disk", 'A Build&#39;s step says how much is missing: free some, or move the ' + gL("Converter Work Folder", "folders:convWorkDir")
@@ -85326,8 +85933,8 @@ function renderHub() {
 // HUB > CONVERTER > BASALT (v3.98 patch44): Basalt's own converter, run as it is with Basalt's Python - its sources a
 // checkpoint folder on this PC or a base its docs build in one run, fetched first; each row one of convert.py's flags
 const BCONV = { st: null, asked: 0, busy: false, tab: "build", pend: "",
-                form: { checkpoint: "", drafter: "", drafterRepo: "", withDrafter: "off", mlpNvfp4: "off", expertsMxfp8: "", head: "", denseQ8: "off",
-                        pleQ: "", headI8: "off", expertStats: "", vision: "on", name: "", out: "" },
+                form: { checkpoint: "", drafter: "", drafterRepo: "", withDrafter: "off", mlpNvfp4: "off", expertsMxfp8: "", head: "", dense: "",
+                        pleQ: "", headI8: "off", layout: "off", expertStats: "", vision: "on", name: "", out: "" },
                 g: { gguf: "", sectionsFrom: "", vision: "", dspark: "", hfDir: "", bf16: "off", name: "", out: "" } };   // GGUF → Basalt's rows (v3.98 patch51)
 function bconvAsk() {
   if (BCONV.busy || pageIsRemote()) return;
@@ -85347,7 +85954,8 @@ function bconvRow(lab, key, ctl, tip) {
 //   Gemma 4    attention, head (FP8 rows) and drafter F8, embedding BF16: F8; --mlp-nvfp4 -MLP-NVFP4; a MoE's routed
 //              experts -EXP-NVFP4, MXFP8 in N layers -MX8xN, in every layer -EXP-MXFP8; its vision left out -TEXT (item 21)
 //   Qwen3.6, Qwen3.5 dense   the MLP and experts NVFP4, attention Q8: NVFP4; the head FP8 rows (the default) -hf8
-//   Qwen4      routed experts NVFP4 (MXFP8 as above, every layer MXFP8), dense Q6_K -DQ6_K or Q8_0 -DQ8, the head Q8_0
+//   Qwen4      routed experts NVFP4 (MXFP8 as above, every layer MXFP8), dense Q6_K -DQ6_K, Q8_0 -DQ8 or int8 rows -DI8
+//              (v3.98 patch59, item 1), the head Q8_0
 //              -hq8 or int8 rows -hi8 (--head-i8: its only form), the n-gram table IQ4_NL -PLE-IQ4_NL
 // A publisher's release keeps its own formats: no TYPE. The rows fill Name and Pack file until either is typed in.
 function bcvQuantTag(l, F) {
@@ -85356,7 +85964,7 @@ function bcvQuantTag(l, F) {
   const ex = mx && mx >= n ? "MXFP8" : "NVFP4" + (mx ? "-MX8x" + mx : "");
   if (l.type === "gemma4" || l.type === "gemma4_unified") return "F8" + (l.moe ? "-EXP-" + ex : "") + (on("mlpNvfp4") ? "-MLP-NVFP4" : "") + (l.vision && F.vision === "off" ? "-TEXT" : "");
   if (l.type === "qwen3_5_moe" || l.type === "qwen3_5_text") return "NVFP4" + (F.head === "nvfp4" ? "" : "-hf8");
-  if (fl.indexOf("expertStats") >= 0) return (F.expertStats || (BCV.imHf && BCV.imHf.k === convKey(BCV.sel)) ? "i1-" : "") + ex + (on("denseQ8") ? "-DQ8" : "-DQ6_K") + (F.pleQ === "iq4_nl" ? "-PLE-IQ4_NL" : "")
+  if (fl.indexOf("expertStats") >= 0) return (F.expertStats || (BCV.imHf && BCV.imHf.k === convKey(BCV.sel)) ? "i1-" : "") + ex + (fl.indexOf("dense") < 0 ? "" : F.dense === "q8" ? "-DQ8" : F.dense === "i8" ? "-DI8" : "-DQ6_K") + (F.pleQ === "iq4_nl" ? "-PLE-IQ4_NL" : "")
     + (on("headI8") ? "-hi8" : "-hq8");
   return "";
 }
@@ -85366,21 +85974,39 @@ function bcvAutoName(l, F) {
   if (!F.nameMine) F.name = nm;
   if (!F.outMine) F.out = nm.replace(/[^A-Za-z0-9._-]+/g, "-") + ".basalt";
 }
+// ITS BASE (v3.98 patch51, item 7; one reading since v3.98 patch59): Found's row's base, else the base whose drafter its shape
+// takes - {drep, kin}
+function bcvKin(s) {
+  const S = BCONV.st || {}, row = (BCV.rows || []).filter(function (r) { return s && s.hf && r.repo === s.hf; })[0] || {};
+  const base = (S.bases || []).filter(function (b) { return row.base && b.repo.toLowerCase() === String(row.base).toLowerCase(); })[0];
+  const drep = base ? base.drafter : (((s && s.hf) ? BCV.facts[convKey(s)] : null) || {}).drafterRepo || "";
+  return { drep: drep, kin: base || (S.bases || []).filter(function (b) { return drep && b.drafter === drep; })[0] || null };
+}
+// WHAT THE ROWS START AS (v3.98 patch59, item 1): its base's published pack, beside 1 · Quant
+function bcvStartTip() {
+  const k = bcvKin(BCV.sel).kin;
+  if (!k) return "";
+  if (!(k.pub || []).length) return "These rows start as Basalt’s docs build " + k.label + " - Basalt publishes no pack of it.";
+  return "These rows start as Basalt’s published pack of " + k.label + ", " + k.pub[0] + (k.pub[1] ? " (" + k.pub[1] + ")" : "") + ": " + k.pub[2] + "."
+    + ((k.flags || []).indexOf("--one-copy") >= 0 ? " Two things one convert.py run cannot do - the hyper-connections as FP8 rows and one copy of each "
+       + "tensor - are separate passes: Basalt’s published layout runs them after the Build. Basalt computes its expert statistics with vLLM; here they "
+       + "come from the Imatrix row." : "");
+}
 // A MODEL SELECTED IN FOUND (v3.98 patch51, item 7): its Build's rows start as its base's docs build it - its drafter, the
 // base's flags - its name and pack file from its own, its precision added (item 13)
 function bcvSelect(s) {
   const S = BCONV.st || {}, F = BCONV.form;
   BCV.sel = s; BCV.plan = null; BCV.planSig = "";
-  const row = (BCV.rows || []).filter(function (r) { return s.hf && r.repo === s.hf; })[0] || {};
-  const base = (S.bases || []).filter(function (b) { return row.base && b.repo.toLowerCase() === String(row.base).toLowerCase(); })[0];
   const name = s.hf ? s.hf.split("/").pop() : convLeaf(s.path);
   let stem = name;                                    // a float's mark dropped, as a GGUF's base drops it (conv_base_name)
   for (let i = 0; i < 3; i++) stem = stem.replace(/[-_. ](?:gguf|bf16|f16|f32)$/i, "");
-  const drep = base ? base.drafter : ((s.hf ? BCV.facts[convKey(s)] : null) || {}).drafterRepo || "";      // its base's, else its shape's
-  const kin = base || (S.bases || []).filter(function (b) { return drep && b.drafter === drep; })[0];      // the base its shape is: its docs' flags
+  const K = bcvKin(s), drep = K.drep, kf = (K.kin && K.kin.flags) || [], has = function (f) { return kf.indexOf(f) >= 0; };
+  // its base's published pack's (v3.98 patch59, item 1): the table, the dense projections, the head and the layout as Basalt builds it
   Object.assign(F, { checkpoint: "", drafter: "", drafterRepo: drep, withDrafter: drep ? "on" : "off",
-                     mlpNvfp4: kin && (kin.flags || []).indexOf("--mlp-nvfp4") >= 0 ? "on" : "off", expertsMxfp8: "", head: "", denseQ8: "off", pleQ: "",
-                     headI8: "off", expertStats: "", vision: "on", name: stem, out: stem.replace(/[^A-Za-z0-9._-]+/g, "-") + ".basalt",
+                     mlpNvfp4: has("--mlp-nvfp4") ? "on" : "off", expertsMxfp8: "", head: "",
+                     dense: has("--dense-i8 only") ? "i8" : has("--dense-q8-0") ? "q8" : "", pleQ: has("--ple-q iq4_nl") ? "iq4_nl" : "",
+                     headI8: has("--head-i8") ? "on" : "off", layout: has("--one-copy") ? "on" : "off",
+                     expertStats: "", vision: "on", name: stem, out: stem.replace(/[^A-Za-z0-9._-]+/g, "-") + ".basalt",
                      stem: stem, nameMine: false, outMine: false, visionSet: false });
   bcvLocFill();
 }
@@ -85440,7 +86066,7 @@ function bcvMapRows(l, F) {
     return { strip: [["head", "Output head", F.head === "nvfp4" ? "NVFP4" : "FP8", true]], rows: [["experts", "Experts", function () { return "NVFP4"; }, false]] };
   if ((BCONV.st.readers[t] || {}).label === "Qwen4 MoE")
     return { strip: [["ple", "N-gram table", F.pleQ === "iq4_nl" ? "IQ4_NL" : "Q8_0", true], ["head", "Output head", F.headI8 === "on" ? "INT8" : "Q8_0", true]],
-             rows: [["dense", "Attention, GDN, shared", function () { return F.denseQ8 === "on" ? "Q8_0" : "Q6_K"; }, true],
+             rows: [["dense", "Attention, GDN, shared", function () { return F.dense === "i8" ? "INT8" : F.dense === "q8" ? "Q8_0" : "Q6_K"; }, true],
                     ["experts", "Experts", function (i) { return mx[i] ? "MXFP8" : "NVFP4"; }, true]] };
   return null;
 }
@@ -85465,7 +86091,7 @@ function bcvMapHtml(l, F) {
 function bcvCell(g, i) {
   const F = BCONV.form, l = bcvLoc(BCONV.st || {}, BCV.sel);
   if (g === "mlp") F.mlpNvfp4 = F.mlpNvfp4 === "on" ? "off" : "on";
-  else if (g === "dense") F.denseQ8 = F.denseQ8 === "on" ? "off" : "on";
+  else if (g === "dense") F.dense = { "": "q8", q8: "i8", i8: "" }[F.dense || ""];          // Q6_K, Q8_0, int8 rows (v3.98 patch59)
   else if (g === "ple") F.pleQ = F.pleQ === "iq4_nl" ? "" : "iq4_nl";
   else if (g === "head") { if (l && l.type === "qwen3_5_moe") F.head = F.head === "nvfp4" ? "" : "nvfp4"; else F.headI8 = F.headI8 === "on" ? "off" : "on"; }
   else if (g === "experts") { const s = bcvLayerSet(F.expertsMxfp8); s[i] = !s[i]; F.expertsMxfp8 = bcvLayers(s); }
@@ -85540,13 +86166,24 @@ function bcvModelHtml(S, g, busy) {
   if ((l.leftOut || []).length) h += '<div class="hint" style="width:auto;color:var(--warn);margin-top:6px">' + esc(l.leftOut.join(", ")) + ' - not in its '
     + 'model.safetensors.index.json: the Build leaves ' + (l.leftOut.length > 1 ? "them" : "it") + ' out (Basalt’s converter refuses a file beside the shards that holds '
     + 'model tensors). convert.py reads a view of the checkpoint without ' + (l.leftOut.length > 1 ? "them" : "it") + ' - its files hard-linked, nothing deleted.</div>';   // (v3.98 patch58, item 28)
-  h += '<h4 class="hubh3" style="margin-top:14px">1 &middot; Quant</h4><div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr));gap:14px 28px;margin-top:6px">'
+  h += '<h4 class="hubh3" style="margin-top:14px">1 &middot; Quant' + (bcvStartTip() ? " " + qmTip("", bcvStartTip()) : "") + '</h4><div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr));gap:14px 28px;margin-top:6px">'
     + (has("mlpNvfp4") ? bconvRow("MLP in NVFP4", "mlp-nvfp4", sw("mlpNvfp4"), "The MLP's projections as NVFP4; the attention's stay FP8 (convert.py's words). The 31B needs it to fit a 32 GB card, by Basalt's docs") : "")
     + (has("expertsMxfp8") && l.moe ? bconvRow("Experts in MXFP8 at layers", "experts-mxfp8", inp("expertsMxfp8", 160, "e.g. 0,5,10-12"), "The layers whose routed experts are MXFP8, rounded once from BF16 - the others NVFP4. A click on an expert cell in the map sets its layer") : "")
     + (has("head") ? bconvRow("Output head", "head", sel("head", [["", "FP8 - convert.py's default"], ["nvfp4", "NVFP4"]]), "A BF16 head rounded to FP8 rows with a scale per row, or to NVFP4") : "")
-    + (has("denseQ8") ? bconvRow("Dense projections in Q8_0", "dense-q8-0", sw("denseQ8"), "The attention, GDN and shared-expert projections as Q8_0 instead of Q6_K") : "")
-    + (has("pleQ") ? bconvRow("N-gram table", "ple-q", sel("pleQ", [["", "Q8_0 - convert.py's default"], ["iq4_nl", "IQ4_NL - 24 GiB smaller"]]), "The PLE n-gram table's rows: q8_0 (170 B a row) or iq4_nl (90 B a row, the engine's own format)") : "")
-    + (has("headI8") ? bconvRow("Head as int8 rows", "head-i8", sw("headI8"), "The output head as int8 rows, one FP32 scale per row, rounded once from the BF16 lm_head - as Basalt's 8-bit pack") : "")
+    + (has("dense") ? bconvRow("Dense projections", "dense-q8-0 / dense-i8", sel("dense", [["", "Q6_K - convert.py’s default"], ["q8", "Q8_0"],
+          ["i8", "int8 rows - Basalt’s published pack"]]), "The attention, GDN and shared-expert projections: Q6_K (convert.py’s default), Q8_0 (--dense-q8-0), or int8 "
+          + "rows with one FP32 scale each (--dense-i8 only) - the form Basalt’s published pack holds, read by the card’s int8 units") : "")
+    // its sizes from the checkpoint's own config.json (v3.98 patch59, item 2): convert.py's help gave another model's
+    + (has("pleQ") ? bconvRow("N-gram table", "ple-q", sel("pleQ", [["iq4_nl", "IQ4_NL - Basalt’s published pack" + (l.ple ? ", ~" + hubGb(l.ple.iq4) : "")],
+          ["", "Q8_0 - convert.py’s default" + (l.ple ? ", ~" + hubGb(l.ple.q8 - l.ple.iq4) + " larger" : "")]]),
+          "The PLE n-gram table’s rows: IQ4_NL, 18 bytes for 32 values, or Q8_0, 34" + (l.ple ? " - " + Number(l.ple.rows).toLocaleString("en-US")
+          + " rows here, ~" + hubGb(l.ple.iq4) + " or ~" + hubGb(l.ple.q8) : "") + ". Basalt reads the table from the SSD as tokens need it, so its size costs disk "
+          + "space - RAM only with Per-layer embeddings set to RAM on the server card. Basalt measured the IQ4_NL table at +0.0040 ± 0.0013 KLD against Q8_0 "
+          + "(its docs/precision/qwen4-35b-a3b.md)") : "")
+    + (has("headI8") ? bconvRow("Head as int8 rows", "head-i8", sw("headI8"), "The output head as int8 rows, one FP32 scale per row, rounded once from the BF16 lm_head - as Basalt’s published pack") : "")
+    + (has("layout") ? bconvRow("Basalt’s published layout", "hc-fp8 / one-copy", sw("layout"), "Two more convert.py passes after the Build, as Basalt builds its "
+          + "own pack: --splice --hc-fp8 writes the hyper-connections as FP8 rows, then --one-copy keeps each tensor once - the head only as int8 rows, the "
+          + "dense pool out of the gguf section. About 1-2 GiB smaller; the Build needs free space for two packs while it runs. Off: one convert.py run") : "")
     + (has("noVision") && l.vision ? bconvRow("Vision", "no-vision", sel("vision", [["on", "kept - the checkpoint’s vision tower"], ["off", "left out"]]), "The vision tower the checkpoint holds, packed in or left out")
       // Gemma 4's (item 21): its reader has no switch - left out, convert.py reads the checkpoint with config.json's vision_config taken out
       : g4 && l.vision ? bconvRow("Vision", "", sel("vision", [["on", "kept - the checkpoint’s vision tower"], ["off", "left out - a text-only pack"]])
@@ -87623,27 +88260,13 @@ function convPyField(s) {
   const rows = [];
   let head = instHead("Python", custom ? "Your own environment, set as Converter Python on Settings › Folder Settings - the panel installs"
     + " nothing into it: a package it lacks is named here with the command that adds it"
-    : "torch, transformers and the converter's other packages, at the versions the panel's lock names, in an environment of the panel's own made"
-    + " from the Python it runs on" + (e.base ? " (" + e.base + ")" : "") + " - needed for safetensors models");
+    : "torch, transformers and the converter's other packages, at the versions the panel's lock names, in an environment made from the converter's"
+    + " own Python" + (e.base ? " (" + e.base + ")" : "") + " - python-build-standalone, apart from the panel's - needed for safetensors models. Runtimes shows it too");
   // THE CONVERTER FIRST (v3.98 patch17, the owner): the panel's own Python is made for llama.cpp's converter and tested
   // with it - greyed, red, and said, until the converter above is installed
   const noConv = !custom && !s.has;
   if (custom) head += " " + instPill("your own environment", INST.dim, p.py || "");
-  else {
-    const dis = ro || busy || !!e.why || noConv;
-    head += ' <button class="mandybtn" data-act="convEnv"' + (dis ? " disabled" : "") + ' title="' + esc(ro ? "Remote Access is read-only - installs are started on the host's own panel"
-        : noConv ? "install llama.cpp's converter first" : e.why || (busy ? convBusyTitle(g0) : "the converter's packages, at the versions the panel's lock names")) + '">'
-      + (e.state === "absent" ? "Install" : e.state === "update" ? "Update" : "Reinstall") + '</button> '
-      + (noConv && e.state === "absent" ? instPill("needs the converter", INST.err, "install llama.cpp's converter first")
-        : e.why && e.state === "absent" ? instPill("cannot be installed here", INST.err, e.why)
-        : e.state === "absent" ? instPill("not installed", INST.dim)
-        : e.state === "broken" ? instPill(e.broken === "home" ? "broken - the Python it was made from is gone: reinstall it"
-          : "broken - its python is missing: reinstall it", INST.err)
-        : instPill("Installed · Python " + e.python + " · " + (e.pkgs || []).length + " packages", e.state === "update" ? INST.warn : INST.ok)
-          + (e.state === "update" ? " " + instPill(e.updateWhy === "python"
-              ? "Update available! - made from the panel's Python; the converter has its own now (~" + hubGb(e.bytes) + " to download)"
-              : "Update available! - the panel's packages of " + e.want, INST.warn) : ""));
-  }
+  else head += " " + convEnvCtl(e, noConv, false);
   rows.push(head);
   if (custom || e.state === "ok" || e.state === "update") rows.push(convPyCheckRow(s, p, t, custom));
   if (noConv) rows.push(convFieldHint('<span style="color:var(--err)">Install the Converter above first - the Python is made for '
@@ -87657,6 +88280,44 @@ function convPyField(s) {
     + convFieldEnd(g, "Installing the converter's Python",
     e.state === "absent" ? "Not installed" : e.state === "broken" ? "Not reinstalled - the environment is still broken"
       : e.state === "update" ? "Not updated - the environment in place serves on" : "Not reinstalled - the environment in place serves on") + '</div>';
+}
+// LLAMA.CPP'S PYTHON'S BUTTON AND STATE (v3.98 patch59, item 4): one for Hub › Converter's field and Runtimes' - rt: the
+// installed pill left to the line's row, which says it there
+function convEnvCtl(e, noConv, rt) {
+  const ro = pageIsRemote(), g0 = installFor("converter"), busy = !!g0.running, dis = ro || busy || !!e.why || noConv;
+  return '<button class="mandybtn" data-act="convEnv"' + (dis ? " disabled" : "") + ' title="' + esc(ro ? "Remote Access is read-only - installs are started on the host's own panel"
+      : noConv ? "install llama.cpp's converter first" : e.why || (busy ? convBusyTitle(g0) : "the converter's packages, at the versions the panel's lock names")) + '">'
+    + (e.state === "absent" ? "Install" : e.state === "update" ? "Update" : "Reinstall") + '</button>'
+    + (noConv && e.state === "absent" ? " " + instPill("needs the converter", INST.err, "install llama.cpp's converter first")
+      : e.why && e.state === "absent" ? " " + instPill("cannot be installed here", INST.err, e.why)
+      : e.state === "absent" ? " " + instPill("not installed", INST.dim)
+      : e.state === "broken" ? " " + instPill(e.broken === "home" ? "broken - the Python it was made from is gone: reinstall it"
+        : "broken - its python is missing: reinstall it", INST.err)
+      : (rt ? "" : " " + instPill("Installed · Python " + e.python + " · " + (e.pkgs || []).length + " packages", e.state === "update" ? INST.warn : INST.ok))
+        + (e.state === "update" ? " " + instPill(e.updateWhy === "python"
+            ? "Update available! - made from the panel's Python; the converter has its own now (~" + hubGb(e.bytes) + " to download)"
+            : "Update available! - the panel's packages of " + e.want, INST.warn) : ""));
+}
+// UNINSTALL, ONE BUTTON (v3.98 patch58 hotfix1, the owner: "uninstall button next to install/update button"; v3.98 patch59,
+// item 18: every engine, runtime and Python the panel installs): beside the field's own button, red as Rebuild; the panel
+// says what goes, its size and what stays, in one window, before anything is deleted
+function uninstallBtn(kind, id, what, busy, tip) {
+  return ' <button class="mandybtn mandyfix" data-hostonly data-act="uninstall" data-k="' + kind + '" data-id="' + esc(id || "") + '" data-w="' + (what || "engine") + '"'
+    + (busy ? " disabled" : "") + ' title="' + esc(tip) + '">Uninstall</button>';
+}
+async function engUninstall(d) {
+  const q = { kind: d.k, id: d.id || "", what: d.w || "engine" };
+  const pl = await post("/api/uninstall", Object.assign({ action: "plan" }, q));
+  if (!pl || pl.error || pl.__refused) { uiAlert((pl && pl.error) || "the panel did not answer"); return; }
+  if (!await uiConfirm("Uninstall " + pl.label + "?" + String.fromCharCode(10, 10) + pl.say + String.fromCharCode(10, 10) + "Kept: " + pl.keep + ".",
+                       { okLabel: "Uninstall" })) return;
+  const r = await post("/api/uninstall", Object.assign({ action: "go", confirm: true }, q));
+  if (r && r.error) uiAlert(r.error);
+  await load();
+  if (q.kind === "llama") llStatPoll(true);
+  if (q.kind === "acpp") ttsStatusPoll(true);
+  if (q.kind === "llpy") CONV.st = null;
+  renderEngine();
 }
 // what the python holds, read by its check: each package imported or not, the converter's own test - and for a custom
 // environment the one pip command for what is missing, at the lock's versions; the panel's own is reinstalled
@@ -87749,7 +88410,7 @@ async function convEnv() {
   const id = await cudaLinePick({ title: "Install ", name: "the converter's Python", href: "https://pypi.org/",
     lines: [{ id: "env", label: "Python " + pl.python + " - the panel's packages of " + pl.lock, who: "torch, transformers, tokenizers, numpy, sentencepiece, protobuf and what they need", short: pl.count + " packages" }],
     installed: pl.have ? "env" : "", version: pl.have ? "the packages of " + pl.have : "", latest: "the packages of " + pl.lock, whyLabel: "Made with",
-    why: "Python " + pl.python + ", the Python the panel runs on - into " + pl.dir + (pl.installed ? ", ~" + hubGb(pl.installed) + " once installed" : ""),
+    why: "Python " + pl.python + ", the converter's own - into " + pl.dir + (pl.installed ? ", ~" + hubGb(pl.installed) + " once installed" : ""),
     assets: { env: { file: pl.count + " files from " + pl.host + " (PyPI)", bytes: pl.bytes, tag: pl.lock,
       check: "each file checked against the sha256 the panel carries - pip installs them offline, and the environment takes the old one's place only once it passes its test" } } });
   if (!id) return;
@@ -87758,6 +88419,7 @@ async function convEnv() {
   installSet("converter", { running: true, what: "convenv", page: "converter", pct: 0, step: "starting...", error: "", done: false });
   CONV.st = null;
   renderConv();
+  if ($("rtllpy")) paint($("rtllpy"), llPyFieldHtml());       // pressed on Runtimes (v3.98 patch59, item 4)
 }
 
 // THE CONVERTER'S STATUS, A LINE A PART (v3.98 patch8, the owner: "not crowded"): this PC, Options, the Build - each its
@@ -92097,7 +92759,8 @@ function llField(s, be) {
   const fault = s.state === "absent" ? [engNeeded(s) || be === "cuda" ? INST.err : INST.dim, "not installed"]
               : s.state === "unknown" ? [INST.warn, "installed, but it will not say which build" + (s.version ? " (" + s.version + ")" : "")]
               : null;
-  return instEngineField(name, s, "llama", llamaInstallBtn(s, false, be), fault, llDrop(s, be));
+  return instEngineField(name, s, "llama", llamaInstallBtn(s, false, be) + (s.state !== "absent" ? uninstallBtn("llama", be, "engine", installFor("llama").running,
+    "delete " + name + "’s folder - your models and launchers stay") : ""), fault, llDrop(s, be));
 }
 // its square and Link (v3.98 patch51, item 5): the release of the installed line's build, else of the newest line's
 function llDrop(s, be) {
@@ -98783,27 +99446,19 @@ function pwshFieldHtml() {
 function pwshPaint() {
   document.querySelectorAll("[data-pwsh]").forEach(function (el) { paint(el, pwshFieldHtml()); });
 }
-// PYTHON'S LINES AND THEIR SETS (the owner: "make the panel check for those sets/packages (all that is needed for python)
-// and then always install the latest python with an existing set"; "as sub label rows of the python version"): a line a
-// Python minor winget carries, newest first, each with the Converter's set for it - the panel's own, or the one PyPI's
-// wheels make - and the line an update takes carries its packages as rows under it, on the Hub's tree.
+// THE PANEL'S PYTHON'S LINES (v3.98 patch29; v3.98 patch59, item 5): a row a Python minor winget carries, from the one in
+// use up, newest first, each with its newest finished version. No packages under them (item 4): the panel runs on
+// Python's standard library alone - the converter's packages are llama.cpp's Python's, its own field.
 function pyLines() {
   const py = rtData().py || {};
   return (py.lines || []).map(function (l) {
-    return { id: l.minor, label: "Python " + l.minor, short: "by winget, Windows’ own installer", set: l,
+    return { id: l.minor, label: "Python " + l.minor, short: "by winget, Windows’ own installer", latest: l.latest || "",
              who: "winget, Windows’ own installer, fetches it from python.org and checks it against the sha256 in its package record" };
   });
 }
 function pyLine() {            // the line an update takes; else the one in use
   const py = rtData().py || {}, L = pyLines(), want = (py.update || {}).minor || py.minor;
-  return L.filter(l => l.id === want)[0] || L[0] || { id: "", label: "Python", short: "", who: "", set: {} };
-}
-// a package's row on the tree: its release, and what it was in the set of the Python in use
-function pyPkgRow(lv, r, label) {
-  return [lv, instPill(r.name, INST.dim, ""), r.ver
-    ? instPill(r.ver, INST.ok, r.was && r.was !== r.ver ? "a newer release than the " + r.was + " of the set before: that one has no file for this Python" : "the same release as the set before")
-      + (r.was && r.was !== r.ver ? ' <span class="hint">was ' + esc(r.was) + '</span>' : "")
-    : instPill("no file for " + label + " yet", INST.err, r.why || "")];
+  return L.filter(l => l.id === want)[0] || L[0] || { id: "", label: "Python", short: "", who: "", latest: "" };
 }
 // A PACKAGE TREE FOLDS WHOLE, FROM ITS HEAD (v3.98 patch44, the owner: "make the python trees fully expandable and
 // collapsible (not just at the bottom). and make them collapsed by default"): the head counts the packages and is the
@@ -98814,25 +99469,14 @@ function pyFoldHead(id, label, n, tip) {
   return '<button class="mandybtn" data-act="pyFold" data-id="' + esc(id) + '" aria-expanded="' + open + '" title="' + esc(tip) + '">'
     + (open ? "\u25BE " : "\u25B8 ") + esc(label) + " (" + n + ")</button>";
 }
-function pySetRows(l) {
-  const s = l.set || {}, all = (s.rows || []).concat(s.rest || []);
-  const R = [[1, pyFoldHead(l.id, "Converter’s packages", all.length, "What Hub › Converter installs on this Python: every package, each file checked against the sha256 PyPI publishes for it"),
-              instPill(s.set === "built" ? "the panel’s own set" : s.set === "found" ? "a set on PyPI" : s.set === "asking" ? "asking PyPI…" : "no set yet",
-                       s.set === "none" ? INST.err : s.set === "asking" ? INST.dim : INST.ok,
-                       s.why || (s.set === "built" ? "Built into the panel: every file named with the sha256 PyPI publishes for it, the same for everyone" : ""))]];
-  if (PY_OPEN[l.id]) all.forEach(function (r) { R.push(pyPkgRow(2, r, l.label)); });
-  return R;
-}
 function pyEngine() {
-  const py = rtData().py || {}, late = py.latest || {}, up = py.update || {}, L = pyLines(), take = pyLine(), tags = {}, tree = {};
-  L.forEach(function (l) { tags[l.id] = l.set.latest || ""; });
-  if (take.id) tree[take.id] = pySetRows(take);
-  // a newer line with no set yet says which packages it waits for
-  L.forEach(function (l) { if (l.id !== take.id && l.set.set === "none" && (l.set.rows || []).length) tree[l.id] = pySetRows(l); });
-  return { lineDefs: L, lines: tags, installedLine: py.minor || "", version: py.version || "?", tree: tree,
+  const py = rtData().py || {}, late = py.latest || {}, up = py.update || {}, L = pyLines(), tags = {};
+  L.forEach(function (l) { tags[l.id] = l.latest; });
+  return { lineDefs: L, lines: tags, installedLine: py.minor || "", version: py.version || "?", tree: {},
            behind: !!up.to && up.minor === py.minor, next: up.to && up.minor !== py.minor ? up.minor : "", kind: (py.bits || "?") + "-bit", engName: "Python",
            err: py.winget ? (late.err || "") : "", need: "The panel runs on it", use: py.path ? { what: "py", path: py.path } : null,
-           headTip: "The Python the panel runs on - llama.cpp's converter's packages are installed on it, by Hub › Converter" };
+           headTip: "The Python the panel runs on, from python.org by winget, Windows' own installer. Nothing is installed on it: the panel runs on "
+             + "Python's standard library alone. llama.cpp's converter and Basalt each run on a Python of their own, below" };
 }
 // BASALT'S PYTHON, ON RUNTIMES (v3.98 patch44): the environment Basalt's server and converter run in - made from Basalt's
 // own Python (v3.98 patch51, item 23: python-build-standalone's CPython, of the newest minor with a wheel of every package
@@ -98849,10 +99493,7 @@ function basaltPyFieldHtml(b) {
   const lab = (B && B.label) || "Basalt", fold = "basalt" + (b === "cuda" ? "" : b);
   if (!B) return instField([instHead(lab + "’s Python") + " " + instPill("reading…", INST.dim)]);
   const base = pyEngine(), own = B.own || {}, tree = {}, pk = env.pkgs || [];
-  const minorOf = function (v) { return String(v || "").split(".").slice(0, 2).join("."); };
-  const line = { id: own.minor || minorOf(own.version) || minorOf(env.python), label: "Python " + (own.minor || minorOf(own.version) || minorOf(env.python) || "?"), set: {},
-    short: "python-build-standalone, from github.com", who: lab + "’s own Python: python-build-standalone’s CPython build - the builds uv, Basalt’s own installer, uses - "
-      + "from github.com, checked against its release’s SHA256SUMS" };
+  const line = pbsLine(own.minor || pyMinorOf(own.version) || pyMinorOf(env.python), lab + "’s own Python");
   if (env.ok && line.id) tree[line.id] = [[1, pyFoldHead(fold, lab + "’s packages", pk.length, "What " + lab + " pins, installed in its own environment"),
       instPill("as " + lab + " pins them", env.broken ? INST.err : env.stale ? INST.warn : INST.ok, env.broken ? env.broken : env.stale ? env.stale + " - Update makes it anew." : "")]]
     .concat(PY_OPEN[fold] ? pk.map(function (r) {
@@ -98861,7 +99502,7 @@ function basaltPyFieldHtml(b) {
         + (off ? ' <span class="hint">pinned: ' + esc(want) + '</span>' : "")];
     }) : []);
   const eng = Object.assign({}, base, { engName: lab + "’s Python", lineDefs: line.id ? [line] : [], lines: line.id ? { [line.id]: own.version || "" } : {}, tree: tree,
-    installedLine: env.ok ? minorOf(env.python) : "", version: env.ok ? env.python : "", behind: false, next: "", err: "", use: null, kind: own.version ? "64-bit" : "",
+    installedLine: env.ok ? pyMinorOf(env.python) : "", version: env.ok ? env.python : "", behind: false, next: "", err: "", use: null, kind: own.version ? "64-bit" : "",
     need: lab + "’s server" + (b === "cuda" ? " and converter run" : " runs") + " on it - a Python of its own" + (own.version ? " (" + own.version + ")" : "") + ", apart from the panel’s",
     headTip: lab + "'s server is a Python program" + (b === "cuda" ? ", and its converter runs on the same environment" : "") + ": .venv in its folder, made from its own Python in .python beside it - "
       + "python-build-standalone's CPython " + (own.minor || "") + ", from github.com, checked against its release's SHA256SUMS. Its server refuses any package at another version than it pins "
@@ -98880,7 +99521,7 @@ function basaltPyFieldHtml(b) {
       + ' title="' + esc(stale ? env.stale + " - Update makes it again" : "installed and current") + '">Update</button>'
       + (broken ? ' <button class="mandybtn mandyfix"' + at + (live ? "" : " disabled")
           + ' title="make the environment again from nothing: its packages fetched again and checked">Rebuild</button>' : "")
-      + (env.ok || own.version ? basaltUninstallBtn(b, "python", busy) : "");
+      + (env.ok || own.version ? uninstallBtn("basalt", b, "python", busy, "delete " + lab + "’s Python - its environment and its own CPython") : "");
   return instEngineField(lab + "’s Python", eng, "rt", btn, !env.ok ? [B.installed ? INST.err : INST.dim, B.installed ? "not installed" : "after " + lab]
                          : broken ? [INST.err, "fails its check - " + env.broken] : stale ? [INST.warn, env.stale] : null,
                          B.installed ? { field: "basaltpy", what: "a wheel " + lab + " pins" } : null)   // (v3.98 patch51, items 5 and 23)
@@ -98895,12 +99536,56 @@ function pyBtn() {
 }
 function pyFieldHtml() {
   const py = rtData().py || {};
-  return instEngineField("llama.cpp’s Python", pyEngine(), "rt", pyBtn(), py.bits === 64 ? null : [INST.warn, (py.bits || "?") + "-bit"])
+  return instEngineField("The panel’s Python", pyEngine(), "rt", pyBtn(), py.bits === 64 ? null : [INST.warn, (py.bits || "?") + "-bit"])
     // what the last update left, said once by the run of the panel that follows it (v3.98 patch31)
     + (py.updated && py.updated.say ? '<div style="line-height:1.7;margin-top:8px;color:' + (py.updated.ok ? "var(--ok)" : "var(--err)") + '">'
        + (py.updated.ok ? "\u2705 " : "\u274C ") + esc(py.updated.say) + '</div>' : "")
-    + (py.convWhy ? '<div class="hint" style="width:auto;line-height:1.7;margin-top:8px;color:var(--warn)">The Converter’s Python cannot be installed on it: '
-                    + esc(py.convWhy) + '</div>' : "");
+    + pyOldHtml(py);
+}
+// ITS OLDER LINES (v3.98 patch59, item 18): a python.org Python an update installed beside it, which the panel no longer
+// runs on - each with its Uninstall, winget's; never the line in use, so none for it
+function pyOldHtml(py) {
+  const rm = py.rm || {};
+  return (py.old || []).map(function (r) {
+    return '<div class="hint" style="width:auto;line-height:1.7;margin-top:6px">Python ' + esc(r.version) + ' is here too, in <code>' + esc(r.path)
+      + '</code> - the panel no longer runs on it.' + uninstallBtn("pyline", r.minor, "python", !!rm.running, "winget uninstall --id Python.Python." + r.minor + " --exact") + '</div>';
+  }).join("") + (rm.say ? '<div style="line-height:1.7;margin-top:6px;color:' + (rm.running ? "var(--dim)" : rm.ok ? "var(--ok)" : "var(--err)") + '">'
+    + (rm.running ? "" : rm.ok ? "\u2705 " : "\u274C ") + esc(rm.say) + '</div>' : "");
+}
+// LLAMA.CPP'S PYTHON, ON RUNTIMES (v3.98 patch59, item 4; the owner, 16 Dec: "I thought we already had a separate python
+// for the panel, llama.cpp and basalt each. It has to be separate for each"): the environment llama.cpp's converter runs
+// in, made from its own Python (patch54, item 23) - drawn as Basalt's Python is; its button and its state Hub ›
+// Converter's own (convEnvCtl), one install path
+function llPyFieldHtml() {
+  const e = rtData().llpy || {}, own = e.ownPython || {}, pk = e.pkgs || [], tree = {};
+  const g0 = installFor("converter"), running = !!g0.running && g0.what === "convenv";
+  const xy = String(own.xy || ""), id = pyMinorOf(own.version) || (xy ? xy.charAt(0) + "." + xy.slice(1) : "");
+  const line = pbsLine(id, "llama.cpp’s converter’s own Python");
+  const made = e.state === "ok" || e.state === "update";
+  if (made && id) tree[id] = [[1, pyFoldHead("llpy", "Converter’s packages", pk.length, "What llama.cpp's converter imports, at the versions the panel's lock names for Python " + id
+      + ": each wheel from PyPI, checked against its sha256"), instPill("the panel’s lock " + (e.want || ""), e.state === "update" && e.updateWhy === "lock" ? INST.warn : INST.ok, "")]]
+    .concat(PY_OPEN.llpy ? pk.map(function (r) {
+      const off = !!(r[2] && r[1] && r[2] !== r[1]);
+      return [2, instPill(r[0], INST.dim, ""), r[2] ? instPill(r[2], off ? INST.warn : INST.ok, off ? "the lock names " + r[1] : "the lock's version")
+        + (off ? ' <span class="hint">the lock: ' + esc(r[1]) + '</span>' : "") : instPill("not installed", INST.dim, "the lock names " + r[1])];
+    }) : []);
+  const eng = Object.assign({}, pyEngine(), { engName: "llama.cpp’s Python", lineDefs: id ? [line] : [], lines: id ? { [id]: own.version || "" } : {}, tree: tree,
+    installedLine: made ? pyMinorOf(e.python) : "", version: made ? e.python : "", behind: false, next: "", err: "", use: null, kind: own.version ? "64-bit" : "",
+    need: "llama.cpp’s converter runs on it - a Python of its own" + (own.version ? " (" + own.version + ")" : "") + ", apart from the panel’s", dir: e.dir || "",
+    headTip: "llama.cpp's converter (Hub › Converter) is a Python program: an environment in the panel's folder, made from its own Python beside it - "
+      + "python-build-standalone's CPython " + id + ", from github.com, checked against its release's SHA256SUMS. Its packages are the panel's lock "
+      + (e.want || "") + ", each wheel from PyPI checked against its sha256. Install and Update are Hub › Converter's own" });
+  return instEngineField("llama.cpp’s Python", eng, "rt", convEnvCtl(e, !e.hasConv, true)
+      + (e.state !== "absent" || own.version ? uninstallBtn("llpy", "", "python", !!g0.running, "delete llama.cpp’s Python - its environment and its own CPython") : "")
+      + (running ? " " + instPill("installing - " + (g0.step || "starting..."), INST.dim) : ""), null)
+    + (e.why ? '<div class="hint" style="width:auto;line-height:1.7;margin-top:8px;color:var(--warn)">It cannot be installed here: ' + esc(e.why) + '</div>' : "");
+}
+// a minor of a version: "3.14.2" -> "3.14"
+function pyMinorOf(v) { return String(v || "").split(".").slice(0, 2).join("."); }
+// a Python of the panel's own making: python-build-standalone's CPython, from github.com (Basalt's, llama.cpp's)
+function pbsLine(id, whose) {
+  return { id: id, label: "Python " + (id || "?"), short: "python-build-standalone, from github.com",
+           who: whose + ": python-build-standalone’s CPython build - the builds uv uses - from github.com, checked against its release’s SHA256SUMS" };
 }
 // PYTHON'S UPDATE (v3.98 patch29): one confirmation that says each step - the panel closes for it
 async function pythonUpdate() {
@@ -98923,9 +99608,10 @@ function renderEngRt() {
   if (!pane || !state) return;
   paint(pane, '<div class="card set" style="max-width:860px">'
     + tsectTip("Runtimes", "What the panel and its launches run on. PowerShell 7: every server launch runs it - the fleet launcher and each server's own window - "
-               + "checked at each start: found, its version answered, a script run the way a launch runs one. Python: the panel itself runs on it; its updates are "
-               + "winget's - Windows' own installer - for the package python-winget.txt names. The latest of each is asked as the page opens.", engCheckHtml("rt"))
-    + '<div data-pwsh>' + pwshFieldHtml() + '</div><div id="rtpy">' + pyFieldHtml() + '</div><div id="rtbpy">' + BASALT_BUILD_IDS.map(basaltPyFieldHtml).join("") + '</div></div>');
+               + "checked at each start: found, its version answered, a script run the way a launch runs one. The panel's Python: the panel itself runs on it; its updates are "
+               + "winget's - Windows' own installer. llama.cpp's Python and each Basalt's: a Python of their own, apart from the panel's. The latest of each is asked as the page opens.", engCheckHtml("rt"))
+    + '<div data-pwsh>' + pwshFieldHtml() + '</div><div id="rtpy">' + pyFieldHtml() + '</div><div id="rtllpy">' + llPyFieldHtml() + '</div>'
+    + '<div id="rtbpy">' + BASALT_BUILD_IDS.map(basaltPyFieldHtml).join("") + '</div></div>');
 }
 // INSTALL OR UPDATE (v3.98 patch29): GitHub asked first, so the confirmation names the file and its size; then one
 // confirmation that says each step; then the panel's own downloader and unpacker
@@ -99066,7 +99752,8 @@ function acppEngineHtml() {
     // a build nothing here runs is not a fault, and says so in grey
     const fault = (e.state === "ok" || e.state === "update" || e.state === "retired") ? null   // retired: its row says so
       : (e.state === "absent" && be !== "cuda" && !engNeeded(e)) ? [INST.dim, "not installed"] : acppVerdict(e);
-    return instEngineField(name, e, "acpp", acppInstallBtn(e, be), fault, drop);
+    return instEngineField(name, e, "acpp", acppInstallBtn(e, be) + (e.state && e.state !== "absent" ? uninstallBtn("acpp", be, "engine", installFor("acpp").running || installFor("tts").running,
+      "delete " + name + "’s folder - your voices and models stay") : ""), fault, drop);
   }).join("") + acppIllegalRow();
 }
 // THE PORTABLE BUILD OFFERED (v3.96 patch2): a Vulkan or CPU build that stopped on an instruction this CPU does not
@@ -102697,7 +103384,7 @@ function ttsSpeedSection(st) {
     + '<button class="stop" id="tts-speed-ok" data-act="ttsSpeedOk" disabled title="apply this playback speed">OK</button>'
     + '<button class="stop" id="tts-speed-reset" data-act="ttsSpeedReset" title="back to 0%, the default (off) - OK sets it">Reset</button>'
     + '<button class="stop tts-spdtag' + (tagOn ? " on" : "") + '" id="tts-speed-tag" data-act="ttsSpeedTag" aria-pressed="' + (tagOn ? "true" : "false")
-    + '" title="Show signed Audio Speed delta inside the TTS realtime bracket in terminals, e.g. (⚡ 5.18x, ⏩ +10%). Omitted at 0%.">⏩ Terminals</button>'
+    + '" title="Shows the signed Audio Speed inside each line’s realtime bracket in the Proxy terminal, e.g. (⚡ 5.18x, ⏩ +10%). Omitted at 0%.">⏩ Terminals</button>'
     + '</span></div>';
   return '<div class="tsect">Speech Speed</div>' + ttsCalRow(srCell, spdCell).replace('class="calrow"', 'class="calrow ttsspdrow"');
 }
@@ -105978,7 +106665,7 @@ function basaltCtlHtml(s, d, v, off, pk) {
       : basaltRowHolds(d.key, pk)) + '</option></select>';
     // the unset option names whose default it is (v3.98 patch45, the owner: "there are two "Off" options") - white, as
     // llama.cpp's defaults are (v3.98 patch50, item 12)
-    const unset = d.def + (d.panel ? " (the panel’s default)" : " (Basalt’s default)");
+    const unset = d.def + " (Basalt’s default)";
     // Vision offers what the pack's architecture takes; a value it does not take stays shown, red, its refusal under Launch
     const inEng = d.key === "vision" && pk && pk.ok && ((state.basalt || {}).inVision || []).indexOf(pk.arch) >= 0;
     const opts = inEng ? d.opts.filter(function (o) { return o !== "cpu"; }) : d.key === "drafter" && pk && pk.ok ? basaltDrafterOpts(pk, s) : d.opts;
@@ -105996,7 +106683,7 @@ function basaltCtlHtml(s, d, v, off, pk) {
           const t = lab[o] || null, no = oOff[o];         // a choice the card's build does not take: greyed, with why
           return '<option value="' + esc(o) + '"' + (o === shown ? " selected" : "") + (no && o !== shown ? " disabled" : "") + (t && t[0] && !no ? ' data-tags="' + esc(t[0]) + '"' : "")
             + (no ? ' title="' + esc(no) + '" style="color:var(--dim)"' : t && t[1] ? ' title="' + esc(t[1]) + '"' : "") + '>' + esc(o === "true" ? "on" : o)
-            + (v === "" && o === twin ? (d.panel ? " (panel)" : " (Basalt)") : "") + '</option>';
+            + (v === "" && o === twin ? " (Basalt)" : "") + '</option>';
         }).join("") + gone + '</select>';
   }
   return '<input class="edit pnum" type="' + (d.kind === "text" ? "text" : "number") + '"' + (d.kind === "num" ? ' step="any"' : "")
@@ -106046,7 +106733,20 @@ function basaltRowHtml(s, d, pk, stack) {
   return '<div class="pcell ' + (stack ? "stack" : "ptight") + (why ? " pdim" : "") + '" title="' + esc(why ? d.label + ": " + why : d.tip) + '">'
     + '<span class="plab hint">' + esc(d.label) + ' ' + (pgBasaltName(d.key) ? pgRefSpan(pgBasaltName(d.key), d.key)
       : '<span class="pnolink" title="Basalt’s own name for this setting">[' + esc(d.key) + ']</span>') + '</span>'
-    + '<span class="pctl">' + basaltCtlHtml(s, d, v, !!why, pk) + '</span></div>';
+    + '<span class="pctl">' + basaltCtlHtml(s, d, v, !!why, pk) + '</span>' + (d.key === "ple-io" && !why ? basaltPleWarn(s, v, pk) : "") + '</div>';
+}
+// PER-LAYER EMBEDDINGS IN RAM THAT WILL NOT FIT (v3.98 patch59, item 15): the table - the pack header's size - and the card's
+// reserve against Windows' available RAM, read with the state, and what this server holds of it now when it runs with it
+function basaltPleWarn(s, v, pk) {
+  const ram = (state.basalt || {}).ram || {}, tbl = pk && pk.pleBytes ? pk.pleBytes / 1048576 : 0;
+  if (v !== "ram" || !tbl || !ram.total) return "";
+  const own = parseInt(String((s.basalt || {})["ram-reserve-mib"] || ""), 10), rep = slotVram[s.id] || {};
+  const rsv = !isNaN(own) ? own : parseInt((((state.basalt || {}).defs || []).filter(function (d) { return d.key === "ram-reserve-mib"; })[0] || {}).def, 10) || 0;   // Basalt's own when empty (item 7)
+  const mine = s.status && s.status.state === "serving" && rep.pleRam ? tbl : 0;
+  const free = (ram.avail || 0) + mine;
+  if (tbl + rsv <= free) return "";
+  return '<div class="chkmsg" style="color:var(--warn)">The n-gram table takes ' + vramVal(tbl) + ' of RAM, locked while the server runs - '
+    + vramVal(free) + ' is free now. Direct reads it from the SSD.</div>';
 }
 function basaltEditor(s) {
   const B = state.basalt || {}, b = s.basalt || {}, defs = B.defs || [], packs = B.packs || [];
@@ -106109,6 +106809,7 @@ function basaltEditor(s) {
   return h + '</div>';
 }
 async function slotEngineSet(sid, eng) {
+  await slotBasaltFlush(sid);                     // a Basalt row still pending, into the set it was set for (item 11)
   const r = await post("/api/slot-engine", { id: sid, engine: eng });
   if (r && r.error) uiAlert(r.error);
   await load();
@@ -106117,20 +106818,37 @@ async function slotEngineSet(sid, eng) {
 }
 // a Basalt row's slider or hover keys: saved once the value rests, the card drawn again once the pointer lets go - as a
 // llama.cpp card's (saveSlotParamLive)
-const basaltLiveT = {};
+// A SAVE STILL PENDING GOES FIRST (v3.98 patch59, item 11; the owner, 20 Dec: "I noticed that one, I thought I was crazy"): a
+// value that rests less than 420 ms before the pack, the engine or another row changes was sent after it - into the set of the
+// pack chosen, while the set kept for the pack left lacked it, and switching back put the old value back. Every save of the
+// card sends what is pending first, in the order it was set
+const basaltLiveT = {};          // its card|row -> {key, val, t}
 function slotBasaltLive(sid, key, val) {
   const slot = (state.slots || []).filter(function (x) { return x.id === sid; })[0];
   if (slot) { slot.basalt = slot.basalt || {}; slot.basalt[key] = val; }
   const k = sid + "|" + key;
-  clearTimeout(basaltLiveT[k]);
-  basaltLiveT[k] = setTimeout(async function () {
-    const r = await post("/api/slot-basalt", { id: sid, key: key, value: val });
-    if (r && r.error) { cornerNote("livesave", "<b>Not saved.</b> " + esc(String(r.error)), "Basalt's row was refused - the panel's log has it too"); return; }   // (v3.98 patch56, item 24)
+  if (basaltLiveT[k]) clearTimeout(basaltLiveT[k].t);
+  basaltLiveT[k] = { key: key, val: val, t: setTimeout(async function () {
+    if (await slotBasaltFlush(sid)) return;
     if (paramBusy()) { slotDirty = true; return; }
     await load(); renderSlots(true);
-  }, 420);
+  }, 420) };
+}
+// the card's pending live values sent now - true when one was refused (said in the corner, as before)
+async function slotBasaltFlush(sid) {
+  let bad = false;
+  for (const k of Object.keys(basaltLiveT)) {
+    if (k.indexOf(sid + "|") !== 0) continue;
+    const p = basaltLiveT[k];
+    clearTimeout(p.t);
+    delete basaltLiveT[k];
+    const r = await post("/api/slot-basalt", { id: sid, key: p.key, value: p.val });
+    if (r && r.error) { bad = true; cornerNote("livesave", "<b>Not saved.</b> " + esc(String(r.error)), "Basalt's row was refused - the panel's log has it too"); }   // (v3.98 patch56, item 24)
+  }
+  return bad;
 }
 async function slotBasaltSave(sid, key, val) {
+  await slotBasaltFlush(sid);                     // what is pending first (item 11)
   const slot = (state.slots || []).filter(function (x) { return x.id === sid; })[0];
   if (slot) { slot.basalt = slot.basalt || {}; slot.basalt[key] = val; }
   const r = await post("/api/slot-basalt", { id: sid, key: key, value: val });
@@ -106200,34 +106918,13 @@ function basaltCudaField(B) {
 }
 // BASALT'S BUILDS ON ITS PAGE (v3.98 patch58, item 26; the owner, 19 Dec 17:27: "Basalt / Basalt-Ada / Basalt-Ampere / Basalt
 // cuda runtime"): one field a build - its release, its version, the cards on this PC that run it - then the runtime they share
-// UNINSTALL (v3.98 patch58 hotfix1, the owner: "uninstall button next to install/update button"): beside the field's own
-// button, red as Rebuild; one window names what goes and what stays before anything is deleted
-function basaltUninstallBtn(b, what, busy) {
-  const lab = (basaltB(b) || {}).label || "Basalt";
-  return ' <button class="mandybtn mandyfix" data-hostonly data-act="basaltUninstall" data-w="' + what + '" data-b="' + b + '"' + (busy ? " disabled" : "")
-    + ' title="' + esc(what === "python" ? "delete " + lab + "\u2019s Python - its environment and its own CPython" : "delete " + lab + "\u2019s files - its Python and the CUDA 13 runtime stay")
-    + '">Uninstall</button>';
-}
-async function basaltUninstall(b, what) {
-  const B = basaltB(b) || {}, lab = B.label || "Basalt", py = what === "python", where = pathName(B.dir || "") || "its folder";
-  const msg = py
-    ? "Delete " + lab + "\u2019s Python - its environment (.venv) and its own CPython (.python) in " + where + "? " + lab
-      + " stays installed; its server cannot start until Install makes its Python again."
-    : "Delete " + lab + (B.version ? " " + B.version : "") + " - every file of its release in " + where + "? Kept: its Python (.venv, .python) and the "
-      + "CUDA 13 runtime (cuda13), each with its own field, a card\u2019s settings for " + lab + ", its packs and launchers.";
-  if (!await uiConfirm(msg, { okLabel: "Uninstall" })) return;
-  const r = await post("/api/basalt-install", { action: "uninstall", what: what, build: b, confirm: true });
-  if (r && r.error) uiAlert(r.error);
-  await load();
-  renderEngine();
-}
 function basaltBuildFieldHtml(b) {
   const B = basaltB(b) || {}, g = installFor(basaltPage(b)), busy = g.what === "basalt" && g.running, lab = B.label || "Basalt";
   const cards = (B.cards || []).length, behind = basaltBehind(B) || !!B.floor;
   const eBtn = '<button class="mandybtn" data-hostonly data-act="basaltEngPick" data-b="' + b + '"' + (busy || (B.installed && !behind) ? " disabled" : "")
     + ' title="' + esc(!B.installed ? "install " + lab : behind ? "a newer " + lab + " is published" : "installed and current") + '">' + (B.installed ? "Update" : "Install") + '</button>';
   const eFault = B.installed ? (B.floor ? [INST.err, "older than the panel runs"] : null) : [cards ? INST.err : INST.dim, "not installed"];
-  return instEngineField(lab + " CUDA", basaltEngField(B), "basalt", eBtn + (B.installed ? basaltUninstallBtn(b, "engine", busy) : ""), eFault,
+  return instEngineField(lab + " CUDA", basaltEngField(B), "basalt", eBtn + (B.installed ? uninstallBtn("basalt", b, "engine", busy, "delete " + lab + "’s files - its Python and the CUDA 13 runtime stay") : ""), eFault,
       { field: basaltPage(b), link: B.newestUrl || "https://github.com/" + (B.repo || "jesdga95/basalt") + "/releases", what: lab + "’s Windows x64 zip" })     // (v3.98 patch51, item 5)
     + basaltInstallHtml(g, ["engine"]);
 }
@@ -106237,7 +106934,8 @@ function renderEngBasalt() {
   const B = state.basalt || {}, cu = B.cuda || {}, g = installFor("basalt"), busy = g.what === "basalt" && g.running;
   const anyHere = BASALT_BUILD_IDS.some(function (b) { return (basaltB(b) || {}).installed; }), cuHere = !!cu.dir && !(cu.missing || []).length;
   const cBtn = '<button class="mandybtn" data-hostonly data-act="basaltCudaPick"' + (busy || cuHere || !anyHere ? " disabled" : "")
-    + ' title="' + esc(!anyHere ? "a Basalt build first" : cuHere ? "found - nothing to fetch" : "fetch the CUDA 13 runtime") + '">Install</button>';
+    + ' title="' + esc(!anyHere ? "a Basalt build first" : cuHere ? "found - nothing to fetch" : "fetch the CUDA 13 runtime") + '">Install</button>'
+    + (cu.own ? uninstallBtn("cuda13", "", "engine", busy, "delete the CUDA 13 runtime in Basalt’s folder (cuda13)") : "");
   const cFault = cuHere ? null : anyHere ? [INST.err, (cu.missing || []).length ? "missing: " + cu.missing.join(", ") : "not found"] : [INST.dim, "after a Basalt build"];
   paint(pane, '<div class="card set" style="max-width:860px">'
     + tsectTip("Basalt", "A second LLM engine, one build a card generation: Basalt for NVIDIA RTX 50-series cards (upstream's), Basalt-Ada for RTX 40-series "
@@ -110397,7 +111095,7 @@ document.addEventListener("click", ev => {
   // Settings > Backend Engines > Basalt and Runtimes (v3.98 patch43, patch44): its three installs, each on its own button
   if (d.act === "basaltInstall") { post("/api/basalt-install", { what: d.w, build: d.b || "cuda" }).then(function (r) { if (r && r.error) uiAlert(r.error); return load(); }).then(renderEngine); return; }   // a build's Python (Runtimes)
   if (d.act === "basaltEngPick") { basaltEngPick(d.b || "cuda"); return; }
-  if (d.act === "basaltUninstall") { basaltUninstall(d.b || "cuda", d.w); return; }      // (v3.98 patch58 hotfix1)       // a build and the runtime, through their window (v3.98 patch46, patch58)
+  if (d.act === "uninstall") { engUninstall(d); return; }      // (v3.98 patch58 hotfix1; patch59, item 18)       // a build and the runtime, through their window (v3.98 patch46, patch58)
   if (d.act === "basaltCudaPick") { basaltCudaPick(); return; }
   if (d.act === "dropDiscard") { post("/api/drop", { action: "discard", id: d.id }).then(function () { return stateRepull(); }); return; }   // (v3.98 patch51, item 5)
   if (d.act === "basaltCancel") {       // the build whose install runs (v3.98 patch58)
@@ -112203,8 +112901,8 @@ const PG_BA = [
       fleet:"The card's Drafter menu says each drafter's decode speed on that card, for replies and for JSON answers - measured on the card's own replies, or projected (≈) from a measured one by Basalt's own figures for the model, where its docs give them." },
     { name:"Basalt: VRAM reserve", flag:"vram-reserve-mib", keys:["vram-reserve-mib"], range:"MiB · the model's own by default",
       how:"<p>VRAM kept free on the card for graphs, scratch and the head. Raise it on a card that also drives the desktop.</p>" },
-    { name:"Basalt: RAM reserve", flag:"ram-reserve-mib", keys:["ram-reserve-mib"], range:"MiB · 0 - the panel's default (Basalt's own 2,048)",
-      how:"<p>Basalt's RAM guard. Under this much free RAM a new request waits up to 30 s for RAM to come back; with free RAM under 1 GiB or half of this - on Windows, under it for 10 s straight - a running request is stopped with an error. 0 turns the guard off.</p><p>With 0 the expert tiers may take all free RAM as the model loads: a pack whose experts do not all fit on the card wants a reserve.</p>" },
+    { name:"Basalt: RAM reserve", flag:"ram-reserve-mib", keys:["ram-reserve-mib"], range:"MiB · 2,048 by default (Basalt's own)",
+      how:"<p>Basalt's RAM guard. Under this much free RAM a new request waits up to 30 s for RAM to come back; with free RAM under 1 GiB or half of this - on Windows, under it for 10 s straight - a running request is stopped with an error.</p><p>Basalt never page-locks into the reserve as it loads: its expert cache and its file-read staging leave it free for the rest of the fleet. 0 turns the guard off - on a PC whose RAM the fleet fills, Basalt's page-locked RAM then takes what the TTS, the song server and the other servers need.</p>" },
     { name:"Basalt: experts in memory", flag:"expert-cache / resident-experts / resident-budget-gib", keys:["expert-cache", "resident-experts", "resident-budget-gib"],
       range:"auto by default",
       how:"<p><b>expert-cache</b>: expert blobs kept in VRAM - auto takes what fits after the weights, the session and the reserve; or a count. <b>resident-experts</b>: keep the experts the card does not hold in page-locked RAM. <b>resident-budget-gib</b>: at most this many GiB of experts in RAM, the hottest first.</p>" },
@@ -114543,25 +115241,37 @@ function basaltVramModel(r) {
   if (E.freeLoaded != null) row("b-freeLoaded", "Free once it loaded", vramVal(E.freeLoaded), "vmeas", "",
     said(Math.round(E.freeLoaded) + " MiB of VRAM free with everything loaded") + " - the card's own figure, other servers on it included");
   const ramXp = R.experts ? mib(R.experts) : E.ramExperts;
-  if (ramXp) row("b-ramExperts", "Experts in RAM", vramVal(ramXp), "voff", "RAM", R.experts ? "What Basalt holds in RAM now, from its /metrics"
-    : said("resident RAM mode: " + (ramXp / 1024).toFixed(2) + " GiB of experts in RAM (page-locked)"));
+  // A BACKUP WHEN EVERY EXPERT LIVES ON THE CARD (v3.98 patch59, item 8; the owner: "such as "Experts (backup) in RAM""): Basalt
+  // says where its experts live; with none in RAM the copy serves the slots it lends, not the replies
+  const backup = E.liveRam != null && E.liveRam < 51.2 && !(E.liveRamPct > 0);
+  if (ramXp) row("b-ramExperts", backup ? "Experts (backup) in RAM" : "Experts in RAM", vramVal(ramXp), "voff", "RAM", backup
+    ? "Replies read every expert from the card - " + said("experts live in VRAM … RAM 0.0 GiB (0%)") + ". This is a page-locked copy for the "
+      + "cache slots Basalt lends to a long prompt's read" + (E.promptBorrow ? " (up to " + vramVal(E.promptBorrow) + ")" : "")
+      + (E.imgBorrow ? " or to an image (up to " + vramVal(E.imgBorrow) + ")" : "") + ". While lent, those experts come from this copy over the card's PCIe link"
+      + (E.pcie ? " (" + E.pcie + " GB/s, its probe)" : "") + (E.lendKept && E.lendAll && E.lendKept < E.lendAll
+        ? ", and from the SSD for the " + Math.round(E.lendAll - E.lendKept) + " of " + Math.round(E.lendAll) + " lendable slots it does not cover" : "") + "."
+    : (R.experts ? "What Basalt holds in RAM now, from its /metrics" : said("resident RAM mode: " + (ramXp / 1024).toFixed(2) + " GiB of experts in RAM (page-locked)"))
+      + (E.liveRam ? " - replies read " + (E.liveRamPct != null ? E.liveRamPct + "%" : vramVal(E.liveRam)) + " of the experts from RAM: " + said("experts live in VRAM … RAM "
+        + (E.liveRam / 1024).toFixed(1) + " GiB") : ""));
+  if (E.imgEnc) row("b-imgEnc", "Image encoder (pinned)", vramVal(E.imgEnc), "vd", "RAM", said("image encoder staged: " + Math.round(E.imgEnc) + " MiB of weights in pinned memory")
+    + (E.imgBorrow ? ". While an image is read it borrows up to " + vramVal(E.imgBorrow) + " of the card's expert-cache slots" : ""));
   if (E.checkpoints) row("b-checkpoints", "Checkpoints", vramVal(E.checkpoints), "vd", "RAM", said("checkpoint pool: … " + mb(E.checkpoints) + " MiB page-locked"));
   if (E.embRam) row("b-embRam", "Token embedding", vramVal(E.embRam), "vd", "RAM", "Basalt's start: the token embedding in mapped host memory");
   if (E.codebooks) row("b-codebooks", "Draft codebooks", vramVal(E.codebooks), "vd", "RAM", said("the whole codebooks in " + mb(E.codebooks) + " MiB of pinned host memory"));
   if (P.spilled) row("spilled", "Experts on the disk", vramVal(mib(P.spilled)), "voff", "Disk \u00b7 on demand");
   if (r.pleBytes != null) row("b-ple", "Per-layer embeddings", r.pleBytes ? vramVal(mib(r.pleBytes)) : "in the pack", "voff",
-    r.pleRam ? "RAM" : "Disk \u00b7 on demand", said("PLE on, table … rows of the pack") + (r.pleRam ? "" : ". It reads the rows from the pack "
-    + "as tokens need them") + (r.pleBytes ? "; the size is the pack's header's" : ""));
+    r.pleRam ? "RAM" : "Disk \u00b7 on demand", (E.pleRam ? said("n-gram table " + (E.pleRam / 1024).toFixed(2) + " GiB: its RAM taken") + " - locked in RAM while the server runs"
+      : said("PLE on, table … rows of the pack")) + (r.pleRam ? "" : ". It reads the rows from the pack as tokens need them") + (r.pleBytes ? "; the size is the pack's header's" : ""));
   if (r.basaltParts && !r.eng)
     row("noEng", "Basalt's engine log gave no start figures - its weights, draft head and compute are not shown", "", "vsrc");
-  procMemRows(row, r);
+  procMemRows(row, r, true);
   if (served.length) wordsRows("Refused while it served, in Basalt's words", served);
   return rows;
 }
 // WHAT ITS PROCESSES HOLD (v3.98 patch29), one writer for both engines' reports (v3.98 patch48, item 9): in the card's
 // own memory and in shared memory, by Windows' GPU counters - and, when the card holds less than the engine placed on
 // it, how much of the server is in system RAM
-function procMemRows(row, r) {
+function procMemRows(row, r, basalt) {
   const pm = r.procMem;
   // its last reading while it served, once it is down (v3.98 patch49, item 1); a reading as it opened its port is shown,
   // and judges no shortfall - Windows' counters are still filling (item 9)
@@ -114569,7 +115279,11 @@ function procMemRows(row, r) {
             : pm && pm.settling ? "read as it opened its port - Windows' counters were still filling" : "";
   if (pm && pm.measured && !r.exited && (r.ready || (r.served && pm.last))) {
     row("held", "Held on the card", vramVal(pm.dedicated), "vmeas", "", tip);
-    row("shared", "In shared memory", vramVal(pm.shared), "vheld", "", tip);
+    // A BASALT SERVER'S IS ITS OWN PAGE-LOCKED RAM (v3.98 patch59, item 8): the RAM rows above, mapped for the card
+    if (basalt) row("shared", "In shared memory \u00b7 page-locked RAM", vramVal(pm.shared), "vheld", "", "Basalt's own page-locked RAM - the RAM rows "
+      + "above (its experts' copy, checkpoints, token embedding, codebooks, image encoder), mapped for the card. Not the card's memory spilling into RAM"
+      + (tip ? " - " + tip : ""));
+    else row("shared", "In shared memory", vramVal(pm.shared), "vheld", "", tip);
     if (pm.short > 0)
       row("sysmem", "\u26A0 Shared memory in use: " + (pm.short / 1024).toFixed(1) + " GiB of this server is in system RAM, not on the card",
           "", "vspillrow");
@@ -115093,6 +115807,9 @@ function vramTick(sid) {
 }
 async function act(sid, kind, btn, by) {
   if (kind === "launch" || kind === "stop") {
+    // a Basalt card's Start: what it stops on its card asked first (v3.98 patch59, item 16) - cancelled, nothing is stopped or started
+    const sl = kind === "launch" ? ((state && state.slots) || []).filter(function (x) { return x.id === sid; })[0] : null;
+    if (sl && sl.engine === "basalt" && await seqStopsAsk({ by: "slot", slot: sid }) !== true) return;
     slotBusy[sid] = kind;
     slotBusyAt[sid] = Date.now();
     delete slotLaunchFailed[sid];
@@ -115104,7 +115821,7 @@ async function act(sid, kind, btn, by) {
     }
     // the poll waits for the POST: the watermark is stamped inside it, and a
     // tick racing ahead of the stamp read the PREVIOUS launch in the field
-    const r = await post("/api/" + kind, by ? { slot: sid, by: by } : { slot: sid });
+    const r = await post("/api/" + kind, Object.assign(by ? { slot: sid, by: by } : { slot: sid }, sl && sl.engine === "basalt" ? { confirm: true } : {}));
     // NOT a second interval per slot. vramOwnTick already asks for every slot
     // that is not final, in one request, on its own beat - and a press adds
     // nothing this does not already cover. Twenty launches used to mean twenty
@@ -115255,7 +115972,7 @@ function syncSongButton() {
   if (srv.stopping || songBusy === "stop") s = "term";
   else if (songBusy === "start" && !srv.died && String(srv.state || "") !== "serving") s = "launching";
   else if (String(srv.state || "") === "serving") s = "run";
-  else if (srv.pid) s = "launching";   // the status carries a pid and no serving: starting or loading (patch18)
+  else if (srv.pid || seqQueued("song")) s = "launching";   // a pid and no serving: starting or loading (patch18); the sequence's (item 6)
   else s = "idle";
   // the click is spent once the server reports what was asked
   if (songBusy === "start" && String(srv.state || "") === "serving") songBusy = "";
@@ -115269,6 +115986,8 @@ function syncSongButton() {
 }
 // THE LS BUTTON follows the lip-sync server as SG follows the song server (v3.98 patch27, the owner: "Yes, like SG"):
 // its page's Start and Stop, the same lights; Launch All starts it as before, when it is set to start with Launch All
+// an audio server Launch All's sequence has still to start (v3.98 patch59, item 6)
+function seqQueued(what) { return (((state && state.fleetSeq) || {}).queued || []).indexOf(what) >= 0; }
 function syncLipsButton() {
   const lb = $("launchLsBtn");
   if (!lb || !state) return;
@@ -115277,7 +115996,7 @@ function syncLipsButton() {
   if (a.stopping || lipsBusy === "stop") s = "term";
   else if (lipsBusy === "start" && !a.died && !a.listening) s = "launching";
   else if (a.listening) s = "run";
-  else if (a.pid) s = "launching";      // the worker is up, not listening yet
+  else if (a.pid || seqQueued("lips")) s = "launching";      // the worker is up, not listening yet; or the sequence's to start (item 6)
   else s = "idle";
   s = lbHoldTerm("ls", s, syncLipsButton);          // the shared stop rule (patch28)
   if (window.__lsState === s && lb.classList.contains("lbbusy") === (s !== "idle")) return;
@@ -115297,15 +116016,36 @@ async function launchSong(btn) {
 // LAUNCH starts everything that is not already running: every server card, the TTS
 // server and the song server - each through its own path, so each reports as it
 // does from its own button (patch16)
+// ONE SEQUENCE, IN THE PANEL (v3.98 patch59, item 6; the owner: "basalt server is priority in launch order"): the panel
+// starts the Basalt servers first, one at a time, then the rest of the stack, then the TTS, song and lip-sync servers this
+// press names - the page asks once. With the LLM stack already up or busy, the audio servers start on their own as before.
 async function launchAll(btn, checked, held) {
   if (btn && btn.classList.contains("lbbusy")) return;
   if (!checked && await convStartCheck("all")) return;      // a Converter run on their cards: the pop-up first (v3.98 patch23)
   held = held || [];                              // the pop-up's held TTS, song or lip-sync server: not started (v3.98 patch23)
-  const lb = $("launchBtn"), tb = $("launchTtsBtn"), sb = $("launchSongBtn");
-  if (lb && !lb.classList.contains("lbbusy")) launchStack(lb, "all", true);
-  if (tb && !tb.classList.contains("lbbusy") && !ttsUp() && held.indexOf("tts") < 0) launchTts(tb);
-  if (sb && !sb.classList.contains("lbbusy") && !songUp() && held.indexOf("song") < 0) songServer(null);
-  if (lipsAutoOn() && !lipsUp() && held.indexOf("lips") < 0) lipsServer("start");          // (v3.97 patch1)
+  const lb = $("launchBtn"), tb = $("launchTtsBtn"), sb = $("launchSongBtn"), audio = [];
+  const ttsReady = !!String(((state && state.settings) || {}).ttsAcppModel || "").trim();
+  if (tb && !tb.classList.contains("lbbusy") && !ttsUp() && held.indexOf("tts") < 0) { if (ttsReady) audio.push("tts"); else launchTts(tb); }
+  if (sb && !sb.classList.contains("lbbusy") && !songUp() && held.indexOf("song") < 0) audio.push("song");
+  if (lipsAutoOn() && !lipsUp() && held.indexOf("lips") < 0) audio.push("lips");          // (v3.97 patch1)
+  if (lb && !lb.classList.contains("lbbusy")) { launchStack(lb, "all", true, audio); return; }
+  if (audio.indexOf("tts") >= 0) launchTts(tb);
+  if (audio.indexOf("song") >= 0) songServer(null);
+  if (audio.indexOf("lips") >= 0) lipsServer("start");
+}
+// ONE QUESTION BEFORE A START STOPS A SERVER (v3.98 patch59, item 16): each Basalt server the start starts with a llama.cpp
+// server up on its card - which it stops first and starts again once the Basalt server serves or fails. true: go on; a list
+// of the Basalt servers not to start when it is cancelled; null when the panel did not answer
+async function seqStopsAsk(body) {
+  const pl = await post("/api/launch-plan", body);
+  if (!pl || pl.error || pl.__refused) return null;
+  const st = pl.stops || [], NL = String.fromCharCode(10);
+  if (!st.length) return true;
+  const ok = await uiConfirm("A Basalt server starts first on its card, alone:" + NL + NL + st.map(function (x) {
+      return "- " + x.label + (x.card ? " on " + x.card : "") + " stops " + x.stops.map(function (o) { return o.label; }).join(", ");
+    }).join(NL) + NL + NL + "Each starts again once its Basalt server serves or fails. Cancel starts the rest without " + (st.length > 1 ? "those Basalt servers." : "that Basalt server."),
+    { okLabel: "Stop and start" });
+  return ok ? true : st.map(function (x) { return x.id; });
 }
 function syncTtsButton() {
   const tb = $("launchTtsBtn");
@@ -115319,6 +116059,7 @@ function syncTtsButton() {
   if (srv.stopping || ttsBusy === "stop") s = "term";
   else if (ttsBusy === "start" && !srv.died) s = "launching";
   else if (String(srv.state || "") === "serving") s = "run";
+  else if (seqQueued("tts") || (srv.pid && String(srv.state || "") === "loading")) s = "launching";   // the sequence's to start, or loading (item 6)
   else s = "idle";
   s = lbHoldTerm("tts", s, syncTtsButton);          // the shared stop rule (patch28)
   if (window.__tbState === s) return;
@@ -115370,7 +116111,7 @@ function lbTip(btn, running, what) {
   if (btn.__tip === undefined) btn.__tip = btn.title || "";
   btn.title = running ? "running - click to stop " + what : btn.__tip;
 }
-async function launchStack(btn, by, checked) {
+async function launchStack(btn, by, checked, audio) {
   if (btn && btn.classList.contains("lbrun")) { await stopLlmFleet(); return; }   // running: stop (patch38)
   if (btn && btn.classList.contains("lbbusy")) return;   // launching or stopping: busy, not disabled
   if (!checked && await convStartCheck("llm")) return;      // (v3.98 patch23)
@@ -115390,7 +116131,8 @@ async function launchStack(btn, by, checked) {
     vramApply(s.id, { any: false, exited: false, ready: false, oom: false,
                       final: false, where: {} });
   });
-  const r = await post("/api/launch-stack", { by: by === "all" ? "all" : "llm" });     // what pressed it (v3.98 patch18)
+  const asked = await seqStopsAsk({ by: by === "all" ? "all" : "llm" });              // (v3.98 patch59, item 16)
+  const r = await post("/api/launch-stack", { by: by === "all" ? "all" : "llm", skip: Array.isArray(asked) ? asked : [], audio: audio || [] });     // what pressed it (v3.98 patch18)
   if (r && r.portFault && r.portFault.length) startNoticeShow({ ports: r.portFault }, true);   // (v3.97 patch7)
   if (r && r.error) uiAlert(r.error);
   stackFetch();

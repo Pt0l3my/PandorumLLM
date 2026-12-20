@@ -1,45 +1,36 @@
 # State
 
-Updated 2026-12-20 00:35 UTC.
+Updated 2026-12-20 03:25 UTC.
 
 ## Versions
 
 - **Public:** v3.97 Beta (`main`, tag `v3.97-beta`). v3.98 Beta was never released publicly.
-- **Latest built (local pre-release):** v3.98 Beta patch58 - `APP_PATCH = 58`, `APP_RELEASE_TAG = "v3.98-beta-patch58"`
-  (built 2026-12-19 by Claude on patch57; release and repo zips handed to the owner 20:55, **not** pushed to GitHub).
-- **Latest build on this branch:** `patch58 hotfix1` (gated, delivered 19 Dec 21:55, fleet-panel.py alone) - sha256
-  `f270fc3b7234701a40eb557ff8e45c8b5c48566e83917a431436c79fd82b16fd`, at [`code/fleet-panel.py`](../code/fleet-panel.py).
+- **Latest built (local pre-release):** v3.98 Beta patch59 - `APP_PATCH = 59`, `APP_RELEASE_TAG = "v3.98-beta-patch59"`
+  (built 2026-12-20 by Claude on patch58 hotfix1; release and repo zips handed to the owner 03:20, **not** pushed to
+  GitHub).
+- **Latest build on this branch:** patch59 - sha256 `a90b8dcca943a70e2dda074402f471dd14914de6f11fc155f3a7ba2078eb15a4`,
+  at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is new (sha256 `58550c93…aebe4`).
 
-## patch59 - items, not built (2026-12-19 22:10)
+## patch59 - BUILT and delivered (2026-12-20 03:20)
 
-[plans/v3.98-patch59.md](plans/v3.98-patch59.md) - ITEMS (the owner, 21:46: "just add as patch item").
-- Item 1: Basalt converter's Build starts each base as Basalt's published pack - only Qwen4 35B A3B differs today (IQ4_NL
-  n-gram table, `--dense-i8 only`, `--head-i8`); the Dense projections row one menu (Q6_K / Q8_0 / int8 rows).
-- Item 2: the N-gram table menu's "24 GiB smaller" was convert.py's help text - ~9.6 GiB for Qwen4 35B A3B; the size
-  from the checkpoint.
-- Item 3 (21:51, "yes and make that default on"): Qwen4 35B A3B's Build runs Basalt's two splice passes after it
-  (`--hc-fp8`, then `--one-copy`) - Basalt's published layout, ~32 GiB; a switch, on by default.
-- Items 4-5 (22:04, "yeah, and add your recommendations as items"): Runtimes draws the panel's Python and llama.cpp's
-  own Python (python-build-standalone, patch54) as two fields - today the panel's sits under the label "llama.cpp's
-  Python" with the converter's packages; the panel's Python Update, the launcher and the .bat no longer capped at the
-  converter's lock's minors (a new launcher exe).
-- Item 6 (22:20): Basalt servers start first and alone - before the TTS, song and lip-sync servers too, one at a time
-  across cards, a llama.cpp server on the same card stopped and started again after it.
-- Item 7 (22:36): a Basalt card's RAM reserve defaults to Basalt's own 2048 (the panel's 0 since patch44 goes) - with
-  `ple-io=direct` and 2048 both his Basalt servers served.
-- Item 8 (22:40): the allocator's Basalt rows - "Experts (backup) in RAM" when every expert lives on the card, the image
-  encoder's pinned RAM, "In shared memory · page-locked RAM", 0.7.2's in-RAM n-gram table read right.
-- Item 9 (23:57): the Audio Speed tag never shows - `spoken_keep` drops the stretch lines from the Proxy terminal's
-  speech tail. Item 10: a queued row's seconds without its ⏳ wait.
-- Items 11-13 (00:05-00:07, "fix it please"; "Fix the other things you noticed"): the 5090 card's reserve lost on a pack
-  switch (cause not found - the recall's line names what it changed; the page's sequence re-run at the build); the Proxy
-  Watch's notes name a Basalt server's pack and engine; a card's "stopped before serving" notices end once it serves.
-- Items 14-18 (00:19, "do what you recommend"; "yes add the hotfix items as well"): a RAM check before each Basalt
-  start; the card's warning for an n-gram table in RAM; one confirm before a start stops a server; a 5-minute limit on
-  each launch wait; Uninstall for llama.cpp, audio.cpp, llama.cpp's Python, the CUDA 13 runtime and an old panel Python.
-- **Showcase** "Patch59 showcase" created 00:26 (items 1-4, 8, 10, 11, 13-18;
-  [showcases/patch59](showcases/patch59/README.md)) - **approved 00:32** (item 17 retold: no timer). Nothing waits but
-  the owner's word to begin the build.
+[plans/v3.98-patch59.md](plans/v3.98-patch59.md) - begun at the owner's "begin patch 59" (00:32); its "Build" section
+says what was built and how it was gated.
+- Items 1-3: Basalt's converter starts each base as its published pack; Qwen4 35B A3B's IQ4_NL table, int8 dense and
+  head rows, and its published layout (two convert.py passes after the Build) on by default; the table's sizes named.
+- Items 4-5: Runtimes shows the panel's Python (no packages) and llama.cpp's own Python apart; the panel's Python
+  updates to any newer finished line; the launcher and the .bat with no top minor (a new exe).
+- Items 6, 14-17: Basalt servers start first and alone, each once nothing else loads, a llama.cpp server on its card
+  stopped first after one question and started again; a RAM check before each; the card's warning for an n-gram table
+  in RAM; every wait on a server's own state, no timer.
+- Items 7-13: Basalt's own 2048 MiB RAM reserve; the allocator's RAM rows; the speed tag reaches the Proxy terminal; a
+  waiting row's own seconds; a recall names what it changed, and a pending row save goes before a pack switch (item
+  11's cause); the Watch names a Basalt pack; stop notices end at serving.
+- Item 18: Uninstall for every engine, runtime and Python, one door, host only.
+- **Gate:** repo tree twice 7,195 ok; release tree with the gate twice 7,168 ok; only the two environment FAILs.
+- **Delivered:** `PandorumLLM-v3_98-Beta-patch59.zip` (`2e20ce47…c1af0b`), `PandorumLLM-v3_98-beta-patch59-repo.zip`
+  (`f0410228…d90be5`), with their `.sha256.txt`.
+- **The owner's tests:** Launch All with both Basalt servers; a Qwen4 published-layout build (~32 GiB); the ⏩ speed tag
+  with "⏩ Terminals" on; a pack switch on the 5090 card and its settings line.
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
