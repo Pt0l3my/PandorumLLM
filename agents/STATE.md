@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 21:45 UTC.
+Updated 2026-12-20 21:47 UTC.
 
 ## Versions
 
@@ -21,7 +21,7 @@ update of llama.cpp's or Basalt's Python fetching the Python too (item 4: his 21
 inside any label - its tooltip on hover, kept open by a click (item 6, 21:24, global); Verify named "Verify All" and Check
 Now renamed "Check for updates" (item 7, 21:30); "not verified - no published release" and "- not checked yet", yellow;
 the title's buttons in the accent, on its baseline, more room after the title than between them (items 1 and 7, 21:35,
-21:38, 21:40). Showcase "Patch62 showcase" created 21:19, redrawn 21:26, 21:32, 21:38, 21:42 and 21:44.
+21:38, 21:40). Showcase "Patch62 showcase" created 21:19, redrawn 21:26, 21:32, 21:38, 21:42, 21:44 and 21:47 (Install ID ✅ green).
 
 ## patch61 - built and delivered (2026-12-20 20:45)
 

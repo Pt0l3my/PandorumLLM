@@ -81,7 +81,7 @@
     const nc = x.v === "nc";
     return " " + instPill(x.v === "ok" ? "verified · " + x.rel : x.v === "diff" ? "differs from " + x.rel : nc ? "not verified - not checked yet" : "not verified - " + x.rel,
                           x.v === "ok" ? INST.ok : INST.warn, VER_TIP + "\n\nThis one: " + (nc ? NC_TIP : x.tip), "p62tip")
-      + " " + instPill("Install ID: " + (x.inst ? "\u2705" : "N/A"), INST.dim, ID_TIP + "\n\nThis one: " + x.instTip, "p62tip");
+      + " " + instPill("Install ID: " + (x.inst ? "\u2705" : "N/A"), x.inst ? INST.ok : INST.dim, ID_TIP + "\n\nThis one: " + x.instTip, "p62tip");   // ✅ green (21:44)
   };
   window.rcptPill = function (key) {
     const k = Array.isArray(key) ? (key[0] === "llpy-python" ? "llpy" : key[0]) : key;
@@ -129,7 +129,7 @@
   const vPill0 = vPill;
   window.rcptPill = function (key) {
     if (key === "llama:cuda") return " " + instPill("being matched", INST.dim, VER_TIP + "\n\nThis one: downloading its release to match it", "p62tip")
-      + " " + instPill("Install ID: \u2705", INST.dim, ID_TIP + "\n\nThis one: " + V["llama:cuda"].instTip, "p62tip");
+      + " " + instPill("Install ID: \u2705", INST.ok, ID_TIP + "\n\nThis one: " + V["llama:cuda"].instTip, "p62tip");
     return vPill0(key);
   };
   const llRun = '<div class="p62new">' + card(tsectTip("llama.cpp", "", engCheckHtml("llama")) + '<div style="margin:2px 0 14px;max-width:820px">' + run + '</div>'
