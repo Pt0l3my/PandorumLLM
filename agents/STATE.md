@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 14:41 UTC.
+Updated 2026-12-20 14:46 UTC.
 
 ## Versions
 
@@ -15,7 +15,7 @@ Updated 2026-12-20 14:41 UTC.
 
 [plans/v3.98-patch60.md](plans/v3.98-patch60.md) - the owner: "add them as patch 60 items" (12:08); item 9 13:01, item 10 13:28,
 item 11 13:31,
-item 12 13:52, item 13 13:55, item 14 14:11 (retold 14:21, 14:34), item 15 14:21.
+item 12 13:52, item 13 13:55, item 14 14:11 (retold 14:21, 14:34, 14:41), item 15 14:21, item 16 14:41.
 On patch59.
 - Items 1-3: Basalt's end of a load is its weights line, not its ready line; a Basalt server serves once its port answers
   and its log has that line; "loaded in" from a server's own spawn.
@@ -35,15 +35,18 @@ On patch59.
   line) - everywhere.
 - Item 12 (13:52): Live Network - no "no GPU" box; only the servers and GPUs that exist (host and clients).
 - Item 13 (13:55-13:57): Hub › Converter's Basalt card - Basalt's Python with its Runtimes controls (no Link).
-- Item 14 (14:11, retold 14:21 and 14:34): the Basalt Build's MXFP8 experts as one card in the Hub's filter-card style with
-  three toggles - None, Layers, All, each turning the other two off; under Layers a click on a map Experts cell sets that
-  layer and a second click clears it. Never typed; the flag from the toggle and the set alone.
+- Item 14 (14:11, retold 14:21, 14:34, 14:41): the Basalt Build's "Experts in MXFP8" row gets three toggles - None,
+  Layers, All, each turning the other two off; under Layers the user clicks any layers' Experts cells in the map (a
+  second click clears one), nothing picked for them. No card, no command line on the page; the flag from the toggle and
+  the clicked layers alone.
 - Item 15 (14:21): the Build's view links a file the index names beside the shards (Gemma 4 Untied's
-  `model-lmhead.safetensors`) under a shard's name, hard-linked; nothing in the checkpoint renamed or copied.
-- **Under study, not an item:** the Build's "Converts" from Basalt's own header-only checks run in Basalt's Python
-  (`Checkpoint` for five readers, Gemma 4's `Plan`), in place of the config table alone - waits for the owner's word.
-- **Showcase:** ([showcases/patch60/](showcases/patch60/README.md)) items 1-13 approved (13:04, 14:00); items 14-15's view
-  (redrawn 14:26, 14:36) waits for the owner's word. Then the word to begin.
+  `model-lmhead.safetensors`) under a shard's name, hard-linked; nothing in the checkpoint renamed or copied. Confirmed
+  from the model's config (Hugging Face open to this workspace since 14:37).
+- Item 16 (14:41): the Build's "Converts" from Basalt's own header-only file checks run in Basalt's Python (`Checkpoint`
+  for the readers that open files through it, Gemma 4's `Plan`), at selection and again at Build; refused shows Basalt's
+  own sentence; a check that cannot run keeps the config verdict with an amber line.
+- **Showcase:** ([showcases/patch60/](showcases/patch60/README.md)) items 1-13 approved (13:04, 14:00); items 14-16's view
+  (redrawn 14:26, 14:36, 14:44) waits for the owner's word. Then the word to begin.
 
 ## patch59 - BUILT and delivered (2026-12-20 03:20)
 

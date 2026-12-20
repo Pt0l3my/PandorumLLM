@@ -305,58 +305,60 @@
   const g4 = { type: "gemma4", moe: true, layers: 30 };
   const mxTip = "The layers whose routed experts are MXFP8, rounded once from BF16 - the others NVFP4. A click on an expert cell in the map sets its layer";
   const mxTipNew = "The layers whose routed experts are MXFP8, rounded once from BF16 - the others NVFP4. One toggle is on: None, Layers or All. "
-    + "With Layers on, a click on a layer's Experts cell in the map below makes it MXFP8, and a second click takes it back to NVFP4";
+    + "With Layers on, a click on a layer's Experts cell in the map below makes it MXFP8, and a second click takes it back to NVFP4; nothing is picked for you";
   const swM = swToggle(true, "");
   const rowsToday = '<div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr))">'
     + bconvRow("MLP in NVFP4", "mlp-nvfp4", swM, "The MLP's projections as NVFP4; the attention's stay FP8")
     + bconvRow("Experts in MXFP8 at layers", "experts-mxfp8", '<input class="edit" style="width:160px" placeholder="e.g. 0,5,10-12">', mxTip) + '</div>';
-  // one large card in the Hub's filter-card style (hubbase), its own title the row's label; inside it three toggles (the
-  // shared .swrow switch-and-words row), each turning the other two off.
-  // The card glows while MXFP8 is in use (Layers with a layer picked, or All). Its box is the hubbase one: the build widens
-  // the button.hubbase rules to .hubbase, so this div is drawn by the same rules - here the same values inline.
-  const mxCard = function (mode, picked) {
-    const on = mode === "all" || (mode === "layers" && !!picked);
+  // the row as its neighbours: its label, and three toggles (the shared .swrow switch-and-words row), each turning the other two off
+  const mxToggles = function (mode) {
     const tg = function (m, lab, tip) { return swToggle(mode === m, 'title="' + tip + '"', lab); };
-    const sub = mode === "none" ? "NVFP4 at every layer - convert.py&#39;s default"
-      : mode === "all" ? "MXFP8 at every layer"
-      : picked ? picked : "no layer picked yet - click the Experts cells in the map below";
-    const flag = mode === "none" || !picked && mode === "layers" ? "no --experts-mxfp8" : mode === "all" ? "--experts-mxfp8 0-29" : "--experts-mxfp8 0-1,28-29";
-    return '<div class="hubbase' + (on ? " on" : "") + '" style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;border-radius:10px;max-width:560px;'
-      + (on ? "background:#1b1f14;border:1px solid var(--acc);box-shadow:0 0 12px -4px var(--acc)" : "background:#111215;border:1px solid var(--edge)") + '">'
-      + '<span class="hubbase-top"><span><b>Experts in MXFP8</b> <span class="pnolink" title="Basalt’s converter’s own name for it">[experts-mxfp8]</span> '
-      + qmTip("", mxTipNew) + '</span><span class="hubdot"></span></span>'
-      + '<span class="hubbase-sub">' + sub + '</span>'
-      + '<span class="swrow" style="display:flex;flex-wrap:wrap;gap:6px 22px">'
+    return '<span class="swrow" style="display:inline-flex;flex-wrap:wrap;gap:6px 22px">'
       + tg("none", "None", "every layer&#39;s experts NVFP4")
-      + tg("layers", "Layers", "the layers clicked in the map below MXFP8, the others NVFP4")
-      + tg("all", "All", "every layer&#39;s experts MXFP8") + '</span>'
-      + '<span class="hubbase-repo" style="overflow-wrap:break-word">' + flag + '</span></div>';
+      + tg("layers", "Layers", "the layers you click in the map below MXFP8, the others NVFP4")
+      + tg("all", "All", "every layer&#39;s experts MXFP8") + '</span>';
   };
-  const rowsNew = function (mode, picked) {
+  const rowsNew = function (mode) {
     return '<div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr))">'
-      + bconvRow("MLP in NVFP4", "mlp-nvfp4", swM, "The MLP's projections as NVFP4; the attention's stay FP8") + '</div>'
-      + '<div class="pgrid" style="grid-template-columns:minmax(0,1fr)"><div class="pcell stack">' + mxCard(mode, picked) + '</div></div>';
+      + bconvRow("MLP in NVFP4", "mlp-nvfp4", swM, "The MLP's projections as NVFP4; the attention's stay FP8")
+      + bconvRow("Experts in MXFP8", "experts-mxfp8", mxToggles(mode), mxTipNew) + '</div>';
   };
   const mapOf = function (mx) { return bcvMapHtml(g4, { mlpNvfp4: "on", expertsMxfp8: mx }); };
   const tens = '<h4 class="hubh3" style="margin-top:10px">2 &middot; Tensors</h4>';
+  const ckLine = function (name, verdict) { return '<div class="hubrow" style="gap:10px;margin:4px 0"><b>' + esc(name) + '</b>' + verdict + '</div>'; };
+  const ckVerdict = function (v, word, under, tip) {
+    // the whole sentence on hover, as convVerdictHtml's title gives it, where a narrow row cuts its line
+    return '<span class="convverdict" title="' + esc(String(under).replace(/<[^>]*>/g, "")) + '"><span><b style="color:' + hubVc(v) + '">' + word + '</b> ' + qmTip("", tip) + '</span>'
+      + (under ? '<span class="hint convwhy"' + (v === "bad" ? ' style="color:' + hubVc("bad") + '"' : "") + '>' + under + '</span>' : "") + '</span>';
+  };
   window.__x1 = '<div class="p60cap"><b>Hub › Converter › Basalt › Build</b> - Gemma 4 26B A4B, 30 layers</div>'
-    + '<div class="p60cap"><b>Today</b> - a typed list, passed to convert.py as typed</div>'
+    + '<div class="p60cap"><b>Item 14 - Today</b> - a typed list, passed to convert.py as typed</div>'
     + '<div class="card set p60was">' + rowsToday + tens + mapOf("") + '</div>'
-    + '<div class="p60cap"><b>Proposed</b> - None on: every layer&#39;s experts NVFP4; the map&#39;s Experts cells only show</div>'
+    + '<div class="p60cap"><b>Item 14 - Proposed</b> - None on: every layer&#39;s experts NVFP4; the map&#39;s Experts cells take no clicks</div>'
     + '<div class="card set">' + rowsNew("none") + tens + mapOf("") + '</div>'
-    + '<div class="p60cap"><b>Proposed</b> - Layers on: layers 0, 1, 28 and 29 clicked in the map; a second click takes one back to NVFP4</div>'
-    + '<div class="card set">' + rowsNew("layers", 'MXFP8 at 4 of 30 layers: <b style="white-space:nowrap">0-1</b>, <b style="white-space:nowrap">28-29</b>') + tens + mapOf("0-1,28-29") + '</div>'
-    + '<div class="p60cap"><b>Proposed</b> - All on: every layer&#39;s experts MXFP8; the map&#39;s Experts cells only show</div>'
+    + '<div class="p60cap"><b>Item 14 - Proposed</b> - Layers on, and the user has clicked layers 3, 9, 10 and 22 (any layers - an example); a second click takes one back to NVFP4</div>'
+    + '<div class="card set">' + rowsNew("layers") + tens + mapOf("3,9-10,22") + '</div>'
+    + '<div class="p60cap"><b>Item 14 - Proposed</b> - All on: every layer&#39;s experts MXFP8; the map&#39;s Experts cells take no clicks</div>'
     + '<div class="card set">' + rowsNew("all") + tens + mapOf("0-29") + '</div>'
     + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">Each toggle turns the other two off; one is always on, None by default. '
-    + 'The map&#39;s Experts cells can be clicked only while Layers is on. Layers on with no layer clicked builds as None. '
-    + 'convert.py gets <code>--experts-mxfp8</code> written from the layers set by one formatter - never typed text. '
-    + 'The card shows only for a reader that takes the flag and a checkpoint with routed experts.</div>'
+    + 'With Layers on, no layer is MXFP8 until clicked, and with none clicked the pack builds as None. The panel writes the clicked layers into '
+    + 'convert.py&#39;s command itself (here <code>--experts-mxfp8 3,9-10,22</code>, in the Build&#39;s log); the page shows no command line.</div>'
     // item 15: a file the index names beside the shards, linked into the view under a shard's name
     + '<div class="p60cap" style="margin-top:18px"><b>Item 15 - Today</b> - Gemma 4 26B A4B Untied: the Build stops one second in</div>'
     + '<div class="card set p60was"><span class="hint" style="width:auto;color:var(--err)">convert.py: model-lmhead.safetensors is not a model-NNNNN-of-NNNNN '
     + 'shard and holds lm_head.weight, which would be dropped</span></div>'
     + '<div class="p60cap"><b>Item 15 - Proposed</b> - the note under the model; the Build runs</div>'
     + '<div class="card set"><div class="hint" style="width:auto;margin-top:2px">model-lmhead.safetensors holds lm_head.weight beside the shards - convert.py '
-    + 'reads it in the view as model-00012-of-00012.safetensors, hard-linked; nothing in the checkpoint renamed or copied.</div></div>';
+    + 'reads it in the view as model-00012-of-00012.safetensors, hard-linked; nothing in the checkpoint renamed or copied.</div></div>'
+    // item 16: the model line's verdict from Basalt's own file checks
+    + '<div class="p60cap" style="margin-top:18px"><b>Item 16 - Today</b> - the model line&#39;s verdict, read from config.json alone</div>'
+    + '<div class="card set p60was">' + ckLine("Gemma-4-Irrlicht-Untied-26B-A4B", '<span style="color:' + hubVc("ok") + '">gemma4 - convert.py&#39;s Gemma 4 checkpoint reader, from its BF16 weights</span>') + '</div>'
+    + '<div class="p60cap"><b>Item 16 - Proposed</b> - Basalt&#39;s converter checks the files: while it runs, passed, refused (an example), a reader it cannot check before a Build, and a check that could not run</div>'
+    + '<div class="card set">'
+    + ckLine("Gemma-4-Irrlicht-Untied-26B-A4B", '<span class="hubwait">checking with Basalt&#39;s converter</span>')
+    + ckLine("Gemma-4-Irrlicht-Untied-26B-A4B", ckVerdict("ok", "Converts", "", "Basalt’s converter read its files: 11 shards and 1 side file (in the view as model-00012-of-00012), 1,014 tensors, and Gemma 4’s plan for each"))
+    + ckLine("Gemma-4-26B-A4B-finetune (example)", ckVerdict("bad", "Not as it stands", "Basalt’s converter: config.json: tie_word_embeddings is True, but the checkpoint has lm_head.weight", "Basalt’s converter refused the files - the Build waits until it converts"))
+    + ckLine("Qwen3.6-35B-A3B", ckVerdict("ok", "Converts", "", "Qwen3.6 35B A3B - convert.py’s reader, from its BF16 weights. Basalt’s converter checks this reader’s files only when a Build starts"))
+    + ckLine("Gemma-4-26B-A4B-it", ckVerdict("ok", "Converts", '<span style="color:var(--warn)">Basalt’s converter could not check the files - Basalt’s Python is not installed</span>', "the verdict from config.json; panel.log says why the check did not run"))
+    + '</div>';
 })();
