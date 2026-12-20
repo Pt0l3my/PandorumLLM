@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-19 23:25 UTC.
+Updated 2026-12-20 00:20 UTC.
 
 ## Versions
 
@@ -29,6 +29,8 @@ Updated 2026-12-19 23:25 UTC.
   `ple-io=direct` and 2048 both his Basalt servers served.
 - Item 8 (22:40): the allocator's Basalt rows - "Experts (backup) in RAM" when every expert lives on the card, the image
   encoder's pinned RAM, "In shared memory · page-locked RAM", 0.7.2's in-RAM n-gram table read right.
+- Item 9 (23:57): the Audio Speed tag never shows - `spoken_keep` drops the stretch lines from the Proxy terminal's
+  speech tail. Item 10: a queued row's seconds without its ⏳ wait.
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
