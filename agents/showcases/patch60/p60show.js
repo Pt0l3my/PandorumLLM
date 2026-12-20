@@ -358,5 +358,5 @@
     + 'shard and holds lm_head.weight, which would be dropped</span></div>'
     + '<div class="p60cap"><b>Item 15 - Proposed</b> - the note under the model; the Build runs</div>'
     + '<div class="card set"><div class="hint" style="width:auto;margin-top:2px">model-lmhead.safetensors holds lm_head.weight beside the shards - convert.py '
-    + 'reads it in the view as model-00003-of-00003.safetensors, hard-linked; nothing in the checkpoint renamed or copied.</div></div>';
+    + 'reads it in the view as model-00012-of-00012.safetensors, hard-linked; nothing in the checkpoint renamed or copied.</div></div>';
 })();
