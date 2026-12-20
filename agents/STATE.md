@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 14:01 UTC.
+Updated 2026-12-20 14:16 UTC.
 
 ## Versions
 
@@ -15,7 +15,8 @@ Updated 2026-12-20 14:01 UTC.
 
 [plans/v3.98-patch60.md](plans/v3.98-patch60.md) - the owner: "add them as patch 60 items" (12:08); item 9 13:01, item 10 13:28,
 item 11 13:31,
-item 12 13:52, item 13 13:55. On patch59.
+item 12 13:52, item 13 13:55, item 14 14:11.
+On patch59.
 - Items 1-3: Basalt's end of a load is its weights line, not its ready line; a Basalt server serves once its port answers
   and its log has that line; "loaded in" from a server's own spawn.
 - Item 4: a Basalt start stopped by the GPUs' cap on page-locked RAM - the notice names the backup copy and Resident
@@ -34,8 +35,9 @@ item 12 13:52, item 13 13:55. On patch59.
   line) - everywhere.
 - Item 12 (13:52): Live Network - no "no GPU" box; only the servers and GPUs that exist (host and clients).
 - Item 13 (13:55-13:57): Hub › Converter's Basalt card - Basalt's Python with its Runtimes controls (no Link).
-- **Showcase:** ([showcases/patch60/](showcases/patch60/README.md)) approved - items 1-9 13:04, items 10-13 14:00
-  ("showcase accepted"). Nothing waits but the word to begin.
+- Item 14 (14:11): the Basalt Build's MXFP8 layers picked in the map, never typed; the flag from the set alone.
+- **Showcase:** ([showcases/patch60/](showcases/patch60/README.md)) items 1-13 approved (13:04, 14:00); item 14's view
+  added 14:14, waiting for the owner's word. Then the word to begin.
 
 ## patch59 - BUILT and delivered (2026-12-20 03:20)
 

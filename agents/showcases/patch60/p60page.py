@@ -12,7 +12,7 @@ def inert(h):
 header = re.sub(r"<img[^>]*>", "", inert(d["header"]))
 header = re.sub(r'(<span class="ver[^"]*" id="ver")[^>]*>', r"\1>", header)
 nav = inert(d["nav"]).replace('class="on"', 'class=""')
-VIEWS = [("runtimes", "Runtimes (items 6, 7, 8)"), ("notice", "Basalt start stopped (item 4, with 1-3 and 5)"), ("serverlist", "Server list (item 9)"), ("receipts", "Install receipts (item 10)"), ("labels", "Label backgrounds (item 11)"), ("network", "Live Network (item 12)"), ("convpy", "Basalt's Python on Converter (item 13)")]
+VIEWS = [("runtimes", "Runtimes (items 6, 7, 8)"), ("notice", "Basalt start stopped (item 4, with 1-3 and 5)"), ("serverlist", "Server list (item 9)"), ("receipts", "Install receipts (item 10)"), ("labels", "Label backgrounds (item 11)"), ("network", "Live Network (item 12)"), ("convpy", "Basalt's Python on Converter (item 13)"), ("mxfp8", "MXFP8 layers (item 14)")]
 NOTES = {
     "runtimes": "Settings &rsaquo; Backend Engines &rsaquo; Runtimes. <b>Item 7:</b> the panel's Python shows only the Python it runs on - the older "
                 "python.org Pythons and their Uninstall go. <b>Item 6:</b> llama.cpp's Python's update shows Hub &rsaquo; Converter's progress bar with Stop, "
@@ -32,6 +32,8 @@ NOTES = {
                "A server with no GPU stands in the servers' band with no line to a GPU.",
     "convpy": "<b>Item 13:</b> on Hub &rsaquo; Converter &rsaquo; Basalt, Basalt's Python gets the controls its Runtimes field has - Install, Update, "
               "Rebuild - and its progress bar while it installs.",
+    "mxfp8": "<b>Item 14:</b> the Build's &ldquo;Experts in MXFP8 at layers&rdquo; is picked, never typed: the row says what is set, with None and All, and the "
+             "map's Experts cells pick the layers - a click one layer, a shift-click a range.",
 }
 strip = '<div class="subtabs" style="margin:8px 0 0;flex-wrap:wrap">' + "".join(
     '<button class="p60tab" data-v="' + v + '">' + n + '</button>' for v, n in VIEWS) + '</div>'
@@ -47,7 +49,8 @@ views = ('<div class="p60v" data-v="runtimes">' + inert(d["__p1"]) + inert(d["__
          + '<div class="p60v" data-v="receipts" hidden>' + inert(d["__q1"]) + '</div>'
          + '<div class="p60v" data-v="labels" hidden>' + inert(d["__f1"]) + '</div>'
          + '<div class="p60v" data-v="network" hidden>' + inert(d["__g1"]) + '</div>'
-         + '<div class="p60v" data-v="convpy" hidden>' + inert(d["__c1"]) + '</div>')
+         + '<div class="p60v" data-v="convpy" hidden>' + inert(d["__c1"]) + '</div>'
+         + '<div class="p60v" data-v="mxfp8" hidden>' + inert(d["__x1"]) + '</div>')
 script = """<script>
 // ITEM 11'S FITTER, as the panel would run it: a wrapped label's fill cut after its text's last line, nothing else changed
 function labelFit(el) {
@@ -77,7 +80,7 @@ function labelFit(el) {
   document.querySelectorAll(".p60fit .mandy").forEach(function (el) { if (ro) ro.observe(el); labelFit(el); });
 }
 {
-  const ids = ["runtimes", "notice", "serverlist", "receipts", "labels", "network", "convpy"];
+  const ids = ["runtimes", "notice", "serverlist", "receipts", "labels", "network", "convpy", "mxfp8"];
   const show = function (v) {
     if (ids.indexOf(v) < 0) v = "runtimes";
     document.querySelectorAll(".p60v,.p60n").forEach(function (e) { e.hidden = e.getAttribute("data-v") !== v; });
@@ -92,15 +95,15 @@ function labelFit(el) {
 extra = (":root{color-scheme:dark}\nbody{overflow-x:clip}\n.p60v > *{max-width:1100px}\n"
          ".p60pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:1100px!important}\n"
          ""
-         ".p60term{white-space:pre-wrap!important;word-break:break-word}\n.srvtermbox{min-height:0!important;height:auto!important}\n"
+         ".p60term{white-space:pre-wrap!important;word-break:break-word}\n.srvtermbox{min-height:0!important;height:auto!important}\n.bcvmap{overflow-x:auto;max-width:100%}\n"
          "@media (max-width:900px){.p60pair{grid-template-columns:1fr}}\n"
-         "@media (max-width:700px){header,nav{display:none}.wrap{display:block}main{box-sizing:border-box;max-width:100vw;padding-left:max(12px,env(safe-area-inset-left,0px))!important;padding-right:max(12px,env(safe-area-inset-right,0px))!important}.p60pair{grid-template-columns:minmax(0,1fr)!important}.p60pair>div,.card{min-width:0}.hint code{word-break:break-all}.hft-row>.hft-lead+*{white-space:nowrap;position:static}main .row{flex-wrap:wrap!important}"
+         "@media (max-width:700px){header,nav{display:none}.wrap{display:block}main{box-sizing:border-box;max-width:100vw;padding-left:max(12px,env(safe-area-inset-left,0px))!important;padding-right:max(12px,env(safe-area-inset-right,0px))!important}.p60pair{grid-template-columns:minmax(0,1fr)!important}.p60pair>div,.card{min-width:0}.hint code{word-break:break-all}.hft-row>.hft-lead+*{white-space:nowrap;position:static}.pgrid{grid-template-columns:minmax(0,1fr)!important}main .row{flex-wrap:wrap!important}"
          ".p60term,.srvtermbox{white-space:pre-wrap!important;word-break:break-word}.instrow{flex-wrap:wrap}}\n"
          "@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}\n")
 html = ("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
         "<title>Patch60 showcase</title>\n"
         "<meta name=\"claude:search\" content=\"A showcase of proposed screens for a local AI control panel: the Python runtime fields with an install progress bar, "
-        "a server start failure's notices and terminal lines, a read-only server list setting, install receipts, label backgrounds, the Live Network graph and Basalt's Python on the converter page. Seven tabs of dark panel mock-ups drawn with the panel's own styles.\">\n"
+        "a server start failure's notices and terminal lines, a read-only server list setting, install receipts, label backgrounds, the Live Network graph and Basalt's Python on the converter page, and the MXFP8 layer picker. Eight tabs of dark panel mock-ups drawn with the panel's own styles.\">\n"
         "<style>\n" + d["css"] + "\n" + extra + "</style></head>\n<body>\n" + header + "\n<div class=\"wrap\">\n" + nav + "\n<main>\n" + note
         + '<div style="max-width:1100px">' + views + "</div>\n</main>\n</div>\n" + script + "\n</body></html>\n")
 open(sys.argv[2], "w", encoding="utf-8").write(html)

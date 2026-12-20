@@ -300,4 +300,33 @@
     + '<div class="card set">' + propB("ok") + propB("stale") + runB + '</div></div></div>'
     + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">The buttons come from one builder for both pages, so Runtimes and Hub › Converter '
     + 'show the same. Uninstall stays on Runtimes. llama.cpp’s Converter field already has its own Install / Update.</div>';
+
+  // ------------------------------------------------------------------ item 14: the MXFP8 layers, picked - no typed list
+  const g4 = { type: "gemma4", moe: true, layers: 30 };
+  const mxTip = "The layers whose routed experts are MXFP8, rounded once from BF16 - the others NVFP4. A click on an expert cell in the map sets its layer";
+  const mxTipNew = "The layers whose routed experts are MXFP8, rounded once from BF16 - the others NVFP4. Pick them in the map below: a click on a layer's Experts "
+    + "cell sets that layer, a shift-click every layer from the last one clicked to it. None and All set them all";
+  const swM = swToggle(true, "");
+  const rowsToday = '<div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr))">'
+    + bconvRow("MLP in NVFP4", "mlp-nvfp4", swM, "The MLP's projections as NVFP4; the attention's stay FP8")
+    + bconvRow("Experts in MXFP8 at layers", "experts-mxfp8", '<input class="edit" style="width:160px" placeholder="e.g. 0,5,10-12">', mxTip) + '</div>';
+  const pick = function (words) {
+    return '<span class="hint" style="width:auto">' + words + '</span> <button class="mandybtn" title="every layer back to NVFP4">None</button>'
+      + ' <button class="mandybtn" title="every layer MXFP8">All</button>';
+  };
+  const rowsNew = function (words) {
+    return '<div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr))">'
+      + bconvRow("MLP in NVFP4", "mlp-nvfp4", swM, "The MLP's projections as NVFP4; the attention's stay FP8")
+      + bconvRow("Experts in MXFP8 at layers", "experts-mxfp8", pick(words), mxTipNew) + '</div>';
+  };
+  const mapOf = function (mx) { return bcvMapHtml(g4, { mlpNvfp4: "on", expertsMxfp8: mx }); };
+  window.__x1 = '<div class="p60cap"><b>Hub › Converter › Basalt › Build</b> - Gemma 4 26B A4B, 30 layers</div>'
+    + '<div class="p60cap"><b>Today</b> - a typed list, passed to convert.py as typed</div>'
+    + '<div class="card set p60was">' + rowsToday + '<h4 class="hubh3" style="margin-top:10px">2 &middot; Tensors</h4>' + mapOf("") + '</div>'
+    + '<div class="p60cap"><b>Proposed</b> - nothing set: the row says so, with None and All</div>'
+    + '<div class="card set">' + rowsNew("NVFP4 at every layer") + '<h4 class="hubh3" style="margin-top:10px">2 &middot; Tensors</h4>' + mapOf("") + '</div>'
+    + '<div class="p60cap"><b>Proposed</b> - layer 0 clicked, then layer 1 shift-clicked; layer 28 clicked, then 29 shift-clicked</div>'
+    + '<div class="card set">' + rowsNew("MXFP8 at 4 of 30 layers: <b>0-1, 28-29</b>") + '<h4 class="hubh3" style="margin-top:10px">2 &middot; Tensors</h4>' + mapOf("0-1,28-29") + '</div>'
+    + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">convert.py gets <code>--experts-mxfp8 0-1,28-29</code>, written from the picked layers by one '
+    + 'formatter - never typed text, so it cannot hold a mistake.</div>';
 })();
