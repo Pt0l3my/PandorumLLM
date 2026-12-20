@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 14:46 UTC.
+Updated 2026-12-20 14:58 UTC.
 
 ## Versions
 
@@ -15,7 +15,7 @@ Updated 2026-12-20 14:46 UTC.
 
 [plans/v3.98-patch60.md](plans/v3.98-patch60.md) - the owner: "add them as patch 60 items" (12:08); item 9 13:01, item 10 13:28,
 item 11 13:31,
-item 12 13:52, item 13 13:55, item 14 14:11 (retold 14:21, 14:34, 14:41), item 15 14:21, item 16 14:41.
+item 12 13:52, item 13 13:55, item 14 14:11 (retold 14:21, 14:34, 14:41), item 15 14:21, item 16 14:41, item 17 14:46.
 On patch59.
 - Items 1-3: Basalt's end of a load is its weights line, not its ready line; a Basalt server serves once its port answers
   and its log has that line; "loaded in" from a server's own spawn.
@@ -45,6 +45,11 @@ On patch59.
 - Item 16 (14:41): the Build's "Converts" from Basalt's own header-only file checks run in Basalt's Python (`Checkpoint`
   for the readers that open files through it, Gemma 4's `Plan`), at selection and again at Build; refused shows Basalt's
   own sentence; a check that cannot run keeps the config verdict with an amber line.
+- Item 17 (14:46): the tooltips and guides items 1-16 change, each line written: Resident budget's "?" and the Sampler
+  Guide's Basalt memory entry (item 4); llama.cpp's and Basalt's Python "?" (items 6, 8, 13); the map's Experts cell titles
+  and the model line's "?" (items 14, 16); the Permission Tree's Launch, Python's Update, Converter's Python, Hub ›
+  Converter › Basalt (and Basalt's checkpoint view, never named there before), Log > Save and a new receipts entry; the
+  Converter Guide's Start (Python, Basalt).
 - **Showcase:** ([showcases/patch60/](showcases/patch60/README.md)) items 1-13 approved (13:04, 14:00); items 14-16's view
   (redrawn 14:26, 14:36, 14:44) waits for the owner's word. Then the word to begin.
 
