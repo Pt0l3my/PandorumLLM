@@ -207,12 +207,43 @@
     + '<div>' + pwshFieldHtml() + '</div><div>' + pyFieldHtml() + '</div>') + '</div>';
   const cEnv = { state: "ok", python: "3.15.3", pkgs: pk40.map(function (r) { return [r[0], "", ""]; }), want: "2026-11-06", dir: "llama.cpp-convert-python", base: "3.15.3" };
   const cS = { env: cEnv, python: { state: "ok", mods: [], differ: [], weak: [] }, test: { ok: true }, has: true, custom: false };
+  // today's Converter field, drawn by today's own functions (its "?" in the name, its receipt pill, no Uninstall)
+  const ihNow = window.instHead, rpNow = window.rcptPill;
+  window.instHead = keep.instHead; window.rcptPill = keep.rcptPill;
+  let cToday = "";
+  try { cToday = convPyField(cS); } catch (x) { cToday = '<div class="hint">' + esc(String(x)) + '</div>'; }
+  window.instHead = ihNow; window.rcptPill = rpNow;
   window.rcptPill = function (key) { return vPill(Array.isArray(key) ? (key[0] === "llpy-python" ? "llpy" : key[0]) : key); };
   const keepCtl = window.convEnvCtl;
   window.convEnvCtl = function (e, noConv, rt) { return keepCtl(e, noConv, rt) + uninstallBtn("llpy", "", "python", false, "delete llama.cpp's Python - its environment and its own CPython"); };
   let cField = "";
   try { cField = convPyField(cS).replace(" Runtimes shows it too", ""); } catch (x) { cField = '<div class="hint">' + esc(String(x)) + '</div>'; }
   window.convEnvCtl = keepCtl;
+  // the Converter page's Python drawn as Runtimes draws it (the owner, 22:12): its line row and its folding package tree,
+  // the lock's 40 packages for Python 3.15 at their versions; the check row kept
+  const lock40 = [["annotated-doc", "0.0.5"], ["anyio", "4.16.0"], ["certifi", "2026.10.23"], ["charset-normalizer", "3.5.2"], ["click", "8.5.0"],
+    ["colorama", "0.4.6"], ["filelock", "4.2.9"], ["fsspec", "2026.9.0"], ["h11", "0.16.0"], ["hf-xet", "1.8.0"], ["httpcore", "1.0.9"], ["httpx", "0.28.1"],
+    ["huggingface-hub", "1.33.0"], ["idna", "3.20"], ["jinja2", "3.1.6"], ["markdown-it-py", "4.2.0"], ["markupsafe", "3.0.4"], ["mdurl", "0.1.2"],
+    ["mpmath", "1.3.0"], ["networkx", "3.7"], ["numpy", "2.5.5"], ["packaging", "26.3"], ["protobuf", "7.36.2"], ["pygments", "2.21.0"], ["pyyaml", "6.0.4"],
+    ["regex", "2026.9.29"], ["requests", "2.34.2"], ["rich", "15.0.0"], ["safetensors", "0.8.0"], ["sentencepiece", "0.2.3"], ["setuptools", "81.0.0"],
+    ["shellingham", "1.5.4"], ["sympy", "1.14.0"], ["tokenizers", "0.22.2"], ["torch", "2.15.0"], ["tqdm", "4.70.1"], ["transformers", "5.15.0"],
+    ["typer", "0.28.0"], ["typing-extensions", "4.16.0"], ["urllib3", "2.8.0"]];
+  owner.runtimes.llpy.pkgs = lock40.map(function (r) { return [r[0], r[1], r[1]]; });
+  const llTree = function (open) {
+    PY_OPEN.llpy = !!open;
+    const ief = window.instEngineField;          // the Converter field's own drop zone kept (wheels the lock names)
+    window.instEngineField = function (n, s0, e0, b0, f0, d0) {
+      return ief(n, s0, e0, b0, f0, d0 || (n === "llama.cpp’s Python" ? { field: "convenv", what: "the wheels the panel’s lock names, from PyPI" } : d0));
+    };
+    let h = llPyFieldHtml().replace("llama.cpp’s Python", "Python");
+    window.instEngineField = ief;
+    const chk = convPyCheckRow(cS, cS.python, cS.test, false);
+    const at = h.indexOf('<span class="hint" style="width:auto;line-height:1.5">llama.cpp');
+    if (at > 0) h = h.slice(0, at) + '<div style="margin:2px 0 4px">' + chk + '</div>' + h.slice(at);
+    PY_OPEN.llpy = false;
+    return h;
+  };
+  const cTreeShut = llTree(false), cTreeOpen = llTree(true);
   const clog = blog([["", "\uD83D\uDCE6 llama.cpp b13530's converter (an example) - its files from GitHub at its commit, each checked against its git id"],
     ["py", "\uD83D\uDC0D llama.cpp's Python: b13530's converter asks for 12 packages (requirements-convert_hf_to_gguf.txt, gguf-py) - the panel's "
           + "lock meets all but one: transformers>=5.16.0,<6 - the lock has 5.15.0"],
@@ -265,9 +296,13 @@
     + cap("<b>Runtimes</b> (item 10) - the panel's own runtimes alone: PowerShell 7 and the panel's Python; llama.cpp's Python leaves it "
           + "(Basalt's builds' Pythons stay, as today - not drawn)")
     + rtNoLl
-    + cap("<b>Hub › Converter</b> - llama.cpp's Python where its converter is, as today, now with <b>Uninstall</b> (it was Runtimes' alone), "
-          + "its verified and Install ID labels")
-    + '<div class="p62new">' + card(cField) + '</div>'
+    + cap("<b>Hub › Converter, today</b> - its Python field with the packages as a count")
+    + '<div class="p62was">' + card(cToday) + '</div>'
+    + cap("<b>Proposed</b> (item 10; the owner, 22:12) - drawn as Runtimes draws a Python: its line row, and the packages as the folding tree "
+          + "under it - <b>Uninstall</b> beside Reinstall (it was Runtimes' alone), its verified and Install ID labels, its check kept")
+    + '<div class="p62new">' + card(cTreeShut) + '</div>'
+    + cap("<b>Unfolded</b> - a click on the tree's head: each package at the panel's lock's version")
+    + '<div class="p62new">' + card(cTreeOpen) + '</div>'
     + cap("<b>The converter brings its Python</b> (item 9) - a converter install or update, the same run: llama.cpp's own requirements "
           + "read at its commit, the panel's lock where it meets them, the newest inside llama.cpp's range from PyPI where it does not, "
           + "the newest Python, then the converter's own test before the swap. Versions are examples")
