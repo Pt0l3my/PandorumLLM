@@ -16,10 +16,11 @@ Created as the artifact "Patch60 showcase" (in the owner's Claude account) on 20
   - item 5: a start whose first RAM reading is short (an example).
 - `#serverlist` - item 9: the "Server list" switch under Remote Access's own, on and off, and the document a program reads
   at `/fleet.json`, every value invented.
-- `#receipts` - item 10: an engine field checked, changed (which files), with Verify running, kept as your own, and not
-  installed by the panel; the panel's own Python; the Server Terminal line; an invented `install-receipts.json`.
-- `#labels` - item 11: three long labels in a narrow card, today (the background across the row) and proposed (each
-  line's background ending with its text), and a label that fits.
+- `#receipts` - item 10, with no buttons: the field's plain label (installed by the panel, changed since, not installed by
+  the panel), the panel's own Python, panel.log's lines at a start, Log › Save's content check and its `install-check.txt`,
+  and the Server Terminal line (redrawn 13:38).
+- `#labels` - item 11: three long labels in a narrow card, today (the background across the row) and proposed (the lines
+  joined, the last ending with its text), and a label that fits (redrawn 13:38).
 
 The files:
 

@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 13:36 UTC.
+Updated 2026-12-20 13:40 UTC.
 
 ## Versions
 
@@ -26,11 +26,12 @@ item 11 13:31. On patch59.
 - Item 9 (13:01): a read-only server list for programs on another PC - `/fleet.json` on the panel's port, a switch on
   the Remote Access page, off by default (LLM Jobrunner's brief).
   Jobrunner's reply, what will be built: [reports/2026-12-20-server-list-for-jobrunner.md](reports/2026-12-20-server-list-for-jobrunner.md).
-- Item 10 (13:28): install receipts - a receipt of each install the panel runs (source, the checksum it matched, each file),
-  a stat-only check at start, a full one on Verify; nothing sensitive in what it writes; nothing intrusive.
-- Item 11 (13:31): a label's background as wide as its text, on every line it wraps to - everywhere in the panel.
+- Item 10 (13:28, retold 13:34): install receipts - a receipt of each install the panel runs (source, the checksum it
+  matched, each file); no buttons - the verdict in each session's panel.log (a stat check at start) and a content check
+  in every Log › Save archive; nothing sensitive in what it writes; nothing intrusive.
+- Item 11 (13:31, 13:36): a wrapped label keeps one joined background, its last line ending with its text - everywhere.
 - **Showcase:** ([showcases/patch60/](showcases/patch60/README.md)) items 1-9 approved 13:04; items 10 and 11's views added 13:30
-  and 13:34, waiting for the owner's word. Then the word to begin.
+  and 13:34, redrawn 13:38, waiting for the owner's word. Then the word to begin.
 
 ## patch59 - BUILT and delivered (2026-12-20 03:20)
 

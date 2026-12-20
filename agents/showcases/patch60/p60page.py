@@ -24,10 +24,10 @@ NOTES = {
     "serverlist": "<b>Item 9:</b> a read-only list of the servers for a program on another PC - LLM Jobrunner - at /fleet.json on the panel's port. "
                   "A switch on Settings &rsaquo; Permissions &rsaquo; Remote Access, off by default; with it on, the PCs Remote Access lets in can read it.",
     "receipts": "<b>Item 10:</b> the panel keeps a receipt of each install it runs - where it came from, the checksum it matched, each file it put in place - "
-                "and says when an engine, a runtime or a Python changed since, or was not installed by it. A quick size-and-date check, a full one on Verify; "
-                "no paths, names or addresses in what it writes.",
-    "labels": "<b>Item 11:</b> a label's background goes only as far as its text - on every line, when it wraps - everywhere in the panel. "
-              "Drawn in a narrow card so the labels wrap.",
+                "and its logs say when an engine, a runtime or a Python changed since, or was not installed by it: a line per install in each session's "
+                "panel.log, and a content check in every Log &rsaquo; Save archive. No buttons; no paths, names or addresses in what it writes.",
+    "labels": "<b>Item 11:</b> a label that wraps keeps one joined background across its lines, and its last line's background ends with its text - "
+              "everywhere in the panel. Drawn in a narrow card so the labels wrap.",
 }
 strip = '<div class="subtabs" style="margin:8px 0 0;flex-wrap:wrap">' + "".join(
     '<button class="p60tab" data-v="' + v + '">' + n + '</button>' for v, n in VIEWS) + '</div>'
