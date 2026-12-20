@@ -58,8 +58,8 @@ from urllib.error import HTTPError, URLError
 
 APP_NAME    = "PandorumLLM"
 APP_VERSION = "v3.98 Beta"
-APP_RELEASE_TAG = "v3.98-beta-patch60"  # the tag this build ships under
-APP_PATCH = 60                               # patch number; 0 = none
+APP_RELEASE_TAG = "v3.98-beta-patch61"  # the tag this build ships under
+APP_PATCH = 61                               # patch number; 0 = none
 # SIZES AS THE PAGE SAYS THEM (v3.98 patch12, the owner: "let the server do what it wants but we report accurate binary
 # sizes on our UI (1 MB = 1,048,576)"): 1,024, 1,048,576 and 1,073,741,824 bytes, as Windows Explorer counts them,
 # wherever a size reaches the page - a line the server writes included; the server's own arithmetic (room checks,
@@ -6390,6 +6390,66 @@ def basalt_pin_said(slot_id, text):
                 g, (" - its last start that served here page-locked %.2f GiB" % last) if last else ""))
 
 
+# A BASALT SERVER WHOSE ENGINE ENDED (v3.98 patch61, items 13 and 15; the owner, 20 Dec 18:33 - Server 3's box said "Windows'
+# GPU counters say nothing of its process" after its engine exited at the first prompt - and 18:53: "make sure the reason
+# why the engine exited is added in logs" and "currently the server will state its running which can trick the user into
+# thinking its working, so if the engine exits also shut down the server"; 19:30: "the server should shutdown under any
+# scenarios where the model/engine can't function"). Basalt's server says every end of its engine in one line - "[server]
+# warning: <why> (the next request restarts it...)" (serve/service_load.py _say_died, in 0.7.2-ampere.1 and 0.10.0 alike:
+# exited, crashed, killed, its watchdog, lost step, a failed wake, retired) - and an engine that does not start again as
+# "the engine did not start (try i of n)". It stays on its port meanwhile, and each request gets a 503. Once a serving
+# server says either, the panel keeps the end - the box's rows and the allocator log name it - and stops that server as its
+# Stop does. Not after a stop the panel asked: its engine ends with it.
+BASALT_END_RX = re.compile(r"^(.*?)\s*\(the next request restarts it\b|^(the engine did not start \(try \d+ of \d+\).*)$")
+BASALT_ENGINE_END = {}          # server id -> {"ts", "at", "head", "last", "code", "stopped"}
+
+
+def basalt_end_words(text):
+    """(its head, the engine's last error) from Basalt's line for an engine that ended - ("", "") for any other line."""
+    m = BASALT_END_RX.match(" ".join(str(text).split()))
+    if not m:
+        return "", ""
+    w = (m.group(1) or m.group(2) or "").strip().rstrip(",;")
+    head, _s, last = w.partition(", last error in its log: ")
+    last = re.sub(r"^basalt(?:-[a-z]+)?(?: [\w-]+)*: (?:error|warning): ", "", last.strip())
+    return head.strip(), last.strip()
+
+
+def basalt_engine_ended(slot_id, label, text):
+    """Basalt's line for an engine that ended, from a serving server: kept, and the server stopped (a thread of its own)."""
+    head, last = basalt_end_words(text)
+    if not head:
+        return False
+    st, was = STOP_ASKED.get(slot_id), BASALT_ENGINE_END.get(slot_id)
+    served = SLOT_SERVED_AT.get(slot_id, 0.0)
+    if not served or (st and st[0] >= served) or (was and was["ts"] >= served):
+        return False                            # still loading - its start's own path says it - a stop the panel asked, or said once
+    m = re.search(r"\(code (-?\d+)\)|\((0x[0-9A-Fa-f]+)", head)
+    rec = {"ts": time.time(), "at": time.strftime("%H:%M:%S"), "head": head, "last": last,
+           "code": (m.group(1) or m.group(2)) if m else "", "stopped": False}
+    BASALT_ENGINE_END[slot_id] = rec
+    why = head + (": " + last if last else "")
+    said = ("Basalt's" + why[3:]) if why.startswith("the engine") else "Basalt: " + why      # Basalt's engine exited (code 1): ...
+    try:
+        s = next((x for x in load_config_cached().get("slots", []) or [] if x.get("id") == slot_id), {}) or {}
+        alloc_log_write(["", "=== %s | %s | %s | Basalt - its engine ===" % (time.strftime("%Y-%m-%dT%H:%M:%S"), log_scrub(label),
+                                                                          os.path.basename(str(slot_basalt(s).get("model") or ""))),
+                         "   engine ended %s: %s - the panel stops the server" % (rec["at"], log_scrub(why))])
+    except Exception:
+        pass                                    # the allocator log is best-effort - the stop below runs and the card says why
+
+    def stop():
+        try:
+            api_action({"slot": slot_id, "by": "engine"}, "stop")
+            rec["stopped"] = True
+            server_note(slot_id, "error", "\u26d4 %s stopped - %s" % (label, said), key="stop", field="card",
+                        short="stopped - the engine ended", label=label)
+        except Exception as x:
+            panel_log("[basalt] %s: its engine ended and the stop did not run - %s" % (label, str(x)[:160]))
+    threading.Thread(target=stop, daemon=True).start()
+    return True
+
+
 def basalt_note(slot_id, label, level, text, stop=False):
     """A Basalt warning or error line: servers.log, Log > Errors and the card's Server Terminal, by its own level and in
     its own words (the owner, 11 Dec 19:50). stop: the server's own error, which ends its start - the card's state beside
@@ -6442,6 +6502,8 @@ def scan_slot_errors(slot_id, label, ld, engine="llama"):
                 _bm = BASALT_LOG_RX.match(line.strip())
                 if _bm and not st.get("old"):
                     basalt_note(slot_id, label, _bm.group(1), _bm.group(2), stop=line.strip().startswith("[server] error:"))
+                    if _bm.group(1) == "warning" and line.strip().startswith("[server] warning:"):
+                        basalt_engine_ended(slot_id, label, _bm.group(2))                # (v3.98 patch61, items 13 and 15)
                 continue
             if "Server process exited before it became ready" in line and not st.get("old"):
                 oom_note(slot_id, label, path)        # out of memory: what ran out, said once (v3.98 patch45, item 1)
@@ -12830,7 +12892,8 @@ def api_action(body, mode):
         for p0 in _ports47:
             _ST_CACHE.pop(p0, None)    # the next state read asks this port, not the cache (p36)
     # its panel.log line is fleet.log's and its servers.log's now, with what asked (v3.98 patch18)
-    _by = {"llm": "the LLM button", "all": "Launch All", "basalt": "a Basalt start on its card"}.get(
+    _by = {"llm": "the LLM button", "all": "Launch All", "basalt": "a Basalt start on its card",
+           "engine": "Basalt's engine ended"}.get(
         str(body.get("by") or ""), "its card's " + ("Start" if mode == "launch" else "Stop"))
     try:
         _lab = next((x.get("label") or sid for x in load_config_cached().get("slots", []) or [] if x.get("id") == sid), sid)
@@ -38995,6 +39058,51 @@ def bconv_hist_rec(b, gguf, out, dev, took, err):
             "final": {} if err else dict(BASALT_CONV_FINAL), "log": list(BASALT_CONV_LOG[-60:])}
 
 
+# FILE (v3.98 patch61, item 6; the owner, 20 Dec 17:22: "when a build is complete, can you add "File" button to history next
+# to log and also another one where it makes most sense on the build page, so the user can click on it and then windows
+# index folder open highlighting the file"): Windows' Explorer on a built pack's folder with the pack selected - through
+# explorer_open, the one helper the saved takes' and the Calibration Test's buttons use. Never a path from the page: the
+# page sends a history row's id or "final", and the panel finds the file - the Final Check's own, or the row's pack name
+# in the folders the Model menus list (the Models Folder and the folders in it: the owner moves his packs into
+# Models\Basalt). A pack in parts: its part 1. A pack no longer there draws no File.
+def bconv_hist_file(rec, cfg):
+    """A finished Build's pack on this PC now - its path, part 1 of a pack in parts - or ""."""
+    rec = rec or {}
+    leaf = repo_leaf(str(rec.get("out") or ""))
+    if not leaf or not rec.get("ok") or not leaf.lower().endswith(BASALT_PACK_EXT):
+        return ""
+    fin = str(BASALT_CONV_FINAL.get("path") or "")
+    if fin and os.path.basename(fin) in (leaf, leaf[:-len(BASALT_PACK_EXT)] + BASALT_PART_FIRST) and os.path.isfile(fin):
+        return fin
+    md = str((cfg.get("settings", {}) or {}).get("modelsDir") or "")
+    dirs = ([md] if md else []) + sorted({os.path.dirname(p["path"]) for p in list_packs(cfg, wait=False)} - {md})
+    for d in dirs:
+        t = basalt_pack_there(os.path.join(d, leaf))
+        if t:
+            return t
+    return ""
+
+
+def basalt_conv_file(rid, cfg):
+    """The File button's door: Explorer on a Build's pack, the pack selected - rid a history row's id, or "final". Host only."""
+    if rid == "final":
+        fin = str(BASALT_CONV_FINAL.get("path") or "")
+        p, name = (fin if fin and os.path.isfile(fin) else ""), os.path.basename(fin)
+    else:
+        rec = next((r for r in bconv_hist_read(cfg) if str(r.get("id")) == rid), None)
+        if not rec:
+            return {"error": "that Build is no longer in Build History"}
+        p, name = bconv_hist_file(rec, cfg), str(rec.get("out") or "")
+    if not p:
+        why = "%s is not in the Models Folder now" % (name or "the pack")
+        panel_log("[basalt] File: %s" % why)
+        return {"error": why}
+    err = explorer_open(p)
+    if err:
+        panel_log("[basalt] File: Explorer was not opened on %s - %s" % (os.path.basename(p), err))
+    return {"error": err} if err else {"ok": True}
+
+
 def bconv_hist_write(rows, cfg=None):
     """bconv-history.json written whole, the newest BCONV_HIST_MAX."""
     rows = rows[:BCONV_HIST_MAX]
@@ -39068,6 +39176,231 @@ def basalt_quality_card(cfg):
         return (None, "%s runs %s" % (c["label"], ", ".join(c["busy"]))) if c["busy"] else (c, "")
     c = next((c for c in cards if not c["busy"]), None)
     return (c, "") if c else (None, "no NVIDIA card is here" if not cards else "every NVIDIA card runs a server")
+
+
+# QUALITY CHECK'S REFERENCES (v3.98 patch61, item 7; the owner, 20 Dec 17:38: "then we should add checkpoints selector menu
+# similar to imatrix one we have, where users could fetch from HF or add their own"): one list, laid out as Basalt Build's
+# Imatrix list - the references in the References folder (quality-refs in the Converter Work Folder: Get puts Basalt's
+# published ones in hf/<its folder>/, the user's own are copied into added/), and Basalt's author's published references on
+# Hugging Face (the dataset jesdga/basalt-quality-v2) whose model is the pack's family, each with Get now. Each is read by its
+# own safetensors header - a few KiB, on this PC, or by a ranged read of Hugging Face's copy before a Get - whose metadata
+# (tools/quality_suite/extract.py at v0.10.0) names its model, the SHA-256 of that checkpoint's index files, vLLM's
+# version, its conversations and the rows kept; and matched to the pack: built from this checkpoint (the same index
+# SHA-256), the same model family (the pack's architecture, and the published model's shape where the panel knows it), or
+# another model - not chosen. Only the assistant-only references are offered: basalt-bench scores the assistant rows.
+BASALT_QREF_REPO = "jesdga/basalt-quality-v2"
+BASALT_QREF_FORMAT = "basalt-quality-v2-reference"
+BASALT_QREF_DIR = "quality-refs"
+# a published folder -> (its BF16 checkpoint, its index's SHA-256, the pack architecture, (layers, hidden, routed experts) -
+# the pack header's blocks, embd and experts): the dataset's README table and each checkpoint's config.json, read 20 Dec
+# (Mistral's release has no config.json: its shape not known). A header read, when Hugging Face answers it, wins.
+BASALT_QREF_PUB = {
+    "gemma4-12b": ("google/gemma-4-12B-it", "5a84cb313260ac447237b890387116dfa8682e49a6b44bc585ae8353abbff18d", "gemma4", (48, 3840, 0)),
+    "gemma4-26b-a4b": ("google/gemma-4-26B-A4B-it", "907826a6e46ff454272bd6db1fee629d5531a2303be22986d825a0871d7dc7a7", "gemma4", (30, 2816, 128)),
+    "gemma4-31b": ("google/gemma-4-31B-it", "d4aff3b976d69c123a29d1c085d7ba4de1ac3f4ca1726a7f81e1b11462a64ea2", "gemma4", (60, 5376, 0)),
+    "qwen36-35b-a3b": ("Qwen/Qwen3.6-35B-A3B", "41b9356101ebf8e7519e150dc811f80c4226e727301fbb032b890f006ed0be83", "qwen35moe", (40, 2048, 256)),
+    "qwen4-35b-a3b": ("Qwen/Qwen4-35B-A3B", "0e83dee470bca51ebfd44394ac57cd7136e3ce497660af7c47c171348242e947", "qwen4exp", (40, 2048, 256)),
+    "mistral5-nano-preview": ("mistralai/NemoChonk-Nano-95B-A7B-Preview", "", "mistral5", None),
+    "muse-glimmer-1.5-30b": ("meta-models/Muse-Glimmer-1.5-30B", "", "museglimmer", (52, 6656, 0))}
+# a reference of the user's own: its model's name -> the pack architecture
+BASALT_QREF_FAMILY = (("gemma4", r"gemma[-_ ]?4"), ("qwen4exp", r"qwen[-_ ]?4"), ("qwen35moe", r"qwen[-_ ]?3\.?[568].*a\d+b"),
+                      ("qwen35", r"qwen[-_ ]?3\.?[568]"), ("mistral5", r"mistral|nemochonk"), ("museglimmer", r"glimmer"))
+_BQREF_HDR = {}                             # a published file -> (when, its facts)
+
+
+def bconv_qref_dir(cfg):
+    """The References folder - quality-refs in the Converter Work Folder - or "" without one."""
+    w = conv_work_dir(cfg)
+    return os.path.join(w, BASALT_QREF_DIR) if w else ""
+
+
+def bconv_qref_facts(meta, h):
+    """What a reference's header says: {"ok", "why", "model", "sha", "vllm", "convs", "rows", "assistant"}."""
+    meta = meta if isinstance(meta, dict) else {}
+    if meta.get("format") != BASALT_QREF_FORMAT:
+        return {"ok": False, "why": "not a Basalt quality reference - its header names no %s" % BASALT_QREF_FORMAT}
+    try:
+        roles = sorted(int(x) for x in (json.loads(meta.get("slimmed") or "{}") or {}).get("roles") or [])
+    except (ValueError, TypeError, AttributeError):
+        roles = []
+    ro = ((h or {}).get("row_off") or {}).get("shape") or [1]
+    return {"ok": True, "why": "", "model": str(meta.get("model") or "")[:120], "sha": str(meta.get("model_index_sha256") or "").lower(),
+            "vllm": str(meta.get("vllm_version") or "")[:40], "convs": int(str(meta.get("n_convs") or "0") or 0) if str(meta.get("n_convs") or "0").isdigit() else 0,
+            "rows": max(0, int(ro[0]) - 1) if ro else 0, "assistant": roles == [1]}
+
+
+def bconv_qref_read(path):
+    """A reference on this PC, by its own header."""
+    try:
+        with open(path, "rb") as f:
+            n = int.from_bytes(f.read(8), "little")
+            if not 2 <= n <= 64 << 20:
+                return {"ok": False, "why": "not a safetensors file"}
+            h = json.loads(f.read(n).decode("utf-8")) or {}
+    except (OSError, ValueError) as x:
+        return {"ok": False, "why": log_scrub(str(x))[:160]}
+    return bconv_qref_facts(h.pop("__metadata__", None), h)
+
+
+def bconv_qref_hf(p, ttl=HUB_TTL):
+    """A published reference's header, by a ranged read of Hugging Face's copy - kept as the Hub's reads are."""
+    hit = _BQREF_HDR.get(p)
+    if hit and time.time() - hit[0] < ttl:
+        return hit[1]
+    url = "https://huggingface.co/datasets/%s/resolve/main/%s" % (BASALT_QREF_REPO, quote(p))
+    try:
+        b = _hub_range(url, 0, 256 << 10)
+        n = int.from_bytes(b[:8], "little")
+        if not 2 <= n <= 64 << 20:
+            raise ValueError("not a safetensors header")
+        if 8 + n > len(b):
+            b += _hub_range(url, len(b), 8 + n - len(b))
+        h = json.loads(b[8:8 + n].decode("utf-8")) or {}
+        out = bconv_qref_facts(h.pop("__metadata__", None), h)
+    except Exception as x:
+        out = {"ok": False, "why": _hub_why(x)}
+    _BQREF_HDR[p] = (time.time(), out)
+    return out
+
+
+def bconv_ck_index_sha(d):
+    """The SHA-256 Basalt's quality suite records for a checkpoint: its *.safetensors.index.json files' bytes, in name order
+    (extract.py) - "" for a folder with none, whose hash would match any other's."""
+    try:
+        fs = sorted(f for f in os.listdir(d) if f.endswith(".safetensors.index.json"))
+        if not fs:
+            return ""
+        h = hashlib.sha256()
+        for f in fs:
+            with open(os.path.join(d, f), "rb") as fh:
+                h.update(fh.read())
+        return h.hexdigest()
+    except OSError:
+        return ""
+
+
+def bconv_qref_match(ref, pack):
+    """(ok | family | other, its words) - a reference against the pack: ref {"sha", "arch", "shape", "model"}, pack {"sha",
+    "arch", "shape", "local"}."""
+    if ref.get("sha") and pack.get("sha") and ref["sha"] == pack["sha"]:
+        return "ok", "built from this checkpoint"
+    same = ref.get("arch") and ref["arch"] == pack.get("arch") and not (ref.get("shape") and pack.get("shape") and tuple(ref["shape"]) != tuple(pack["shape"]))
+    if same:
+        return "family", "built from %s - the same model family%s" % (ref.get("model") or "its checkpoint",
+                                                                       "" if pack.get("local") else " (matched by its architecture: the pack's checkpoint is not on this PC)")
+    return "other", "another model - %s" % (ref.get("model") or "not this pack's")
+
+
+def basalt_conv_qrefs(cfg, pack, ck, again=False):
+    """The Quality check's list for a built pack: {"here", "hf", "why", "more"} - each row {"id", "name", "kind", "bytes",
+    "model", "convs", "rows", "assistant", "vllm", "match", "say", "path" (here alone)}."""
+    pack = str(pack or "")
+    if not pack.lower().endswith(BASALT_PACK_EXT) or not os.path.isfile(pack):
+        return {"error": "the built pack is not on disk"}
+    ph = basalt_pack_head(pack)
+    loc = {os.path.normcase(os.path.abspath(x["path"])): x for x in basalt_conv_local(cfg)}
+    src = loc.get(os.path.normcase(os.path.abspath(str(ck or "")))) if ck else None
+    P = {"arch": ph.get("arch") or "", "shape": (ph.get("blocks"), ph.get("embd"), ph.get("experts")) if ph.get("blocks") else None,
+         "sha": bconv_ck_index_sha(src["path"]) if src else "", "local": bool(src)}
+    d, out = bconv_qref_dir(cfg), {"here": [], "hf": [], "why": "", "more": 0}
+    seen = set()
+    for kind, sub in (("here", "hf"), ("added", "added")):
+        root = os.path.join(d, sub) if d else ""
+        for r, _ds, fs in (os.walk(root) if root and os.path.isdir(root) else []):
+            for f in sorted(fs):
+                if not f.lower().endswith(".safetensors"):
+                    continue
+                p = os.path.join(r, f)
+                rel = os.path.relpath(p, d).replace("\\", "/")
+                seen.add(rel)
+                fx = bconv_qref_read(p)
+                pub = BASALT_QREF_PUB.get(rel.split("/")[1]) if kind == "here" and rel.count("/") >= 2 else None
+                ref = dict(fx, arch=pub[2] if pub else next((a for a, rx in BASALT_QREF_FAMILY if re.search(rx, fx.get("model") or f, re.I)), ""),
+                           shape=pub[3] if pub else None)
+                m = bconv_qref_match(ref, P) if fx.get("ok") else ("other", fx.get("why") or "not read")
+                out["here"].append(dict({k: v for k, v in fx.items() if k != "sha"}, id=rel, name=f, kind=kind, path=p,
+                                        bytes=os.path.getsize(p), match=m[0], say=m[1]))
+    try:
+        tree = _hub_json("https://huggingface.co/api/datasets/%s/tree/main?recursive=true" % BASALT_QREF_REPO, 4 << 20, 0 if again else HUB_TTL) or []
+    except Exception as x:
+        tree, out["why"] = [], "Basalt's published references were not listed: %s" % _hub_why(x)
+    for x in tree if isinstance(tree, list) else []:
+        p = str(x.get("path") or "")
+        fold = p.split("/")[0]
+        pub = BASALT_QREF_PUB.get(fold)
+        if x.get("type") != "file" or not pub or not p.endswith("_assistant.safetensors") or ("hf/" + p) in seen:
+            continue
+        if pub[2] != P["arch"]:
+            out["more"] += 1
+            continue
+        fx = bconv_qref_hf(p, 0 if again else HUB_TTL)
+        ref = {"sha": fx.get("sha") or pub[1], "arch": pub[2], "shape": pub[3], "model": fx.get("model") or pub[0]}
+        m = bconv_qref_match(ref, P)
+        out["hf"].append(dict({k: v for k, v in fx.items() if k != "sha"}, id=p, name=repo_leaf(p), kind="hf", bytes=int(x.get("size") or 0),
+                              model=ref["model"], match=m[0], say=m[1], read=bool(fx.get("ok")),
+                              sha=str((x.get("lfs") or {}).get("oid") or "").lower()))
+    return out
+
+
+def basalt_conv_qref_get(cfg, p):
+    """Get now: a published reference into the References folder's hf/<its folder>/, checked against the sha256 Hugging Face
+    states, on the converter's own record (its bar and Stop) - {"ok", "path"} or {"error"}."""
+    p = str(p or "")
+    if not CONV_PATH_RX.match(p) or p.split("/")[0] not in BASALT_QREF_PUB or not p.endswith("_assistant.safetensors") or p.count("/") != 1:
+        return {"error": "not one of Basalt's published references"}
+    d = bconv_qref_dir(cfg)
+    if not d:
+        return {"error": "set the Converter Work Folder first - the references are kept there"}
+    try:
+        tree = _hub_json("https://huggingface.co/api/datasets/%s/tree/main?recursive=true" % BASALT_QREF_REPO, 4 << 20, HUB_TTL) or []
+    except Exception as x:
+        return {"error": _hub_why(x)}
+    x = next((t for t in tree if isinstance(t, dict) and t.get("path") == p), None)
+    sha = str(((x or {}).get("lfs") or {}).get("oid") or "").lower()
+    if not x or not sha:
+        return {"error": "Hugging Face states no sha256 for %s, so it was not downloaded" % repo_leaf(p)}
+    dest = os.path.join(d, "hf", *p.split("/"))
+    install_bind("bconv")
+    if HIGGS_INSTALL["running"]:
+        return {"error": install_busy()}
+    HIGGS_INSTALL.update(running=True, cancel=False, step="", pct=0.0, error="", done=False, engine="", model="", warn="",
+                         what="bconvref", page="bconv", parts="", now="", at=time.time())
+
+    def run():
+        install_bind("bconv")
+        t0, said = time.time(), "Basalt's published reference %s" % repo_leaf(p)
+        try:
+            hub_log("converter", said)
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            _hi_download("https://huggingface.co/datasets/%s/resolve/main/%s" % (BASALT_QREF_REPO, quote(p)), dest, repo_leaf(p), sha=sha, n=1)
+            what = "%s - checked against its sha256" % said
+            hub_log("converter", "%s (%s)" % (what, hub_took(t0)))
+            HIGGS_INSTALL.update(running=False, done=True, step="", pct=100.0, model=what)
+        except Exception as ex:
+            HIGGS_INSTALL.update(running=False, error=hub_failed("converter", said, ex), step="")
+    threading.Thread(target=run, daemon=True).start()
+    return {"ok": True, "path": dest}
+
+
+def basalt_conv_qref_add(cfg, b):
+    """A reference of the user's own - dropped on the list's zone (an upload's id) or chosen with the panel's picker (a path) -
+    read, and copied into the References folder's added/ under a name of its own."""
+    d = bconv_qref_dir(cfg)
+    if not d:
+        return {"error": "set the Converter Work Folder first - the references are kept there"}
+    src, how, why = _conv_staged(cfg, b or {}, "reference")
+    if why:
+        return {"error": why}
+    fx = bconv_qref_read(src) if src.lower().endswith(".safetensors") and os.path.isfile(src) else {"ok": False, "why": "choose a .safetensors reference"}
+    if not fx.get("ok"):
+        if how == "dropped":
+            shutil.rmtree(os.path.dirname(src), ignore_errors=True)
+        return {"error": fx.get("why") or "not a reference"}
+    try:
+        dest = _conv_keep(src, how, os.path.join(d, "added"), "reference.safetensors")
+    except OSError as x:
+        return {"error": str(x)[:200]}
+    return {"ok": True, "path": dest}
 
 
 def basalt_conv_quality(pack, ref, smoke=True, cfg=None):
@@ -39165,12 +39498,13 @@ def basalt_conv_state(cfg=None, gguf=False):
                        "pub": list(BASALT_PUBLISHED.get(r) or ()),                                 # (v3.98 patch59, item 1)
                        "drafterHere": here.get(dr.split("/")[-1].lower(), "") if dr else "", "releases": list(rel)}
                       for r, n, dr, fl, rel in BASALT_CONV_BASES],
-            "readers": BASALT_CK_READERS, "final": dict(BASALT_CONV_FINAL),
+            "readers": BASALT_CK_READERS, "final": dict(BASALT_CONV_FINAL, cards=basalt_final_cards(cfg)),
             "work": conv_work_dir(cfg), "res": conv_resources(cfg),                # This PC and Options (item 11)
             "math": dict(BASALT_MATH),                                             # its math check (item 22)
             "gpuTools": basalt_conv_gpu_tools(cfg), "cards": [] if gguf else basalt_conv_cards(cfg),
             "local": loc, "log": BASALT_CONV_LOG[-40:], "running": bool(g.get("running")) and g.get("what") == "bconv",
-            "history": bconv_hist_read(cfg), "bench": os.path.isfile(basalt_bench_path(cfg)),
+            "history": [dict(r, here=bool(bconv_hist_file(r, cfg))) for r in bconv_hist_read(cfg)],     # (v3.98 patch61, item 6)
+            "bench": os.path.isfile(basalt_bench_path(cfg)),
             "gguf": basalt_gguf_state(cfg) if gguf else None}
 
 
@@ -39917,6 +40251,23 @@ def basalt_conv_final(out):
                              drafters=h["drafters"], vision=h["vision"], at=time.time())
 
 
+# THE FINAL CHECK'S CARDS (v3.98 patch61, item 12; the owner, 20 Dec 18:13: "I just compiled this model in basalt converter and
+# it checked out for final checks. is there a problem with the model?"; 18:23: "fix both the converter tool and the panel"):
+# its last words were "It is on the Model menu of a card on Basalt" for every pack. Now each card on Basalt and whether its
+# build runs the pack, by the rule its Model menu marks a pack with (basalt_pack_why) - read now, from the pack's header and
+# the panel's tables: nothing is started.
+def basalt_final_cards(cfg):
+    """[[the card's words, why not]] for the Final Check's pack - [] with no pack, None with no card on Basalt."""
+    p = str(BASALT_CONV_FINAL.get("path") or "")
+    if not p or not BASALT_CONV_FINAL.get("ok"):
+        return []
+    try:
+        cards = basalt_pack_cards(cfg, basalt_pack(p))
+    except Exception:
+        return []
+    return [list(c) for c in cards] if cards else None
+
+
 # A BUILD'S PROGRESS, MEASURED (v3.98 patch51, item 16; the owner 15 Dec 22:10: "the builder could inherit the llama.cpp's
 # more instructive process bar ... basalt converter's process bar doesn't tell much about the process what it's doing what
 # the current task is at in terms of %"). convert.py prints a line as each section is written - the large ones, the
@@ -39939,6 +40290,7 @@ def basalt_conv_forms(src, b):
     if t in ("gemma4", "gemma4_unified"):
         mx = bconv_mx_layers(b, src) if src["moe"] else set()
         mlp4 = str(b.get("mlpNvfp4")) == "on"
+        untied = bool(src.get("untied"))
 
         def g4(n, l):
             if ".experts." in n or n.endswith(("experts.gate_up_proj", "experts.down_proj")):
@@ -39947,8 +40299,12 @@ def basalt_conv_forms(src, b):
                 return "F8"
             if n.endswith("_proj.weight") and ".mlp." in n:
                 return "NVFP4" if mlp4 else "F8"
+            # AN UNTIED HEAD COUNTED ONCE (v3.98 patch61, item 5): Basalt's Gemma 4 reader writes output.weight from lm_head.weight
+            # when the checkpoint has one (head_src) - its FP8 rows - and token_embd as stored; tied, both from embed_tokens
+            if n == "lm_head.weight":
+                return "F8" if untied else None
             if n.endswith("language_model.embed_tokens.weight"):
-                return "EMB"                       # BF16 as stored, and the head's FP8 rows of it (tied)
+                return None if untied else "EMB"   # BF16 as stored, and the head's FP8 rows of it (tied)
             return None
         return g4
     if t in ("qwen3_5_moe", "qwen3_5_text"):
@@ -39970,6 +40326,159 @@ def basalt_conv_forms(src, b):
             return None
         return q35
     return None
+
+
+# THE MAP'S NAMES, KINDS AND CARDS (v3.98 patch61, items 1-4; the owner, 20 Dec 16:43: "is it possible to know which tensor
+# is which? can the panel name which one is lm_head for instance? if so, can we add layer titles?"; 16:50: "make it neat and
+# user friendly layout, and try to keep the map as compact as possible"). A checkpoint on this PC is read by its own
+# safetensors headers (the headers alone) and its config.json: each tensor's name with its layer number taken out, its
+# shapes and dtype, the layers that hold it, its place on the map, its name in the pack where the panel knows its reader's
+# names (Gemma 4's, tools/convert/checkpoint_gemma4.py at v0.10.0) and its RP labels by conv_role, the llama.cpp
+# Converter's own rule (item 8) - kept while the folder's files are the same. Sent as a pattern table: about thirty rows
+# for a Gemma 4 checkpoint, not a thousand names, and never a path.
+BASALT_G4_PACK = {                         # a layer's checkpoint tensor -> its name in the pack, after blk.N.
+    "input_layernorm.weight": "attn_norm", "self_attn.q_proj.weight": "attn_q", "self_attn.k_proj.weight": "attn_k",
+    "self_attn.v_proj.weight": "attn_v", "self_attn.o_proj.weight": "attn_output", "self_attn.q_norm.weight": "attn_q_norm",
+    "self_attn.k_norm.weight": "attn_k_norm", "post_attention_layernorm.weight": "post_attention_norm",
+    "pre_feedforward_layernorm.weight": "ffn_norm", "mlp.gate_proj.weight": "ffn_gate", "mlp.up_proj.weight": "ffn_up",
+    "mlp.down_proj.weight": "ffn_down", "post_feedforward_layernorm.weight": "post_ffw_norm", "layer_scalar": "layer_scalar",
+    "post_feedforward_layernorm_1.weight": "post_ffw_norm_1", "post_feedforward_layernorm_2.weight": "post_ffw_norm_2",
+    "pre_feedforward_layernorm_2.weight": "pre_ffw_norm_2", "router.proj.weight": "ffn_gate_inp",
+    "router.scale": "ffn_gate_inp (folded in)", "router.per_expert_scale": "the experts' down scale (folded in)",
+    "experts.gate_up_proj": "experts section", "experts.down_proj": "experts section"}
+BASALT_G4_PACK_TOP = {"lm_head.weight": "output", "model.language_model.embed_tokens.weight": "token_embd",
+                      "model.language_model.norm.weight": "output_norm"}
+_BCK_TENS = {}                              # folder -> (its files' signature, the table)
+_BCK_TENS_LOCK = threading.Lock()
+
+
+def bck_tensor_group(name, ndims):
+    """A tensor's place on the map: experts, router, shared, attn, gdn, mlp, norm, hc, ple, other - by its name in a layer."""
+    low = name.lower()
+    if ".experts." in name or name.startswith("experts.") or name.endswith(("experts.gate_up_proj", "experts.down_proj")):
+        return "experts"
+    if ".router." in name or name.startswith("router.") or _CONV_ROUTER_RX.search(name) or "shared_expert_gate" in low:
+        return "router"
+    if ndims < 2 or "norm" in low or "scalar" in low:
+        return "norm"
+    if "shared_expert" in low:
+        return "shared"
+    if re.search(r"(?:^|\.)hc_|hyper", low):
+        return "hc"
+    if re.search(r"(?:^|\.)ple|ngram|engram|per_layer", low):
+        return "ple"
+    if _CONV_LINEAR_RX.search(name):
+        return "gdn"
+    if _CONV_ATTN_RX.search(name) or name.startswith(("self_attn.", "attn.")):
+        return "attn"
+    if _CONV_FFN_RX.search(name) or name.startswith(("mlp.", "feed_forward.")):
+        return "mlp"
+    return "other"
+
+
+def bck_kind_words(tc):
+    """What each layer kind is, in words, from config.json: {"full": ..., "sliding": ..., "linear": ...} - with the attention's
+    shape where the config gives it."""
+    num = lambda *ks: next((int(tc[k]) for k in ks if isinstance(tc.get(k), int) and not isinstance(tc.get(k), bool)), 0)
+    nq, kv, hd = num("num_attention_heads"), num("num_key_value_heads"), num("head_dim")
+    ghd, gkv, win = num("global_head_dim") or hd, num("num_global_key_value_heads") or kv, num("sliding_window")
+    shape = lambda d, k: ("%d query heads of %d, %d KV heads" % (nq, d, k)) if nq and d and k else ""
+    full = ", ".join(x for x in (shape(ghd, gkv), "keys used as values" if tc.get("attention_k_eq_v") is True else "") if x)
+    slide = shape(hd, kv)
+    return {"full": "full attention" + (" - " + full if full else ""),
+            "sliding": "sliding attention" + (" over {:,} tokens".format(win) if win else "") + (" - " + slide if slide else ""),
+            "linear": "linear attention (gated delta-net)"}
+
+
+def basalt_ck_tensors(cfg, path):
+    """The map's table of a checkpoint on this PC (items 1-4, 8): {"kinds", "words", "pats", "vpats", "top", "tied",
+    "untied", "vision", "audio"} - or {"error"} for a folder that is not one of the Build's checkpoints."""
+    loc = {os.path.normcase(os.path.abspath(x["path"])): x for x in basalt_conv_local(cfg)}
+    src = loc.get(os.path.normcase(os.path.abspath(str(path or "")))) if path else None
+    if not src or src["drafter"]:
+        return {"error": "not a checkpoint folder on this PC"}
+    d = src["path"]
+    try:
+        files = [f for f in os.listdir(d) if f.endswith(".safetensors") or f == "config.json"]
+        sig = tuple(sorted((f, os.path.getsize(os.path.join(d, f)), int(os.path.getmtime(os.path.join(d, f)))) for f in files))
+    except OSError as x:
+        return {"error": log_scrub(str(x))[:160]}
+    with _BCK_TENS_LOCK:
+        hit = _BCK_TENS.get(d)
+        if hit and hit[0] == sig:
+            return hit[1]
+    try:
+        with open(os.path.join(d, "config.json"), encoding="utf-8") as f:
+            c = json.load(f)
+    except (OSError, ValueError):
+        c = {}
+    c = c if isinstance(c, dict) else {}
+    tc = c.get("text_config") if isinstance(c.get("text_config"), dict) else c
+    L = int(src.get("layers") or 0)
+    lt = tc.get("layer_types")
+    kinds = conv_layer_kinds(L, tc) if L and (isinstance(lt, list) and lt or tc.get("full_attention_interval")
+                                                or tc.get("sliding_window_pattern")) else []
+    ents = {}
+    for s in st_part_names(files):
+        try:
+            for n, v in _conv_st_header(os.path.join(d, s))[1].items():
+                if isinstance(v, dict):
+                    ents[n] = (s, [int(x) for x in v.get("shape") or []], str(v.get("dtype") or ""))
+        except (OSError, ValueError):
+            continue
+    head = "lm_head.weight" in ents
+    tied = not head
+    g4 = src["type"] in ("gemma4", "gemma4_unified")
+    pats, vpats, top, vlay, audio = {}, {}, [], set(), 0
+    for n, (fl, shp, dt) in ents.items():
+        if re.search(r"(?:^|\.)(audio_tower|audio_model|embed_audio)(?:\.|$)", n):
+            audio += 1
+            continue
+        vis = bool(re.search(r"(?:^|\.)(vision_tower|vision_model|visual|multi_modal_projector|mm_projector|embed_vision)(?:\.|$)", n))
+        m = _HUB_LAYER_RX.search(n)
+        if m:
+            pre, l, suf = n[:m.start(1)], int(m.group(1)), n[m.end():]
+            if vis:
+                vlay.add(l)
+            p = (vpats if vis else pats).setdefault((pre, suf), {"n": suf, "pre": pre, "g": "vision" if vis else bck_tensor_group(suf, len(shp)),
+                                                                 "dt": dt, "shp": {}, "has": set()})
+            p["has"].add(l)
+            p["shp"].setdefault(" \u00d7 ".join("{:,}".format(x) for x in shp) or "1", set()).add(l)
+            continue
+        g = ("vision" if vis else "head" if n == "lm_head.weight" else "embed" if n.endswith(_HUB_EMBED) or "embed_tokens_per_layer" in n
+             else "draft" if n.startswith("mtp.") or ".mtp." in n else "norm" if len(shp) < 2 or "norm" in n.lower()
+             else bck_tensor_group(n, len(shp)))
+        if vis and g == "vision":
+            k = ("", n)
+            vpats[k] = {"n": n, "pre": "", "g": "vision", "dt": dt, "shp": {" \u00d7 ".join("{:,}".format(x) for x in shp) or "1": set()}, "has": set()}
+            continue
+        rp = conv_role(n, False, kinds or ["full"] * L, tied, "", len(shp))[1]
+        top.append({"n": n, "g": g, "dt": dt, "shape": " \u00d7 ".join("{:,}".format(x) for x in shp) or "1", "file": fl, "rp": rp,
+                    "pk": (BASALT_G4_PACK_TOP.get(n, "") if g4 else "")})
+
+    def rows(ps, labels):
+        out = []
+        for (pre, suf), p in sorted(ps.items(), key=lambda kv: (kv[0][0], kv[0][1])):
+            r = {"n": suf, "pre": pre, "g": p["g"], "dt": p["dt"], "lack": bcv_layers(set(range(L)) - p["has"]) if L and p["has"] else "",
+                 "shp": [[k, bcv_layers(v)] for k, v in sorted(p["shp"].items(), key=lambda kv: -len(kv[1]))],
+                 "pk": BASALT_G4_PACK.get(suf, "") if g4 and labels else ""}
+            if labels:
+                by = {}
+                for l in sorted(p["has"]):
+                    nd = len(next((x for x in [ents.get(pre + str(l) + "." + suf)] if x), ("", [0, 0], ""))[1])
+                    rp = tuple(conv_role(pre + str(l) + "." + suf, False, kinds or ["full"] * L, tied, "", nd)[1])
+                    by.setdefault(rp, set()).add(l)
+                r["rp"] = [[list(k), bcv_layers(v)] for k, v in by.items()]
+            out.append(r)
+        return out
+    out = {"kinds": kinds, "words": bck_kind_words(tc), "pats": rows(pats, True), "vpats": rows(vpats, False), "top": top,
+           "tied": tied, "untied": head, "vision": len(vlay), "visionN": sum(len(p["has"]) or 1 for p in vpats.values()), "audio": audio,
+           "layers": L, "reader": src["type"], "rp": {"basis": [list(x) for x in CONV_RP_BASIS], "note": CONV_RP_NOTE}}
+    with _BCK_TENS_LOCK:
+        if len(_BCK_TENS) > 16:
+            _BCK_TENS.clear()
+        _BCK_TENS[d] = (sig, out)
+    return out
 
 
 def bcv_layer_set(spec):
@@ -40026,10 +40535,14 @@ def basalt_conv_estimate(cfg, b, args, src):
         if "--gguf" in args:
             fs = conv_gguf_parts(args[args.index("--gguf") + 1]) + [args[args.index(k) + 1] for k in ("--mmproj", "--dspark") if k in args]
             return sum(os.path.getsize(p) for p in fs if os.path.isfile(p))
-        form = basalt_conv_forms(src, b) if src else None
-        if not form:
+        if not src:
             return 0
         dirs = [src["path"]] + ([args[args.index("--drafter") + 1]] if "--drafter" in args else [])
+        src = dict(src, untied=any("lm_head.weight" in _conv_st_header(os.path.join(src["path"], s))[1]
+                                   for s in st_part_names(os.listdir(src["path"]))))        # (v3.98 patch61, item 5)
+        form = basalt_conv_forms(src, b)
+        if not form:
+            return 0
         # Gemma 4's towers not packed: its audio always, its vision when left out (item 21)
         skip = ("model.audio_tower.", "model.embed_audio.") + (("model.vision_tower.", "model.embed_vision.")
                                                               if str(b.get("vision")) == "off" else ())
@@ -40433,10 +40946,20 @@ def api_basalt_conv(body=None):
         return bconv_keep_write(b.get("state") or {})
     if act == "quality":
         return basalt_conv_quality(b.get("pack") or "", b.get("ref") or "", b.get("smoke") is not False)
+    if act == "qrefs":                       # the Quality check's reference list (v3.98 patch61, item 7)
+        return basalt_conv_qrefs(load_config(), b.get("pack"), b.get("checkpoint"), bool(b.get("again")))
+    if act == "qref_get":
+        return basalt_conv_qref_get(load_config(), b.get("file"))
+    if act == "qref_add":
+        return basalt_conv_qref_add(load_config(), b)
     if act == "facts":
         return basalt_conv_facts(b.get("rows"))
     if act == "check":                       # Basalt's own file checks on the selected checkpoint (v3.98 patch60, item 16)
         return basalt_ck_check(b, load_config())
+    if act == "file":                        # File: Explorer on a built pack, the pack selected (v3.98 patch61, item 6)
+        return basalt_conv_file(str(b.get("id") or ""), load_config())
+    if act == "tensors":                     # the map's names, kinds and cards (v3.98 patch61, items 1-4)
+        return basalt_ck_tensors(load_config(), b.get("checkpoint"))
     if act == "local":
         return basalt_conv_sources()
     if act == "build":
@@ -42498,34 +43021,69 @@ CONV_RP_BASIS = (
      "et al., 2021; Meng et al., 2022)."),
     ("stability", "the dense ffn_down in the first eighth of the layers, llama.cpp's use_more_bits boundary", "In the "
      "models studied, single weights there hold generation up (Yu et al., 2024)."),
-    ("input", "token_embd in a model with its own head, per_layer_token_embd", "How tokens are read in."),
-    ("kept", "routers and norms", "llama-quantize leaves them as stored."))
+    ("input", "token_embd in a model with its own head, per_layer_token_embd, and what reads such a table into a layer: Qwen4's "
+     "n-gram key, value and conv1d, Gemma's per-layer input gate and projection", "How tokens are read in."),
+    ("streams", "the hyper-connections: Qwen4's, Mistral 5's, Hy4's", "How each layer reads from and writes back into the model's "
+     "parallel residual streams (Zhu et al., 2024)."),
+    ("draft", "the multi-token-prediction head: nextn, mtp", "It proposes tokens ahead for speculative decoding; the model checks "
+     "each one, so it changes speed, not the words (Gloeckle et al., 2024; DeepSeek-V3)."),
+    ("kept", "every tensor llama-quantize leaves as stored: norms, routers, and the others its rules keep", "llama-quantize leaves "
+     "them as stored."))
 CONV_RP_NOTE = ("A label names a tensor's main job; a quantization error anywhere can show anywhere, so labels decide "
                 "nothing. Linear-attention layers carry none: no study the labels rest on measured them.")
-# WHAT LLAMA-QUANTIZE LEAVES AS STORED (tensor_allows_quantization, src/llama-quant.cpp at b12079), in its order: a name
-# holding one of these is not quantized, whatever a flag or a rule asks
-_CONV_KEEP = (("_norm.weight", "a norm"), ("ffn_gate_inp.weight", "a router"), ("ffn_gate_tid2eid.weight", "a routing table"),
-              ("engram_gate.weight", "an elementwise gate"), ("altup", "altup, very small"), ("laurel", "laurel, very small"),
-              ("per_layer_model_proj", "per_layer_model_proj"), ("ssm_conv1d", "a small conv1d"),
-              ("shortconv.conv.weight", "a small conv"), ("conv2d_spatial.weight", "a depthwise conv kernel"),
-              ("conv_dw", "a depthwise conv"), ("indexer.k_proj.weight", "an indexer projection"),
-              ("indexer.q_proj.weight", "an indexer projection"), ("time_mix_first.weight", "a small RWKV weight"),
-              ("time_mix_w0.weight", "a small RWKV weight"), ("time_mix_w1.weight", "a small RWKV weight"),
-              ("time_mix_w2.weight", "a small RWKV weight"), ("time_mix_v0.weight", "a small RWKV weight"),
-              ("time_mix_v1.weight", "a small RWKV weight"), ("time_mix_v2.weight", "a small RWKV weight"),
-              ("time_mix_a0.weight", "a small RWKV weight"), ("time_mix_a1.weight", "a small RWKV weight"),
-              ("time_mix_a2.weight", "a small RWKV weight"), ("time_mix_g1.weight", "a small RWKV weight"),
-              ("time_mix_g2.weight", "a small RWKV weight"), ("time_mix_decay_w1.weight", "a small RWKV weight"),
-              ("time_mix_decay_w2.weight", "a small RWKV weight"), ("time_mix_lerp_fused.weight", "a small RWKV weight"),
-              ("attn_rel_b.weight", "a relative position bias"), (".position_embd", "a vision position embedding"),
-              ("sam.pos_embd", "a vision position embedding"), ("sam.neck.", "a vision tensor"), ("sam.net_", "a vision tensor"),
-              (".rel_pos", "a relative position"), (".patch_embd", "a patch embedding"), (".patch_merger", "a patch merger"),
-              ("a.rvq.codebook", "an audio codebook"), ("mm.a.code_embd", "an audio codebook"))
-_CONV_KEEP_ARCH = {"limite": ("attn_gate.weight", "attn_ve_gate.weight", "mudd_"),
-                   "glm5-next": ("hc_", "indexer.attn_q_b", "indexer.attn_k", "indexer.proj", "indexer_compressor_gate",
-                                 "indexer_compressor_ape", "ssm_f_a.weight", "ssm_f_b.weight", "ssm_g_a.weight",
-                                 "ssm_g_b.weight", "ssm_beta.weight", "attn_kv_a_mqa.weight", "attn_k_b.weight",
-                                 "attn_v_b.weight")}
+CONV_RP_LINEAR = "linear attention - no label: no study the labels rest on measured it"     # a row without one (v3.98 patch61, item 9)
+_CONV_RP_INPUT_RX = re.compile(r"\.ple\.(?:key_proj|value_proj|conv1d)\.|per_layer_input_gate|per_layer_projection")    # a safetensors name
+_CONV_RP_INPUT_GGUF = ("ple_key.weight", "ple_value.weight", "ple_conv1d.weight", "inp_gate.weight", "proj.weight")  # a GGUF family
+_CONV_RP_STREAMS_RX = re.compile(r"(?:^|\.)(?:output_)?hc_|hyper_connection|(?:attention|ffn)_connection\.|shortcut_moe_reader")
+_CONV_RP_DRAFT_RX = re.compile(r"(?:^|\.)(?:nextn|mtp)\.|(?:^|\.)nextn_|(?:^|\.)(?:eh_proj|enorm|hnorm|shared_head)\.")
+# WHAT LLAMA-QUANTIZE LEAVES AS STORED (tensor_allows_quantization, src/llama-quant.cpp at b13518 - the llama.cpp the panel
+# runs; v3.98 patch61, item 10: brought from b12079's, which lacked Inkling 2's loop tensors and six architectures' rules),
+# rule by rule in its order: a name that holds one of these - "^x" a name that starts with x, "=x" the name x - is not
+# quantized, whatever a flag or a rule asks; a rule with architectures is theirs alone (llama-arch.cpp's names). The
+# upstream check reads this function at each new release.
+_CONV_KEEP = (("_norm.weight", "a norm", ()), ("ffn_gate_inp.weight", "a router", ()), ("ffn_gate_tid2eid.weight", "a routing table", ()),
+              ("engram_gate.weight", "an elementwise gate", ()),
+              ("engram_kv_b.weight", "an add operand", ("hy_v4_flash",)), ("engram_hc_scale.weight", "an add operand", ("hy_v4_flash",)),
+              ("indexer_compressor_ape.weight", "an add operand", ("hy_v4_flash",)),
+              ("altup", "altup, very small", ()), ("laurel", "laurel, very small", ()), ("per_layer_model_proj", "per_layer_model_proj", ()),
+              ("attn_gate.weight", "a very small gate", ("limite",)), ("attn_ve_gate.weight", "a very small gate", ("limite",)),
+              ("mudd_", "a dense connection mixer", ("limite",)),
+              ("_conv.weight", "a short conv kernel", ("inkling2", "inkling2_loop")), ("_clip.weight", "a clip scale", ("inkling2", "inkling2_loop")),
+              ("_res_query.weight", "a residual mix query", ("inkling2", "inkling2_loop")),
+              ("attn_rel_bias.weight", "the relative bias projection", ("inkling2", "inkling2_loop")),
+              (".loop_", "a loop tensor", ("inkling2", "inkling2_loop")),
+              ("ffn_router_", "a top-1 router", ("zaya1",)), ("cca_conv_grp", "a grouped conv kernel", ("zaya1",)),
+              ("=position_embd.weight", "a position or token-type embedding", ()), ("=token_types.weight", "a position or token-type embedding", ()),
+              ("ssm_conv1d", "a small conv1d", ()), ("shortconv.conv.weight", "a small conv", ()),
+              ("conv2d_spatial.weight", "a depthwise conv kernel", ()), ("^a.conv1d.", "an audio conv", ()), ("conv_dw", "a depthwise conv", ()),
+              ("^a.gen.wav.quant.", "an audio conv", ()),
+              ("indexer.k_proj.weight", "an indexer projection", ()), ("indexer.q_proj.weight", "an indexer projection", ()),
+              ("^depth_mem_", "a small control tensor", ("metis16",)), ("^cont_", "a small control tensor", ("metis16",)),
+              ("stream_embd", "a small control tensor", ("metis16",)), ("attn_pass_lora", "a small control tensor", ("metis16",)),
+              ("ffn_exp_embd", "a small control tensor", ("metis16",)), ("hc_", "a hyper-connection table", ("metis16",)),
+              ("indexer.attn_q_b", "an indexer projection", ("kimi-k31", "glm5-next")), ("indexer.attn_k", "an indexer projection", ("kimi-k31", "glm5-next")),
+              ("indexer.proj", "an indexer projection", ("kimi-k31", "glm5-next")),
+              ("hc_", "a hyper-connection tensor", ("glm5-next",)), ("indexer_compressor_gate", "an indexer compressor", ("glm5-next",)),
+              ("indexer_compressor_ape", "an indexer compressor", ("glm5-next",)), ("ssm_f_a.weight", "a small gate projection", ("glm5-next", "raon1")),
+              ("ssm_f_b.weight", "a small gate projection", ("glm5-next", "raon1")), ("ssm_g_a.weight", "a small gate projection", ("glm5-next",)),
+              ("ssm_g_b.weight", "a small gate projection", ("glm5-next",)), ("ssm_beta.weight", "a small gate projection", ("glm5-next", "raon1")),
+              ("attn_kv_a_mqa.weight", "kept by its architecture", ("glm5-next",)), ("attn_k_b.weight", "kept by its architecture", ("glm5-next",)),
+              ("attn_v_b.weight", "kept by its architecture", ("glm5-next",)),
+              ("hc_", "a hyper-connection gate matrix", ("xing4_0",)), ("hc_", "an mHC selector", ("raon1",)),
+              ("ssm_rda.weight", "a small gate projection", ("raon1",)),
+              ("^decision.", "a decision head computed in F32", ("vllm-decision2",)),
+              ("time_mix_first.weight", "a small RWKV weight", ()), ("time_mix_w0.weight", "a small RWKV weight", ()),
+              ("time_mix_w1.weight", "a small RWKV weight", ()), ("time_mix_w2.weight", "a small RWKV weight", ()),
+              ("time_mix_v0.weight", "a small RWKV weight", ()), ("time_mix_v1.weight", "a small RWKV weight", ()),
+              ("time_mix_v2.weight", "a small RWKV weight", ()), ("time_mix_a0.weight", "a small RWKV weight", ()),
+              ("time_mix_a1.weight", "a small RWKV weight", ()), ("time_mix_a2.weight", "a small RWKV weight", ()),
+              ("time_mix_g1.weight", "a small RWKV weight", ()), ("time_mix_g2.weight", "a small RWKV weight", ()),
+              ("time_mix_decay_w1.weight", "a small RWKV weight", ()), ("time_mix_decay_w2.weight", "a small RWKV weight", ()),
+              ("time_mix_lerp_fused.weight", "a small RWKV weight", ()),
+              ("attn_rel_b.weight", "a relative position bias", ()), (".position_embd", "a vision position embedding", ()),
+              ("sam.pos_embd", "a vision position embedding", ()), ("sam.neck.", "a vision tensor", ()), ("sam.net_", "a vision tensor", ()),
+              (".rel_pos", "a relative position", ()), (".patch_embd", "a patch embedding", ()), (".patch_merger", "a patch merger", ()),
+              ("a.rvq.codebook", "an audio codebook", ()), ("mm.a.code_embd", "an audio codebook", ()))
 _CONV_BLK = re.compile(r"^blk\.(\d+)\.")
 _CONV_ROUTER_RX = re.compile(r"(?:^|\.)(?:(?:mlp|block_sparse_moe|moe|feed_forward)\.(?:router|gate)|router)(?:\.proj)?\.weight$")
 _CONV_ATTN_RX = re.compile(r"(?:^|\.)(?:self_attn|attn|attention|cross_attn)\.")
@@ -42549,16 +43107,12 @@ def conv_quant_keep(name, arch="", ndims=2):
         return "1-D"
     if not name.endswith("weight"):
         return "not a weight"
-    if name in ("position_embd.weight", "token_types.weight"):
-        return "a position or token-type embedding"
-    if name.startswith("a.conv1d.") or name.startswith("a.gen.wav.quant."):
-        return "an audio conv"
-    for sub in _CONV_KEEP_ARCH.get(arch, ()):
-        if sub in name:
-            return "kept by its architecture"
-    if arch == "vllm-decision2" and name.startswith("decision."):
-        return "a decision head computed in F32"
-    return next((why for sub, why in _CONV_KEEP if sub in name), "")
+    for sub, why, archs in _CONV_KEEP:
+        if archs and arch not in archs:
+            continue
+        if (name.startswith(sub[1:]) if sub[0] == "^" else name == sub[1:] if sub[0] == "=" else sub in name):
+            return why
+    return ""
 
 
 def conv_layer_kinds(n, hp=None, kv=None, arch=""):
@@ -42583,6 +43137,33 @@ def conv_layer_kinds(n, hp=None, kv=None, arch=""):
     return ["full"] * n
 
 
+def conv_role_more(name, fam, keep, kinds, layer, gguf):
+    """The labels past the head and the embeddings, both branches' (v3.98 patch61, item 9): what reads a per-layer table in
+    [input], a hyper-connection [streams], a draft head [draft] - each with [kept] where llama-quantize keeps it - a kept
+    tensor [kept], whatever its reason, and an indexer its layer's attention label - or None for the rest of the rules."""
+    tail = ["kept"] if keep else []
+    if _CONV_RP_DRAFT_RX.search(name):
+        return ["draft"] + tail
+    if _CONV_RP_STREAMS_RX.search(name):
+        return ["streams"] + tail
+    if (fam in _CONV_RP_INPUT_GGUF and layer >= 0) if gguf else _CONV_RP_INPUT_RX.search(name):
+        return ["input"] + tail
+    if keep:
+        return ["kept"]
+    if re.search(r"(?:^|\.)indexer[._]", name) and 0 <= layer < len(kinds):
+        return {"full": ["scene memory"], "sliding": ["flow"]}.get(kinds[layer], [])
+    return None
+
+
+def conv_rp_why(name, fam, rp, kinds, layer):
+    """Why a tensor carries no label - its row's hover (item 9) - or ""."""
+    if rp:
+        return ""
+    if _CONV_LINEAR_RX.search(name) or fam.startswith("ssm_") or (0 <= layer < len(kinds) and kinds[layer] == "linear"):
+        return CONV_RP_LINEAR
+    return ""
+
+
 def conv_role(name, gguf, kinds, tied, arch="", ndims=2):
     """(family, RP labels, what llama-quantize does) of one tensor, by its name: a GGUF's names as llama-quantize reads
     them; a safetensors source's by what each name is, until it is converted."""
@@ -42598,16 +43179,17 @@ def conv_role(name, gguf, kinds, tied, arch="", ndims=2):
             rp = ["prose"] if tied else ["input"]
         elif "per_layer_token_embd" in name:
             rp = ["input"]
-        elif keep in ("a norm", "a router", "1-D"):
-            rp = ["kept"]
-        elif fam.startswith("attn_") and 0 <= layer < n:
-            rp = {"full": ["scene memory"], "sliding": ["flow"]}.get(kinds[layer], [])
-        elif fam.startswith("ffn_") and layer >= 0:
-            rp = ["knowledge"] + (["stability"] if fam == "ffn_down.weight" and layer < n // 8 else [])   # use_more_bits' n_layers/8
         else:
-            rp = []
+            rp = conv_role_more(name, fam, keep, kinds, layer, True)
+            if rp is None:
+                if fam.startswith("attn_") and 0 <= layer < n:
+                    rp = {"full": ["scene memory"], "sliding": ["flow"]}.get(kinds[layer], [])
+                elif fam.startswith("ffn_") and layer >= 0:
+                    rp = ["knowledge"] + (["stability"] if fam == "ffn_down.weight" and layer < n // 8 else [])   # use_more_bits' n_layers/8
+                else:
+                    rp = []
         return fam, rp, keep
-    if _HUB_EXTRA_RX.search(name):
+    if _HUB_EXTRA_RX.search(name) and not _CONV_RP_DRAFT_RX.search(name):
         return "vision and audio towers", [], "not in the text GGUF: its projector converts on its own (--mmproj)"
     m = _HUB_LAYER_RX.search(name)
     layer = int(m.group(1)) if m else -1
@@ -42629,10 +43211,10 @@ def conv_role(name, gguf, kinds, tied, arch="", ndims=2):
         rp = ["prose"]
     elif "embed_tokens_per_layer" in name:
         rp = ["input"]
-    elif name.endswith(_HUB_EMBED):
+    elif name.endswith(_HUB_EMBED) and not _CONV_RP_DRAFT_RX.search(name):
         rp = ["prose"] if tied else ["input"]
-    elif keep in ("a norm", "a router", "1-D"):
-        rp = ["kept"]
+    elif conv_role_more(name, fam, keep, kinds, layer, False) is not None:
+        rp = conv_role_more(name, fam, keep, kinds, layer, False)
     elif _CONV_LINEAR_RX.search(name):
         rp = []
     elif _CONV_ATTN_RX.search(name) and 0 <= layer < n:
@@ -43376,7 +43958,9 @@ def conv_describe(src, raw, cfg, root):
         fam, rp, keep = conv_role(nm, gguf, kinds, tied, arch, ggml_n_dims(shp if gguf else shp[::-1]))
         p = _conv_numel(shp)
         r = int(shp[0] if gguf else shp[-1]) if len(shp) >= 2 else 0
-        rows.append({"name": nm, "shape": shp, "dtype": dt, "params": p, "row": r, "fam": fam, "rp": rp, "keep": keep})
+        _lm = (_CONV_BLK.match(nm) if gguf else _HUB_LAYER_RX.search(nm))
+        rows.append({"name": nm, "shape": shp, "dtype": dt, "params": p, "row": r, "fam": fam, "rp": rp, "keep": keep,
+                     "rpWhy": conv_rp_why(nm, fam, rp, kinds, int(_lm.group(1)) if _lm else -1)})
         f = fams.setdefault(fam, {"name": fam, "n": 0, "params": 0, "rows": [], "dtypes": [], "keep": keep, "rp": []})
         f["n"] += 1
         f["params"] += p
@@ -44252,7 +44836,8 @@ def _conv_work_rows(tens, kv, arch, hp=None):
         fam, rp, keep = conv_role(nm, True, kinds, tied, arch, ggml_n_dims(shp))
         b = _CONV_BLK.match(nm)
         rows.append({"name": nm, "shape": shp, "type": str(ty).upper(), "params": _conv_numel(shp), "fam": fam,
-                     "layer": int(b.group(1)) if b else -1, "rp": rp, "keep": keep, "ok": bool(CONV_TNAME_RX.match(nm))})
+                     "layer": int(b.group(1)) if b else -1, "rp": rp, "keep": keep, "ok": bool(CONV_TNAME_RX.match(nm)),
+                     "rpWhy": conv_rp_why(nm, fam, rp, kinds, int(b.group(1)) if b else -1)})
     meta.update(tied=tied, head="output.weight" if not tied else "token_embd.weight" if "token_embd.weight" in names else "",
                 kinds={k: kinds.count(k) for k in ("full", "sliding", "linear") if kinds.count(k)})
     return {"state": "ok", "meta": meta, "tensors": rows}
@@ -45348,6 +45933,13 @@ def conv_im_upload(query, rfile, n):
     d = os.path.join(conv_im_dir(cfg), CONV_IM_INCOMING, sid)
     if not re.fullmatch(r"up-[0-9-]+", sid or "") or not os.path.isdir(d):
         return {"error": "not an upload the panel started"}
+    if (q.get("for") or [""])[0] == "qref":           # a quality reference, on Basalt Build's list (v3.98 patch61, item 7)
+        if not name.lower().endswith(".safetensors") or n <= 0 or n > CONV_IM_MAX:
+            return {"error": "a reference is a .safetensors file of at most 4 GiB"}
+        if n + (256 << 20) > shutil.disk_usage(d).free:
+            return {"error": "the work folder's drive has too little free space for it"}
+        why = upload_stream(os.path.join(d, conv_safe_name(name, "reference.safetensors")), rfile, n)
+        return {"error": why} if why else {"ok": True}
     if not name or not name.lower().endswith(CONV_IM_EXTS + (".txt",)):
         return {"error": "an imatrix ends .gguf, .dat, .imatrix or .gguf_file, and a calibration text .txt"}
     txt = name.lower().endswith(".txt")
@@ -54705,6 +55297,7 @@ def basalt_pack_head(path, src=None):
                         _pb50 = (tens.get("per_layer_token_embd.weight") or {}).get("bytes") if isinstance(tens.get("per_layer_token_embd.weight"), dict) else 0
                         if isinstance(_pb50, int) and _pb50 > 0:
                             out["pleBytes"] = _pb50
+                    out["mxfp8"] = bool(re.search(r'"experts_mxfp8"\s*:', raw.decode("utf-8", "replace")))   # (v3.98 patch61, item 14)
                     out["drafters"] = basalt_drafters(names, m)
                     out["drafterRead"] = bool(out["drafters"]) or str(m.get("arch") or arch) in BASALT_DRAFTER_ARCHES
             out["ok"] = True
@@ -54727,7 +55320,7 @@ def basalt_pack(path):
             return got[1]
     with _KIND_LOCK:                    # basalt-kinds.json: read once for a file as it stands, across starts (v3.98 patch44)
         hit = _kind_map(_BKIND).get(_kind_key(path))
-    if isinstance(hit, dict) and not _kind_stale(hit, st) and "drafterRead" in hit and "pleBytes" in hit and "parts" in hit:     # read again for its table's size (v3.98 patch50), its parts and dmtp (patch51)
+    if isinstance(hit, dict) and not _kind_stale(hit, st) and "drafterRead" in hit and "pleBytes" in hit and "parts" in hit and "mxfp8" in hit:     # read again for its table's size (v3.98 patch50), its parts and dmtp (patch51)
         facts = {k: v for k, v in hit.items() if not k.startswith("_")}
     else:
         facts = basalt_pack_head(path)
@@ -54898,7 +55491,7 @@ BASALT_KEYS = {r[0]: r for r in BASALT_PARAMS}
 BASALT_FLOOR = (0, 7, 2)
 BASALT_CAPS = {                                # what the panel acts on - what a release's own files state is read there
     "health-loading": ((0, 7, 3), "/health answers 503 while the model loads (server key health-loading)"),
-    "pack-v3": ((0, 8, 0), "packs of version 3 - the converter's from 0.8.0, in one file or in parts"),
+    "pack-v3": ((0, 8, 0), "packs in parts - version 3, the converter's from 0.8.0 for a pack over --max-part-gb; one file stays version 2"),
     "dmtp-default": ((0, 8, 0), "a pack's dmtp section, drafted with by default on one card"),
 }
 # a card setting's first release, for a release that ships no flags.toml (0.7.x) - every other row of BASALT_PARAMS is in
@@ -54906,6 +55499,19 @@ BASALT_CAPS = {                                # what the panel acts on - what a
 BASALT_KEY_SINCE = {"reasoning-wrap-up": (0, 9, 0), "conversation-idle-seconds": (0, 9, 0)}
 # a pack architecture's first release (src/models/<arch>; the converter writes it as general.architecture)
 BASALT_ARCH_SINCE = {"mistral5": (0, 9, 0), "museglimmer": (0, 10, 0)}
+# WHAT A BUILD'S PROMPT PATH REFUSES (v3.98 patch61, item 14; the owner, 20 Dec 18:53: "if the user selects basalt ampere
+# engine on a 3090 server card, the model selector will list unsupported models in red (gemma 4 and other unsupported
+# models). and if the user still decides to select it, then add a red label "Not supported by <engine ID/version>""): each
+# build is compiled for one card generation, and some of its prompt kernels for later cards alone - the engine loads such
+# a pack, and exits at its first prompt of more than 16 tokens (the owner's 3090, 20 Dec 18:31: "prefill fp8 requires
+# sm_89 or higher"). Read from each build's own source, never run: Basalt-Ampere v0.7.2-ampere.1 (src/prefill/fp8_gemm.cu,
+# src/models/gemma4/prompt.cpp - Gemma 4's attention through the FP8 kernel whatever the pack holds - the qwen4exp prefill's
+# hc_fp8, src/prefill/moe_mxfp8.cu), Basalt-Ada v0.9.0-ada.1 (moe_mxfp8.cu). (what it is, by the pack's header, why)
+BASALT_BUILD_REFUSES = {
+    "ampere": (("arch", "gemma4", "Gemma 4 reads its prompts with FP8 kernels, built for RTX 40 and 50 cards - Basalt-Ampere is the RTX 30 build"),
+               ("section", "hc_fp8", "its hc_fp8 section is read in a prompt with FP8 kernels, built for RTX 40 and 50 cards - Basalt-Ampere is the RTX 30 build"),
+               ("mxfp8", "", "its MXFP8 experts are read in a prompt on RTX 50 cards alone - Basalt-Ampere is the RTX 30 build")),
+    "ada": (("mxfp8", "", "its MXFP8 experts are read in a prompt on RTX 50 cards alone - Basalt-Ada is the RTX 40 build"),)}
 # what a fork's release has before upstream's: (build, the upstream version it is built on) -> BASALT_CAPS names
 BASALT_BUILD_EXTRA = {("ampere", (0, 7, 2)): ("health-loading",)}       # v0.7.2-ampere.1 (Basalt-Ada v0.7.2-ada.6's)
 _BASALT_FLAGS = {}                             # build -> ((path, mtime, size), {section: {name: flag}})
@@ -55008,16 +55614,53 @@ def basalt_opt_why(key, value, C):
 
 
 def basalt_pack_why(pk, C):
-    """Why this build cannot load a pack - "" when it can, by the pack's version and architecture as its header says; ""
-    while the build's version is not read - nothing said on a guess."""
+    """Why this build cannot run a pack - "" when it can: by the pack's version and architecture as its header says, and
+    by what the build's prompt path refuses (item 14); "" while the build's version is not read - nothing said on a guess.
+    The words follow "Not supported by <build> <version>"."""
     if not pk or not pk.get("ok") or not C["base"]:
         return ""
     if int(pk.get("version") or 2) >= 3 and "pack-v3" not in C["caps"]:
-        return "a version-3 pack - %s %s reads version 2 alone (Basalt 0.8.0 reads both)" % (C["label"], C["version"] or "")
+        return "a pack in parts (version 3) - Basalt 0.8.0 on"
     since = BASALT_ARCH_SINCE.get(str(pk.get("arch") or ""))
     if since and (not C["base"] or C["base"] < since):
-        return "%s packs run from Basalt %s - this card's %s is %s" % (pk.get("arch"), _bver(since), C["label"], C["version"] or "not read yet")
+        return "%s packs run from Basalt %s" % (pk.get("arch"), _bver(since))
+    for kind, what, why in BASALT_BUILD_REFUSES.get(C.get("build") or "", ()):
+        if ((kind == "arch" and pk.get("arch") == what) or (kind == "section" and what in (pk.get("sections") or []))
+                or (kind == "mxfp8" and pk.get("mxfp8"))):
+            return why
     return ""
+
+
+def basalt_ver_say(C):
+    """A build's version as a card names it: its upstream version - Basalt-Ampere 0.7.2 - or what basalt.exe said."""
+    return _bver(C["base"]) if C.get("base") else str(C.get("version") or "")
+
+
+def basalt_card_say(cfg, s, C):
+    """A card as the Final Check and a refusal name it: Server 3 (RTX 3090 · Basalt-Ampere 0.7.2)."""
+    g = gpu_by_id(cfg, s.get("gpuId")) or {}
+    gn = re.sub(r"^(?:NVIDIA\s+)?(?:GeForce\s+)?", "", str(g.get("name") or "")).strip()
+    short = str(s.get("label") or s.get("id") or "").split(":")[0].strip()
+    return "%s (%s)" % (short, " \u00b7 ".join(x for x in (gn, ("%s %s" % (C["label"], basalt_ver_say(C))).strip()) if x))
+
+
+def basalt_pack_cards(cfg, pk):
+    """Each card on Basalt and whether its build runs the pack: [(the card's words, why not - "" when it runs it)] - the
+    Final Check's line (item 12) and a refusal's cards that run it."""
+    out = []
+    for s in cfg.get("slots", []) or []:
+        if slot_engine(s) != "basalt":
+            continue
+        bld = slot_basalt_build(cfg, s)
+        if not bld:
+            continue
+        if not os.path.isfile(basalt_exe(cfg, bld)):
+            out.append(("%s (%s)" % (str(s.get("label") or s.get("id") or "").split(":")[0].strip(), BASALT_BUILDS[bld]["label"]),
+                        "%s is not installed" % BASALT_BUILDS[bld]["label"]))
+            continue
+        C = basalt_caps(cfg, bld)
+        out.append((basalt_card_say(cfg, s, C), basalt_pack_why(pk, C)))
+    return out
 
 
 def _semver(v):
@@ -55088,16 +55731,58 @@ def slot_basalt_mut(cfg, s):
     return s[k]
 
 
-def basalt_config(cfg, s):
+# A START LEAVES OUT WHAT ITS PACK DOES NOT TAKE (v3.98 patch61, item 11; the owner's 3090, 20 Dec 18:09-18:12: five starts of
+# the Untied pack refused, "unknown argument: --ple-io" - its card's Per-layer embeddings row held a value from the Qwen4 pack
+# it ran before; 18:23: "fix both the converter tool and the panel"). One rule for the card's greyed rows and the start's
+# config: a setting is written only where the pack takes it - per-layer embeddings for a pack with a per-layer table,
+# vision for one with a vision section, a drafter where the pack holds two or more, a key Basalt's flags list scopes to
+# some models (data/flags.toml's models and except, read from the build's own file) for a pack of those. The card keeps
+# its value for the packs that take it.
+BASALT_KEY_MODELS = {"ple-io": ("qwen4exp", "deepseek41", "hy4flash"), "drafter": ("qwen4exp",)}   # a build with no flags.toml (0.7.x): 0.7.2's docs
+
+
+def basalt_pack_off(key, pk, C):
+    """Why a card's setting is left out of this pack's start - "" when the pack takes it."""
+    if not pk or not pk.get("ok"):
+        return ""
+    arch = str(pk.get("arch") or "")
+    if key == "ple-io" and not pk.get("ple"):
+        return "this pack holds no per-layer table"
+    if key == "vision" and not pk.get("vision"):
+        return "this pack holds no vision section"
+    if key == "drafter":
+        dr = pk.get("drafters") or []
+        if len(dr) < 2:
+            return ("this pack holds one drafter, %s" % dr[0] if dr else "this pack holds no drafter" if pk.get("drafterRead")
+                    else "the pack's drafter was not read - its architecture is not one the panel knows")
+    fl = C.get("flags")
+    f = (fl or {}).get(key) if fl is not None else None
+    models = f.get("models") if isinstance(f, dict) else BASALT_KEY_MODELS.get(key) if fl is None else None
+    exc = f.get("except") if isinstance(f, dict) else None
+    if isinstance(models, (list, tuple)) and models and arch and arch not in models:
+        return "%s takes it for %s packs alone - this pack is %s" % (C["label"], ", ".join(models), arch)
+    if isinstance(exc, (list, tuple)) and arch and arch in exc:
+        return "%s does not take it for %s packs" % (C["label"], arch)
+    return ""
+
+
+def basalt_config(cfg, s, left=None):
     """The config file a card's settings make: version 2, one model entry (a card is one server), the server block.
     Basalt's docs/configuration/index.md: keys are flag names without dashes in front, a switch is true, an unknown
-    name stops the start - so only the table's keys are written, each where the table says, and none left empty."""
+    name stops the start - so only the table's keys are written, each where the table says, and none left empty, and
+    none its pack does not take (item 11): left, a list, gets [(its label, why)] for those."""
     b = slot_basalt(s, cfg)
     C = basalt_caps(cfg, slot_basalt_build(cfg, s) or "cuda")   # what this card's build takes (v3.98 patch58, item 25)
+    pk = basalt_pack(str(b.get("model"))) if str(b.get("model") or "").strip() else None
     entry, server = {"model": str(b.get("model") or "")}, {}
     for key, where, kind, _o, _d, _g, _lab, _tip in BASALT_PARAMS:
         v, why = basalt_param_ok(key, b.get(key) if str(b.get(key) or "").strip() else "")
         if why or v == "" or basalt_key_why(key, C) or basalt_opt_why(key, v, C):
+            continue
+        off = basalt_pack_off(key, pk, C)
+        if off:
+            if left is not None:
+                left.append((_lab, off))
             continue
         if kind == "sel" and v == "true":
             v = True
@@ -55132,7 +55817,7 @@ def basalt_config_path(s, cfg=None):
     return os.path.join(GEN_LAUNCHER_DIR, "%s.%s.json" % (safe, BASALT_BUILDS[slot_basalt_build(cfg, s) or "cuda"]["file"]))
 
 
-def build_basalt_launcher(cfg, s, cfg_path):
+def build_basalt_launcher(cfg, s, cfg_path, left=()):
     """Basalt's launcher: `basalt.exe serve --config <the card's config file>` (docs/configuration/index.md), the
     card's GPU the one card it sees, the CUDA 13 runtime on its path. Its port and host are also on the command line,
     where the panel's readers of a launcher look - the command line wins over the file, and they say the same. The build
@@ -55162,6 +55847,8 @@ def build_basalt_launcher(cfg, s, cfg_path):
           ")",
           "",
           '& "%s" @basaltArgs' % q(basalt_exe(cfg, bld))]
+    if left:                                   # what the start left out, said once in its terminal (v3.98 patch61, item 11)
+        L[-1:-1] = ['Write-Host "%s left out - %s" -ForegroundColor DarkGray' % (q(lab), q(why)) for lab, why in left]
     return "\n".join(L + ps1_exit_tail()) + "\n"
 
 
@@ -55177,12 +55864,13 @@ def basalt_regen(cfg, s):
         return {"error": "cannot create %s (%s)" % (GEN_LAUNCHER_DIR, e)}
     safe = re.sub(r"[^A-Za-z0-9._-]", "_", str(s.get("id") or "slot"))
     dest, cpath = os.path.join(GEN_LAUNCHER_DIR, safe + ".ps1"), basalt_config_path(s, cfg)
+    left = []
     try:
         with open(cpath, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(basalt_config(cfg, s), f, indent=2)
+            json.dump(basalt_config(cfg, s, left), f, indent=2)
             f.write("\n")
         with open(dest, "w", encoding="utf-8-sig", newline="\r\n") as f:
-            f.write(build_basalt_launcher(cfg, s, cpath))
+            f.write(build_basalt_launcher(cfg, s, cpath, left))
     except Exception as e:
         return {"error": "cannot write Basalt's launcher: %s" % e}
     s["script"] = dest
@@ -55322,10 +56010,10 @@ def basalt_refusal(cfg, s):
             return "%s: %s - %s." % (who, os.path.basename(p), h["why"])
         pw = basalt_pack_why(h, C)
         if pw:
-            return "%s: %s - %s." % (who, os.path.basename(p), pw)
+            runs = [c for c, w in basalt_pack_cards(cfg, h) if not w]
+            return "%s: %s - not supported by %s %s: %s.%s" % (who, os.path.basename(p), lab, basalt_ver_say(C), pw,
+                                                                (" %s runs it." % " and ".join(runs)) if runs else "")
         b = slot_basalt(s, cfg)
-        if b.get("vision") in ("dynamic", "cpu") and not h["vision"]:
-            return "%s: Vision is %s, and %s holds no vision section - set Vision off." % (who, b["vision"], os.path.basename(p))
         if b.get("vision") == "cpu" and h["arch"] in BASALT_IN_ENGINE_VISION:
             return ("%s: Vision is cpu, and Basalt encodes %s's pictures in the engine - it takes dynamic alone (Basalt: \"this "
                     "model's images are encoded in the engine: --vision dynamic, not cpu\") - set Vision to dynamic or off."
@@ -56397,6 +57085,9 @@ def basalt_report(cfg, s):
     if st == "serving":
         # what its processes hold, measured as llama.cpp's is - against what Basalt placed on the card (item 9)
         rep["procMem"] = srv_proc_mem(cfg, sid, rep, asked=rep["bvram"].get("total") or 0.0, by="Basalt")
+    _ee = BASALT_ENGINE_END.get(sid)
+    if _ee and _ee["ts"] >= la - 1.0:              # this run's engine ended (v3.98 patch61, item 13)
+        rep["engineEnd"] = {k: _ee[k] for k in ("at", "head", "last", "code", "stopped")}
     _S45 = rep.get("start") or {}
     if _S45.get("error") and st != "serving":
         # A START THAT STOPPED, IN BASALT'S OWN WORDS (v3.98 patch45, item 1): the reason it gave and, when it is the draft
@@ -56482,6 +57173,12 @@ def slot_engine_state(cfg, s, script):
                                for r in BASALT_PARAMS if r[2] == "sel"}
         out["basaltOptOff"] = {k: v for k, v in out["basaltOptOff"].items() if v}
         out["basaltPackWhy"] = {x["path"]: w for x, w in ((x, basalt_pack_why(x, C)) for x in list_packs(cfg, wait=False)) if w}
+        out["basaltVerSay"] = basalt_ver_say(C)                                         # "Not supported by ..." (v3.98 patch61, item 14)
+        _p61 = str(slot_basalt(s, cfg).get("model") or "")
+        _pk61 = basalt_pack(_p61) if _p61 else None
+        out["basaltPackOff"] = {r[0]: w for r in BASALT_PARAMS for w in (basalt_pack_off(r[0], _pk61, C),) if w}   # (item 11)
+        if _pk61 and basalt_pack_why(_pk61, C):                                         # the cards that run it (item 14)
+            out["basaltPackRuns"] = [c for c, w in basalt_pack_cards(cfg, _pk61) if not w]
     if out["engine"] == "basalt":
         out.update(model=str(slot_basalt(s, cfg).get("model") or ""), modelKind="", lacks=[], tp=None, check={},
                    userLauncher=False)
@@ -80962,6 +81659,33 @@ PAGE = """<!doctype html>
   /* BASALT'S MAP (v3.98 patch51, item 7): a band of layers a row, a group a line; a cell 48 px - "NVFP4", "MXFP8" fit */
   .bcvmap .bcvrow { display:flex; gap:3px; align-items:center; margin:3px 0; }
   .bcvmap .bcvlab { width:170px; flex:none; font-size:11.5px; color:var(--dim); }
+  .bnsup { display:inline-block; padding:0 6px; border-radius:999px; font-weight:600; margin-right:4px; border:1px solid color-mix(in srgb,var(--err) 70%,transparent); }
+  .bcvhrow { display:grid; grid-template-columns:16px minmax(0,1fr) auto; column-gap:10px; align-items:start; padding:8px 10px; border-radius:8px; margin-top:6px; background:rgba(255,255,255,.025); }
+  .bcvhmark { font-weight:700; line-height:1.6; } .bcvhwords { min-width:0; margin-right:18px; overflow-wrap:anywhere; line-height:1.6; } .bcvhwords .hint { display:inline; width:auto; }
+  .bcvhbtns { display:flex; gap:6px; flex-wrap:wrap; justify-content:flex-end; } .bcvhlog { display:block; grid-column:1/-1; margin-top:6px; max-height:220px; overflow:auto; }
+  @media (max-width:640px) { .bcvhrow { grid-template-columns:16px minmax(0,1fr); } .bcvhbtns { grid-column:2; justify-content:flex-start; margin-top:6px; } .bcvhwords { margin-right:0; } }
+  .bcvmap .bcvlab.bcvlab8 { width:300px; display:inline-flex; flex-wrap:wrap; gap:0 6px; align-items:baseline; }
+  .bcvmap .bcvlab b { font-weight:600; color:#cfd6df; }
+  .bcvmap .bcvlab code { font:10.5px Consolas,"SF Mono",monospace; color:#9fb6cc; letter-spacing:.02em; }
+  .bcvmap .bcvlab .bcvrp .convrp { font-size:10.5px; }
+  .bcvmap .bcvstrip { display:flex; flex-wrap:wrap; row-gap:6px; align-items:center; }
+  .bcvmap .bcvs { display:inline-flex; align-items:center; gap:6px; margin-right:22px; font-size:11.5px; color:var(--dim); }
+  .bcvmap .bcvs code { font:10.5px Consolas,"SF Mono",monospace; color:#9fb6cc; }
+  .bcvmap .bcvs b { font-weight:600; color:#cfd6df; }
+  .bcvmap .convcell.bcvout { background:transparent; border:1px dashed #4a4f59; color:var(--dim); }
+  .bcvmap .bcvnum.bcvtip, .bcvmap .convcell.bcvtip { cursor:help; }
+  .bcvmap .convcell.bcvtip[data-act] { cursor:pointer; }
+  .bcvmap .bcvnum i, .convkey .bcvk { font-style:normal; display:inline-block; min-width:16px; padding:0 4px; border-radius:999px; line-height:13px; border:1px solid transparent; }
+  .bcvmap .bcvnum.bcvfull i, .convkey .bcvk { color:var(--acc); border-color:color-mix(in srgb,var(--acc) 70%,transparent); font-weight:700; }
+  .convkey .bcvk { font-size:10px; text-align:center; margin-right:2px; }
+  #qm-pop .tmh { font-size:12.5px; margin-bottom:2px; } #qm-pop .tmh b { color:#eef2f7; } #qm-pop .tmh .convcell { margin-left:4px; height:16px; min-width:0; padding:0 6px; font-size:10px; }
+  #qm-pop .tmp { font:10.5px Consolas,"SF Mono",monospace; color:#7d8a99; margin:0 0 6px; }
+  #qm-pop .tmw { overflow-x:auto; max-width:100%; }
+  #qm-pop .tmt { border-collapse:collapse; } #qm-pop .tmt td { padding:2px 10px 2px 0; vertical-align:middle; white-space:nowrap; }
+  #qm-pop .tmt td.n { font:11.5px Consolas,"SF Mono",monospace; color:#cfe3f5; } #qm-pop .tmt td.s { font-variant-numeric:tabular-nums; color:#c4ccd6; text-align:right; }
+  #qm-pop .tmt td.f { color:#c4ccd6; } #qm-pop .tmt td.p { font:10.5px Consolas,"SF Mono",monospace; color:#7d8a99; }
+  #qm-pop .tmt .convcell { height:16px; min-width:0; padding:0 6px; font-size:10px; cursor:default; margin-left:3px; }
+  #qm-pop .tmn { margin-top:6px; color:#c4ccd6; }
   .bcvmap .bcvnum { width:48px; flex:none; text-align:center; font-size:10px; color:var(--dim); }
   .bcvmap .convcell { min-width:48px; width:48px; flex:none; position:relative; cursor:pointer; }
   .bcvmap .convcell.clock { opacity:.55; cursor:not-allowed; }
@@ -81080,6 +81804,7 @@ PAGE = """<!doctype html>
   .convrp { font-size:11.5px; font-weight:700; white-space:nowrap; color:#c9ccd2; }
   .convrp-prose { color:#ffc56b; } .convrp-scenememory { color:#8cc4ff; } .convrp-flow { color:#7ad7c8; }
   .convrp-knowledge { color:#c8a2ff; } .convrp-stability { color:#ff9f8c; } .convrp-input { color:#b8c48a; } .convrp-kept { color:var(--dim); }
+  .convrp-streams { color:#e59ad0; } .convrp-draft { color:#9fb3c8; }
   .convlegend summary { cursor:pointer; }
   .hubinfo, .hubcheck { row-gap:6px; font-size:12.5px; background:#111215;         /* .tgrid's columns (v3.98 patch31) */
                         border-radius:10px; padding:12px 14px; }
@@ -82524,7 +83249,7 @@ const PERM_TREE = {
       "The Converter's Python: a CPython of its own - python-build-standalone's, from github.com, checked against its release's SHA256SUMS, in llama.cpp-convert-py in the panel's folder - and an environment made from it, its packages from PyPI's file host - each file checked against the sha256 PyPI publishes for it - built beside the one in place and swapped in once it passes its test - a newer Python line in a folder of its version, the older one removed once the new one serves",
       "Calibration: Harvest reads your own session logs; Compose writes calibration texts; the imatrix and the Tests run llama.cpp's tools on this PC; a Test's files are packed only when you press Pack",
       "Clean: deletes the Converter's work files you tick, and nothing else",
-      "Hub › Models › Basalt: reads huggingface.co only when you press Search - the lists, and a few KiB of a pack's header for its row; Download fetches a .basalt pack, checked against the sha256 Hugging Face publishes, into the Models Folder. Hub › Converter › Basalt: Install / Update fetches Basalt's own converter for your Basalt's version - tools/convert, the tools/ files it imports and data/draft-vocab - from Basalt's repository on github.com, each file checked against its git id, into basalt-convert in the panel's folder; it runs with Basalt's Python as it ships, writing the pack into the Models Folder; Get fetches a base's checkpoint and drafter into the Converter Work Folder, each file checked; Math check writes basalt-math-check.py in the panel's folder and runs it with Basalt's Python; the Converter keeps its page (bconv-state.json) and its Build History (bconv-history.json) in the Converter Work Folder; Quality check runs Basalt's own basalt-bench on the pack, against a reference file you pick, on one card, held as a Build's; Basalt's Python's Install and Update from its card too, as on Runtimes; a checkpoint selected on the Build page, and again at Build: its files' headers read by Basalt's own converter code in Basalt's Python - nothing written in the checkpoint; where convert.py needs it, a view of the checkpoint - basalt-view beside its folder, its files hard-linked, nothing copied, renamed or deleted, removed after the Build or the check; a file the index names beside the shards linked there under a shard's name",
+      "Hub › Models › Basalt: reads huggingface.co only when you press Search - the lists, and a few KiB of a pack's header for its row; Download fetches a .basalt pack, checked against the sha256 Hugging Face publishes, into the Models Folder. Hub › Converter › Basalt: Install / Update fetches Basalt's own converter for your Basalt's version - tools/convert, the tools/ files it imports and data/draft-vocab - from Basalt's repository on github.com, each file checked against its git id, into basalt-convert in the panel's folder; it runs with Basalt's Python as it ships, writing the pack into the Models Folder; Get fetches a base's checkpoint and drafter into the Converter Work Folder, each file checked; Math check writes basalt-math-check.py in the panel's folder and runs it with Basalt's Python; the Converter keeps its page (bconv-state.json) and its Build History (bconv-history.json) in the Converter Work Folder; Quality check runs Basalt's own basalt-bench on the pack, against a reference you choose, on one card, held as a Build's - it reads Hugging Face's listing of Basalt's published references and a few KiB of each one's header while it is open, Get now downloads one, checked against its sha256, into quality-refs in the Converter Work Folder, and a reference you add is copied there; a checkpoint's tensors on the Build's map: their headers and config.json read, nothing written; Basalt's Python's Install and Update from its card too, as on Runtimes; a checkpoint selected on the Build page, and again at Build: its files' headers read by Basalt's own converter code in Basalt's Python - nothing written in the checkpoint; where convert.py needs it, a view of the checkpoint - basalt-view beside its folder, its files hard-linked, nothing copied, renamed or deleted, removed after the Build or the check; a file the index names beside the shards linked there under a shard's name; File: Explorer on the pack's folder, the pack selected - nothing moved or changed",
       "Hub's Untagged RP models: each maker on the Makers list asked for its own models too, on Search, each answer kept a while"]],
     ["ENGINES AND RUNTIMES", [
       "TTS Samplers & Sampler Guide: reads model_specs/<family>.json inside your installed audio.cpp folder (read-only, no network); Audio Speed time-stretches finished WAV files locally in memory with Python's standard library",
@@ -86947,10 +87672,63 @@ function bcvLayerSet(s) {
 // THE MAP (v3.98 patch51, item 7): the pack's tensors by group and layer as Basalt's converter writes them for this reader, at
 // its docs' types - a cell a flag changes can be clicked, by its flag's own reach: the MLP as one, the experts by layer;
 // the rest greyed, Basalt's own. 48 px a cell (the owner, 19:16: "make sure that the tensor boxes are wide enough to fit text")
+// THE MAP'S NAMES, KINDS AND CARDS (v3.98 patch61, items 1-4 and 8; the owner, 20 Dec 16:43: "is it possible to know which
+// tensor is which? can the panel name which one is lm_head for instance? if so, can we add layer titles?"; 16:50: "make
+// it neat and user friendly layout, and try to keep the map as compact as possible"): the checkpoint's own tensors, asked
+// of the panel once for its files (basalt_ck_tensors) - each layer number's kind, each row's tensor names and RP labels,
+// the rest of the checkpoint on the strip, a card per cell on hover. No row is added.
+const BCV_ROWG = { attn: ["attn"], mlp: ["mlp"], experts: ["experts", "router"], dense: ["attn", "gdn", "shared"], ple: ["ple"] };
+function bcvTens(l) {
+  if (!l) return null;
+  const T = BCV.tens || (BCV.tens = {}), key = l.path + "|" + l.bytes;
+  if (!(key in T)) {
+    T[key] = null;
+    post("/api/basalt-conv", { action: "tensors", checkpoint: l.path })
+      .then(function (r) { T[key] = r && !r.error ? r : false; renderBConv(); }, function () { T[key] = false; });
+  }
+  return T[key] || null;
+}
+function bcvShort(n) { return String(n).replace(/\\.weight$/, "").split(".").pop().replace(/_proj$/, ""); }
+const BCV_ORD = ["q", "k", "v", "o", "qkv", "gate", "up", "gate_up", "down"];
+function bcvOrd(ps) {
+  const rk = function (p) { const k = BCV_ORD.indexOf(bcvShort(p.n)); return k < 0 ? 99 : k; };
+  return ps.slice().sort(function (a, b) { return rk(a) - rk(b) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0); });
+}
+function bcvInSet(spec, i) { return !!bcvLayerSet(spec)[i]; }
+// the tensors of a row's groups at layer i (any layer when i < 0)
+function bcvPats(T, gs, i) { return bcvOrd(((T || {}).pats || []).filter(function (p) { return gs.indexOf(p.g) >= 0 && (i < 0 || !bcvInSet(p.lack, i)); })); }
+function bcvShape(p, i) {
+  const s = (p.shp || []).filter(function (x) { return i < 0 || !x[1] || bcvInSet(x[1], i); })[0];
+  return s ? s[0] : "";
+}
+// a tensor's RP labels at a layer - conv_role's, the llama.cpp Converter's own rule (item 8)
+function bcvRpAt(p, i) {
+  const out = [];
+  (p.rp || []).forEach(function (x) { if (i < 0 || bcvInSet(x[1], i)) x[0].forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); }); });
+  return out;
+}
+function bcvRpOf(ps, i) {
+  const out = [];
+  ps.forEach(function (p) { bcvRpAt(p, i).forEach(function (k) { if (k !== "kept" && out.indexOf(k) < 0) out.push(k); }); });
+  return out;
+}
+// a row's label: its group, its tensors' short names as the checkpoint names them, every label its cells carry
+function bcvRowLab(T, r) {
+  if (!T) return '<span class="bcvlab">' + esc(r[1]) + '</span>';
+  const ps = bcvPats(T, (BCV_ROWG[r[0]] || []).filter(function (g) { return g !== "router"; }), -1);
+  let names = [];
+  ps.forEach(function (p) { const s = bcvShort(p.n); if (names.indexOf(s) < 0) names.push(s); });
+  if (names.length > 7) names = names.slice(0, 6).concat(["+" + (names.length - 6)]);
+  const ex = r[0] === "experts" && ps[0] ? String(bcvShape(ps[0], -1)).split(" \\u00d7 ")[0] + " \\u00d7 " : "", rp = bcvRpOf(ps, -1);
+  return '<span class="bcvlab bcvlab8"><b>' + esc(r[1]) + '</b>' + (names.length ? '<code>' + esc(ex + names.join(" ")) + '</code>' : "")
+    + (rp.length ? '<span class="bcvrp">' + convRp(rp) + '</span>' : "") + '</span>';
+}
+function bcvTop(T, g) { return ((T || {}).top || []).filter(function (x) { return x.g === g; }); }
 function bcvMapRows(l, F) {
-  const t = l.type, mx = bcvMx(F, l.layers || 0);
+  const t = l.type, mx = bcvMx(F, l.layers || 0), T = bcvTens(l);
   if (t === "gemma4" || t === "gemma4_unified")
-    return { strip: [["head", "Output head", "FP8", false]],
+    return { strip: [["head", "Output head", "FP8", false]].concat(!T ? [] : (T.untied ? [["emb", "Embeddings", "BF16", false]] : [])
+               .concat([["norms", "Norms, scalars", "F32", false]]).concat(T.vision ? [["vision", "Vision", F.vision === "off" ? "left out" : "BF16", false]] : [])),
              rows: [["attn", "Attention", function () { return "FP8"; }, false], ["mlp", "MLP", function () { return F.mlpNvfp4 === "on" ? "NVFP4" : "FP8"; }, true]]
                .concat(l.moe && t === "gemma4" ? [["experts", "Experts", function (i) { return mx[i] ? "MXFP8" : "NVFP4"; }, true]] : []) };
   if (t === "qwen3_5_moe")
@@ -86967,26 +87745,130 @@ function bcvMxToggles(F, n) {
     + tg("layers", "Layers", "the layers you click in the map below MXFP8, the others NVFP4") + tg("all", "All", "every layer&#39;s experts MXFP8") + '</span>';
 }
 function bcvMapHtml(l, F) {
-  const m = bcvMapRows(l, F);
+  const m = bcvMapRows(l, F), T = bcvTens(l);
   if (!m) return '<div class="hint">Basalt’s converter sets every tensor of this reader - no flag changes them.</div>';
   const pick = bcvMxMode(F, l.layers || 0) === "layers";        // the experts take clicks under Layers alone (v3.98 patch60, item 14)
+  const tip = T ? " bcvtip" : "", at = function (g, i) { return ' data-g="' + g + '" data-l="' + i + '"'; };
   const cell = function (g, i, ty, can) {
     if (g === "experts" && can)
-      return '<span class="convcell ' + convTier(ty) + '"' + (pick ? ' data-act="hubBcCell" data-g="experts" data-l="' + i + '"' : "")
-        + ' title="' + esc(ty + (pick ? " - click: MXFP8 - click again: NVFP4" : " - None / All sets every layer - turn Layers on to pick layers")) + '">' + esc(ty) + '</span>';
-    return '<span class="convcell ' + convTier(ty) + (can ? "" : " clock") + '"' + (can ? ' data-act="hubBcCell" data-g="' + g + '" data-l="' + i + '"' : "")
-      + ' title="' + esc(ty + (can ? " - a click sets it" + (g === "mlp" || g === "dense" ? " for every layer" : "") : " - set by Basalt’s converter for this model")) + '">' + esc(ty) + '</span>';
+      return '<span class="convcell ' + convTier(ty) + tip + '"' + (pick ? ' data-act="hubBcCell"' : "") + at("experts", i)
+        + (T ? "" : ' title="' + esc(ty + (pick ? " - click: MXFP8 - click again: NVFP4" : " - None / All sets every layer - turn Layers on to pick layers")) + '"') + '>' + esc(ty) + '</span>';
+    return '<span class="convcell ' + (ty === "left out" ? "c0 bcvout" : convTier(ty)) + (can ? "" : " clock") + tip + '"' + (can ? ' data-act="hubBcCell"' : "") + at(g, i)
+      + (T ? "" : ' title="' + esc(ty + (can ? " - a click sets it" + (g === "mlp" || g === "dense" ? " for every layer" : "") : " - set by Basalt’s converter for this model")) + '"') + '>' + esc(ty) + '</span>';
   };
-  const w = (($("bcv-model") || {}).clientWidth || 1100) - 220, per = Math.max(8, Math.floor(w / 51)), L = l.layers || 0;
-  let h = '<div class="bcvmap"><div class="bcvrow">' + m.strip.map(function (s) { return '<span class="bcvlab" style="width:auto;margin-right:6px">' + esc(s[1]) + '</span>' + cell(s[0], -1, s[2], s[3]); }).join('<span style="width:18px"></span>') + '</div>';
+  // the strip: the output head and, once the checkpoint is read, the parts the converter writes on its own (item 4)
+  const sCode = function (s) {
+    if (!T) return "";
+    if (s[0] === "head") return T.untied ? "lm_head" : "embed_tokens \\u00b7 tied";
+    if (s[0] === "emb") return "embed_tokens";
+    if (s[0] === "norms") return "\\u00d7" + bcvNormCount(T);
+    if (s[0] === "vision") return T.vision + " layers";
+    return "";
+  };
+  const sRp = function (s) {
+    const tp = s[0] === "head" ? bcvTop(T, T && T.untied ? "head" : "embed") : s[0] === "emb" ? bcvTop(T, "embed") : s[0] === "norms" ? bcvTop(T, "norm")
+      : s[0] === "vision" ? [] : bcvTop(T, s[0]).concat(bcvPats(T, [s[0]], -1).map(function (p) { return { rp: bcvRpAt(p, -1) }; }));
+    const out = [];
+    tp.forEach(function (x) { (s[0] === "head" && !T.untied ? ["prose"] : x.rp || []).forEach(function (k) { if (out.indexOf(k) < 0) out.push(k); }); });
+    return out;
+  };
+  const K = T && (T.kinds || []).some(function (k) { return k !== "full"; }) ? T.kinds : null;     // the kinds, where they differ (item 1)
+  const w = (($("bcv-model") || {}).clientWidth || 1100) - (T ? 350 : 220), per = Math.max(8, Math.floor(w / 51)), L = l.layers || 0;
+  let h = '<div class="bcvmap' + (T ? " m61" : "") + '"><div class="bcvrow' + (T ? " bcvstrip" : "") + '">' + m.strip.map(function (s) {
+    if (!T) return '<span class="bcvlab" style="width:auto;margin-right:6px">' + esc(s[1]) + '</span>' + cell(s[0], -1, s[2], s[3]);
+    const rp = sRp(s);
+    return '<span class="bcvs"><b>' + esc(s[1]) + '</b>' + (sCode(s) ? '<code>' + esc(sCode(s)) + '</code>' : "") + cell(s[0], -1, s[2], s[3]) + (rp.length ? convRp(rp) : "") + '</span>';
+  }).join(T ? "" : '<span style="width:18px"></span>') + '</div>';
   for (let a = 0; a < L; a += per) {
     const b = Math.min(L, a + per), idx = [];
     for (let i = a; i < b; i++) idx.push(i);
-    h += '<div class="bcvband"><div class="bcvrow"><span class="bcvlab">layer</span>' + idx.map(function (i) { return '<span class="bcvnum">' + i + '</span>'; }).join("") + '</div>'
-      + m.rows.map(function (r) { return '<div class="bcvrow"><span class="bcvlab">' + esc(r[1]) + '</span>' + idx.map(function (i) { return cell(r[0], i, r[2](i), r[3]); }).join("") + '</div>'; }).join("") + '</div>';
+    h += '<div class="bcvband"><div class="bcvrow"><span class="bcvlab' + (T ? " bcvlab8" : "") + '">layer</span>' + idx.map(function (i) {
+      const full = K && K[i] === "full";
+      return '<span class="bcvnum' + (full ? " bcvfull" : "") + (K ? " bcvtip" : "") + '"' + (K ? at("num", i) : "") + '>' + (full ? "<i>" + i + "</i>" : i) + '</span>';
+    }).join("") + '</div>'
+      + m.rows.map(function (r) { return '<div class="bcvrow">' + bcvRowLab(T, r) + idx.map(function (i) { return cell(r[0], i, r[2](i), r[3]); }).join("") + '</div>'; }).join("") + '</div>';
   }
-  return h + '<div class="convkey" style="margin-top:8px"><span><i class="convcell c8"></i>FP8, MXFP8, Q8_0, INT8</span><span><i class="convcell c6"></i>Q6_K</span>'
-    + '<span><i class="convcell c4"></i>NVFP4, IQ4_NL</span><span><i class="convcell c8 clock"></i>Basalt&#39;s converter sets it</span></div></div>';
+  const other = K ? K.filter(function (k) { return k !== "full"; })[0] : "";
+  return h + '<div class="convkey" style="margin-top:8px">' + (K ? '<span><i class="bcvk">5</i>full attention - the other layers ' + esc(String((T.words || {})[other] || other).split(" - ")[0].replace(/ attention/, "")) + '</span>' : "")
+    + '<span><i class="convcell c8"></i>FP8, MXFP8, Q8_0, INT8</span><span><i class="convcell c6"></i>Q6_K</span>'
+    + '<span><i class="convcell c4"></i>NVFP4, IQ4_NL</span><span><i class="convcell c8 clock"></i>Basalt&#39;s converter sets it</span>' + (T ? '<span>hover a cell: its tensors</span>' : "") + '</div>'
+    + (T ? convRpLegend(T.rp, false) : "") + '</div>';
+}
+// what a click on a cell does - the words its title had before the card (v3.98 patch51, patch60 item 14)
+function bcvClickSay(g, can, pick) {
+  if (g === "experts" && can) return pick ? "a click: MXFP8 - a second click: NVFP4" : "None / All sets every layer - turn Layers on to pick layers";
+  return can ? "a click sets it" + (g === "mlp" || g === "dense" ? " for every layer" : "") : "set by Basalt’s converter for this model";
+}
+function bcvNormCount(T) {
+  return bcvPats(T, ["norm"], -1).reduce(function (a, p) { return a + Math.max(0, (T.layers || 0) - Object.keys(bcvLayerSet(p.lack)).length); }, 0) + bcvTop(T, "norm").length;
+}
+// a map cell's card (item 3): its layer and kind, its group's form, and a row per tensor - its name as the checkpoint has
+// it, its shape from the header, its stored dtype and the form it is written in, its name in the pack - and the reader's notes
+function bcvTip(el) {
+  const S = BCONV.st || {}, l = bcvLoc(S, BCV.sel), F = BCONV.form, T = l ? bcvTens(l) : null, m = l ? bcvMapRows(l, F) : null;
+  if (!T || !m) return "";
+  const g = el.dataset.g, i = +el.dataset.l, K = T.kinds || [], W = T.words || {}, g4 = T.reader === "gemma4" || T.reader === "gemma4_unified";
+  const kw = function (j) { return K[j] ? String(W[K[j]] || K[j]).split(" - ")[0] : ""; };
+  const chip = function (ty) { return '<span class="convcell ' + (ty === "left out" ? "c0" : convTier(ty)) + '">' + esc(ty) + '</span>'; };
+  const tr = function (n, shape, from, to, pk, kept) {
+    return '<tr><td class="n">' + esc(n) + '</td><td class="s">' + esc(shape) + '</td><td class="f">' + esc(from) + (to ? " \\u2192 " + chip(to) : "") + '</td><td class="p">' + esc(pk || "") + '</td><td>' + (kept ? convRp(["kept"]) : "") + '</td></tr>';
+  };
+  const table = function (rows) { return '<div class="tmw"><table class="tmt">' + rows.join("") + '</table></div>'; };
+  if (g === "num") {
+    const full = K.map(function (k, j) { return k === "full" ? j : -1; }).filter(function (j) { return j >= 0; });
+    return '<div class="tmh"><b>Layer ' + i + '</b> \\u00b7 ' + esc(W[K[i]] || K[i] || "") + '</div>'
+      + (full.length && full.length < K.length ? '<div class="tmn">Full attention: layers ' + full.join(", ") + ' - for choosing layers under Layers</div>' : "");
+  }
+  const sp = m.strip.filter(function (s) { return s[0] === g; })[0];
+  if (sp) {
+    let rows = [], notes = [], tp, pre = "";
+    if (g === "head") {
+      tp = bcvTop(T, T.untied ? "head" : "embed");
+      rows = tp.map(function (x) { return tr(x.n, x.shape, x.dt, sp[2], g4 ? (T.untied ? "output" : "output \\u00b7 token_embd") : "", false); });
+      notes.push(T.untied ? "the output head - FP8 rows, a scale per row" : "tied: the head is embed_tokens' rows, written as FP8 rows with a scale per row");
+      tp.forEach(function (x) {
+        const rn = (l.renamed || []).filter(function (r) { return r[0] === x.file; })[0];
+        if (T.untied) notes.push("in " + x.file + (rn ? ", read in the Build's view as " + rn[1] : ""));
+      });
+    } else if (g === "emb") {
+      rows = bcvTop(T, "embed").map(function (x) { return tr(x.n, x.shape, x.dt, "BF16", x.pk, false); });
+      notes.push("BF16 as stored - the engine keeps it in page-locked RAM");
+    } else if (g === "norms") {
+      const np = bcvPats(T, ["norm"], -1);
+      pre = np[0] ? np[0].pre + "N." : "";
+      rows = np.map(function (p) { return tr(p.pre + "N." === pre ? p.n : p.pre + "N." + p.n, bcvShape(p, -1), p.dt, "F32", p.pk ? "blk.N." + p.pk : "", true); })
+        .concat(bcvTop(T, "norm").map(function (x) { return tr(x.n, x.shape, x.dt, "F32", x.pk, true); }));
+      notes.push("as stored, in F32 - in every layer, N its number");
+    } else if (g === "vision") {
+      const vp = (T.vpats || []).filter(function (p) { return p.pre; })[0];
+      pre = vp ? vp.pre + "N." : "";
+      rows = (T.vpats || []).map(function (p) { return tr(p.pre && p.pre + "N." === pre ? p.n : (p.pre ? p.pre + "N." : "") + p.n, bcvShape(p, -1), p.dt, F.vision === "off" ? "" : /norm/.test(p.n) ? "F32" : "BF16", "", false); });
+      notes.push(F.vision === "off" ? "left out - a text-only pack" : "the vision tower as llama.cpp's clip GGUF in the pack - its products BF16 as stored, its norms F32");
+    } else {
+      rows = bcvPats(T, BCV_ROWG[g] || [g], -1).map(function (p) { return tr(p.pre + "N." + p.n, bcvShape(p, -1), p.dt, sp[2], "", false); })
+        .concat(bcvTop(T, g).map(function (x) { return tr(x.n, x.shape, x.dt, sp[2], x.pk, false); }));
+    }
+    const rp = g === "vision" ? [] : g === "head" && !T.untied ? ["prose"] : bcvTop(T, g === "emb" ? "embed" : g === "norms" ? "norm" : g).reduce(function (a, x) { return a.concat(x.rp || []); }, []);
+    notes.push(bcvClickSay(g, sp[3], false));
+    return '<div class="tmh"><b>' + esc(sp[1]) + '</b> \\u2192 ' + chip(sp[2]) + (rp.length ? " " + convRp(rp.filter(function (k, j) { return rp.indexOf(k) === j; })) : "") + '</div>'
+      + (pre ? '<div class="tmp">' + esc(pre) + '</div>' : "") + table(rows) + notes.map(function (n) { return '<div class="tmn">' + esc(n) + '</div>'; }).join("");
+  }
+  const r = m.rows.filter(function (x) { return x[0] === g; })[0];
+  if (!r) return "";
+  const ps = bcvPats(T, BCV_ROWG[g] || [g], i), form = r[2](i), notes = [];
+  const fo = function (p) { return p.g === "router" ? (g4 ? "F32" : "") : form; };
+  const pk = function (p) { return !p.pk ? "" : p.pk === "experts section" ? "experts section \\u00b7 layer " + i : / \\(/.test(p.pk) ? p.pk : "blk." + i + "." + p.pk; };
+  if (g4 && g === "attn" && K[i] === "full" && bcvPats(T, ["attn"], -1).some(function (p) { return /v_proj/.test(p.n) && bcvInSet(p.lack, i); }))
+    notes.push("no v_proj - keys used as values");
+  if (g4 && g === "experts") notes.push("router.scale and per_expert_scale folded in");
+  if (K[i] === "linear" && !bcvRpOf(ps, i).length) notes.push("linear attention - no label: no study the labels rest on measured it");   // (item 9)
+  notes.push(bcvClickSay(g, r[3], bcvMxMode(F, l.layers || 0) === "layers"));
+  const clicked = g === "experts" && form === "MXFP8" && bcvMxMode(F, l.layers || 0) === "layers";
+  const rp = bcvRpOf(ps, i);
+  return '<div class="tmh"><b>Layer ' + i + '</b>' + (kw(i) ? " \\u00b7 " + esc(kw(i)) : "") + " \\u00b7 " + esc(r[1]) + " \\u2192 " + chip(form) + (clicked ? " clicked" : "")
+    + (rp.length ? " " + convRp(rp) : "") + '</div>' + (ps[0] ? '<div class="tmp">' + esc(ps[0].pre + i + ".") + '</div>' : "")
+    + table(ps.map(function (p) { return tr(p.n, bcvShape(p, i), p.dt, fo(p), pk(p), bcvRpAt(p, i).indexOf("kept") >= 0); }))
+    + notes.map(function (n) { return '<div class="tmn">' + esc(n) + '</div>'; }).join("");
 }
 function bcvCell(g, i) {
   const F = BCONV.form, l = bcvLoc(BCONV.st || {}, BCV.sel);
@@ -87176,10 +88058,23 @@ function bcvModelHtml(S, g, busy) {
     h += '<h4 class="hubh3" style="margin-top:16px">Final Check</h4><div class="hubchecks">' + (fc.ok
       ? convMark("ok", esc(fc.name) + " read back: a version " + fc.version + " pack, " + fc.sections + " sections, " + hubGb(fc.bytes) + (fc.parts > 1 ? " in " + fc.parts + " parts" : "")
           + (fc.arch ? " - " + esc(fc.arch) + (fc.ctx ? ", " + fc.ctx.toLocaleString("en-US") + " context" : "") : "") + ". Drafters: " + esc((fc.drafters || []).join(", ") || "none")
-          + "; vision: " + (fc.vision ? "in it" : "none") + ". It is on the Model menu of a card on Basalt.")
-      : convMark("bad", esc(fc.name) + ": " + esc(fc.why))) + '</div>'
+          + "; vision: " + (fc.vision ? "in it" : "none") + "." + bcvFinalCards(fc))
+      : convMark("bad", esc(fc.name) + ": " + esc(fc.why))) + (fc.ok ? bcvFinalNo(fc) : "") + '</div>'
       + (fc.ok && fc.path ? bcvQualityHtml(S, g, fc, busy, qRun) : "");
   return head(h);
+}
+// THE FINAL CHECK'S CARDS (v3.98 patch61, item 12): each card on Basalt and whether its build runs the pack - the cards that
+// do on its line, each that does not on a warning of its own with why; no card on Basalt said so
+function bcvFinalCards(fc) {
+  const c = fc.cards;
+  if (c === null) return " No server card runs Basalt - Server Management \u203a a card's Engine.";
+  const ok = (c || []).filter(function (x) { return !x[1]; }).map(function (x) { return x[0]; });
+  return ok.length ? " Starts on " + esc(ok.join(" and ")) + "." : "";
+}
+function bcvFinalNo(fc) {
+  return (fc.cards || []).filter(function (x) { return x[1]; }).map(function (x) {
+    return convMark("note", '<span style="color:var(--warn)">' + esc(x[0]) + ': not supported - ' + esc(x[1]) + '</span>');
+  }).join("");
 }
 // QUALITY CHECK (v3.98 patch55, item 26): basalt-bench --quality on the pack just built, against a reference the user picks -
 // the BF16 model's own answers, built with vLLM by Basalt's tools/quality_suite; Basalt ships none. Its card is held as a
@@ -87187,20 +88082,112 @@ function bcvModelHtml(S, g, busy) {
 const BCV_Q_TIP = "basalt-bench, from the Basalt you have, runs the pack over the reference's conversations through the same path that serves requests, "
   + "and compares each answer with the reference's: mean KLD (0 is the same), how often its top token is the reference's, and the ratio of the two "
   + "perplexities (1.000 is the same) - each with an error bar drawn from whole conversations (Basalt's docs/precision/quality-suite.md).";
-const BCV_Q_REF_TIP = "A reference: the BF16 model's own answers on Basalt's fixed set of 417 conversations, stored as one .safetensors. Basalt ships none - "
-  + "one is built once per model with vLLM from the BF16 checkpoint, by tools/quality_suite's gen.py, extract.py and slim_ref.py "
-  + "(docs/precision/quality-suite.md). The panel installs nothing for it: pick the file, from any folder.";
+const BCV_Q_REF_TIP = "A reference: the BF16 model's own answers on Basalt's fixed set of 417 conversations, stored as one .safetensors. Basalt's author publishes "
+  + "them on Hugging Face (the dataset jesdga/basalt-quality-v2) for Gemma 4 12B, 26B A4B and 31B, Qwen3.6 35B A3B, Qwen4 35B A3B, Mistral 5 Nano (preview) and "
+  + "Muse Glimmer 1.5 30B - each built from the official BF16 checkpoint; the list offers the assistant-only ones its author recommends. For a fine-tune, a "
+  + "reference built from its own BF16 checkpoint measures the rounding alone: Basalt's tools/quality_suite with vLLM, on Linux or WSL2 "
+  + "(docs/precision/quality-suite.md) - the panel installs nothing for it.";
+// THE QUALITY CHECK'S REFERENCES (v3.98 patch61, item 7; the owner, 20 Dec 17:38: "then we should add checkpoints selector menu
+// similar to imatrix one we have, where users could fetch from HF or add their own"): Basalt Build's Imatrix list's layout -
+// the References folder's, the ones added, Basalt's published ones on Hugging Face with Get now, and None - each matched to
+// the pack by its own header (basalt_conv_qrefs); an answer kept 15 minutes, as the imatrix list's
+function bcvQRefs(fc, again) {
+  const F = BCONV.form, key = fc.path + "|" + (F.checkpoint || ""), Q = BCV.qrefs;
+  if (!again && Q && Q.key === key && (Q.busy || Date.now() - Q.at < CONV_IMF_KEEP)) return Q.r;
+  const keep = Q && Q.key === key ? Q.r : null;
+  BCV.qrefs = { key: key, busy: true, at: Date.now(), r: keep };
+  post("/api/basalt-conv", { action: "qrefs", pack: fc.path, checkpoint: F.checkpoint || "", again: !!again }).then(function (r) {
+    if (BCV.qrefs && BCV.qrefs.key === key) { BCV.qrefs.r = r || { error: "the panel did not answer" }; BCV.qrefs.busy = false; BCV.qrefs.at = Date.now(); renderBConv(); }
+  });
+  return keep;
+}
+function bcvQRefHtml(fc) {
+  const F = BCONV.form, R = bcvQRefs(fc, false), g = installFor("bconv"), dl = g.what === "bconvref";
+  const cur = String(F.qref || ""), hf = cur ? "" : String(F.qrefHf || "");
+  const col = { ok: "var(--ok)", family: "var(--warn)", other: "var(--err)" };
+  const why = { family: "A fine-tune's pack against its base model's reference measures the fine-tune's difference from that model as well as the rounding. "
+      + "A reference built from the fine-tune's own BF16 checkpoint measures the rounding alone - Basalt's tools/quality_suite, with vLLM.",
+    other: "Not this pack's model: basalt-bench would refuse it, or score the pack against another model's answers - it is not chosen." };
+  const facts = function (x) {
+    return (x.convs ? '<span>' + x.convs.toLocaleString("en-US") + ' conversations</span>' : "") + (x.rows ? '<span>' + x.rows.toLocaleString("en-US") + (x.assistant ? " assistant rows" : " rows") + '</span>' : "")
+      + (x.vllm ? '<span>vLLM ' + esc(x.vllm) + '</span>' : "");
+  };
+  const match = function (x) { return '<span style="color:' + (col[x.match] || "var(--err)") + '">' + esc(x.say || "") + '</span>' + (why[x.match] ? " " + qmTip("", why[x.match]) : ""); };
+  const row = function (on, act, id, title, meta, m, size, btn) {
+    return '<div class="hubrowx' + (on ? " convsel" : "") + '"><div class="hubgrid"' + (act ? ' data-act="' + act + '"' : "") + ' data-id="' + esc(id) + '" title="' + (act ? "use it" : "not this pack's model") + '">'
+      + '<span class="convpick"><span class="hubdot"></span></span><span><span class="hubtitle hubmono">' + title + '</span>' + (meta ? '<span class="hubmeta"><span class="hubfield">' + meta + '</span></span>' : "") + '</span>'
+      + '<span>' + m + '</span><span class="hubnum">' + size + '</span><span>' + (btn || "") + '</span></div></div>';
+  };
+  const local = function (x) {
+    return row(x.path === cur, x.ok && x.match !== "other" ? "hubBcQUse" : "", x.path, esc(x.name), (x.kind === "here" ? '<span>' + esc(x.id.split("/").slice(1, -1).join("/")) + '</span>' : "") + facts(x), match(x), hubGb(x.bytes), "");
+  };
+  const grp = function (label, rows) { return rows.length ? '<div class="cbimgrp">' + label + '</div>' + rows.join("") : ""; };
+  const here = (R && R.here) || [], pub = (R && R.hf) || [];
+  let h = "";
+  if (dl && g.running) h += installProgressHtml(g, "Getting the reference", "hubBcCancel");
+  else if (dl && (g.done || g.error)) h += '<div class="hint" style="color:' + (g.error ? "var(--err)" : "var(--ok)") + '">' + (g.error ? "Not fetched: " + esc(g.error) : "&#9989; " + esc(g.model || "")) + dlDismissHtml("hubBcDismiss") + '</div>';
+  if (R && (R.error || R.why)) h += '<div class="hint" style="color:var(--warn)">' + esc(R.error || R.why) + '</div>';
+  h += '<div class="hublist cbimlist"><div class="hubfit" style="--hubcols:24px minmax(240px, 1fr) minmax(220px, 360px) max-content max-content">'
+    + '<div class="hubgrid hubth"><span></span><span>Reference</span><span>Matches the pack</span><span>Size</span><span></span></div>'
+    + grp("IN THE REFERENCES FOLDER", here.filter(function (x) { return x.kind === "here"; }).map(local))
+    + grp("ADDED", here.filter(function (x) { return x.kind === "added"; }).map(local))
+    + grp(qmTip("ON HUGGING FACE", "Basalt's author's published references for this pack's model family, assistant-only - jesdga/basalt-quality-v2. Chosen here, "
+        + "Quality check gets it first, checked against the sha256 Hugging Face states, into the References folder; Get now fetches it now."),
+      pub.map(function (x) {
+        return row(x.id === hf, x.match !== "other" ? "hubBcQHf" : "", x.id, esc(x.name), '<span>' + esc(x.id.split("/")[0]) + '</span>'
+          + (x.read ? facts(x) : '<span style="color:var(--warn)">its header not read - matched by Basalt’s table</span>'), match(x), hubGb(x.bytes),
+          '<button class="stop" data-act="hubBcQGet" data-id="' + esc(x.id) + '"' + (g.running ? " disabled" : "") + '>Get now</button>');
+      }))
+    + '<div class="cbimgrp">OTHER</div>'
+    + row(!cur && !hf, "hubBcQUse", "", "None", "<span>Quality check waits for a reference</span>", '<span class="hint">-</span>', "", "")
+    + '</div></div>'
+    + (!R ? '<div class="hint">reading the References folder and Basalt’s published references...</div>' : !here.length && !pub.length ? '<div class="hint">None for this pack’s model yet - add your own below.</div>' : "")
+    + (R && R.more ? '<div class="hint">' + R.more + ' more published for other models</div>' : "");
+  return h + '<div class="lipsdrop convimdrop' + (BCV.qBusy ? " busy" : "") + '" id="bcvqrefdrop"><div class="hubrow" style="justify-content:center;margin:0"><span class="lipsdroptitle" style="color:var(--acc)">'
+    + (BCV.qBusy ? "Reading the dropped file..." : qmTip("Drop a reference here", ".safetensors - read by its own header, matched to the pack, and copied into the References folder under Added"))
+    + '</span><button class="stop" data-act="hubBcQRef">Add manually</button><button class="stop" data-act="hubBcQAgain"' + (BCV.qrefs && BCV.qrefs.busy ? " disabled" : "") + '>Look again</button>'
+    + qmTip("", "Asks Hugging Face again now - an answer is otherwise kept 15 minutes.") + '</div></div>';
+}
+// Get now - or a Hugging Face choice at Quality check's press (pack: the pack to check once it is in)
+function bcvQRefGet(file, pack) {
+  post("/api/basalt-conv", { action: "qref_get", file: file }).then(function (r) {
+    if (!r || r.error || r.__refused) { uiAlert((r && r.error) || "the panel did not answer"); return; }
+    BCV.qGo = { path: r.path, pack: pack };
+    installSet("bconv", { running: true, what: "bconvref", page: "bconv", parts: "", pct: 0, step: "starting...", error: "", done: false });
+    higgsPoll(); renderBConv();
+  });
+}
+function bcvQRefTakes(rel) { return /\\.safetensors$/i.test(String(rel)); }
+async function bcvQRefDropped(dt) {              // a reference dropped: the Converter's own upload, then copied in (item 7)
+  if (!dt || BCV.qBusy) return;
+  BCV.qBusy = true; renderBConv();
+  try {
+    let files;
+    try { files = await dropCollect(dt, bcvQRefTakes); } catch (x) { uiAlert("The dropped file could not be read: " + (x.message || x)); return; }
+    if (files.length !== 1) { uiAlert(files.length ? "Drop one file at a time." : files.seen ? "Nothing dropped is a reference - a .safetensors." : dropNoFile("the file")); return; }
+    const st = await post("/api/converter", { action: "imStage" });
+    if (!st || st.error) { uiAlert((st && st.error) || "the panel did not answer"); return; }
+    try { await dropSend(st.id, "/api/conv-upload?for=qref", files, function () {}); }
+    catch (x) { uiAlert("The file did not reach the panel: " + (x.message || x)); return; }
+    await bcvQRefAdd({ id: st.id });
+  } finally { BCV.qBusy = false; renderBConv(); }
+}
+function bcvQRefAdd(body) {
+  return post("/api/basalt-conv", Object.assign({ action: "qref_add" }, body)).then(function (r) {
+    if (!r || r.error || r.__refused) { uiAlert((r && r.error) || "the panel did not answer"); return; }
+    BCONV.form.qref = r.path; BCONV.form.qrefHf = ""; BCV.qrefs = null;
+  }).finally(function () { renderBConv(); });
+}
 function bcvQualityHtml(S, g, fc, busy, qRun) {
   const F = BCONV.form, ref = String(F.qref || ""), smoke = F.qsmoke !== "off", q = fc.quality || null;
   const leaf = function (p) { return String(p || "").split(/[\\\\/]/).pop(); };
   const card = (S.cards || []).filter(function (c) { return !c.busy.length; })[0];
   let h = '<h4 class="hubh3" style="margin-top:18px">' + qmTip("Quality check", BCV_Q_TIP) + '</h4>'
     + '<div class="pgrid" style="grid-template-columns:1fr;gap:12px;margin-top:6px">'
-    + bconvRow("Reference", "--quality", '<span class="qc-ref"><input class="edit" readonly value="' + esc(ref) + '" placeholder="no reference picked">'
-      + '<button class="stop" data-act="hubBcQRef">Choose…</button>' + (ref ? '<button class="stop" data-act="hubBcQRefClear">Clear</button>' : "") + '</span>', BCV_Q_REF_TIP)
+    + bconvRow("Reference", "--quality", bcvQRefHtml(fc), BCV_Q_REF_TIP)
     + bconvRow("Smoke", "--smoke", swToggle(smoke, 'data-act="hubBcQSmoke"'), "Basalt's own short slice of the conversations: minutes rather than an hour. Off: the whole set, 417 conversations of about 416,000 tokens.")
     + '</div>';
-  if (ref) h += '<div class="bcvcmd" style="margin-top:10px">basalt-bench --model ' + esc(fc.name) + ' --quality ' + esc(leaf(ref)) + (smoke ? " --smoke" : "") + ' -o json</div>'
+  if (ref || F.qrefHf) h += '<div class="bcvcmd" style="margin-top:10px">basalt-bench --model ' + esc(fc.name) + ' --quality ' + esc(leaf(ref || F.qrefHf)) + (smoke ? " --smoke" : "") + ' -o json</div>'
     + '<div class="hint" style="width:auto;margin-top:6px"><b>Runs on</b> ' + esc(card ? card.label : "no free NVIDIA card now") + ' - held as a Build’s card while it runs</div>';
   if (qRun) return h + '<div class="qc-strip">' + bconvRunHtml(S, g) + '</div>';
   if (q) h += '<div class="hubchecks" style="margin-top:10px">' + convMark("ok", "Scored against " + esc(q.ref) + (q.ref_model ? " (" + esc(q.ref_model) + ")" : "") + ": "
@@ -87214,7 +88201,7 @@ function bcvQualityHtml(S, g, fc, busy, qRun) {
     + hbox(bcvQf(q.ppl_ratio, 3) + " ± " + bcvQf(q.ppl_ratio_se, 3), "PPL ratio", "The pack's perplexity over the reference's on the same tokens: 1.000 is the same; above it, the pack is less sure of the reference's text. PPL "
       + bcvQf(q.ppl_q, 3) + " against " + bcvQf(q.ppl_base, 3))
     + '</div>';
-  const why = !S.bench ? "basalt-bench is not in this Basalt install" : !ref ? "pick a reference first" : busy ? "a run is going" : !card ? "every NVIDIA card runs a server" : "";
+  const why = !S.bench ? "basalt-bench is not in this Basalt install" : !ref && !F.qrefHf ? "pick a reference first" : busy ? "a run is going" : !card ? "every NVIDIA card runs a server" : "";
   return h + '<div class="row" style="gap:10px;margin-top:12px;align-items:center"><button class="mandybtn" data-act="hubBcQuality" data-id="' + esc(fc.path) + '"' + (why ? " disabled" : q ? ' title="again, or with Smoke off for the whole set"' : "") + '>Quality check</button>'
     + (why ? '<span class="hint" style="width:auto;color:var(--warn)">' + esc(why) + '</span>' + (!ref ? qmTip("", "A reference is built with vLLM from the model's BF16 checkpoint - Basalt's docs/precision/quality-suite.md. Basalt ships none, and the panel installs nothing for it.") : "")
       : "") + '</div>';
@@ -87362,8 +88349,12 @@ function bconvRunHtml(S, g) {
 }
 // a run's or a Get's end, with its Dismiss (v3.98 patch51: Get's was not said - the owner 15 Dec 21:01, a Get that ended unseen)
 function bconvEndHtml(g) {
+  // FILE ON THE WRITTEN LINE (v3.98 patch61, item 6; the owner, 17:43: "move the file button here and make it accent colored"):
+  // Explorer on the pack just written, the pack selected - gone with the line at Dismiss; Build History keeps its own
+  const fc = (BCONV.st || {}).final || {}, file = !g.error && fc.ok && fc.path && !pageIsRemote();
   return g.what === "bconv" && !g.running && (g.done || g.error)
     ? '<div class="hint" style="width:auto;line-height:1.7;margin-top:10px;color:' + (g.error ? "var(--err)" : "var(--ok)") + '">' + (g.error ? esc(g.error === "cancelled" ? "Stopped." : g.error) : "\u2705 " + esc(g.model || "done"))
+      + (file ? ' <button class="go" data-act="hubBcFile" data-id="final" title="Windows’ Explorer on its folder, the pack selected">File</button>' : "")
       + '</div><button class="stop" data-act="hubBcDismiss" style="margin-top:8px">Dismiss</button>' : "";
 }
 function renderBConv() {
@@ -87381,6 +88372,14 @@ function renderBConv() {
     BCV.imGo = null;
     delete CONVP.imf[w.k];
     if (!gi.error && w.k === convKey(BCV.sel)) { BCONV.form.expertStats = w.path; BCV.imHf = null; if (w.build) setTimeout(bconvGo, 0); }
+  }
+  if (BCV.qGo && g.what === "bconvref" && !g.running && (g.done || g.error)) {      // (v3.98 patch61, item 7)
+    const w = BCV.qGo;
+    BCV.qGo = null; BCV.qrefs = null;
+    if (!g.error) {
+      BCONV.form.qref = w.path; BCONV.form.qrefHf = "";
+      if (w.pack) setTimeout(function () { hubAct({ act: "hubBcQuality", id: w.pack }); }, 0);
+    }
   }
   if (!S) { pane.__built = ""; paint(pane, bconvTabs() + '<div class="card"><div class="hint">reading Basalt’s converter...</div></div>'); return; }
   if (BCONV.tab === "gguf") { pane.__built = ""; renderBGguf(pane, S, g, busy); return; }
@@ -87447,17 +88446,19 @@ function bcvHistHtml(S, busy) {
         const qq = r.quality || null;
         const fcTxt = (fc.ok ? ("Final Check OK · " + hubGb(fc.bytes)) : (r.error ? r.error : ""))
           + (qq ? " · quality: KLD " + bcvQf(qq.kld_mean, 4) + ", same top " + bcvQf(qq.top1_pct, 1) + "%, PPL ratio " + bcvQf(qq.ppl_ratio, 3) : "");
-        return '<div class="hubrowx" style="padding:8px 10px;border-radius:8px;margin-top:6px;background:rgba(255,255,255,.025)">'
-          + '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">'
-          + '<span style="color:' + (r.ok ? "var(--ok)" : "var(--err)") + ';font-weight:700">' + (r.ok ? "✓" : "✖") + '</span>'
-          + '<b>' + esc(r.out || r.name || "Basalt pack") + '</b>'
-          + '<span class="hint" style="width:auto">' + esc([r.at, r.card, r.duration, r.imatrix ? "imatrix: " + r.imatrix : ""].filter(Boolean).join(" · ")) + '</span>'
-          + '<span style="margin-left:auto" class="row" style="gap:6px">'
+        // THE ROW IN THREE COLUMNS (v3.98 patch61, item 6; the owner, 17:42: "keep the text away from the close area of these
+        // buttons"): the mark, the words wrapping in their own column, the buttons in theirs - File between Log and Build again
+        // on a finished Build whose pack is in the Models Folder; a pack no longer there says so
+        const gone = r.ok && r.here === false;
+        return '<div class="bcvhrow">'
+          + '<span class="bcvhmark" style="color:' + (r.ok ? "var(--ok)" : "var(--err)") + '">' + (r.ok ? "✓" : "✖") + '</span>'
+          + '<div class="bcvhwords"><div><b>' + esc(r.out || r.name || "Basalt pack") + '</b> <span class="hint">' + esc([r.at, r.card, r.duration, r.imatrix ? "imatrix: " + r.imatrix : ""].filter(Boolean).join(" · ")) + '</span></div>'
+          + (fcTxt || gone ? '<div class="hint" style="width:auto;margin-top:4px;color:' + (r.ok ? "var(--dim)" : "var(--err)") + '">' + esc(fcTxt + (gone ? (fcTxt ? " · " : "") + "the pack is not in the Models Folder now" : "")) + '</div>' : "")
+          + '</div><div class="bcvhbtns">'
           + '<button class="stop" data-act="hubBcHistToggle" data-id="' + esc(r.id) + '">' + (open ? "Hide log" : "Log") + '</button>'
-          + '<button class="stop" data-act="hubBcAgain" data-id="' + String(idx) + '"' + (busy ? " disabled" : "") + '>Build again</button>'
-          + '</span></div>'
-          + (fcTxt ? '<div class="hint" style="width:auto;margin-top:4px;color:' + (r.ok ? "var(--dim)" : "var(--err)") + '">' + esc(fcTxt) + '</div>' : "")
-          + (open && (r.log || []).length ? '<pre class="log" style="display:block;margin-top:6px;max-height:220px;overflow:auto">' + esc(r.log.join(String.fromCharCode(10))) + '</pre>' : "")
+          + (r.ok && r.here ? '<button class="stop" data-act="hubBcFile" data-id="' + esc(r.id) + '" title="Windows’ Explorer on its folder, the pack selected">File</button>' : "")
+          + '<button class="stop" data-act="hubBcAgain" data-id="' + String(idx) + '"' + (busy ? " disabled" : "") + '>Build again</button></div>'
+          + (open && (r.log || []).length ? '<pre class="log bcvhlog">' + esc(r.log.join(String.fromCharCode(10))) + '</pre>' : "")
           + '</div>';
       }).join("") + '</div>';
 }
@@ -88740,6 +89741,12 @@ function hubAct(d, el, ev) {
     });
     return true;
   }
+  if (d.act === "hubBcFile") {                // File (v3.98 patch61, item 6): a refusal said in a corner note, never a popup
+    post("/api/basalt-conv", { action: "file", id: id }).then(function (r) {
+      if (r && r.error) cornerNote("bcvfile", "<b>File.</b> " + esc(String(r.error)), "panel.log has it too");
+    });
+    return true;
+  }
   if (d.act === "hubBcHistToggle") {
     BCONV.histOpen = BCONV.histOpen || {};
     BCONV.histOpen[id] = !BCONV.histOpen[id];
@@ -88771,6 +89778,11 @@ function hubAct(d, el, ev) {
   }
   if (d.act === "hubBcImAgain") { if (BCV.sel && !CONVP.imAsk[convKey(BCV.sel)]) convImFind(BCV.sel, true); renderBConv(); return true; }
   if (d.act === "hubBcImPick") { if (BCV.sel) convImPickAsk(convKey(BCV.sel), BCV.sel); return true; }
+  if (d.act === "hubBcQUse") { BCONV.form.qref = id; BCONV.form.qrefHf = ""; renderBConv(); return true; }      // (v3.98 patch61, item 7)
+  if (d.act === "hubBcQHf") { BCONV.form.qref = ""; BCONV.form.qrefHf = id; renderBConv(); return true; }
+  if (d.act === "hubBcQAgain") { const fc = (BCONV.st || {}).final || {}; if (fc.path) bcvQRefs(fc, true); renderBConv(); return true; }
+  if (d.act === "hubBcQGet") { bcvQRefGet(id, null); return true; }
+  if (d.act === "hubBcQuality" && !BCONV.form.qref && BCONV.form.qrefHf) { bcvQRefGet(BCONV.form.qrefHf, id); return true; }   // got first, then run
   if (d.act === "hubBcQuality") {                 // basalt-bench --quality (v3.98 patch55, item 26)
     post("/api/basalt-conv", { action: "quality", pack: id, ref: BCONV.form.qref || "", smoke: BCONV.form.qsmoke !== "off" }).then(function (r) {
       if (r && r.error) uiAlert(r.error);
@@ -88778,13 +89790,12 @@ function hubAct(d, el, ev) {
     });
     return true;
   }
-  if (d.act === "hubBcQRef") {
+  if (d.act === "hubBcQRef") {                    // Add manually: picked, then copied into the References folder (item 7)
     _pickField = null; _pickPrefix = "bcvq-"; _pickExts = [".safetensors"]; _pickLab = null;
-    _pickThen = function (p) { BCONV.form.qref = p; renderBConv(); };
+    _pickThen = function (p) { bcvQRefAdd({ path: p }); };
     browseTo(String(BCONV.form.qref || "").replace(/[\\\\/][^\\\\/]*$/, ""));
     return true;
   }
-  if (d.act === "hubBcQRefClear") { BCONV.form.qref = ""; renderBConv(); return true; }
   if (d.act === "hubBcQSmoke") { BCONV.form.qsmoke = BCONV.form.qsmoke === "off" ? "on" : "off"; renderBConv(); return true; }
   if (d.act === "hubBcCancel") { post("/api/basalt-conv", { action: "cancel" }); return true; }
   if (d.act === "hubBcFetch") { bconvFetch(); return true; }        // its Install / Update (v3.98 patch46)
@@ -90089,7 +91100,7 @@ function convMapHtml(k, r, o) {
   let h = '<div class="convstrip">' + strip.filter(function (i) { return !T[i].keep; }).map(function (i) {
     const t = T[i];
     return '<span class="' + convCellCls(o.t[i], typ(i), sel[i]) + ' convwide"' + ti(i) + ' title="' + esc(convCellTitle(t, o.t[i], typ(i))) + '">'
-      + esc(convFamName(t.name)) + ' <b>' + esc(typ(i) || "?") + '</b></span>';
+      + esc(convFamName(t.name)) + ' <b>' + esc(typ(i) || "?") + '</b></span>' + ((t.rp || []).length ? " " + convRp(t.rp) : "");      // its labels (item 9)
   }).join("") + (kn.length ? '<span class="convkept" title="' + esc("llama-quantize keeps these as stored - norms, routers, scales:\\n" + kn.join("\\n")) + '">'
     + kn.length + ' kept as stored</span>' : "") + '</div>';
   // each family's name button, with its row's labels - one for every band
@@ -90097,8 +91108,10 @@ function convMapHtml(k, r, o) {
     const rp = {};
     Object.keys(fams[f]).forEach(function (l) { (T[fams[f][l]].rp || []).forEach(function (x) { rp[x] = true; }); });
     const rl = Object.keys(rp), b = share[f] || 0;
-    return '<button class="convmh convmr" data-act="convRow" data-id="' + ri + '" title="' + esc("select every " + convFamName(f) + (b ? " - " + hubGb(b) + ", " + (100 * b / (o.size || 1)).toFixed(1) + "% of the file" : "")) + '">'
-      + esc(convFamName(f)) + ' ' + convRp(rl.slice(0, 1)) + '</button>';
+    // a row with no label says why (v3.98 patch61, item 9): its name button's title, and its "?"
+    const why = rl.length ? "" : (Object.keys(fams[f]).map(function (l) { return T[fams[f][l]].rpWhy; }).filter(Boolean)[0] || "");
+    return '<button class="convmh convmr" data-act="convRow" data-id="' + ri + '" title="' + esc("select every " + convFamName(f) + (b ? " - " + hubGb(b) + ", " + (100 * b / (o.size || 1)).toFixed(1) + "% of the file" : "")
+      + (why ? " - " + why : "")) + '">' + esc(convFamName(f)) + ' ' + (why ? qmTip("", why) : convRp(rl.slice(0, 1))) + '</button>';
   });
   const per = Math.max(1, Math.min(L, convMapPer(convMapWidth())));
   CONVP.mapPer = per; CONVP.mapL = L;
@@ -90244,6 +91257,7 @@ document.addEventListener("mouseover", function (ev) {
 document.addEventListener("mouseup", function () { CONVP.drag = null; });
 dropZoneInit(document, "#convimdrop", convImDropped, "#convpane");      // the imatrix's zone, Lip Sync's own piece
 dropZoneInit(document, "#bcvimdrop", bcvImDropped, "#bconvpane");       // Basalt's Build's (v3.98 patch58, item 27)
+dropZoneInit(document, "#bcvqrefdrop", bcvQRefDropped, "#bconvpane");   // its Quality check's references (v3.98 patch61, item 7)
 dropZoneInit(document, "#pudrop", panelUpdDropped, "#panelupd");          // the updater's (v3.98 patch26)
 dropZoneInit(document, ".instdrop", instDropDropped, ".instfield.hasdrop");   // the install fields' squares (v3.98 patch51, item 5)
 (function () {                                 // the Permission Tree's columns follow its page's width (v3.98 patch30)
@@ -90414,14 +91428,16 @@ function convFamHtml(e, card) {
           + '</span><span class="hint" style="width:auto">' + esc(t.keep ? "kept: " + t.keep : "quantizes") + '</span><span>' + convRp(t.rp) + '</span></div>';
       }).join("") + '</div></div>' + ((e.tensorsCut || 0) ? '<div class="hint">The first ' + hubNum((e.tensors || []).length) + ' of ' + hubNum(e.tensorsCut) + ' - the families above count every one.</div>' : "");
   }
-  const b = (e.rp || {}).basis || [];
-  // the legend, open in Evaluate and folded on a card: a label's basis behind its own "?", what the labels rest on the
-  // fold's (v3.98 patch15)
-  h += '<details class="convlegend"' + (card ? "" : " open") + '><summary>' + ((e.rp || {}).note ? qmTip("RP labels - what each rests on", e.rp.note) : "RP labels - what each rests on")
+  return h + convRpLegend(e.rp, !card);
+}
+// the legend, open in Evaluate and folded on a card and under Basalt Build's map (v3.98 patch61, item 8): a label's basis
+// behind its own "?", what the labels rest on the fold's (v3.98 patch15)
+function convRpLegend(rp, open) {
+  const b = (rp || {}).basis || [];
+  return '<details class="convlegend"' + (open ? " open" : "") + '><summary>' + ((rp || {}).note ? qmTip("RP labels - what each rests on", rp.note) : "RP labels - what each rests on")
     + '</summary><div class="hubinfo tgrid" style="margin-top:6px">'
     + b.map(function (x) { return '<span>' + convRp([x[0]]) + '</span><span>' + qmTip(esc(x[1]), x[2]) + '</span>'; }).join("")
     + '</div></details>';
-  return h;
 }
 function convTakesHtml(tk, e) {
   const r = tk.res || {}, need = (tk.download || 0) + (tk.work || 0), fr = r.workFree;
@@ -107638,26 +108654,18 @@ async function slotHoldSet(sid, on) {
   await load();
   renderSlots(true);
 }
+function bcvBuildSay(s) { return ((s.basaltLabel || "Basalt") + " " + (s.basaltVerSay || "")).trim(); }       // Basalt-Ampere 0.7.2 (item 14)
 function basaltPackOf(s) {
   const cur = String((s.basalt || {}).model || "");
   return ((state.basalt || {}).packs || []).filter(function (x) { return x.path === cur; })[0] || null;
 }
-// why a row does nothing for the pack chosen - "" when it applies
 // what holds for a pack on a row it disables - the row's field (v3.98 patch45, the owner: ""Dflash2 on one card" what does
-// that mean?"); the reason stays the row's tooltip (basaltRowWhy)
+// that mean?"); the reason stays the row's tooltip - the panel's rule, basalt_pack_off (v3.98 patch61, item 11)
 function basaltRowHolds(key, pk) {
   const dr = (pk && pk.drafters) || [];
   if (key === "vision") return "no vision in this pack";
   if (key === "drafter") return dr.length ? dr[0] + " - the pack’s only drafter" : pk && pk.drafterRead ? "no drafter in the pack" : "drafter not read";
   if (key === "ple-io") return "not in this pack";
-  return "";
-}
-function basaltRowWhy(key, pk) {
-  if (!pk || !pk.ok) return "";
-  if (key === "vision" && !pk.vision) return "this pack holds no vision section";
-  if (key === "drafter" && (pk.drafters || []).length < 2) return (pk.drafters || []).length ? "this pack holds one drafter, " + pk.drafters[0]
-    : pk.drafterRead ? "this pack holds no drafter" : "the pack’s drafter was not read - its architecture is not one the panel knows";
-  if (key === "ple-io" && !pk.ple) return "this pack holds no per-layer table";
   return "";
 }
 // A NUMBER ROW'S CONTROL (v3.98 patch44, the owner: "server card setting interactions don't carry over from llama.cpp
@@ -107763,8 +108771,10 @@ function basaltOptTags(s, key, pk) {
   return out;
 }
 function basaltRowHtml(s, d, pk, stack) {
-  const v = String((s.basalt || {})[d.key] == null ? "" : (s.basalt || {})[d.key]), why = (s.basaltOff || {})[d.key] || basaltRowWhy(d.key, pk);
-  return '<div class="pcell ' + (stack ? "stack" : "ptight") + (why ? " pdim" : "") + '" title="' + esc(why ? d.label + ": " + why : d.tip) + '">'
+  // A ROW ITS PACK DOES NOT TAKE (v3.98 patch61, item 11): the panel's one rule, the start's - left out of its start, its
+  // value kept for the packs that take it
+  const v = String((s.basalt || {})[d.key] == null ? "" : (s.basalt || {})[d.key]), pOff = (s.basaltPackOff || {})[d.key], why = (s.basaltOff || {})[d.key] || pOff;
+  return '<div class="pcell ' + (stack ? "stack" : "ptight") + (why ? " pdim" : "") + '" title="' + esc(why ? d.label + ": " + why + (pOff && !(s.basaltOff || {})[d.key] ? " - left out of this pack’s start, kept for the packs that take it" : "") : d.tip) + '">'
     + '<span class="plab hint">' + esc(d.label) + ' ' + (pgBasaltName(d.key) ? pgRefSpan(pgBasaltName(d.key), d.key)
       : '<span class="pnolink" title="Basalt’s own name for this setting">[' + esc(d.key) + ']</span>') + '</span>'
     + '<span class="pctl">' + basaltCtlHtml(s, d, v, !!why, pk) + '</span>' + (d.key === "ple-io" && !why ? basaltPleWarn(s, v, pk) : "") + '</div>';
@@ -107794,7 +108804,7 @@ function basaltEditor(s) {
     const tg = packTagsOf(x), no = x.ok ? pw[x.path] || "" : x.why;
     return '<option value="' + esc(x.path) + '"' + (x.path === cur ? " selected" : "")
       + (!no ? ' style="color:var(--ok)" data-tags="' + esc(tg.join("\u0001")) + '"' : ' style="color:var(--err)" title="' + esc(no) + '"')
-      + '>' + esc(x.name) + (x.ok && no ? " - not for " + esc(s.basaltLabel || "Basalt") : "") + '</option>';
+      + '>' + esc(x.name) + (x.ok && no ? " - not supported by " + esc(bcvBuildSay(s)) : "") + '</option>';
   }).join("");
   if (cur && !pk) mopts += '<option value="' + esc(cur) + '" selected style="color:var(--err)">' + esc(cur.split("/").pop().split(String.fromCharCode(92)).pop()) + ' - not under the Models Folder</option>';
   // A PACK THAT SHARES BASALT'S CACHE FOLDER with another card's (v3.98 patch45): named, and what it means on its tip
@@ -107807,8 +108817,10 @@ function basaltEditor(s) {
     + basaltPackOf(twin).name + " has the same: one engine.log for both, its lines with no server’s name. Serving is not touched. Launch All starts "
     + "the second once the first serves, so each load’s lines are its own; Log › Save packs the shared log once.") + '">'
     + esc("cache folder shared with " + (twin.label || twin.id) + "’s pack") + '</span>';
+  // NOT SUPPORTED BY ITS BUILD (v3.98 patch61, item 14): the red label, its reason, and the cards that run it
   const chips = !pk ? "" : !pk.ok ? '<div class="chkmsg" style="color:var(--err)">' + esc(pk.why) + '</div>'
-    : pw[pk.path] ? '<div class="chkmsg" style="color:var(--err)">' + esc(pw[pk.path]) + '</div>'
+    : pw[pk.path] ? '<div class="chkmsg" style="color:var(--err)"><span class="bnsup">Not supported by ' + esc(bcvBuildSay(s)) + '</span> ' + esc(pw[pk.path])
+      + ((s.basaltPackRuns || []).length ? ". " + esc(s.basaltPackRuns.join(" and ")) + " runs it." : "") + '</div>'
     : '<div class="chkmsg">' + [pk.arch, pk.label, (pk.drafters || []).length ? "drafters in the pack: " + pk.drafters.join(", ")
         : pk.drafterRead ? "no drafter in the pack" : "drafter not read",
         pk.vision ? "vision in the pack" : "", pk.ple ? "per-layer table" : "", hubGb(pk.size)].filter(function (x) { return x; })
@@ -115660,7 +116672,7 @@ function pathPop(el, pinned) {
 }
 // A TIP OF THE PANEL'S OWN under its element: a hover shows it, a click keeps it (the address tip's, patch33; an audio
 // server's ports', update 9). beside: at the side of its box, not over the box under it.
-function tipPop(el, html, pinned, beside) {
+function tipPop(el, html, pinned, beside, wide) {
   qmTipClose();
   uiTipHide();
   const pop = document.createElement("div");
@@ -115668,7 +116680,7 @@ function tipPop(el, html, pinned, beside) {
   pop.innerHTML = html;
   document.body.appendChild(pop);
   const r = el.getBoundingClientRect();
-  pop.style.maxWidth = "560px";
+  pop.style.maxWidth = wide ? "min(780px, calc(100vw - 16px))" : "560px";       // a map cell's card, a table (v3.98 patch61, item 3)
   pop.style.left = Math.max(8, Math.min(window.innerWidth - pop.offsetWidth - 8, r.left - 12)) + "px";
   pop.style.top = (r.bottom + 8 + window.scrollY) + "px";
   const bx = beside && el.closest(".netbox");
@@ -115683,11 +116695,13 @@ function tipPop(el, html, pinned, beside) {
   window.__qmPop = pop;
 }
 document.addEventListener("mouseover", function (e) {
-  const b = e.target.closest ? e.target.closest(".pathbtn, .nbports") : null;
-  if (b && !(window.__qmPop && window.__qmPop.__for === b)) (b.classList.contains("nbports") ? audPop : pathPop)(b, false);
+  const b = e.target.closest ? e.target.closest(".pathbtn, .nbports, .bcvtip") : null;
+  if (!b || (window.__qmPop && window.__qmPop.__for === b)) return;
+  if (b.classList.contains("bcvtip")) { const h = bcvTip(b); if (h) tipPop(b, h, false, false, true); }      // Basalt Build's map (v3.98 patch61, item 3)
+  else (b.classList.contains("nbports") ? audPop : pathPop)(b, false);
 });
 document.addEventListener("mouseout", function (e) {
-  const b = e.target.closest ? e.target.closest(".pathbtn, .nbports") : null, pop = window.__qmPop;
+  const b = e.target.closest ? e.target.closest(".pathbtn, .nbports, .bcvtip") : null, pop = window.__qmPop;
   if (!b || !pop || pop.__for !== b || pop.__pinned) return;
   // the pointer may be on its way into the tip, to the address: the tip goes only if it is on neither a moment later
   setTimeout(function () {
@@ -116232,8 +117246,19 @@ function basaltVramModel(r) {
     wordsRows("Why, in Basalt's words", [[r.stopWords, 1]]);
     return rows;
   }
+  // AN ENGINE THAT ENDED (v3.98 patch61, item 13): its end and its last error in Basalt's words, and its server stopped - in
+  // place of the counters' line, which says only that no process of the server holds the card
+  const endRows = function () {
+    const ee = r.engineEnd;
+    if (!ee) return;
+    row("ee-h", (/did not start/.test(ee.head) ? "Engine did not start again at " : /watchdog/.test(ee.head) ? "Engine stopped by its watchdog at "
+      : /crashed/.test(ee.head) ? "Engine crashed at " : /killed/.test(ee.head) ? "Engine killed at " : "Engine exited at ") + ee.at + (ee.code ? "  \u00b7  code " + ee.code : ""), "", "verrh");
+    row("ee-w", "\u2022 " + (ee.last || ee.head), "", "vbul");
+    row("ee-s", ee.stopped ? "The panel stopped the server - its engine is not restarted by a request" : "The panel is stopping the server", "", "vfoot");
+  };
   if (!r.basaltParts && !r.eng) {
     startRows("Loaded");
+    endRows();
     if (served.length) wordsRows("Refused while it served, in Basalt's words", served);
     return rows;
   }
@@ -116300,6 +117325,7 @@ function basaltVramModel(r) {
       : said("PLE on, table … rows of the pack")) + (r.pleRam ? "" : ". It reads the rows from the pack as tokens need them") + (r.pleBytes ? "; the size is the pack's header's" : ""));
   if (r.basaltParts && !r.eng)
     row("noEng", "Basalt's engine log gave no start figures - its weights, draft head and compute are not shown", "", "vsrc");
+  endRows();
   procMemRows(row, r, true);
   if (served.length) wordsRows("Refused while it served, in Basalt's words", served);
   return rows;
@@ -116323,7 +117349,7 @@ function procMemRows(row, r, basalt) {
     if (pm.short > 0)
       row("sysmem", "\u26A0 Shared memory in use: " + (pm.short / 1024).toFixed(1) + " GiB of this server is in system RAM, not on the card",
           "", "vspillrow");
-  } else if (pm && pm.why && r.ready && !r.exited) {
+  } else if (pm && pm.why && r.ready && !r.exited && !r.engineEnd) {
     row("held", "Held on the card", "not measured", "vmeas");
     row("heldNote", pm.why, "", "vsrc");
   }

@@ -1,16 +1,23 @@
 # State
 
-Updated 2026-12-20 19:37 UTC.
+Updated 2026-12-20 20:45 UTC.
 
 ## Versions
 
 - **Public:** v3.97 Beta (`main`, tag `v3.97-beta`). v3.98 Beta was never released publicly.
-- **Latest built (local pre-release):** v3.98 Beta patch60 - `APP_PATCH = 60`, `APP_RELEASE_TAG = "v3.98-beta-patch60"`
-  (built 2026-12-20 by Claude on patch59; release and repo zips handed to the owner 16:50, **not** pushed to GitHub).
-- **Latest build on this branch:** patch60 - sha256 `9ddec9b10b3cded2c7282972b91d196196f39444913933abbac04744b1066790`,
+- **Latest built (local pre-release):** v3.98 Beta patch61 - `APP_PATCH = 61`, `APP_RELEASE_TAG = "v3.98-beta-patch61"`
+  (built 2026-12-20 by Claude on patch60; release and repo zips handed to the owner 20:45, **not** pushed to GitHub).
+- **Latest build on this branch:** patch61 - sha256 `d5d5aaa20e38f88eb73d7a0464704515e95b83c6baca18e18725ee702355440a`,
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is patch59's (sha256 `58550c93…aebe4`).
 
-## patch61 - items 1-15, showcase approved, not built (2026-12-20 19:30)
+## patch61 - built and delivered (2026-12-20 20:45)
+
+Built on the owner's "begin patch 61" (19:36): items 1-15 as approved; gated twice per tree (only the two environment
+FAILs), every new check with a negative control; release and repo zips with their sha256 files delivered. Build notes in
+the plan's Build section. 20:32: the owner asked whether Basalt-Ampere really cannot run Gemma 4 - read again, it cannot
+(the FP8 prompt path; see the plan); item 14 stands.
+
+### What patch61 holds
 
 [plans/v3.98-patch61.md](plans/v3.98-patch61.md) - the owner: "okay design it yourself, make it neat and user friendly
 layout, and try to keep the map as compact as possible. compile showcase for it" (16:50). On patch60.

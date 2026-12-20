@@ -5,6 +5,7 @@ public release. It is replaced with every build; the branch's history keeps the 
 
 | Build | Version | Delivered | `fleet-panel.py` sha256 |
 |---|---|---|---|
+| patch61 (final, gated) | v3.98 Beta patch61 (`APP_PATCH = 61`) | 2026-12-20 | `d5d5aaa20e38f88eb73d7a0464704515e95b83c6baca18e18725ee702355440a` |
 | patch60 (final, gated) | v3.98 Beta patch60 (`APP_PATCH = 60`) | 2026-12-20 | `9ddec9b10b3cded2c7282972b91d196196f39444913933abbac04744b1066790` |
 | patch59 (final, gated) | v3.98 Beta patch59 (`APP_PATCH = 59`) | 2026-12-20 | `a90b8dcca943a70e2dda074402f471dd14914de6f11fc155f3a7ba2078eb15a4` |
 | patch55 (final, gated) | v3.98 Beta patch55 (`APP_PATCH = 55`) | 2026-12-19 | `aa579df938ec722ce54f5f637ac59674174ef0cdabdf03cc9d89b5f2750d6599` |
