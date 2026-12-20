@@ -83,8 +83,11 @@
   };
   const verifyBtn = function (pg, busy) {
     return ' <button class="stop engchk" title="Match every install on this page against the release the panel would install - downloads each once, its size said first"'
-      + (busy ? " disabled" : "") + '>' + (busy ? "Verifying..." : "Verify") + '</button>';
+      + (busy ? " disabled" : "") + '>' + (busy ? "Verifying..." : "Verify All") + '</button>';
   };
+  // "Check Now" is "Check for updates" (item 7, the owner 21:30) - its button, its busy word
+  const ck0 = keep.engCheckHtml;
+  keep.engCheckHtml = function (pg) { return ck0(pg).replace(">Check Now<", ">Check for updates<"); };
   window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg) + verifyBtn(pg); };
   keep.instHead = window.instHead;
   window.instHead = function (text, tip) { return keep.instHead(text, tip).replace('<span class="qm">?</span>', "").replace(" qmtip", ""); };
@@ -102,9 +105,9 @@
     + "ggml-vulkan.dll.bak - not in the release. Its servers start, and say so.", instTip: "Install ID 0c94f1d7 - installed through the panel 18 Dec 14:15, llama.cpp b13518 from github.com" };
   V["llama:cpu"] = { v: "nv", rel: "not a release the panel knows", inst: false, tip: "llama-server.exe says version b13502-dirty - a build of your own, not one llama.cpp publishes; "
     + "nothing to match it against. It runs as it is.", instTip: "not installed through the panel - put in by hand" };
-  const ask = '<div class="p62ask">Verify matches the three llama.cpp installs here against their releases - each downloaded once more, checked against GitHub\'s SHA-256, '
+  const ask = '<div class="p62ask">Verify All matches the three llama.cpp installs here against their releases - each downloaded once more, checked against GitHub\'s SHA-256, '
     + 'compared file by file and deleted after: <b>1.9 GB</b> (CUDA 13 b13518 1.48 GB · Vulkan b13518 0.42 GB). Nothing on an install is changed.'
-    + '<div class="row"><button class="go">Verify</button><button class="stop">Cancel</button></div></div>';
+    + '<div class="row"><button class="go">Start</button><button class="stop">Cancel</button></div></div>';
   const run = installProgressHtml({ what: "verify", running: true, pct: 38, step: "matching llama.cpp CUDA 13 b13518 - 1 of 3 · 562 MB of 1.48 GB", at: Date.now() / 1000 },
                                   "Verifying llama.cpp", "verifyCancel");
   window.engCheckHtml = function (pg) { return keep.engCheckHtml(pg) + verifyBtn(pg, false); };
@@ -167,11 +170,11 @@
     + cap("<b>Proposed</b> - each install first says whether it is <b>verified</b>: byte for byte the release the panel would install, that release checked "
           + "against its publisher's SHA-256 (item 1). <b>Install ID</b> beside it, as extra information (item 4): "
           + "\u2705 once an install or update through the panel gives one, its ID in its tooltip; N/A until then. llama.cpp's Python shows it as your 21:05 "
-          + "update would have left it, with the fix - an update fetches its Python again too. <b>Verify</b> beside Check Now (item 3). "
+          + "update would have left it, with the fix - an update fetches its Python again too. <b>Verify All</b> beside <b>Check for updates</b> - Check Now renamed (items 3 and 7). "
           + "<b>No \"?\" inside a label</b>, anywhere in the panel (item 6): hover a label for its tooltip, click it to keep it open.")
     + proposed;
   window.__v1 = css
-    + cap("<b>Verify pressed</b> on Backend Engines › llama.cpp (item 3) - the downloads' size said first, in the page; nothing starts until Verify here")
+    + cap("<b>Verify All pressed</b> on Backend Engines › llama.cpp (item 3) - the downloads' size said first, in the page; nothing starts until Start here")
     + llAsk
     + cap("<b>Running</b> - the subtab's own bar and Stop, each pill as it finishes")
     + llRun

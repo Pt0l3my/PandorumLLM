@@ -12,7 +12,7 @@ def inert(h):
 header = re.sub(r"<img[^>]*>", "", inert(d["header"]))
 header = re.sub(r'(<span class="ver[^"]*" id="ver")[^>]*>', r"\1>", header)
 nav = inert(d["nav"]).replace('class="on"', 'class=""')
-VIEWS = [("runtimes", "Verified and Install ID (items 1, 3, 4)"), ("verify", "Verify, and when it runs (items 2-3)"),
+VIEWS = [("runtimes", "Verified and Install ID (items 1, 3, 4)"), ("verify", "Verify All, and when it runs (items 2-3)"),
          ("starts", "A start that finds a difference (item 2)")]
 strip = '<div class="subtabs" style="margin:10px 0 0;flex-wrap:wrap">' + "".join(
     '<button class="p62tab" data-v="' + v + '">' + n + '</button>' for v, n in VIEWS) + '</div>'
@@ -25,7 +25,7 @@ note = ('<div class="card" style="margin:0 0 16px;border:1px solid var(--warn);m
         'for the engines\' Pythons; the panel\'s lock for their packages; python.org\'s installer, as winget installs it, for the panel\'s Python.</div>'
         '<div style="margin-top:4px">&bull; <b>Item 2 - automatic:</b> at every install or update, at every panel start, and at every server or tool start for '
         'what it runs. A difference is warned, and the start goes on.</div>'
-        '<div style="margin-top:4px">&bull; <b>Item 3 - Verify</b> beside each Backend Engines subtab\'s title, next to Check Now.</div>'
+        '<div style="margin-top:4px">&bull; <b>Item 3 - Verify All</b> beside each Backend Engines subtab\'s title, next to Check for updates (item 7: Check Now renamed).</div>'
         '<div style="margin-top:4px">&bull; <b>Item 4 - Install ID:</b> &#9989; or N/A, beside the verified label, as extra information - &#9989; once an install or '
         'update through the panel gives one; an update or reinstall of llama.cpp\'s and Basalt\'s Python fetches the Python again too, so the whole install has it.</div>'
         '<div style="margin-top:4px">&bull; <b>Item 6 - no "?" inside a label</b>, anywhere in the panel: a label with an explanation shows it on '
