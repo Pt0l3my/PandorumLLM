@@ -253,4 +253,51 @@
     + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">How: once a label is drawn, the panel reads where its text’s last line ends '
     + '(the text’s own line boxes) and cuts the label’s fill after that point, with the label’s own rounded corners. Nothing else about the label changes. '
     + 'It runs for each label as it appears and again when its width changes - resize the window to see it follow.</div>';
+
+  // ------------------------------------------------------------------ item 12: Live Network with no "no GPU" box
+  const keep = { gpus: state.gpus, routing: state.routing, slots: state.slots, unallocated: state.unallocated };
+  const allProv = [].concat.apply([], (state.routing || []).map(function (x) { return x.providers || []; })).concat(state.unallocated || []);
+  const netAt = function (srvGpu) {
+    state.gpus = [{ id: "GPU-ex-0", name: "NVIDIA GeForce RTX 5090", brand: "", mem: "32607 MiB", index: 0, enabled: true }];
+    state.routing = [1, 2, 3].map(function (n, i) { return { id: "slot" + n, label: "server " + n, port: 1235 + n, gpuId: srvGpu[i] || "", providers: [] }; });
+    state.slots = state.routing.map(function (r) { return { id: r.id, label: r.label, port: r.port, gpuId: r.gpuId, status: { state: "down" } }; });
+    state.unallocated = allProv;
+    return buildNet().replace(/<svg class="netlines"[^>]*><\/svg>/, "");
+  };
+  // no box: the cluster's servers set to the line's foot, so they stand in line with the servers under a GPU beside them
+  const drop = function (h) { return h.replace('<div class="netclu"><div class="netnogpu">no GPU</div>', '<div class="netclu" style="align-self:flex-end">'); };
+  const nNew = netAt(["", "", ""]), nOne = netAt(["GPU-ex-0", "", ""]);
+  Object.assign(state, keep);
+  window.__g1 = '<div class="p60cap"><b>Today</b> - a new install: the servers have no GPU chosen, so they stand under a dashed “no GPU” box</div>'
+    + '<div class="card p60was">' + nNew + '</div>'
+    + '<div class="p60cap"><b>Proposed</b> - the servers and the GPU that exist, and no “no GPU” box</div>'
+    + '<div class="card">' + drop(nNew) + '</div>'
+    + '<div class="p60cap"><b>Proposed</b> - server 1 dragged onto the 5090: it joins the GPU’s cluster; the others stay in the band, in line with it, with no box above them</div>'
+    + '<div class="card">' + drop(nOne) + '</div>'
+    + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">The lines between the boxes are drawn by the live page and are left out here. '
+    + 'A client’s graph (Live Network › Client) follows the same rule from its own lists.</div>';
+
+  // ------------------------------------------------------------------ item 13: Basalt's Python on Hub › Converter, with its Runtimes controls
+  const rtLink = pageLink("Settings \u203a Backend Engines \u203a Runtimes", "goEng", "rt");
+  const bTip = "Basalt's own environment - its packages on Settings › Backend Engines › Runtimes";
+  const todayB = instField([instHead("Basalt’s Python", bTip) + " " + instPill("installed \u00b7 Python 3.14.11", INST.ok)]);
+  const todayBn = instField([instHead("Basalt’s Python", bTip) + " " + instPill("not installed", INST.err) + ' <span style="color:var(--warn)">install it on ' + rtLink + '</span>']);
+  const pyBtns = function (st) {
+    return st === "none" ? '<button class="mandybtn" title="make Basalt’s environment: its own Python, then the packages it pins, each checked">Install</button>'
+      : st === "stale" ? '<button class="mandybtn updamb" title="its packages differ from what Basalt pins - Update makes it again">Update</button>'
+      : '<button class="mandybtn" disabled title="installed and current">Update</button>';
+  };
+  const propB = function (st) {
+    return instField([instHead("Basalt’s Python", bTip) + " " + pyBtns(st) + " "
+      + (st === "none" ? instPill("not installed", INST.err) : st === "stale" ? instPill("installed \u00b7 Python 3.14.11 - its packages differ from Basalt’s pins", INST.warn)
+         : instPill("installed \u00b7 Python 3.14.11", INST.ok))]);
+  };
+  const runB = propB("none") + installProgressHtml({ running: true, pct: 35, step: "downloading a wheel Basalt pins - file 3 of 9", eta: 40 }, "Installing Basalt’s Python", "");
+  window.__c1 = '<div class="p60cap"><b>Hub › Converter › Basalt</b> - Basalt’s Python on the converter’s card</div>'
+    + '<div class="p60pair"><div><div class="p60cap"><b>Today</b> - a label alone; with none, a pointer to Runtimes</div>'
+    + '<div class="card set p60was">' + todayB + todayBn + '</div></div>'
+    + '<div><div class="p60cap"><b>Proposed</b> - its Runtimes controls: current, stale, and Install pressed</div>'
+    + '<div class="card set">' + propB("ok") + propB("stale") + runB + '</div></div></div>'
+    + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">The buttons come from one builder for both pages, so Runtimes and Hub › Converter '
+    + 'show the same. Uninstall stays on Runtimes. llama.cpp’s Converter field already has its own Install / Update.</div>';
 })();

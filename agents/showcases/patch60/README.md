@@ -1,7 +1,7 @@
-# patch60 showcase (items 4, 6, 7, 9, 10 and 11, with the lines items 1-3, 5 and 8 change)
+# patch60 showcase (items 4, 6, 7 and 9-13, with the lines items 1-3, 5 and 8 change)
 
 Created as the artifact "Patch60 showcase" (in the owner's Claude account) on 20 Dec 12:19; `#serverlist` added 13:15, `#receipts` 13:30,
-`#labels` 13:34. It has five views:
+`#labels` 13:34, `#network` 13:56, `#convpy` 13:58. It has seven views:
 
 - `#runtimes` - Settings › Backend Engines › Runtimes:
   - item 7: the panel's Python today (every python.org Python in the registry, each with winget's Uninstall) and proposed
@@ -22,6 +22,11 @@ Created as the artifact "Patch60 showcase" (in the owner's Claude account) on 20
 - `#labels` - item 11: three long labels in a narrow card, today (the fill across the row) and proposed (the label as it
   is, its fill cut after its text), and a label that fits. The fitter (`labelFit`, in `p60page.py`'s script) runs in the
   page as the panel would, and follows a resize (redrawn 13:46).
+- `#network` - item 12: a new install's Live Network today (the dashed "no GPU" box) and proposed (no box), and a server
+  dragged onto the GPU with the others in line beside it. Drawn by the panel's own `buildNet` on invented state; the lines
+  between boxes are left out.
+- `#convpy` - item 13: Basalt's Python on Hub › Converter's Basalt card, today (a label alone) and with its Runtimes
+  controls - current, stale, and Install pressed with its bar.
 
 The files:
 
