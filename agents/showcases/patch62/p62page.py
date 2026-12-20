@@ -13,7 +13,7 @@ header = re.sub(r"<img[^>]*>", "", inert(d["header"]))
 header = re.sub(r'(<span class="ver[^"]*" id="ver")[^>]*>', r"\1>", header)
 nav = inert(d["nav"]).replace('class="on"', 'class=""')
 VIEWS = [("runtimes", "Verified and Install ID (items 1, 3, 4)"), ("verify", "Verify All, and when it runs (items 2-3)"),
-         ("starts", "A start that finds a difference (item 2)")]
+         ("starts", "A start that finds a difference (item 2)"), ("basaltpy", "A Basalt's Python follows it (item 8)")]
 strip = '<div class="subtabs" style="margin:10px 0 0;flex-wrap:wrap">' + "".join(
     '<button class="p62tab" data-v="' + v + '">' + n + '</button>' for v, n in VIEWS) + '</div>'
 note = ('<div class="card" style="margin:0 0 16px;border:1px solid var(--warn);max-width:920px">'
@@ -29,7 +29,9 @@ note = ('<div class="card" style="margin:0 0 16px;border:1px solid var(--warn);m
         '<div style="margin-top:4px">&bull; <b>Item 4 - Install ID:</b> &#9989; or N/A, beside the verified label, as extra information - &#9989; once an install or '
         'update through the panel gives one; an update or reinstall of llama.cpp\'s and Basalt\'s Python fetches the Python again too, so the whole install has it.</div>'
         '<div style="margin-top:4px">&bull; <b>Item 6 - no "?" inside a label</b>, anywhere in the panel: a label with an explanation shows it on '
-        'hover, and a click keeps it open.</div></div>'
+        'hover, and a click keeps it open.</div>'
+        '<div style="margin-top:4px">&bull; <b>Item 8 - a Basalt build\'s Python follows it:</b> installed with the build, and at each update of the build the '
+        'newest Python that works with its pins, and its packages, updated in the same run.</div></div>'
         + strip + '</div>')
 script = """<script>
 // a label's tooltip: the panel's hover card (#qm-pop) on hover, pinned by a click on the label - a click elsewhere closes it
@@ -67,7 +69,7 @@ script = """<script>
   addEventListener("scroll", function () { if (!pinned) hide(); }, { passive: true });
 }
 {
-  const ids = ["runtimes", "verify", "starts"];
+  const ids = ["runtimes", "verify", "starts", "basaltpy"];
   const show = function (v) {
     if (ids.indexOf(v) < 0) v = "runtimes";
     document.querySelectorAll(".p62v").forEach(function (e) { e.hidden = e.getAttribute("data-v") !== v; });
@@ -93,6 +95,7 @@ html = ("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta 
         "<style>\n" + d["css"] + "\n" + extra + "</style></head>\n<body>\n" + header + "\n<div class=\"wrap\">\n" + nav + "\n<main>\n" + note
         + '<div class="p62v" data-v="runtimes" style="max-width:1240px">' + inert(d["__r1"]) + "</div>"
         + '<div class="p62v" data-v="verify" style="max-width:1240px" hidden>' + inert(d["__v1"]) + "</div>"
-        + '<div class="p62v" data-v="starts" style="max-width:1240px" hidden>' + inert(d["__s1"]) + "</div>\n</main>\n</div>\n" + script + "\n</body></html>\n")
+        + '<div class="p62v" data-v="starts" style="max-width:1240px" hidden>' + inert(d["__s1"]) + "</div>"
+        + '<div class="p62v" data-v="basaltpy" style="max-width:1240px" hidden>' + inert(d["__b1"]) + "</div>\n</main>\n</div>\n" + script + "\n</body></html>\n")
 open(sys.argv[2], "w", encoding="utf-8").write(html)
 print(len(html))

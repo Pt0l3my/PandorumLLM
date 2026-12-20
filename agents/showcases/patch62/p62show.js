@@ -170,6 +170,37 @@
   const errs = '<pre class="tail p62term" style="padding:10px 12px">[2026-12-20 21:52:07] WARN  [verify] Server 2: llama.cpp Vulkan b13518 differs from its release - '
     + 'ggml-vulkan.dll (content), ggml-vulkan.dll.bak (added) - the start went on</pre>';
 
+  // ---------------------------------------------------------------- a Basalt build's Python follows the build (item 8)
+  const pins9 = [["numpy", "2.5.3"], ["jinja2", "3.1.6"], ["markupsafe", "3.0.3"], ["regex", "2026.9.10"], ["pyyaml", "6.0.3"], ["tqdm", "4.70.1"],
+                 ["pillow", "12.3.0"], ["pypdf", "7.0.1"], ["psutil", "7.2.2"]];
+  state = Object.assign({}, owner, { basalt: Object.assign({}, (keep.state || {}).basalt || {}, { builds: { ampere: {
+    label: "Basalt-Ampere", installed: true, version: "0.7.2",
+    env: { ok: true, python: "3.14.2", for: "0.7.2", pkgs: pins9.map(function (r) { return { name: r[0], pinned: r[1], version: r[1] }; }),
+           stale: "Python 3.14.5 is the newest that works with Basalt-Ampere 0.7.2's pins - 3.14.2 installed" },
+    own: { version: "3.14.2", minor: "3.14" }, reqs: pins9 } } }) });
+  const bpy = basaltPyFieldHtml("ampere");
+  state = owner;
+  const blog = function (lines) {
+    return '<pre class="tail p62term" style="padding:10px 12px;line-height:1.75">' + lines.map(function (l) {
+      return '<span style="color:' + (l[0] === "ok" ? "var(--ok)" : l[0] === "py" ? "var(--acc)" : "var(--txt)") + '">' + esc(l[1]) + '</span>';
+    }).join("\n") + '</pre>';
+  };
+  const upd = blog([["", "\uD83D\uDCE6 Installing Basalt-Ampere 0.7.4 (an example) in Basalt-Ampere"],
+    ["", "\u2B07 basalt-v0.7.4-ampere.1-windows-x64.zip (402 MB)"],
+    ["ok", "\u2705 Basalt-Ampere 0.7.4 is in place"],
+    ["py", "\uD83D\uDC0D Basalt-Ampere's Python: 0.7.4 pins 9 packages for Python 3.12 to 3.14 - the newest that has every one is 3.14; "
+          + "python-build-standalone's newest 3.14 is 3.14.5, newer than the 3.14.2 here"],
+    ["", "\u2B07 cpython-3.14.5+20261215-x86_64-pc-windows-msvc-install_only.tar.gz (31 MB) - its SHA256SUMS checked"],
+    ["ok", "\u2705 Python 3.14.5 for Basalt-Ampere"],
+    ["py", "\uD83D\uDCE6 Basalt-Ampere's environment: 9 packages as 0.7.4 pins them - numpy 2.5.3 \u2192 2.6.0, pillow 12.3.0 \u2192 12.4.0, "
+          + "each wheel checked against PyPI's sha256"],
+    ["ok", "\u2705 Basalt-Ampere 0.7.4 - its Python 3.14.5 and 9 packages, verified"]]);
+  const kept = blog([["ok", "\u2705 Basalt-Ampere 0.7.5 is in place"],
+    ["py", "\uD83D\uDC0D Basalt-Ampere's Python 3.14.5 is the newest that works with 0.7.5's pins, and its packages are the ones 0.7.5 pins - kept"]]);
+  const first = blog([["ok", "\u2705 Basalt-Ada 0.9.0 is in place"],
+    ["py", "\uD83D\uDC0D Basalt-Ada's Python: 0.9.0 pins 9 packages - the newest Python with every one is 3.14 (3.14.5); none here yet"],
+    ["ok", "\u2705 Python 3.14.5 for Basalt-Ada"],
+    ["ok", "\u2705 Basalt-Ada's environment - 9 packages as 0.9.0 pins them, each checked against PyPI's sha256"]]);
   state = keep.state; window.instHead = keep.instHead; window.rcptPill = keep.rcptPill; window.engCheckHtml = keep.engCheckHtml; window.installFor = keep.installFor;
 
   window.__r1 = css
@@ -196,6 +227,18 @@
     + cap("<b>Automatic</b> (item 2), with no download once an install is matched: at every install, update or reinstall; at every panel start, every install "
           + "by content, in the background; at every server or tool start, the engines and Pythons it runs. An install never matched yet is matched at the panel's "
           + "start - its release downloaded once, in the background.");
+  window.__b1 = css
+    + cap("<b>A Basalt update brings its Python with it</b> (item 8) - Settings › Backend Engines › Basalt, the install's own log: after the build, "
+          + "the newest Python that works with the new release's pins, and its packages; a newer Python, or other pins, are installed in the same run, "
+          + "under the same bar and Stop. Versions are examples")
+    + card(upd, 980)
+    + cap("<b>Nothing newer</b> - kept, and said")
+    + card(kept, 980)
+    + cap("<b>A first install</b> - the build's Python and its packages come with it; nothing to install by hand on Runtimes")
+    + card(first, 980)
+    + cap("<b>Check for updates</b> also asks for each build's newest Python - on Runtimes its Update lights, amber, with why "
+          + "(drawn by today's own field: Basalt-Ampere's Python, an example)")
+    + '<div class="p62new">' + card(bpy) + '</div>';
   window.__s1 = css
     + cap("<b>A start finds a difference</b> (item 2; your answer: warn and start) - the Server Terminal says what each start runs and whether it matched; "
           + "a difference is warned and the start goes on")
