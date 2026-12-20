@@ -1,6 +1,6 @@
 # patch61 showcase (items 1-5: the Basalt Build map's tensor names and layer titles; the size estimate)
 
-Created as the artifact "Patch61 showcase" (in the owner's Claude account) on 20 Dec 16:58; `#file` added 17:24, `#refs` 17:40, `#labels` 18:10, `#starts` 18:25. Five tabs:
+Created as the artifact "Patch61 showcase" (in the owner's Claude account) on 20 Dec 16:58; `#file` added 17:24, `#refs` 17:40, `#labels` 18:10, `#starts` 18:25 (redrawn 18:58), `#support` 18:58. Six tabs:
 
 `#map` - items 1-5:
 
@@ -45,3 +45,11 @@ row's label today and proposed, and its strip today and with labels; the other s
 proposed (the row left out, the value kept, the start serving); the converter's Final Check today and naming the Basalt
 cards whose build starts the pack, with a Muse Glimmer 1.5 example where one card's build is too old. Values are
 examples.
+
+`#starts` redrawn 18:58: item 11's example on Server 1 (Basalt 0.10.0), item 12's examples corrected (Server 3 cannot
+serve a Gemma 4 pack; a pack of one file is version 2).
+
+`#support` - items 13-15: Server 3's Model menu (RTX 3090, Basalt-Ampere 0.7.2) today and with the packs its build cannot
+run in red, a chosen one's red label "Not supported by Basalt-Ampere 0.7.2" and the start's refusal; what each build
+refuses; the allocation box and allocator.log today and naming the engine's exit; the card and the Server Terminal today
+and with the server stopped. Pack names are examples or stand-ins.

@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 18:52 UTC.
+Updated 2026-12-20 19:00 UTC.
 
 ## Versions
 
@@ -10,7 +10,7 @@ Updated 2026-12-20 18:52 UTC.
 - **Latest build on this branch:** patch60 - sha256 `9ddec9b10b3cded2c7282972b91d196196f39444913933abbac04744b1066790`,
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is patch59's (sha256 `58550c93…aebe4`).
 
-## patch61 - items 1-12, showcase approved, not built (2026-12-20 18:26)
+## patch61 - items 1-15, showcase (items 1-12 approved), not built (2026-12-20 18:58)
 
 [plans/v3.98-patch61.md](plans/v3.98-patch61.md) - the owner: "okay design it yourself, make it neat and user friendly
 layout, and try to keep the map as compact as possible. compile showcase for it" (16:50). On patch60.
@@ -28,10 +28,14 @@ layout, and try to keep the map as compact as possible. compile showcase for it"
   a reason where a row has none; llama-quantize's keep rules as b13518 has them (Inkling 2's loop tensors kept).
 - Items 11-12 (18:23): a Basalt start leaves out a setting its pack does not take (the Untied pack refused on Server 3
   for `ple-io`); the converter's Final Check names the Basalt cards whose build starts the pack.
+- Items 13-15 (18:53): the allocation box and the logs name why Basalt's engine exited; the Model menu reds the packs a
+  card's build cannot run (Gemma 4 on Basalt-Ampere: its prompt path is FP8, sm_89 and up) with "Not supported by
+  Basalt-Ampere 0.7.2"; a server whose engine exits is stopped. Item 12's example corrected.
 - **Showcase:** ([showcases/patch61/](showcases/patch61/README.md)) created 16:58, items 1-5 approved 17:07; `#file` (item 6)
   added 17:24, `#refs` (item 7) 17:40; every view approved 17:48 ("all approved"). `#labels` (items 8-10) added 18:10, approved
-  18:11; `#starts` (items 11-12) added 18:25, approved 18:26.
-  The build waits for the owner's word to begin. The build waits for the owner's word to begin.
+  18:11; `#starts` (items 11-12) added 18:25, approved 18:26, redrawn 18:58;
+  `#support` (items 13-15) added 18:58, waits for his word.
+  The build waits for the owner's word to begin.
 
 ## patch60 - BUILT and delivered (2026-12-20 16:50)
 

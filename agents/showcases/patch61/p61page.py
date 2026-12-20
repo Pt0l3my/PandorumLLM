@@ -12,7 +12,7 @@ def inert(h):
 header = re.sub(r"<img[^>]*>", "", inert(d["header"]))
 header = re.sub(r'(<span class="ver[^"]*" id="ver")[^>]*>', r"\1>", header)
 nav = inert(d["nav"]).replace('class="on"', 'class=""')
-VIEWS = [("map", "Build map (items 1-5)"), ("file", "File button (item 6)"), ("refs", "Quality references (item 7)"), ("labels", "RP labels (items 8-10)"), ("starts", "Start checks (items 11-12)")]
+VIEWS = [("map", "Build map (items 1-5)"), ("file", "File button (item 6)"), ("refs", "Quality references (item 7)"), ("labels", "RP labels (items 8-10)"), ("starts", "Start checks (items 11-12)"), ("support", "Support and engine exits (items 13-15)")]
 strip = '<div class="subtabs" style="margin:10px 0 0;flex-wrap:wrap">' + "".join(
     '<button class="p61tab" data-v="' + v + '">' + n + '</button>' for v, n in VIEWS) + '</div>'
 note = ('<div class="card" style="margin:0 0 16px;box-shadow:0 0 0 1px var(--warn);max-width:920px">'
@@ -31,7 +31,10 @@ note = ('<div class="card" style="margin:0 0 16px;box-shadow:0 0 0 1px var(--war
         '<div style="margin-top:4px">&bull; <b>Items 8-10:</b> the RP labels on Basalt\'s map; the labels where they apply on both maps - Qwen4\'s n-gram read, '
         'hyper-connections, draft heads - with a reason where a row has none; llama-quantize\'s keep rules as llama.cpp b13518 has them.</div>'
         '<div style="margin-top:4px">&bull; <b>Items 11-12:</b> a Basalt start leaves out a setting its pack does not take (the Untied pack on Server 3 '
-        'was refused for Per-layer embeddings); the converter\'s Final Check names the Basalt cards whose build starts the pack.</div></div>'
+        'was refused for Per-layer embeddings); the converter\'s Final Check names the Basalt cards whose build starts the pack.</div>'
+        '<div style="margin-top:4px">&bull; <b>Items 13-15:</b> the Model menu reds the packs a card\'s Basalt build cannot run - Gemma 4 on Basalt-Ampere (RTX 30) '
+        'among them - and a chosen one gets the red label "Not supported by Basalt-Ampere 0.7.2"; the allocation box and the logs name why Basalt\'s engine '
+        'exited; a server whose engine exits is stopped, not left looking as if it serves.</div></div>'
         + strip + '</div>')
 script = """<script>
 // the panel's hover card (#qm-pop, tipPop): a map cell's tensors on hover
@@ -59,7 +62,7 @@ script = """<script>
   addEventListener("scroll", hide, { passive: true });
 }
 {
-  const ids = ["map", "file", "refs", "labels", "starts"];
+  const ids = ["map", "file", "refs", "labels", "starts", "support"];
   const show = function (v) {
     if (ids.indexOf(v) < 0) v = "map";
     document.querySelectorAll(".p61v").forEach(function (e) { e.hidden = e.getAttribute("data-v") !== v; });
@@ -89,6 +92,7 @@ html = ("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta 
         + '<div class="p61v" data-v="file" style="max-width:1240px" hidden>' + inert(d["__f1"]) + "</div>"
         + '<div class="p61v" data-v="refs" style="max-width:1240px" hidden>' + inert(d["__r1"]) + "</div>"
         + '<div class="p61v" data-v="labels" style="max-width:1240px" hidden>' + inert(d["__l1"]) + "</div>"
-        + '<div class="p61v" data-v="starts" style="max-width:1240px" hidden>' + inert(d["__s1"]) + "</div>\n</main>\n</div>\n" + script + "\n</body></html>\n")
+        + '<div class="p61v" data-v="starts" style="max-width:1240px" hidden>' + inert(d["__s1"]) + "</div>"
+        + '<div class="p61v" data-v="support" style="max-width:1240px" hidden>' + inert(d["__x1"]) + "</div>\n</main>\n</div>\n" + script + "\n</body></html>\n")
 open(sys.argv[2], "w", encoding="utf-8").write(html)
 print(len(html))

@@ -32,6 +32,10 @@
     + '.p61cards .p61lab{font-size:11.5px;color:var(--dim);margin:0 0 5px}'
     + '.p61cards .tmt td.s,.p61cards .tmt td.p{white-space:nowrap}'
     + '.p61new{box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 65%,transparent)}'
+    + '.p61menu{max-width:620px;background:#0f1115;border:1px solid var(--edge);border-radius:8px;padding:4px 0;margin-bottom:10px;font-size:12.5px}'
+    + '.p61menu div{padding:4px 12px;overflow-wrap:anywhere}.p61menu div.on{background:rgba(255,255,255,.07)}.p61menu div[title]{cursor:help}'
+    + '.p61nsup{display:inline-block;padding:0 7px;border-radius:999px;font-weight:600;margin-right:4px;box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--err) 70%,transparent)}'
+    + '.p61state{font-size:13px;margin-bottom:2px}.p61state b{margin-right:8px}'
     + '.convrp-streams{color:#e59ad0}.convrp-draft{color:#9fb3c8}'
     + '.bcvmap.m61 .bcvlab.bcvlab8{width:300px;display:inline-flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}.bcvmap.m61 .bcvlab .bcvrp .convrp{font-size:10.5px}'
     + '.p61chg{font-size:10px;color:var(--acc);margin-left:4px}'
@@ -416,29 +420,122 @@
       '<select class="selwide" disabled><option>not in this pack</option></select>', tip) + '</div>';
   };
   const cfgBox = function (withPle) {
-    return '<div class="bcvcmd" style="margin-top:8px">{ "version": 2,\n  "models": [ { "model": "&lt;Models folder&gt;\\\\Basalt\\\\Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt",\n'
+    return '<div class="bcvcmd" style="margin-top:8px">{ "version": 2,\n  "models": [ { "model": "&lt;Models folder&gt;\\\\Basalt\\\\Gemma-4-31B-it.F8-MLP-NVFP4-TEXT.basalt",\n'
       + (withPle ? '                "ple-io": "ram",   <span style="color:var(--err)">&larr; this pack takes no ple-io</span>\n' : "")
-      + '                "max-context": 32768 } ],\n  "server": { "host": "127.0.0.1", "port": 1238, "health-loading": 503 } }</div>';
+      + '                "max-context": 24576 } ],\n  "server": { "host": "127.0.0.1", "port": 1236, "health-loading": 503 } }</div>';
   };
   const term = function (lines) { return '<div class="p60term" style="font:12px Consolas,monospace;background:#0a0c10;border-radius:8px;padding:10px 12px;color:#c9ced6;white-space:pre-wrap;line-height:1.7;margin-top:8px">' + lines + '</div>'; };
-  const fcL = function (cards) {
+  const fcL = function (cards, no) {
     return '<div class="hubchecks">' + convMark("ok", "Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt read back: a version 2 pack, 10 sections, 17.2 GiB - gemma4, 262,144 context. "
-      + "Drafters: assistant; vision: in it. " + cards) + '</div>';
+      + "Drafters: assistant; vision: in it. " + cards) + (no ? convMark("note", '<span style="color:var(--warn)">' + no + '</span>') : "") + '</div>';
   };
-  window.__s1 = '<div class="p61cap"><b>Item 11 - Today</b>: Server 3&#39;s card (RTX 3090 · Basalt-Ampere) greys Per-layer embeddings for this pack - and its start still sends it</div>'
+  window.__s1 = '<div class="p61cap"><b>Item 11 - Today</b>: Server 1&#39;s card (RTX 5090 · Basalt 0.10.0), a Gemma 4 pack after a Qwen4 one, greys Per-layer embeddings - and its start still sends it</div>'
     + '<div class="card set p61was">' + pleRow("The n-gram table of Qwen4-35B-A3B, DeepSeek and Hy4-flash - this pack holds no per-layer table")
-    + cfgBox(true) + term('[server] ready    http://127.0.0.1:1238/v1\n<span style="color:#ff5d5d">[server] error: model &#39;Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt&#39;: unknown argument: --ple-io\n'
+    + cfgBox(true) + term('[server] ready    http://127.0.0.1:1236/v1\n<span style="color:#ff5d5d">[server] error: model &#39;Gemma-4-31B-it.F8-MLP-NVFP4-TEXT.basalt&#39;: unknown argument: --ple-io\n'
       + '[server] error: no model passed its checks</span>\n[server] stopped') + '</div>'
     + '<div class="p61cap"><b>Item 11 - Proposed</b>: the row the card greys is the row the start leaves out; its value is kept for the packs that take it</div>'
     + '<div class="card set">' + pleRow("This pack holds no per-layer table: left out of its start - the card keeps the value for the packs that take it")
-    + cfgBox(false) + term('<span style="color:#7d8592">Per-layer embeddings left out - this pack has no per-layer table</span>\n[server] ready    http://127.0.0.1:1238/v1\n'
-      + '<span style="color:var(--ok)">[server] weights  loaded, ctx=32768 images=dynamic</span>') + '</div>'
+    + cfgBox(false) + term('<span style="color:#7d8592">Per-layer embeddings left out - this pack has no per-layer table</span>\n[server] ready    http://127.0.0.1:1236/v1\n'
+      + '<span style="color:var(--ok)">[server] weights  loaded, ctx=24576 images=off</span>') + '</div>'
     + '<div class="p61cap" style="margin-top:22px"><b>Item 12 - Today</b>: the Final Check says the same for every pack</div>'
     + '<div class="card set p61was">' + fcL("It is on the Model menu of a card on Basalt.") + '</div>'
     + '<div class="p61cap"><b>Item 12 - Proposed</b>: it names each Basalt card and whether its build starts the pack</div>'
-    + '<div class="card set">' + fcL("Starts on Server 1 (RTX 5090 · Basalt 0.10.0) and Server 3 (RTX 3090 · Basalt-Ampere 0.7.2).") + '</div>'
+    + '<div class="card set">' + fcL("Starts on Server 1 (RTX 5090 · Basalt 0.10.0).", "Server 3 (RTX 3090 · Basalt-Ampere 0.7.2): not supported - Gemma 4 reads its prompts with FP8 kernels, RTX 40 and 50 cards only") + '</div>'
     + '<div class="p61cap">An example: a Muse Glimmer 1.5 pack, where one card&#39;s build is older than the architecture</div>'
-    + '<div class="card set"><div class="hubchecks">' + convMark("ok", "Muse-Glimmer-1.5-30B.NVFP4.basalt read back: a version 3 pack, 9 sections, 18.4 GiB - museglimmer, 131,072 context. "
+    + '<div class="card set"><div class="hubchecks">' + convMark("ok", "Muse-Glimmer-1.5-30B.NVFP4.basalt read back: a version 2 pack, 9 sections, 18.4 GiB - museglimmer, 131,072 context. "
       + "Drafters: none; vision: in it. Starts on Server 1 (RTX 5090 · Basalt 0.10.0).")
-      + convMark("note", '<span style="color:var(--warn)">Server 3 (RTX 3090 · Basalt-Ampere 0.7.2) does not take museglimmer packs - Basalt 0.10.0 on, and version 3 packs - 0.8.0 on</span>') + '</div></div>';
+      + convMark("note", '<span style="color:var(--warn)">Server 3 (RTX 3090 · Basalt-Ampere 0.7.2): not supported - museglimmer packs run from Basalt 0.10.0</span>') + '</div></div>';
+  // ------------------------------------------------------------------ items 13-15: which packs a build runs; an engine that exits
+  // the allocation box: the panel's own writer (vramPatch) over rows as basaltVramModel gives them - the 18:31 run's figures
+  const box = function (tail, at) {
+    const rows = [], row = function (k, lab, val, cls, dest) {
+      rows.push({ k: k, lab: lab, val: val, cls: cls || "", dest: dest || "", dcls: dest === "VRAM" ? "vgpu" : dest === "RAM" ? "vhost" : "", dtip: "", tip: "" });
+    };
+    row("hdr", "Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt", "", "vhdr");
+    row("hdrAt", at, "", "vhdrat");
+    row("ex", "Experts", "12.0 GiB", "", "VRAM"); row("w", "Weights", "2.63 GiB", "", "VRAM"); row("kv", "KV cache", "660 MiB", "", "VRAM");
+    row("total", "Total", "15.2 GiB", "vt", "VRAM");
+    row("res", "VRAM reserve", "1.00 GiB (the model's default)", "vmeas");
+    row("ld", "Loaded", "16.0 GiB in 4.4 s", "vmeas");
+    row("free", "Free once it loaded", "8.03 GiB", "vmeas");
+    row("ck", "Checkpoints", "1.95 GiB", "voff", "RAM"); row("emb", "Token embedding", "1.38 GiB", "voff", "RAM");
+    tail(row);
+    const el = document.createElement("div");
+    el.className = "vramline";
+    vramPatch(el, rows);
+    return '<div class="card set" style="max-width:560px">' + el.outerHTML + '</div>';
+  };
+  const boxWas = box(function (row) {
+    row("held", "Held on the card", "not measured", "vmeas");
+    row("heldNote", "Windows' GPU counters say nothing of its process", "", "vsrc");
+  }, "2026-12-20 18:31:34  \u00b7  Basalt");
+  const boxNew = box(function (row) {
+    row("exH", "Engine exited at 18:31:50  \u00b7  code 1", "", "verrh");
+    row("exW", "\u2022 prefill fp8 requires sm_89 or higher", "", "vbul");
+    row("exS", "The panel stopped the server at 18:31:51 - its engine is not restarted by a request", "", "vfoot");
+  }, "2026-12-20 18:31:34  \u00b7  stopped 18:31:51  \u00b7  Basalt");
+  const logBox = function (extra) {
+    return term('=== 2026-12-20T18:31:45 | Server 3: ASUS RTX 3090 | Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt | Basalt ===\n'
+      + '   total               14.59 GiB on the card\n   loaded              16.00 GiB in 4.4 s: cuda0 14.6 GiB, ram 1.4 GiB (Basalt\'s start lines)\n'
+      + '   this server    pid 4696       16248 MiB in the card\'s own memory, 4626 MiB in shared memory (Windows\' GPU counters)\n   ...' + extra);
+  };
+  // the Model menu, open: Server 3's card (RTX 3090, Basalt-Ampere 0.7.2)
+  const AMP = "Basalt-Ampere 0.7.2";
+  const PACKS = [
+    ["Qwen4-35B-A3B-StyleTune.i1-NVFP4-DQ6_K-PLE-IQ4_NL-hq8.basalt", "", ""],
+    ["Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt", "fp8", ""],
+    ["Gemma-4-31B-it.F8-MLP-NVFP4-TEXT.basalt", "fp8", ""],
+    ["Gemma-4-12B-it.F8.basalt", "fp8", ""],
+    ["Qwen4-35B-A3B-MXFP8.basalt", "mxfp8", ""],
+    ["Muse-Glimmer-1.5-30B.NVFP4.basalt", "arch", "arch"]
+  ];
+  const WHY = {
+    fp8: "Gemma 4 reads its prompts with FP8 kernels, built for RTX 40 and 50 cards - " + AMP + " is the RTX 30 build (its engine exits at the first prompt)",
+    mxfp8: "MXFP8 experts are read on RTX 50 cards alone (sm_120) - " + AMP + " is the RTX 30 build",
+    arch: "museglimmer packs run from Basalt 0.10.0 - this card's Basalt-Ampere is 0.7.2"
+  };
+  const menu = function (proposed, sel) {
+    return '<div class="p61menu">' + PACKS.map(function (x) {
+      const bad = proposed ? x[1] : x[2];
+      return '<div class="' + (x[0] === sel ? "on" : "") + '" style="color:var(--' + (bad ? "err" : "ok") + ')"' + (bad ? ' title="' + esc(WHY[bad]) + '"' : "") + '>'
+        + esc(x[0]) + (bad ? (proposed ? " - not supported by " + AMP : " - not for Basalt-Ampere") : "") + '</div>';
+    }).join("") + '</div>';
+  };
+  const modelCell = function (proposed) {
+    return '<div class="pgrid" style="grid-template-columns:minmax(0,620px)"><div class="pcell stack"><span class="plab hint">Model <span class="mand">Mandatory</span></span>'
+      + '<span class="pctl"><select class="msel ' + (proposed ? "mfail" : "mok") + '" disabled style="color:var(--' + (proposed ? "err" : "ok") + ')"><option>Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt</option></select></span>'
+      + (proposed ? '<div class="chkmsg" style="color:var(--err)"><span class="p61nsup">Not supported by ' + AMP + '</span> ' + esc(WHY.fp8) + '. Runs on Server 1 (RTX 5090 · Basalt 0.10.0).</div>'
+        : '<div class="chkmsg"><span class="mandy">gemma4</span> <span class="mandy">MoE</span> <span class="mandy">drafters in the pack: assistant</span> <span class="mandy">vision in the pack</span> <span class="mandy">17.2 GB</span></div>')
+      + '</div></div>';
+  };
+  window.__x1 = '<div class="p61cap"><b>Item 14 - Today</b>: Server 3&#39;s Model menu (RTX 3090 · Basalt-Ampere 0.7.2) reds a pack by its version and architecture alone - '
+    + 'every Gemma 4 pack is green, and its engine exits at the first prompt</div>'
+    + '<div class="card set p61was">' + menu(false, "Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt") + modelCell(false) + '</div>'
+    + '<div class="p61cap"><b>Item 14 - Proposed</b>: the packs the build cannot run red, "not supported by Basalt-Ampere 0.7.2", the reason on hover; '
+    + 'chosen anyway, the red label under the menu - and the start refuses it, as it refuses a pack it cannot load today</div>'
+    + '<div class="card set">' + menu(true, "Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt") + modelCell(true)
+    + term('<span style="color:#ff5d5d">Server 3: ASUS RTX 3090: Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt - not supported by ' + AMP + ': ' + esc(WHY.fp8)
+      + '. Server 1 (RTX 5090 · Basalt 0.10.0) runs it.</span>') + '</div>'
+    + '<div class="p61cap">What each build refuses, from its own source (Basalt-Ampere v0.7.2-ampere.1, Basalt-Ada v0.9.0-ada.1)</div>'
+    + '<div class="card set"><div class="hubinfo tgrid">'
+    + [["Basalt-Ampere · RTX 30", "every Gemma 4 pack (its attention reads prompts in FP8) · a Qwen4 pack with an hc_fp8 section · MXFP8 experts · architectures after 0.7.2 (mistral5, museglimmer) · packs in parts"],
+       ["Basalt-Ada · RTX 40", "MXFP8 experts · what its release does not have yet"],
+       ["Basalt · RTX 50", "what its release does not have yet"]]
+      .map(function (x) { return '<span><b>' + x[0] + '</b></span><span>' + x[1] + '</span>'; }).join("") + '</div></div>'
+    + '<div class="p61cap" style="margin-top:22px"><b>Item 13 - Today</b>: the 18:31 run on Server 3 - the engine had exited, and the box says only that Windows&#39; counters say nothing</div>'
+    + '<div class="p61was">' + boxWas + '</div>'
+    + '<div class="p61cap"><b>Item 13 - Proposed</b>: the engine&#39;s end and its last error, in Basalt&#39;s words</div>' + boxNew
+    + '<div class="p61cap">allocator.log - today the record ends with the load; proposed, the exit is added to it</div>'
+    + '<div class="p61was">' + logBox("") + '</div>'
+    + logBox('\n<span style="color:#ff5d5d">   engine exited 18:31:50 (code 1): prefill fp8 requires sm_89 or higher - the panel stopped the server</span>')
+    + '<div class="p61cap" style="margin-top:22px"><b>Item 15 - Today</b>: the server stays up, the card reads serving, and every request gets a 503 while the engine starts and exits again</div>'
+    + '<div class="card set p61was"><div class="p61state"><b>Server 3: ASUS RTX 3090</b> <span style="color:var(--ok)">\u25cf serving :1238</span></div>'
+    + term('[18:31:48] \u2705 Server 3: ASUS RTX 3090 serving on :1238 - loaded in 13 s\n'
+      + '<span style="color:var(--warn)">[18:31:50] \u26a0 Server 3: ASUS RTX 3090 warm-up: Basalt answered 503 - the engine exited (code 1), last error in its log: basalt: error: prefill fp8 requires sm_89 or higher; the next request restarts it</span>') + '</div>'
+    + '<div class="p61cap"><b>Item 15 - Proposed</b>: the panel stops the server once its engine exits, and says why. (With item 14 this pack is refused before it loads; '
+    + 'item 15 is for an engine that exits for any reason - the example keeps this run&#39;s words)</div>'
+    + '<div class="card set"><div class="p61state"><b>Server 3: ASUS RTX 3090</b> <span style="color:var(--err)">\u25cf stopped - the engine exited</span></div>'
+    + term('[18:31:48] \u2705 Server 3: ASUS RTX 3090 serving on :1238 - loaded in 13 s\n'
+      + '<span style="color:var(--warn)">[18:31:50] \u26a0 Server 3: ASUS RTX 3090 warm-up: Basalt answered 503 - the engine exited (code 1), last error in its log: basalt: error: prefill fp8 requires sm_89 or higher</span>\n'
+      + '<span style="color:#ff5d5d">[18:31:51] \u26d4 Server 3: ASUS RTX 3090 stopped - Basalt&#39;s engine exited (code 1): prefill fp8 requires sm_89 or higher</span>') + '</div>';
 })();
