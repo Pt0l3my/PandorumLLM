@@ -527,4 +527,89 @@
     + cap("<b>Once a server is linked - as today</b>: its GPU over it, its providers under it; a server not linked yet stands beside, level with it");
   window.__n1b = netDraw(lnk, true);
   window.__n1 += '<div class="p62new">' + window.__n1b + '</div>';
+  // ---------------------------------------------------------------- items 15-16: Audio Speed in Options; the menus' layout
+  // The Proxy Terminal's own Options and Providers menus, painted by the panel (syncTermToggleUI, paintTermFilter) and
+  // copied out open; the spliced line by paintTail; Speech Speed by ttsSpeedSection. The proposed changes are this
+  // showcase's stand-ins: the button added, the grid set, the tag's ink, the old button taken out.
+  const st0 = keep.state;
+  const flat = function (h) { return h.replace(/class="(topanel|tppanel)"/, 'class="$1" style="display:block;position:relative;top:auto;right:auto;left:auto;margin:0"'); };
+  const chrome = document.querySelector("#twrap-dashboard .tchrome");
+  state = Object.assign({}, st0, { routing: [srv(1, "GPU-0", provs.filter(function (p) { return p.port; })), srv(2, "", provs.filter(function (p) { return !p.port; })), srv(3)],
+                                  settings: Object.assign({}, st0.settings || {}, { termHideProv: "", ttsAudioSpeedTag: true, ttsAudioSpeed: 125 }) });
+  syncTermToggleUI();
+  const optToday = flat(chrome.querySelector(".topanel").outerHTML);
+  chrome.classList.add("provopen");
+  termFilterKind = "prov";
+  paintTermFilter();
+  const pf = chrome.querySelector("#provfilter");
+  const provToday = flat(chrome.querySelector(".tppanel").outerHTML);
+  pf.style.gridTemplateColumns = "repeat(3, minmax(42px, 1fr))";
+  const provProp = flat(chrome.querySelector(".tppanel").outerHTML);
+  pf.style.gridTemplateColumns = "";
+  chrome.classList.remove("provopen");
+  // Options proposed: Audio Speed after Dialogue Text, on; the buttons as a grid of five - two rows
+  const optWrap = document.createElement("div");
+  optWrap.innerHTML = optToday;
+  const row = optWrap.querySelectorAll(".row")[1];
+  const ins = row.querySelector('[data-act="termInsTts"]');
+  const asb = document.createElement("button");
+  asb.className = "stop on";
+  asb.title = "show the Audio Speed in each spoken line's realtime bracket, e.g. (\u26a1 1.87x, \u23e9 +25%) - none at 0%";
+  asb.innerHTML = onOffLabel("Audio Speed", true);
+  ins.parentNode.insertBefore(asb, ins.nextSibling);
+  row.style.cssText = "display:grid;grid-template-columns:repeat(5,auto);gap:8px";
+  const optProp = optWrap.innerHTML;
+  // the tag: today (with the old button on) plain; proposed in the realtime ink
+  const SAIDs = "\u3030\ufe0f";
+  const tail2 = ["[23:16:19.81] \ud83d\udca2 Mira: " + SAIDs + " The road is long and cold. " + SAIDs + " #1 \u27ea229e393f930d43c2ad8dd54e4a28d779\u27eb  \u27e8w:0-6\u27e9  \u27e8dlg:141703\u27e9",
+                 "[23:16:21.61] \u26a1 1.87x realtime (1.34s \u2192 2.5s audio)", "[23:16:21.62]    stretch:    365 ms   (+25% audio speed)",
+                 "[23:16:21.74] \ud83d\udde3\ufe0f Mira: " + SAIDs + " Keep your blade close. " + SAIDs + " #2 \u27ea1ac24967146c6b66fa201d00198f9\u27eb  \u27e8w:6-10\u27e9  \u27e8dlg:141703\u27e9",
+                 "[23:16:23.15] \u26a1 2.09x realtime (1.09s \u2192 2.3s audio)", "[23:16:23.15]    stretch:    285 ms   (+25% audio speed)"].join("\n");
+  const dash2 = ["[23:16:20.96] \ud83d\udcac Dialogue        [1236]   11336 /    95          tok   5040 /  61 tps     3.934 sec  \u27e6141703\u27e7",
+                 "[23:16:21.00]    \u251c\u2500 \ud83d\udde3\ufe0f Mira: " + SAIDs + " The road is long and cold. " + SAIDs + "  \u27e8w:0-6\u27e9",
+                 "[23:16:21.00]    \u251c\u2500 \ud83d\udde3\ufe0f Mira: " + SAIDs + " Keep your blade close. " + SAIDs + "  \u27e8w:6-10\u27e9"].join("\n");
+  const spliced = function (ink) {
+    const live = lastTtsTail;
+    lastTtsTail = tail2;
+    const host = document.createElement("div");
+    host.style.cssText = "position:absolute;left:-9999px;top:0;width:1100px";
+    host.innerHTML = '<div class="tailbox" style="height:auto;max-height:none;min-height:0"><pre class="tail p62term"></pre></div>';
+    document.body.appendChild(host);
+    const el = host.querySelector("pre");
+    paintTail("dashboard", dash2, el);
+    lastTtsTail = live;
+    el.querySelectorAll(".tsegnew, .tnew").forEach(function (x) { x.classList.remove("tsegnew"); x.classList.remove("tnew"); });
+    let h = host.innerHTML;
+    host.remove();
+    if (ink) h = h.replace(/(\u23e9<\/span>) ([+-][0-9]+%)/g, '$1 <span style="color:' + inkOf("dashboard", "rt") + '">$2</span>');
+    return h;
+  };
+  const tagToday = spliced(false), tagProp = spliced(true);
+  // Speech Speed, today and without its button
+  const ssToday = ttsSpeedSection(state.settings);
+  const ssw = document.createElement("div");
+  ssw.innerHTML = ssToday;
+  const oldBtn = ssw.querySelector("#tts-speed-tag");
+  if (oldBtn) oldBtn.remove();
+  const ssProp = ssw.innerHTML;
+  state = st0;
+  syncTermToggleUI();
+  const pcard = function (h) { return '<div class="card" style="max-width:1200px;overflow-x:auto;background:#0d0f13;padding:12px 14px">' + h + '</div>'; };
+  window.__o1 = css
+    + cap("<b>The Proxy Terminal's Options, today</b> - one row of eight")
+    + '<div class="p62was">' + pcard(optToday) + '</div>'
+    + cap("<b>Proposed</b> (items 15-16) - <b>Audio Speed: On</b> beside Dialogue Text, on by default; the buttons in two rows. The same in Split View's two panes")
+    + '<div class="p62new">' + pcard(optProp) + '</div>'
+    + cap("<b>The tag, today</b> - with the old \u23e9 Terminals button on: \u23e9 +25% in the plain ink")
+    + '<div class="p62was">' + tcard(tagToday) + '</div>'
+    + cap("<b>Proposed</b> (item 15) - +25% in the realtime figure's own ink, as 1.87x is")
+    + '<div class="p62new">' + tcard(tagProp) + '</div>'
+    + cap("<b>Audio \u203a TTS \u203a Speech Speed, today</b> - the \u23e9 Terminals button beside Audio Speed's Reset")
+    + '<div class="p62was">' + card(ssToday) + '</div>'
+    + cap("<b>Proposed</b> (item 15) - the button gone from here: the Options menu holds it")
+    + '<div class="p62new">' + card(ssProp) + '</div>'
+    + cap("<b>The Providers menu, today</b> - two columns, as you see it (the panel's default providers placed on servers)")
+    + '<div class="p62was">' + pcard(provToday) + '</div>'
+    + cap("<b>Proposed</b> (item 16) - three columns; All off and Dialogue Only across the top as today; the Servers menu as today")
+    + '<div class="p62new">' + pcard(provProp) + '</div>';
 })();

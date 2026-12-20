@@ -16,7 +16,8 @@ VIEWS = [("runtimes", "Verified and Install ID (items 1, 3, 4)"), ("verify", "Ve
          ("starts", "A start that finds a difference (item 2)"), ("basaltpy", "A Basalt's Python follows it (item 8)"),
          ("llpy", "llama.cpp's Python and its converter (items 9-10)"), ("remote", "Remote Access switches (item 11)"),
          ("errors", "Repeated faults in the Proxy Terminal (items 12-13)"),
-         ("livenet", "Live Network before linking (item 14)")]
+         ("livenet", "Live Network before linking (item 14)"),
+         ("termopts", "Audio Speed in Options; the menus (items 15-16)")]
 strip = '<div class="subtabs" style="margin:10px 0 0;flex-wrap:wrap">' + "".join(
     '<button class="p62tab" data-v="' + v + '">' + n + '</button>' for v, n in VIEWS) + '</div>'
 note = ('<div class="card" style="margin:0 0 16px;border:1px solid var(--warn);max-width:920px">'
@@ -41,7 +42,9 @@ note = ('<div class="card" style="margin:0 0 16px;border:1px solid var(--warn);m
         '<div style="margin-top:4px">&bull; <b>Items 12-13 - the Proxy Terminal:</b> another program\'s empty probe keeps its card, not in the fault\'s red; '
         'the same answer from the same server again is folded into the first, with its count and last time.</div>'
         '<div style="margin-top:4px">&bull; <b>Item 14 - Live Network before anything is linked:</b> each kind in its own row, centred, one '
-        'under the other - the GPUs, the servers, the providers.</div></div>'
+        'under the other - the GPUs, the servers, the providers.</div>'
+        '<div style="margin-top:4px">&bull; <b>Items 15-16 - the terminals\' menus:</b> Audio Speed: On/Off in Options, on by default, its tag in the realtime '
+        'figure\'s ink; Options in two rows; Providers in three columns.</div></div>'
         + strip + '</div>')
 script = """<script>
 // a label's tooltip: the panel's hover card (#qm-pop) on hover, pinned by a click on the label - a click elsewhere closes it
@@ -89,7 +92,7 @@ window.__p62fit = function () {
 };
 addEventListener("resize", function () { window.__p62fit(); });
 {
-  const ids = ["runtimes", "verify", "starts", "basaltpy", "llpy", "remote", "errors", "livenet"];
+  const ids = ["runtimes", "verify", "starts", "basaltpy", "llpy", "remote", "errors", "livenet", "termopts"];
   const show = function (v) {
     if (ids.indexOf(v) < 0) v = "runtimes";
     document.querySelectorAll(".p62v").forEach(function (e) { e.hidden = e.getAttribute("data-v") !== v; });
@@ -121,6 +124,7 @@ html = ("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta 
         + '<div class="p62v" data-v="llpy" style="max-width:1240px" hidden>' + inert(d["__c1"]) + "</div>"
         + '<div class="p62v" data-v="remote" style="max-width:1240px" hidden>' + inert(d["__m1"]) + "</div>"
         + '<div class="p62v" data-v="errors" style="max-width:1240px" hidden>' + inert(d["__e1"]) + "</div>"
-        + '<div class="p62v" data-v="livenet" style="max-width:1240px" hidden>' + inert(d["__n1"]) + "</div>\n</main>\n</div>\n" + script + "\n</body></html>\n")
+        + '<div class="p62v" data-v="livenet" style="max-width:1240px" hidden>' + inert(d["__n1"]) + "</div>"
+        + '<div class="p62v" data-v="termopts" style="max-width:1240px" hidden>' + inert(d["__o1"]) + "</div>\n</main>\n</div>\n" + script + "\n</body></html>\n")
 open(sys.argv[2], "w", encoding="utf-8").write(html)
 print(len(html))
