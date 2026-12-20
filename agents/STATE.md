@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 13:15 UTC.
+Updated 2026-12-20 13:20 UTC.
 
 ## Versions
 
@@ -24,8 +24,9 @@ Updated 2026-12-20 13:15 UTC.
   follows the lock's newest full set (3.15).
 - Item 9 (13:01): a read-only server list for programs on another PC - `/fleet.json` on the panel's port, a switch on
   the Remote Access page, off by default (LLM Jobrunner's brief).
-- **Showcase:** items 4, 6, 7 and 9 - created 12:19, item 9 added 13:15 ([showcases/patch60/](showcases/patch60/README.md)); waiting for the owner's
-  word on it, then the word to begin.
+  Jobrunner's reply, what will be built: [reports/2026-12-20-server-list-for-jobrunner.md](reports/2026-12-20-server-list-for-jobrunner.md).
+- **Showcase:** items 4, 6, 7 and 9 ([showcases/patch60/](showcases/patch60/README.md)) - approved 13:04 ("that'll work").
+  Nothing waits but the word to begin.
 
 ## patch59 - BUILT and delivered (2026-12-20 03:20)
 
