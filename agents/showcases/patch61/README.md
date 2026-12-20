@@ -1,0 +1,25 @@
+# patch61 showcase (items 1-5: the Basalt Build map's tensor names and layer titles; the size estimate)
+
+Created as the artifact "Patch61 showcase" (in the owner's Claude account) on 20 Dec 16:58. One page:
+
+- **Today and proposed** - Hub › Converter › Basalt › Build for Nimbz/Gemma-4-Irrlicht-Untied-26B-A4B, 30 layers, Layers
+  on with 28 and 29 clicked (the owner's 16:43 picture). Today: the patch60 panel's own map (`bcvMapHtml`). Proposed:
+  - item 1: the full-attention layers' numbers pilled (5, 11, 17, 23, 29), the key naming the pill;
+  - item 2: each row named by its tensors - `Attention q k v o`, `MLP gate up down`, `Experts 128 × gate_up down`;
+  - item 4: the strip - Output head `lm_head`, Embeddings `embed_tokens`, Norms and scalars `×241`, Vision `27 layers`;
+  - item 3: every cell, layer number and strip cell opens its hover card in the page.
+- **The hover cards, open:** the Output head, layer numbers 5 and 4, Attention on a full and a sliding layer, the MLP,
+  an Experts cell clicked under Layers, the norms, the vision tower and the embeddings.
+- **A tied Gemma 4** with Vision left out: the strip and its Output head and Vision cards.
+- **Item 5:** the Plan line's estimate today (19.3 GiB) and proposed (17.9 GiB).
+
+The files:
+
+- `p61show.js` draws every part with the patch60 panel's own helpers and classes (`bcvMapHtml`, `bcvMx`, `bcvMxMode`,
+  `convTier`, `bconvRow`, `swToggle`, `esc`); the proposed map is a draft of the new `bcvMapHtml`. The tensor names and
+  layer kinds are the Untied checkpoint's own (its index and config.json); its shapes follow from that config, where the
+  panel reads each file's header. Every figure is an example; no path of the owner's.
+- `p61drive.js OUT_DIR` draws them in a running patch60 panel at 127.0.0.1:50607 (a scratch copy, its own folder) and
+  saves the HTML, the panel's CSS, header and nav.
+- `p61page.py IN_JSON OUT_HTML` makes the page, with the panel's hover card (`#qm-pop`) on hover.
+- Checked at 1440 and 400 px: no overflow, no page errors; swept (0 findings).
