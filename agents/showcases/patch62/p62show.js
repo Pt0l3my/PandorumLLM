@@ -13,7 +13,7 @@
     + 'border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);margin:6px 0 10px}'
     + '.p62card code{font-size:11px}.p62card .ff{font:11.5px Consolas,"SF Mono",monospace;color:#cfe3f5}'
     + '.p62new .tsect{display:flex;align-items:baseline;flex-wrap:wrap;row-gap:6px}.p62new .tsect .qm{margin-left:6px}'
-    + '.p62new .tsect .engchk{margin:0;padding:3px 7px;color:var(--acc)}.p62new .tsect .engchk:first-of-type{margin-left:24px}'
+    + '.p62new .tsect .engchk{margin:0;padding:3px 7px;color:var(--acc)}.p62new .tsect .engchk:first-of-type{margin-left:24px}.p62new .tsect .engchk+.engchk{margin-left:8px}'
     + '.p62new .tsect .engchk[disabled]{opacity:.55}'
     + '</style>';
   const keep = { state: state, rcptPill: window.rcptPill, engCheckHtml: window.engCheckHtml, installFor: window.installFor };
