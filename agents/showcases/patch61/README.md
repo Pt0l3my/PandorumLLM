@@ -1,6 +1,6 @@
 # patch61 showcase (items 1-5: the Basalt Build map's tensor names and layer titles; the size estimate)
 
-Created as the artifact "Patch61 showcase" (in the owner's Claude account) on 20 Dec 16:58; `#file` added 17:24, `#refs` 17:40. Three tabs:
+Created as the artifact "Patch61 showcase" (in the owner's Claude account) on 20 Dec 16:58; `#file` added 17:24, `#refs` 17:40, `#labels` 18:10. Four tabs:
 
 `#map` - items 1-5:
 
@@ -36,3 +36,7 @@ The files:
 list's layout - the Untied pack with the published Gemma 4 26B A4B reference offered (amber: built from Google's model);
 after Get now with two references of the user's own added (one built from the fine-tune's checkpoint, green; a Qwen4 one,
 red); and a pack of Google's own checkpoint (the published reference green). The two added files are examples.
+
+`#labels` - items 8-10: Basalt Build's map with the RP labels (the Untied checkpoint; its row labels, strip and two cards,
+and the legend with the two new labels, [streams] and [draft]); Qwen4-35B-A3B's rows on llama.cpp's Converter, each
+row's label today and proposed, and its strip today and with labels; the other supported models' gaps in a line each.

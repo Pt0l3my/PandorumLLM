@@ -32,6 +32,9 @@
     + '.p61cards .p61lab{font-size:11.5px;color:var(--dim);margin:0 0 5px}'
     + '.p61cards .tmt td.s,.p61cards .tmt td.p{white-space:nowrap}'
     + '.p61new{box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 65%,transparent)}'
+    + '.convrp-streams{color:#e59ad0}.convrp-draft{color:#9fb3c8}'
+    + '.bcvmap.m61 .bcvlab.bcvlab8{width:300px;display:inline-flex;flex-wrap:wrap;gap:0 6px;align-items:baseline}.bcvmap.m61 .bcvlab .bcvrp .convrp{font-size:10.5px}'
+    + '.p61chg{font-size:10px;color:var(--acc);margin-left:4px}'
     + '.p61hrow{display:grid;grid-template-columns:16px minmax(0,1fr) auto;column-gap:10px;align-items:start;padding:8px 10px;border-radius:8px;margin-top:6px;background:rgba(255,255,255,.025)}'
     + '.p61hmark{font-weight:700;line-height:1.5}.p61hwords{min-width:0;margin-right:18px}.p61hhead{line-height:1.5}.p61hhead b{overflow-wrap:anywhere;margin-right:6px}'
     + '.p61hhead .hint{display:inline;width:auto}'
@@ -131,6 +134,11 @@
     }
   };
   const tipAttr = function (html) { return ' data-tip="' + esc(html) + '"'; };
+  // item 8: a card's labels on its title line, its note under the rows
+  const cardL = function (html, rp, note) {
+    const i = html.indexOf("</b>");
+    return (i < 0 ? html : html.slice(0, i + 4) + " " + convRp(rp) + html.slice(i + 4)) + (note ? '<div class="tmn">' + note + '</div>' : "");
+  };
 
   // ------------------------------------------------------------------ the map, proposed
   const map61 = function (F, opt) {
@@ -140,19 +148,23 @@
       const cls = ty ? convTier(ty) : "cnone";
       return '<span class="convcell ' + cls + (can ? "" : " clock") + (extra || "") + '"' + tipAttr(tip) + '>' + esc(ty || "—") + '</span>';
     };
-    const st = function (lab, name, ty, tip) {
-      return '<span class="bcvs"><b>' + lab + '</b><code>' + esc(name) + '</code>' + cell("s", -1, ty, false, tip) + '</span>';
+    const L8 = !!opt.labels;                                       // item 8: the RP labels, conv_role's
+    const st = function (lab, name, ty, tip, rp) {
+      return '<span class="bcvs"><b>' + lab + '</b><code>' + esc(name) + '</code>' + (L8 && rp ? convRp(rp) : "") + cell("s", -1, ty, false, tip) + '</span>';
     };
     let h = '<div class="bcvmap m61"><div class="bcvrow bcvstrip">'
-      + st("Output head", opt.tied ? "embed_tokens · tied" : "lm_head", "FP8", cards.head(opt.tied))
-      + st("Embeddings", "embed_tokens", "BF16", cards.embed())
-      + st("Norms, scalars", "×" + (8 * L + 1), "F32", cards.norms())
-      + st("Vision", CK.vision + " layers", F.vision === "off" ? "" : "BF16", cards.vision(F.vision === "off")) + '</div>';
+      + st("Output head", opt.tied ? "embed_tokens · tied" : "lm_head", "FP8", L8 ? cardL(cards.head(opt.tied), ["prose"]) : cards.head(opt.tied), ["prose"])
+      + st("Embeddings", "embed_tokens", "BF16", L8 ? cardL(cards.embed(), [opt.tied ? "prose" : "input"]) : cards.embed(), [opt.tied ? "prose" : "input"])
+      + st("Norms, scalars", "×" + (8 * L + 1), "F32", L8 ? cardL(cards.norms(), ["kept"]) : cards.norms(), ["kept"])
+      + st("Vision", CK.vision + " layers", F.vision === "off" ? "" : "BF16", L8 ? cards.vision(F.vision === "off") + '<div class="tmn">No label: the vision tower is not the text model</div>' : cards.vision(F.vision === "off")) + '</div>';
     if (opt.stripOnly) return h + '</div>';
     const w = (opt.width || 1100) - 250, per = Math.max(8, Math.floor(w / 51));
-    const rows = [["attn", "Attention", "q k v o", function () { return "FP8"; }, false],
-                  ["mlp", "MLP", "gate up down", function () { return mlpForm(F); }, true],
-                  ["experts", "Experts", "128 × gate_up down", function (i) { return mx[i] ? "MXFP8" : "NVFP4"; }, true]];
+    const rows = [["attn", "Attention", "q k v o", function () { return "FP8"; }, false, ["scene memory", "flow"]],
+                  ["mlp", "MLP", "gate up down", function () { return mlpForm(F); }, true, ["knowledge", "stability"]],
+                  ["experts", "Experts", "128 × gate_up down", function (i) { return mx[i] ? "MXFP8" : "NVFP4"; }, true, ["knowledge"]]];
+    const cellRp = function (g, i) {               // each cell's own labels, as conv_role gives them
+      return g === "attn" ? [kinds[i] === "full" ? "scene memory" : "flow"] : g === "mlp" ? ["knowledge"].concat(i < Math.floor(L / 8) ? ["stability"] : []) : ["knowledge"];
+    };
     for (let a = 0; a < L; a += per) {
       const b = Math.min(L, a + per), idx = [];
       for (let i = a; i < b; i++) idx.push(i);
@@ -160,9 +172,10 @@
         return '<span class="bcvnum' + (kinds[i] === "full" ? " bcvfull" : "") + '"' + tipAttr(cards.num(i)) + '><i>' + i + '</i></span>';
       }).join("") + '</div>'
         + rows.map(function (r) {
-          return '<div class="bcvrow"><span class="bcvlab"><b>' + r[1] + '</b><code>' + esc(r[2]) + '</code></span>' + idx.map(function (i) {
+          return '<div class="bcvrow"><span class="bcvlab' + (L8 ? " bcvlab8" : "") + '"><b>' + r[1] + '</b><code>' + esc(r[2]) + '</code>' + (L8 ? '<span class="bcvrp">' + convRp(r[5]) + '</span>' : "") + '</span>' + idx.map(function (i) {
             const can = r[0] === "experts" ? pick : r[4];
-            const tip = r[0] === "attn" ? cards.attn(i) : r[0] === "mlp" ? cards.mlp(i, F) : cards.experts(i, F, mx, pick);
+            const tip0 = r[0] === "attn" ? cards.attn(i) : r[0] === "mlp" ? cards.mlp(i, F) : cards.experts(i, F, mx, pick);
+            const tip = L8 ? cardL(tip0, cellRp(r[0], i), r[0] === "mlp" && i < Math.floor(L / 8) ? "<b>[stability]</b> on mlp.down_proj: the first eighth of the layers (llama.cpp&#39;s use_more_bits line)" : r[0] === "experts" ? "router.proj [kept] - llama-quantize keeps a router as stored" : "") : tip0;
             return cell(r[0], i, r[3](i), r[0] === "experts" ? true : can, tip);
           }).join("") + '</div>';
         }).join("") + '</div>';
@@ -335,4 +348,65 @@
     + 'the rounding alone), and a Qwen4 one that is another model (red, not chosen)</div>' + qCard({ got: true, own: true, pick: "own" })
     + '<div class="p61cap"><b>Proposed - a pack of Google&#39;s own gemma-4-26B-A4B-it</b>: the published reference is green - its checkpoint&#39;s index matches</div>'
     + qCard({ official: true, hfOn: false, pick: "none" });
+
+  // ------------------------------------------------------------------ items 8-10: the RP labels on Basalt's map; where they apply on both
+  const BASIS = [["prose", "the head: output.weight, or token_embd in a tied model", "It scores every possible next token, so it picks the words."],
+    ["scene memory", "attention in the full-attention layers - and an indexer that picks what it reads", "The only layers that see the whole prompt."],
+    ["flow", "attention in the sliding layers", "They see only the last sliding_window tokens."],
+    ["knowledge", "FFN and experts", "Stored associations; factual recall sits mainly in the middle layers' FFNs."],
+    ["stability", "the dense ffn_down in the first eighth of the layers", "llama.cpp's use_more_bits boundary."],
+    ["input", "token_embd in a model with its own head, per_layer_token_embd, and the rows' read into a layer: ple_key, ple_value, ple_conv1d, inp_gate, proj", "How tokens are read in."],
+    ["streams", "hyper-connections: hc_ tensors and the head's output_hc_ (new)", "How each layer reads from and writes back into the model's parallel residual streams (Zhu et al., 2024)."],
+    ["draft", "the multi-token-prediction head: nextn. (new)", "It proposes tokens ahead for speculative decoding; the model checks each one, so it changes speed, not the words (Gloeckle et al., 2024; DeepSeek-V3)."],
+    ["kept", "every tensor llama-quantize leaves as stored - norms, routers, conv kernels, indexer projections, scales", "llama-quantize leaves them as stored."]];
+  const legend = function (open) {
+    return '<details class="convlegend"' + (open ? " open" : "") + '><summary>' + qmTip("RP labels - what each rests on", "A label names a tensor&#39;s main job; a quantization error anywhere can show anywhere, so labels decide nothing. "
+      + "Linear-attention layers carry none: no study the labels rest on measured them.") + '</summary><div class="hubinfo tgrid" style="margin-top:6px">'
+      + BASIS.map(function (x) { return '<span>' + convRp([x[0]]) + '</span><span>' + qmTip(esc(x[1]), esc(x[2])) + '</span>'; }).join("") + '</div></details>';
+  };
+  // Qwen4 35B A3B on llama.cpp's Converter: each row's label today and proposed (the owner's 18:05 picture)
+  const why = function (t) { return qmTip("", t); };
+  const LIN = "linear attention (gated delta-net) - no label: no study the labels rest on measured it";
+  const Q4 = [["attn_k · attn_output · attn_q · attn_v", ["scene memory"], ["scene memory"], ""],
+    ["attn_qkv_gate", [], [], LIN], ["ssm_beta_alpha", [], [], LIN], ["ssm_out", [], [], LIN],
+    ["ffn_down_exps · ffn_gate_exps · ffn_up_exps", ["knowledge"], ["knowledge"], ""],
+    ["ffn_down_shexp · ffn_gate_shexp · ffn_up_shexp", ["knowledge"], ["knowledge"], ""],
+    ["hc_attn_down_inject · hc_attn_up · hc_ffn_down_inject · hc_ffn_up", [], ["streams"], ""],
+    ["nextn.eh_proj · nextn.hc_head_down · nextn.hc_head_up", [], ["draft"], ""],
+    ["ple_conv1d · ple_key · ple_value", [], ["input"], ""]];
+  const Q4S = [["per_layer_token_embd", ["input"]], ["output", ["prose"]], ["token_embd", ["input"]], ["output_hc_down", ["streams"]], ["output_hc_up", ["streams"]]];
+  const lblTable = '<div class="hublist"><div class="hubfit" style="--hubcols:minmax(260px, 1.3fr) minmax(140px, 1fr) minmax(200px, 1.2fr)">'
+    + '<div class="hubgrid hubth"><span>Row (blk.N.)</span><span>Today</span><span>Proposed</span></div>'
+    + Q4.map(function (r) {
+        return '<div class="hubrowx"><div class="hubgrid"><span class="hubmono">' + esc(r[0]) + '</span><span>' + (r[1].length ? convRp(r[1]) : '<span class="hint">-</span>') + '</span>'
+          + '<span>' + (r[2].length ? convRp(r[2]) : '<span class="hint">-</span> ' + why(r[3])) + (r[1].join() !== r[2].join() ? ' <span class="p61chg">new</span>' : "") + '</span></div></div>';
+      }).join("") + '</div></div>';
+  const strip = function (withRp) {
+    return '<div class="convstrip" style="display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center">' + Q4S.map(function (x) {
+      return '<span style="display:inline-flex;gap:6px;align-items:center"><span class="convcell c5 convwide">' + esc(x[0]) + ' <b>Q5_K</b></span>' + (withRp ? convRp(x[1]) : "") + '</span>';
+    }).join("") + '<span class="convkept">21 kept as stored</span></div>';
+  };
+  const Fl = { mlpNvfp4: "off", expertsMode: "layers", expertsMxfp8: "28-29", vision: "on" };
+  window.__l1 = '<div class="p61cap"><b>Item 8 - Basalt Build&#39;s map with the RP labels</b> - the Untied checkpoint, Layers on with 28 and 29 clicked; '
+    + 'the labels from the same rule as llama.cpp&#39;s map (conv_role). Hover a cell: its labels on the card&#39;s title line</div>'
+    + '<div class="card set">' + map61(Fl, { labels: true }) + legend(true) + '</div>'
+    + '<div class="p61cards" style="margin-top:12px">'
+    + '<div><div class="p61lab">Attention · layer 5 (full)</div><div class="p61pop">' + cardL(cards.attn(5), ["scene memory"]) + '</div></div>'
+    + '<div><div class="p61lab">MLP · layer 1 - the first eighth of the layers</div><div class="p61pop">' + cardL(cards.mlp(1, Fl), ["knowledge", "stability"],
+        "<b>[stability]</b> on mlp.down_proj: the first eighth of the layers (llama.cpp&#39;s use_more_bits line)") + '</div></div>'
+    + '</div>'
+    + '<div class="p61cap" style="margin-top:22px"><b>Item 9 - where the labels apply</b>: Qwen4-35B-A3B on Hub › Converter (llama.cpp), each row&#39;s label today and proposed. '
+    + 'The gated delta-net rows keep none - by design, and now said on hover</div>'
+    + '<div class="card set">' + lblTable + '</div>'
+    + '<div class="p61cap"><b>The strip - today</b>: no labels</div><div class="card set p61was">' + strip(false) + '</div>'
+    + '<div class="p61cap"><b>The strip - proposed</b></div><div class="card set">' + strip(true) + '</div>'
+    + '<div class="p61cap" style="margin-top:22px"><b>Item 9 - the other supported models</b> (read over llama.cpp&#39;s tensor names for each architecture)</div>'
+    + '<div class="card set"><div class="hubinfo tgrid">'
+    + [["Qwen 3.5 / 3.6 / 3.8", "nextn.* " + convRp(["draft"]) + " · ssm_*, attn_qkv_gate - linear attention, none"],
+       ["Gemma 4 E2B, E4B", "inp_gate, proj " + convRp(["input"]) + " · per_layer_model_proj " + convRp(["kept"])],
+       ["Gemma 4 12B, 26B A4B, 31B", "every row labelled already"],
+       ["Mistral 5 Nano", "hc_* " + convRp(["streams"]) + " · nextn.* " + convRp(["draft"]) + " · indexer.* " + convRp(["scene memory"]) + " · ssm_* - Mamba, none"],
+       ["Muse Glimmer 1.5", "every row labelled already"],
+       ["Inkling 2 Mini", "loop_*, *_res_query, *_conv, *_clip, attn_rel_bias " + convRp(["kept"]) + " - and kept as stored on the map and in the plan (item 10: llama-quantize&#39;s keep rules as b13518 has them)"]]
+      .map(function (x) { return '<span><b>' + x[0] + '</b></span><span>' + x[1] + '</span>'; }).join("") + '</div></div>';
 })();
