@@ -15,7 +15,8 @@ nav = inert(d["nav"]).replace('class="on"', 'class=""')
 VIEWS = [("runtimes", "Verified and Install ID (items 1, 3, 4)"), ("verify", "Verify All, and when it runs (items 2-3)"),
          ("starts", "A start that finds a difference (item 2)"), ("basaltpy", "A Basalt's Python follows it (item 8)"),
          ("llpy", "llama.cpp's Python and its converter (items 9-10)"), ("remote", "Remote Access switches (item 11)"),
-         ("errors", "Repeated faults in the Proxy Terminal (items 12-13)")]
+         ("errors", "Repeated faults in the Proxy Terminal (items 12-13)"),
+         ("livenet", "Live Network before linking (item 14)")]
 strip = '<div class="subtabs" style="margin:10px 0 0;flex-wrap:wrap">' + "".join(
     '<button class="p62tab" data-v="' + v + '">' + n + '</button>' for v, n in VIEWS) + '</div>'
 note = ('<div class="card" style="margin:0 0 16px;border:1px solid var(--warn);max-width:920px">'
@@ -37,8 +38,10 @@ note = ('<div class="card" style="margin:0 0 16px;border:1px solid var(--warn);m
         '<div style="margin-top:4px">&bull; <b>Items 9-10 - llama.cpp\'s Python</b> on the Converter page alone, and brought by its converter: '
         'installed with it, and at each converter update checked against llama.cpp\'s own requirements and the newest Python, in the same run.</div>'
         '<div style="margin-top:4px">&bull; <b>Item 11 - Permissions › Remote Access:</b> one switch beside each title in place of On and Off, its state in one word: On (green) or Off (grey).</div>'
-        '<div style="margin-top:4px">&bull; <b>Items 12-13 - the Proxy Terminal:</b> another program\'s empty probe is one dim line, not a red card; '
-        'the same answer from the same server again is folded into the first, with its count and last time.</div></div>'
+        '<div style="margin-top:4px">&bull; <b>Items 12-13 - the Proxy Terminal:</b> another program\'s empty probe keeps its card, not in the fault\'s red; '
+        'the same answer from the same server again is folded into the first, with its count and last time.</div>'
+        '<div style="margin-top:4px">&bull; <b>Item 14 - Live Network before anything is linked:</b> each kind in its own row, centred, one '
+        'under the other - the GPUs, the servers, the providers.</div></div>'
         + strip + '</div>')
 script = """<script>
 // a label's tooltip: the panel's hover card (#qm-pop) on hover, pinned by a click on the label - a click elsewhere closes it
@@ -75,13 +78,24 @@ script = """<script>
   });
   addEventListener("scroll", function () { if (!pinned) hide(); }, { passive: true });
 }
+// a wide drawing fitted to the page's width: drawn at its own width, zoomed down to the space it has
+window.__p62fit = function () {
+  document.querySelectorAll(".p62fit").forEach(function (o) {
+    const i = o.firstElementChild;
+    if (!i || !o.clientWidth) return;
+    i.style.zoom = "";
+    i.style.zoom = String(Math.min(1, o.clientWidth / i.scrollWidth));
+  });
+};
+addEventListener("resize", function () { window.__p62fit(); });
 {
-  const ids = ["runtimes", "verify", "starts", "basaltpy", "llpy", "remote", "errors"];
+  const ids = ["runtimes", "verify", "starts", "basaltpy", "llpy", "remote", "errors", "livenet"];
   const show = function (v) {
     if (ids.indexOf(v) < 0) v = "runtimes";
     document.querySelectorAll(".p62v").forEach(function (e) { e.hidden = e.getAttribute("data-v") !== v; });
     document.querySelectorAll(".p62tab").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-v") === v); });
     try { if (location.hash !== "#" + v) history.replaceState(null, "", "#" + v); } catch (e) {}
+    window.__p62fit();
   };
   document.querySelectorAll(".p62tab").forEach(function (b) { b.addEventListener("click", function () { show(b.getAttribute("data-v")); }); });
   addEventListener("hashchange", function () { show(location.hash.slice(1)); });
@@ -89,7 +103,7 @@ script = """<script>
 }
 </script>"""
 extra = (":root{color-scheme:dark}\nbody{overflow-x:clip}\n.p62v > *{max-width:1240px}\n.p62v .mandy[data-tip],.p62tip{cursor:help}\n"
-         "#qm-pop{position:absolute;z-index:50;padding:8px 11px;line-height:1.5}\n"
+         ".p62fit{max-width:100%;overflow:hidden}\n#qm-pop{position:absolute;z-index:50;padding:8px 11px;line-height:1.5}\n"
          "@media (max-width:700px){header,nav{display:none}.wrap{display:block}main{box-sizing:border-box;max-width:100vw;"
          "padding-left:max(12px,env(safe-area-inset-left,0px))!important;padding-right:max(12px,env(safe-area-inset-right,0px))!important}"
          ".card{min-width:0}}\n"
@@ -106,6 +120,7 @@ html = ("<!DOCTYPE html>\n<html lang=\"en\"><head><meta charset=\"utf-8\"><meta 
         + '<div class="p62v" data-v="basaltpy" style="max-width:1240px" hidden>' + inert(d["__b1"]) + "</div>"
         + '<div class="p62v" data-v="llpy" style="max-width:1240px" hidden>' + inert(d["__c1"]) + "</div>"
         + '<div class="p62v" data-v="remote" style="max-width:1240px" hidden>' + inert(d["__m1"]) + "</div>"
-        + '<div class="p62v" data-v="errors" style="max-width:1240px" hidden>' + inert(d["__e1"]) + "</div>\n</main>\n</div>\n" + script + "\n</body></html>\n")
+        + '<div class="p62v" data-v="errors" style="max-width:1240px" hidden>' + inert(d["__e1"]) + "</div>"
+        + '<div class="p62v" data-v="livenet" style="max-width:1240px" hidden>' + inert(d["__n1"]) + "</div>\n</main>\n</div>\n" + script + "\n</body></html>\n")
 open(sys.argv[2], "w", encoding="utf-8").write(html)
 print(len(html))

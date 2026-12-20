@@ -380,8 +380,9 @@
   const kid = function (st, s) { return "[" + st + "]    \u251C\u2500 " + s; };
   const SEAM = SEAM_MARK + "\u2500".repeat(8) + " previous session ended " + "\u2500".repeat(9);
   const E404 = "\u26A0 HTTP 404: Invalid URL (POST /v1/systemone)";
-  const probe = function (st, title, port, id) {
-    return "[" + st + "] \u21C4 " + title + " [" + port + "]  probe: an empty POST to /v1/systemone - 404 Invalid URL  \u27E6" + id + "\u27E7";
+  const PROBE = "probe: an empty POST to /v1/systemone - 404 Invalid URL";
+  const probe = function (st, title, port, secs, id) {
+    return rec(st, title, port, "-", "-", "-", "-", secs, id) + "\n" + kid(st, PROBE);
   };
   // his screenshot of 22:34, as the logs hold it
   const shotToday = [
@@ -392,9 +393,9 @@
     rec("22:28:16.82", "Direct Server 1", 1236, "-", "-", "-", "-", 0.701, 141700), kid("22:28:16.82", E404),
     rec("22:28:29.25", "Direct Server 3", 1238, "-", "-", "-", "-", 0.669, 141701), kid("22:28:29.25", E404)].join("\n");
   const shotProp = [
-    probe("18:31:51.33", "Direct Server 3", 1238, 141697), probe("18:44:10.33", "Direct Server 3", 1238, 141698),
-    probe("18:44:22.12", "Direct Server 3", 1238, 141699), SEAM,
-    probe("22:28:16.82", "Direct Server 1", 1236, 141700), probe("22:28:29.25", "Direct Server 3", 1238, 141701)].join("\n");
+    probe("18:31:51.33", "Direct Server 3", 1238, 0.018, 141697), probe("18:44:10.33", "Direct Server 3", 1238, 0.695, 141698),
+    probe("18:44:22.12", "Direct Server 3", 1238, 0.015, 141699), SEAM,
+    probe("22:28:16.82", "Direct Server 1", 1236, 0.701, 141700), probe("22:28:29.25", "Direct Server 3", 1238, 0.669, 141701)].join("\n");
   // an example: a fault that is the server's - Direct Server 2 loading, asked three times, GM's replies between; then it serves; then it loads again
   const E503 = "\u26A0 HTTP 503: Loading model";
   const realToday = [
@@ -417,10 +418,11 @@
       if (!m) continue;
       const key = m[2] + "|" + m[3];
       let j = i + 1; while (j < L.length && isKid(L[j])) j++;
-      const pr = l.indexOf(" probe: ");
       let ans = null, at = -1;
-      if (pr > 0) { ans = l.slice(pr).replace(/ +\u27E6[0-9]+\u27E7$/, ""); at = i; }
-      else for (let k = i + 1; k < j; k++) { const f = L[k].indexOf("\u26A0 "); if (f >= 0) { ans = L[k].slice(f); at = k; break; } }
+      for (let k = i + 1; k < j; k++) {
+        const f = L[k].indexOf("\u26A0 "), g = L[k].indexOf("probe: ");
+        if (f >= 0 || g >= 0) { ans = L[k].slice(f >= 0 ? f : g); at = k; break; }
+      }
       const o = open[key];
       if (ans && o && o.ans === ans) { for (let k = i; k < j; k++) drop[k] = 1; o.n++; o.last = m[1].slice(0, 8); }
       else if (ans) { open[key] = { ans: ans, at: at, n: 1, last: "" }; heads.push(open[key]); }
@@ -442,12 +444,8 @@
     document.body.appendChild(host);
     const el = host.querySelector("pre");
     paintProxy(el, fixTree(text), "dashboard");
-    if (probes) el.querySelectorAll(".tseg").forEach(function (b) {
-      if (b.textContent.indexOf(" probe: ") < 0) return;
-      const d = document.createElement("div");
-      d.className = "p62probe";
-      d.innerHTML = b.innerHTML;
-      b.replaceWith(d);
+    if (probes) el.querySelectorAll(".tseg > *").forEach(function (r) {
+      if (r.textContent.indexOf("probe: ") >= 0 && r.textContent.indexOf("\u27E6") < 0) r.classList.add("p62probe");
     });
     el.querySelectorAll(".tsegnew, .tnew").forEach(function (x) { x.classList.remove("tsegnew"); x.classList.remove("tnew"); });
     el.removeAttribute("id");
@@ -456,15 +454,14 @@
     return h;
   };
   const tcard = function (h) { return '<div class="card" style="max-width:1000px;background:#0d0f13;padding:8px 14px">' + h + '</div>'; };
-  const css12 = '<style>.p62probe{margin:6px 0 6px calc(var(--seggap, 5px) + .25em);opacity:.8}.p62probe,.p62probe *{color:var(--dim)!important;'
-              + 'background:none!important;border-color:transparent!important;text-shadow:none!important}'
-              + '.p62probe .tl{height:auto!important;min-height:0!important;white-space:pre-wrap!important}</style>';
+  const css12 = '<style>.p62probe,.p62probe *{color:var(--dim)!important;text-shadow:none!important}</style>';
   window.__e1 = css + css12
     + cap("<b>Proxy Terminal, today</b> - your screenshot of 22:34 as the logs hold it: each card a new request, each the same one - an empty POST "
           + "to /v1/systemone from the other PC after a server started (Basalt has no /v1/systemone: 404). The three above the line are the last session's")
     + '<div class="p62was">' + tcard(tailHtml(shotToday)) + '</div>'
-    + cap("<b>Proposed</b> - <b>item 12</b>: the empty probe is one dim line, not a red card - it asks what a server serves, it is no fault; its title "
-          + "still opens the request. <b>Item 13</b>: the same answer from the same server again is folded into the first, with its count and last time")
+    + cap("<b>Proposed</b> - <b>item 12</b>: the empty probe keeps its card, as item 13's, but not in the fault's red - it asks what a server "
+          + "serves, it is no fault: its answer in dim words, its edge the server's own; its title still opens the request. <b>Item 13</b>: the same "
+          + "answer from the same server again is folded into the first, with its count and last time")
     + '<div class="p62new">' + tcard(tailHtml(foldFaults(shotProp), true)) + '</div>'
     + cap("<b>A fault that is the server's, today</b> - an example: Direct Server 2 asked while it loads, three times, GM's reply between; "
           + "then it serves; then it loads again")
@@ -472,4 +469,62 @@
     + cap("<b>Proposed</b> - one red card with its count and last time; the working reply ends the fold, so the next 503 is a card of its own. "
           + "GM's reply on the same server is another title and does not end it. The payload log and the log files keep every request")
     + '<div class="p62new">' + tcard(tailHtml(foldFaults(realToday))) + '</div>';
+  // ---------------------------------------------------------------- item 14: Live Network before anything is linked
+  // Drawn by the panel's own netCard / buildNet / netEqualize / drawNetLines on stand-in state: his RTX 5090 and three servers
+  // as his screenshot of 23:08, the panel's default providers. The proposed row is this showcase's stand-in for buildNet's.
+  const G0 = { id: "GPU-0", brand: "ZOTAC", name: "NVIDIA GeForce RTX 5090", mem: "32607 MiB", index: 0, enabled: true };
+  const G1 = { id: "GPU-1", brand: "ASUS", name: "NVIDIA GeForce RTX 3090", mem: "24576 MiB", index: 1, enabled: true };
+  const G2 = { id: "GPU-2", brand: "GIGABYTE", name: "NVIDIA GeForce RTX 3090", mem: "24576 MiB", index: 2, enabled: true };
+  // in the order his screenshot shows them: SkyrimNet's own, the plugins', the ones with no port, the panel's own - each by port
+  const ORD = function (p) { return p.origin === "core" ? 0 : p.origin === "plugin" ? 1 : p.origin === "pandorum" ? 3 : 2; };
+  const provs = (keep.state.unallocated || []).slice().sort(function (a, b) {
+    return ORD(a) - ORD(b) || (Number(a.port) || 1e9) - (Number(b.port) || 1e9) || (a.title < b.title ? -1 : 1);
+  });
+  const srv = function (n, gpu, ps) { return { id: "slot" + n, label: "server " + n, port: 1235 + n, gpuId: gpu || "", providers: ps || [] }; };
+  const netDraw = function (st, prop) {
+    state = Object.assign({}, keep.state, { slots: [] }, st);
+    const host = document.createElement("div");
+    host.style.cssText = "position:absolute;left:-9999px;top:0;width:1600px";
+    host.innerHTML = netCard();
+    document.body.appendChild(host);
+    const wrap = host.querySelector("#netwrap");
+    if (prop && wrap && !wrap.querySelector(".netclu:not(.netloose) .netbox.srv")) {
+      const loose = wrap.querySelector(".netclu.netloose"), clus = wrap.querySelector(".netband.netclus");
+      if (loose && clus) {
+        const band = document.createElement("div");
+        band.className = "netband";
+        loose.querySelector(".netcrow").style.marginTop = "0";
+        band.appendChild(loose);
+        clus.parentNode.insertBefore(band, clus.nextSibling);
+      }
+    }
+    // the panel's own Live Network page holds #netwrap and #netlines too: set aside while this one is measured and drawn
+    const own = ["netwrap", "netlines"].map(function (id) {
+      const e = Array.prototype.filter.call(document.querySelectorAll("#" + id), function (x) { return !host.contains(x); })[0];
+      if (e) e.id = id + "-p62aside";
+      return [e, id];
+    });
+    netEqualize(); drawNetLines();
+    own.forEach(function (o) { if (o[0]) o[0].id = o[1]; });
+    const h = host.innerHTML;
+    host.remove();
+    state = keep.state;
+    return '<div class="p62fit"><div style="width:1600px">' + h + '</div></div>';     // drawn at 1600 px, fitted to the page's width
+  };
+  const unl = { gpus: [G0], routing: [srv(1), srv(2), srv(3)], unallocated: provs };
+  const unl3 = { gpus: [G0, G1, G2], routing: [srv(1), srv(2), srv(3)], unallocated: provs };
+  const ON1 = ["Dialogue", "GM"];
+  const lnk = { gpus: [G0], routing: [srv(1, "GPU-0", provs.filter(function (p) { return ON1.indexOf(p.title) >= 0; })), srv(2), srv(3)],
+                unallocated: provs.filter(function (p) { return ON1.indexOf(p.title) < 0; }) };
+  window.__n1 = css
+    + cap("<b>Live Network, before anything is linked - today</b> (patch60 item 12): the servers with no GPU stand beside the GPU, "
+          + "level with where a GPU's servers would stand; the GPU and the servers share one row, centred as a whole")
+    + '<div class="p62was">' + netDraw(unl, false) + '</div>'
+    + cap("<b>Proposed</b> (item 14) - each kind in its own row, centred, one under the other: the GPUs, then the servers, then the providers")
+    + '<div class="p62new">' + netDraw(unl, true) + '</div>'
+    + cap("<b>The same with all three of your cards shown</b> - the GPUs' row centred over the servers' row")
+    + '<div class="p62new">' + netDraw(unl3, true) + '</div>'
+    + cap("<b>Once a server is linked - as today</b>: its GPU over it, its providers under it; a server not linked yet stands beside, level with it");
+  window.__n1b = netDraw(lnk, true);
+  window.__n1 += '<div class="p62new">' + window.__n1b + '</div>';
 })();
