@@ -1,6 +1,6 @@
 # patch61 showcase (items 1-5: the Basalt Build map's tensor names and layer titles; the size estimate)
 
-Created as the artifact "Patch61 showcase" (in the owner's Claude account) on 20 Dec 16:58; `#file` added 17:24, `#refs` 17:40, `#labels` 18:10. Four tabs:
+Created as the artifact "Patch61 showcase" (in the owner's Claude account) on 20 Dec 16:58; `#file` added 17:24, `#refs` 17:40, `#labels` 18:10, `#starts` 18:25. Five tabs:
 
 `#map` - items 1-5:
 
@@ -40,3 +40,8 @@ red); and a pack of Google's own checkpoint (the published reference green). The
 `#labels` - items 8-10: Basalt Build's map with the RP labels (the Untied checkpoint; its row labels, strip and two cards,
 and the legend with the two new labels, [streams] and [draft]); Qwen4-35B-A3B's rows on llama.cpp's Converter, each
 row's label today and proposed, and its strip today and with labels; the other supported models' gaps in a line each.
+
+`#starts` - items 11-12: Server 3's greyed Per-layer embeddings row, the start's config and Basalt's refusal today, and
+proposed (the row left out, the value kept, the start serving); the converter's Final Check today and naming the Basalt
+cards whose build starts the pack, with a Muse Glimmer 1.5 example where one card's build is too old. Values are
+examples.

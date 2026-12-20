@@ -409,4 +409,36 @@
        ["Muse Glimmer 1.5", "every row labelled already"],
        ["Inkling 2 Mini", "loop_*, *_res_query, *_conv, *_clip, attn_rel_bias " + convRp(["kept"]) + " - and kept as stored on the map and in the plan (item 10: llama-quantize&#39;s keep rules as b13518 has them)"]]
       .map(function (x) { return '<span><b>' + x[0] + '</b></span><span>' + x[1] + '</span>'; }).join("") + '</div></div>';
+
+  // ------------------------------------------------------------------ items 11-12: a start leaves out what its pack does not take; the Final Check's cards
+  const pleRow = function (tip) {
+    return '<div class="pgrid" style="grid-template-columns:minmax(320px,560px)">' + bconvRow("Per-layer embeddings", "ple-io",
+      '<select class="selwide" disabled><option>not in this pack</option></select>', tip) + '</div>';
+  };
+  const cfgBox = function (withPle) {
+    return '<div class="bcvcmd" style="margin-top:8px">{ "version": 2,\n  "models": [ { "model": "&lt;Models folder&gt;\\\\Basalt\\\\Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt",\n'
+      + (withPle ? '                "ple-io": "ram",   <span style="color:var(--err)">&larr; this pack takes no ple-io</span>\n' : "")
+      + '                "max-context": 32768 } ],\n  "server": { "host": "127.0.0.1", "port": 1238, "health-loading": 503 } }</div>';
+  };
+  const term = function (lines) { return '<div class="p60term" style="font:12px Consolas,monospace;background:#0a0c10;border-radius:8px;padding:10px 12px;color:#c9ced6;white-space:pre-wrap;line-height:1.7;margin-top:8px">' + lines + '</div>'; };
+  const fcL = function (cards) {
+    return '<div class="hubchecks">' + convMark("ok", "Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt read back: a version 2 pack, 10 sections, 17.2 GiB - gemma4, 262,144 context. "
+      + "Drafters: assistant; vision: in it. " + cards) + '</div>';
+  };
+  window.__s1 = '<div class="p61cap"><b>Item 11 - Today</b>: Server 3&#39;s card (RTX 3090 · Basalt-Ampere) greys Per-layer embeddings for this pack - and its start still sends it</div>'
+    + '<div class="card set p61was">' + pleRow("The n-gram table of Qwen4-35B-A3B, DeepSeek and Hy4-flash - this pack holds no per-layer table")
+    + cfgBox(true) + term('[server] ready    http://127.0.0.1:1238/v1\n<span style="color:#ff5d5d">[server] error: model &#39;Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt&#39;: unknown argument: --ple-io\n'
+      + '[server] error: no model passed its checks</span>\n[server] stopped') + '</div>'
+    + '<div class="p61cap"><b>Item 11 - Proposed</b>: the row the card greys is the row the start leaves out; its value is kept for the packs that take it</div>'
+    + '<div class="card set">' + pleRow("This pack holds no per-layer table: left out of its start - the card keeps the value for the packs that take it")
+    + cfgBox(false) + term('<span style="color:#7d8592">Per-layer embeddings left out - this pack has no per-layer table</span>\n[server] ready    http://127.0.0.1:1238/v1\n'
+      + '<span style="color:var(--ok)">[server] weights  loaded, ctx=32768 images=dynamic</span>') + '</div>'
+    + '<div class="p61cap" style="margin-top:22px"><b>Item 12 - Today</b>: the Final Check says the same for every pack</div>'
+    + '<div class="card set p61was">' + fcL("It is on the Model menu of a card on Basalt.") + '</div>'
+    + '<div class="p61cap"><b>Item 12 - Proposed</b>: it names each Basalt card and whether its build starts the pack</div>'
+    + '<div class="card set">' + fcL("Starts on Server 1 (RTX 5090 · Basalt 0.10.0) and Server 3 (RTX 3090 · Basalt-Ampere 0.7.2).") + '</div>'
+    + '<div class="p61cap">An example: a Muse Glimmer 1.5 pack, where one card&#39;s build is older than the architecture</div>'
+    + '<div class="card set"><div class="hubchecks">' + convMark("ok", "Muse-Glimmer-1.5-30B.NVFP4.basalt read back: a version 3 pack, 9 sections, 18.4 GiB - museglimmer, 131,072 context. "
+      + "Drafters: none; vision: in it. Starts on Server 1 (RTX 5090 · Basalt 0.10.0).")
+      + convMark("note", '<span style="color:var(--warn)">Server 3 (RTX 3090 · Basalt-Ampere 0.7.2) does not take museglimmer packs - Basalt 0.10.0 on, and version 3 packs - 0.8.0 on</span>') + '</div></div>';
 })();
