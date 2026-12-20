@@ -235,4 +235,31 @@
     + '<div class="p60term">' + esc(rec) + '</div>'
     + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">The quick check compares size and date only, at start and when Backend Engines or Runtimes opens; '
     + 'it opens no file. Nothing is watched, nothing runs on a timer, nothing is deleted, moved or blocked, and no network call is made for it.</div>';
+
+  // ------------------------------------------------------------------ item 11: a label's background as wide as its text
+  const fitCss = '<style id="p60fit">.p60o{background:none!important;padding:0!important;border-radius:0!important;line-height:2}'
+    + '.p60i{padding:1px 6px;border-radius:5px;-webkit-box-decoration-break:clone;box-decoration-break:clone}'
+    + '.p60narrow{max-width:520px}</style>';
+  const BG = {}; BG[INST.warn] = "rgba(234,179,8,.12)"; BG[INST.ok] = "rgba(90,220,140,.16)"; BG[INST.dim] = "#1f232a"; BG[INST.err] = "rgba(234,179,8,.12)";
+  const fitPill = function (text, colour) {          // proposed: the outer stays the row's item, the colour on the text's own inline box
+    return instPill(text, colour).replace(/^<span class="mandy"/, '<span class="mandy p60o"').replace(/>([^<]*)<\/span>$/, function (_m, t) {
+      return '><span class="p60i" style="background:' + BG[colour] + (colour === INST.dim ? ";box-shadow:inset 0 0 0 1px #2e333c" : "") + '">' + t + '</span></span>';
+    });
+  };
+  const longs = [["Update available! - made from python.org’s Python 3.13.14; the converter has its own now (~167 MiB to download)", INST.warn],
+                 ["Installed by the panel · checked 20 Dec 13:40 - 92 files, each matching its receipt", INST.ok],
+                 ["Not installed by the panel - installed by hand, or before patch60", INST.dim]];
+  const head = function (pill) {
+    return '<div class="instfield"><div class="instrow">' + instHead("llama.cpp’s Python", "") + ' <button class="mandybtn updamb">Update</button>'
+      + ' <button class="mandybtn mandyfix">Uninstall</button> ' + pill + '</div></div>';
+  };
+  window.__f1 = fitCss
+    + '<div class="p60pair"><div><div class="p60cap"><b>Today</b> - a label that wraps fills the row on every line</div>'
+    + '<div class="card set p60narrow">' + longs.map(function (l) { return head(instPill(l[0], l[1])); }).join("") + '</div></div>'
+    + '<div><div class="p60cap"><b>Proposed</b> - each line’s background ends with its text</div>'
+    + '<div class="card set p60narrow">' + longs.map(function (l) { return head(fitPill(l[0], l[1])); }).join("") + '</div></div></div>'
+    + '<div class="p60cap"><b>A label that fits</b> - as today</div><div class="card set p60narrow">'
+    + head(fitPill("Installed 3.15.3 · 64-bit", INST.ok)) + '</div>'
+    + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">Every label in the panel - the engines’ and runtimes’ pills, the Hub’s, the download dialogs’ '
+    + 'chips - follows the one helper. Buttons are not labels and stay as they are.</div>';
 })();
