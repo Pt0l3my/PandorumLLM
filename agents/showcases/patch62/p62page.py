@@ -35,7 +35,7 @@ note = ('<div class="card" style="margin:0 0 16px;border:1px solid var(--warn);m
         'newest Python that works with its pins, and its packages, updated in the same run.</div>'
         '<div style="margin-top:4px">&bull; <b>Items 9-10 - llama.cpp\'s Python</b> on the Converter page alone, and brought by its converter: '
         'installed with it, and at each converter update checked against llama.cpp\'s own requirements and the newest Python, in the same run.</div>'
-        '<div style="margin-top:4px">&bull; <b>Item 11 - Permissions › Remote Access:</b> one switch beside each title in place of On and Off, no state words beside it.</div></div>'
+        '<div style="margin-top:4px">&bull; <b>Item 11 - Permissions › Remote Access:</b> one switch beside each title in place of On and Off, its state in one word: On (green) or Off (grey).</div></div>'
         + strip + '</div>')
 script = """<script>
 // a label's tooltip: the panel's hover card (#qm-pop) on hover, pinned by a click on the label - a click elsewhere closes it

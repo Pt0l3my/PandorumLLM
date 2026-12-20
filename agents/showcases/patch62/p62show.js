@@ -275,8 +275,9 @@
     [["netmode", on], ["fleetlist", !!r.fleetList], ["trust", r.trustHost === true]].forEach(function (x) {
       const b = g(x[0] + "-on"), st = g(x[0] + "-state");
       const tmp = document.createElement("span");
-      tmp.innerHTML = swToggle(x[1], 'data-hostonly title=""', "");
-      b.parentNode.insertBefore(tmp.firstChild, b);
+      tmp.innerHTML = swToggle(x[1], 'data-hostonly title=""', "")       // its state in one word beside it (the owner, 22:25)
+        + '<span class="hint" style="font-weight:600;color:' + (x[1] ? "var(--ok)" : "var(--dim)") + '">' + (x[1] ? "On" : "Off") + '</span>';
+      while (tmp.firstChild) b.parentNode.insertBefore(tmp.firstChild, b);
       g(x[0] + "-on").remove(); g(x[0] + "-off").remove(); st.remove();
     });
     g("netmode-note").remove();
@@ -354,7 +355,7 @@
   window.__m1 = css
     + cap("<b>Settings › Permissions › Remote Access, today</b> - as your screenshot of 22:20: an On and an Off button each, and the state in words beside them")
     + '<div class="p62was">' + rOff[0] + '</div>'
-    + cap("<b>Proposed</b> (item 11) - one switch beside each title, no words beside it; the orange line that repeats it goes. "
+    + cap("<b>Proposed</b> (item 11) - one switch beside each title and its state in one word, On (green) or Off (grey); the orange line that repeats it goes. "
           + "Switching Remote Access on still asks first, and the switch goes back if you decline")
     + '<div class="p62new">' + rOff[1] + '</div>'
     + cap("<b>Switched on</b> - what each one opens stays said: the address other PCs open, the server list's address")
