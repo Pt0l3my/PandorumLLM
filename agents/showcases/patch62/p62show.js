@@ -532,7 +532,7 @@
   // copied out open; the spliced line by paintTail; Speech Speed by ttsSpeedSection. The proposed changes are this
   // showcase's stand-ins: the button added, the grid set, the tag's ink, the old button taken out.
   const st0 = keep.state;
-  const flat = function (h) { return h.replace(/class="(topanel|tppanel)"/, 'class="$1" style="display:block;position:relative;top:auto;right:auto;left:auto;margin:0"'); };
+  const flat = function (h) { return h.replace(/class="(topanel|tppanel)"/, 'class="$1" style="display:block;position:relative;top:auto;right:auto;left:auto;margin:0;box-sizing:border-box"'); };
   const chrome = document.querySelector("#twrap-dashboard .tchrome");
   state = Object.assign({}, st0, { routing: [srv(1, "GPU-0", provs.filter(function (p) { return p.port; })), srv(2, "", provs.filter(function (p) { return !p.port; })), srv(3)],
                                   settings: Object.assign({}, st0.settings || {}, { termHideProv: "", ttsAudioSpeedTag: true, ttsAudioSpeed: 125 }) });
@@ -543,7 +543,7 @@
   paintTermFilter();
   const pf = chrome.querySelector("#provfilter");
   const provToday = flat(chrome.querySelector(".tppanel").outerHTML);
-  pf.style.gridTemplateColumns = "repeat(3, minmax(42px, 1fr))";
+  pf.style.gridTemplateColumns = "repeat(4, minmax(42px, 1fr))";
   const provProp = flat(chrome.querySelector(".tppanel").outerHTML);
   pf.style.gridTemplateColumns = "";
   chrome.classList.remove("provopen");
@@ -557,7 +557,9 @@
   asb.title = "show the Audio Speed in each spoken line's realtime bracket, e.g. (\u26a1 1.87x, \u23e9 +25%) - none at 0%";
   asb.innerHTML = onOffLabel("Audio Speed", true);
   ins.parentNode.insertBefore(asb, ins.nextSibling);
-  row.style.cssText = "display:grid;grid-template-columns:repeat(5,auto);gap:8px";
+  // the most columns, up to five, that fit inside the terminal: the page's own script picks them (__p62fit), as the build will
+  row.style.cssText = "display:grid;grid-template-columns:repeat(5,max-content);gap:8px";
+  row.classList.add("p62fitgrid");
   const optProp = optWrap.innerHTML;
   // the tag: today (with the old button on) plain; proposed in the realtime ink
   const SAIDs = "\u3030\ufe0f";
@@ -594,12 +596,18 @@
   const ssProp = ssw.innerHTML;
   state = st0;
   syncTermToggleUI();
-  const pcard = function (h) { return '<div class="card" style="max-width:1200px;overflow-x:auto;background:#0d0f13;padding:12px 14px">' + h + '</div>'; };
+  const pcard = function (h, paneW) {
+    return '<div class="card" style="max-width:1200px;background:#0d0f13;padding:12px 14px">'
+      + '<div class="p62pane" style="' + (paneW ? "width:" + paneW + "px;" : "") + 'max-width:100%">' + h + '</div></div>';
+  };
   window.__o1 = css
     + cap("<b>The Proxy Terminal's Options, today</b> - one row of eight")
     + '<div class="p62was">' + pcard(optToday) + '</div>'
-    + cap("<b>Proposed</b> (items 15-16) - <b>Audio Speed: On</b> beside Dialogue Text, on by default; the buttons in two rows. The same in Split View's two panes")
+    + cap("<b>Proposed</b> (items 15-16) - <b>Audio Speed: On</b> beside Dialogue Text, on by default; the buttons in two rows. Nothing past the menu's edge: "
+          + "it takes the most columns, up to five, that fit inside its terminal - resize this page to see it")
     + '<div class="p62new">' + pcard(optProp) + '</div>'
+    + cap("<b>In a Split View pane</b> - drawn here at 520 px: the switches take three columns, inside the menu")
+    + '<div class="p62new">' + pcard(optProp, 520) + '</div>'
     + cap("<b>The tag, today</b> - with the old \u23e9 Terminals button on: \u23e9 +25% in the plain ink")
     + '<div class="p62was">' + tcard(tagToday) + '</div>'
     + cap("<b>Proposed</b> (item 15) - +25% in the realtime figure's own ink, as 1.87x is")
@@ -610,6 +618,6 @@
     + '<div class="p62new">' + card(ssProp) + '</div>'
     + cap("<b>The Providers menu, today</b> - two columns, as you see it (the panel's default providers placed on servers)")
     + '<div class="p62was">' + pcard(provToday) + '</div>'
-    + cap("<b>Proposed</b> (item 16) - three columns; All off and Dialogue Only across the top as today; the Servers menu as today")
+    + cap("<b>Proposed</b> (item 16) - four columns (the owner, 23:34); All off and Dialogue Only across the top as today; the Servers menu as today")
     + '<div class="p62new">' + pcard(provProp) + '</div>';
 })();

@@ -44,7 +44,7 @@ note = ('<div class="card" style="margin:0 0 16px;border:1px solid var(--warn);m
         '<div style="margin-top:4px">&bull; <b>Item 14 - Live Network before anything is linked:</b> each kind in its own row, centred, one '
         'under the other - the GPUs, the servers, the providers.</div>'
         '<div style="margin-top:4px">&bull; <b>Items 15-16 - the terminals\' menus:</b> Audio Speed: On/Off in Options, on by default, its tag in the realtime '
-        'figure\'s ink; Options in two rows; Providers in three columns.</div></div>'
+        'figure\'s ink; Options in two rows, never past the menu\'s edge; Providers in four columns.</div></div>'
         + strip + '</div>')
 script = """<script>
 // a label's tooltip: the panel's hover card (#qm-pop) on hover, pinned by a click on the label - a click elsewhere closes it
@@ -83,6 +83,16 @@ script = """<script>
 }
 // a wide drawing fitted to the page's width: drawn at its own width, zoomed down to the space it has
 window.__p62fit = function () {
+  // a menu's switches: the most columns, up to five, that fit inside the menu's terminal - never past its edge
+  document.querySelectorAll(".p62fitgrid").forEach(function (g) {
+    const panel = g.closest(".topanel"), room = panel && panel.parentElement;
+    if (!room || !room.clientWidth) return;
+    const cs = getComputedStyle(panel), pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    for (let n = 5; n >= 2; n--) {
+      g.style.gridTemplateColumns = "repeat(" + n + ", max-content)";
+      if (g.scrollWidth + pad <= room.clientWidth) break;
+    }
+  });
   document.querySelectorAll(".p62fit").forEach(function (o) {
     const i = o.firstElementChild;
     if (!i || !o.clientWidth) return;

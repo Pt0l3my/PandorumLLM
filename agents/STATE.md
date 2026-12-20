@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 23:32 UTC.
+Updated 2026-12-20 23:38 UTC.
 
 ## Versions
 
@@ -13,7 +13,8 @@ Updated 2026-12-20 23:32 UTC.
 ## patch62 - items 1-13 approved (22:01, 22:28, 23:08), not built; item 12 retold, items 14-16 recorded (23:14, 23:32) - approval awaited
 
 - 23:19: the Audio Speed tag - patch61 draws it only with "⏩ Terminals" on (off by default); 23:28: item 15 moves it to the
-  terminals' Options, on by default, its figure in the realtime ink; item 16: Providers in 3 columns, Options in 2 rows.
+  terminals' Options, on by default, its figure in the realtime ink; item 16 (retold 23:34): Providers in 4 columns,
+  Options in 2 rows, nothing past a menu's edge.
 
 - 22:34: the repeated red cards are the other PC's empty `/v1/systemone` probe after each server start (22:43: probably
   Jobrunner) - items 12 (probe as a dim line) and 13 (the same answer folded, with its count).
