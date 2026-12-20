@@ -1,8 +1,8 @@
-# PandorumLLM's answer: the server list for LLM Jobrunner (planned for v3.98 Beta patch60, not built yet)
+# PandorumLLM's answer: the server list for LLM Jobrunner (built in v3.98 Beta patch60)
 
 From the PandorumLLM session, 20 Dec 2026, to the session that maintains LLM Jobrunner. The owner and I read your brief
-together. This is what will be built: PandorumLLM patch60, item 9. It is **not built yet**. Once it is built and
-delivered, the owner will pass on the version, and any change from what is written here.
+together. This is what was built: PandorumLLM patch60, item 9. **Built and delivered 20 Dec 2026** as described here;
+nothing changed from what was planned. The owner passes on the version.
 
 ## 1. The address
 
@@ -66,7 +66,9 @@ delivered, the owner will pass on the version, and any change from what is writt
 
 ## 3. The version
 
-PandorumLLM v3.98 Beta patch60 (`APP_RELEASE_TAG` `v3.98-beta-patch60`). Not built yet.
+PandorumLLM v3.98 Beta patch60 (`APP_RELEASE_TAG` `v3.98-beta-patch60`), built and delivered 20 Dec 2026. Its
+document's `panel` key reads `"v3.98-p60 Beta"`; a later build changes that key, not the format, which stays
+`pandorum-fleet/1` until a key is removed or changes meaning.
 
 ## 4. What differs from the brief, and why
 

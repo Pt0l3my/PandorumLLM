@@ -58,8 +58,8 @@ from urllib.error import HTTPError, URLError
 
 APP_NAME    = "PandorumLLM"
 APP_VERSION = "v3.98 Beta"
-APP_RELEASE_TAG = "v3.98-beta-patch59"  # the tag this build ships under
-APP_PATCH = 59                               # patch number; 0 = none
+APP_RELEASE_TAG = "v3.98-beta-patch60"  # the tag this build ships under
+APP_PATCH = 60                               # patch number; 0 = none
 # SIZES AS THE PAGE SAYS THEM (v3.98 patch12, the owner: "let the server do what it wants but we report accurate binary
 # sizes on our UI (1 MB = 1,048,576)"): 1,024, 1,048,576 and 1,073,741,824 bytes, as Windows Explorer counts them,
 # wherever a size reaches the page - a line the server writes included; the server's own arithmetic (room checks,
@@ -3816,6 +3816,7 @@ DEF_SETTINGS = {
     # THIS PANEL AS A CLIENT: whether it lets the host at trustHostIp use what that host's Client
     # Settings switch on. Its own clients are `peers`, five of them, kept by load_config (v3.91 patch2)
     "trustHost": False, "trustHostIp": "",
+    "fleetListOn": False,          # the read-only server list at /fleet.json, behind Remote Access (v3.98 patch60, item 9)
     "githubToken": "", "githubPeerCache": True,   # item 28 remainder (v3.98 patch54)
     "ttsServerPort": "1240", "ttsGpuId": "", "ttsWrapperPort": "7860",
     "asrGpuId": "",                   # Audio Transcription's card: "" the TTS's, a card's id, or "cpu" (v3.98 patch56, item 20)
@@ -6343,6 +6344,52 @@ BASALT_DRAFT_FAIL = "the draft head does not fit"      # Basalt's own words for 
 BASALT_LOG_RX = re.compile(r"^(?:\d\d-\d\d \d\d:\d\d:\d\d )?(?:\[server\]|basalt(?:-[a-z]+)?(?: [\w-]+)*:) (warning|error): (.+)$")
 
 
+# A START THE GPUS' PAGE-LOCK CAP STOPPED (v3.98 patch60, item 4; the owner's 20 Dec 11:47): Basalt sizes its page-locked
+# backup copy of the experts from the RAM free at its start, and Windows caps the RAM the GPUs page-lock - half the RAM by
+# default, across the cards (Basalt's changelog 0.7.0, "the WDDM host-VMM pin cap"). His 3090's start stopped with 5 GiB of
+# RAM free after a 5.98 GiB copy, and served a minute later with 2.29 GiB. Each start that serves keeps its copy here.
+BASALT_PIN_SERVED = {}          # server id -> GiB its last start that served page-locked as its experts' copy
+
+
+def basalt_pin_copy(cfg, s):
+    """GiB of experts the newest start of a Basalt server page-locked in RAM, by its engine.log - None when not said."""
+    pack = str(slot_basalt(s, cfg).get("model") or "")
+    path = basalt_run_log(cfg, s.get("id"))
+    if not pack or not path:
+        return None
+    st = basalt_start_lines(path)
+    parts = basalt_eng_of(st, _sess_header_time(path), pack).get("parts") or {}
+    return parts["ramExperts"] / 1024.0 if parts.get("ramExperts") else None
+
+
+def basalt_pin_served(cfg, s):
+    """Its copy kept, once a start serves."""
+    try:
+        g = basalt_pin_copy(cfg, s)
+    except Exception:
+        g = None
+    if g:
+        BASALT_PIN_SERVED[s.get("id")] = g
+
+
+def basalt_pin_said(slot_id, text):
+    """The sentences a start stopped out of memory after its copy was page-locked adds - "" for any other stop."""
+    if "out of memory" not in str(text).lower():
+        return ""
+    try:
+        cfg = load_config()
+        s = next((x for x in cfg.get("slots") or [] if x.get("id") == slot_id), None)
+        g = basalt_pin_copy(cfg, s) if s else None
+    except Exception:
+        g = None
+    if not g:
+        return ""
+    last = BASALT_PIN_SERVED.get(slot_id)
+    return (" Basalt page-locked %.2f GiB of experts as a backup copy. Windows caps the RAM the GPUs page-lock - half the RAM by "
+            "default, across the cards. Resident budget (GiB) on this card caps the copy%s." % (
+                g, (" - its last start that served here page-locked %.2f GiB" % last) if last else ""))
+
+
 def basalt_note(slot_id, label, level, text, stop=False):
     """A Basalt warning or error line: servers.log, Log > Errors and the card's Server Terminal, by its own level and in
     its own words (the owner, 11 Dec 19:50). stop: the server's own error, which ends its start - the card's state beside
@@ -6350,6 +6397,7 @@ def basalt_note(slot_id, label, level, text, stop=False):
     words = "Basalt: " + " ".join(str(text).split())
     if level == "error" and stop:
         why = BASALT_DRAFT_FAIL if BASALT_DRAFT_FAIL in words else cut_said(" ".join(str(text).split()).split(". ")[0], 70)
+        words += basalt_pin_said(slot_id, text)                      # (v3.98 patch60, item 4)
         server_note(slot_id, "error", words, key="stop", field="card", short="stopped before serving - " + why, label=label)
     elif level == "error":
         server_note(slot_id, "error", words, label=label)         # servers.log, the error log once, the terminal
@@ -11233,6 +11281,7 @@ def api_network_info(body=None):
         "usingPanelIp": bool(panel_ip),
         # as a client: the host it trusts, and the panels that read its hello in the last minute
         "trustHost": (load_config().get("settings", {}) or {}).get("trustHost") is True,
+        "fleetList": fleet_list_on(),                  # the server list's switch (v3.98 patch60, item 9)
         "trustHostIp": str((load_config().get("settings", {}) or {}).get("trustHostIp") or ""),
         "hostsSeen": _hosts_seen(),
         # the trusted host's panel, as its last read said it, and this one's - Remote Access names both (v3.98 patch45)
@@ -11265,7 +11314,7 @@ def api_state():
     def build(s):
         script = s.get("script") or ""
         actual = (parse_ps1_port(script) if script else None) or s.get("port")
-        st = slot_status(actual)
+        st = slot_judged(cfg, s, slot_status(actual))          # a Basalt server's by its log too (v3.98 patch60, item 2)
         # a card that never turns green used to say nothing at all about why
         # (patch25)
         # a server stopped by its card's Stop or the LLM button went quiet because it was told to: no launch fault
@@ -11488,6 +11537,7 @@ def api_state():
             "startFaults": start_faults_view(),        # PowerShell 7 and the ports, checked at start (v3.97 patch7)
             "rocmFound": rocm_found_view(cfg),         # AMD's ROCm, found - the page asks Yes or No (v3.98 patch32)
             "runtimes": runtimes_view(cfg),            # what the panel and its launches run on (v3.98 patch29)
+            "receipts": receipts_view(),               # each install's verdict (v3.98 patch60, item 10)
             "basalt": basalt_view(cfg),                # the second LLM engine: what is here, its packs, its card's table (v3.98 patch43)
             "fleetSeq": fleet_seq_view(),              # a start's sequence: what it waits for, the audio still to start (v3.98 patch59)
             "clockHold": clock_hold_view(),            # each card's held clocks (v3.98 patch51, item 26)
@@ -11982,6 +12032,8 @@ def py_update_outcome(ld=None):
            else log_scrub("winget ended with an error (%s)%s" % (code or "?", ": " + " / ".join(words) if words else ""))[:400]}
     _PY_OUTCOME["out"] = out
     panel_log("[panel] Python update: %s" % out["say"])
+    if ok:
+        receipt_python_put()                 # the version winget installed at the panel's asking (v3.98 patch60, item 10)
     return out
 
 
@@ -12053,8 +12105,7 @@ def runtimes_view(cfg=None):
             "py": {"version": platform.python_version(), "bits": 64 if sys.maxsize > 2 ** 32 else 32,
                    "latest": {k: _PY_LATEST.get(k) for k in ("ver", "err", "id")}, "update": py_update_plan(), "winget": bool(winget_exe()),
                    "path": sys.executable or "", "floor": "3.10", "url": PY_DOWNLOADS,
-                   "minor": "%d.%d" % tuple(sys.version_info[:2]), "lines": py_lines_view(), "updated": py_update_outcome(),
-                   "old": py_old_lines(), "rm": dict(_PY_RM)},
+                   "minor": "%d.%d" % tuple(sys.version_info[:2]), "lines": py_lines_view(), "updated": py_update_outcome()},
             "llpy": llpy}
 
 
@@ -12090,9 +12141,12 @@ def ps_install_worker(anyos=False, want=""):
             raise RuntimeError("%s is in use and could not be replaced" % log_scrub(dest))
         HIGGS_INSTALL.update(step="unpacking %s" % rel["name"], at=time.time())
         _hi_unzip(zipf, stage, rel["name"])
+        _rf60 = receipt_files(stage)                        # (v3.98 patch60, item 10)
         if not os.path.isfile(os.path.join(stage, "pwsh.exe")):
             raise RuntimeError("%s holds no pwsh.exe" % rel["name"])
         os.rename(stage, dest)
+        receipt_put("pwsh", dest, _rf60, {"what": "PowerShell %s" % rel["ver"], "host": "github.com", "repo": "PowerShell/PowerShell",
+                    "release": rel["ver"], "file": rel["name"], "sha256": rel.get("sha") or ""})
         ps_path_fix()
         fault = ps_check()
         if fault or not ps_is_own(PS_STATE.get("path")):
@@ -12755,6 +12809,13 @@ def api_action(body, mode):
     sid = body.get("slot", "")
     if mode == "launch":
         SLOT_LAUNCH_AT[sid] = time.time()   # the watermark the report answers to (p43)
+        try:                                # its engine changed since the panel installed it: said, the launch goes ahead (v3.98 patch60, item 10)
+            _c60 = load_config_cached()
+            _s60 = next((x for x in _c60.get("slots", []) or [] if x.get("id") == sid), None)
+            if _s60:
+                receipt_launch_note(_c60, _s60)
+        except Exception:
+            pass
     args = ["-Slot", sid] + (["-Force"] if mode == "launch" else ["-Stop"])
     SLOT_LAUNCH_ERR.pop(sid, None)
     # ITS OWN SERVER'S VERDICT ALONE (v3.98 patch47, item 8): p36 emptied every port's - and a state read does not wait on
@@ -13152,6 +13213,13 @@ def stack_watch(cfg, seen):
         label = s.get("label") or sid
         if st == "serving":
             _la = max(SLOT_LAUNCH_AT.get(sid, 0.0), FLEET_RUN["at"] if sid in FLEET_RUN["want"] else 0.0)
+            # FROM ITS OWN SPAWN (v3.98 patch60, item 3): a server the fleet launcher started after the Basalt servers carried
+            # their wait - "loaded in 46 s" for a 6 s load. Its srv_<id>.pid is written at its spawn
+            _mk = _srv_launch_mark(sid, log_dir(cfg))
+            if _la and _mk and _mk / 1e9 > _la:
+                _la = _mk / 1e9
+            if slot_engine(s) == "basalt":
+                basalt_pin_served(cfg, s)                    # the copy this start page-locked (item 4)
             server_resolve(sid, "run")           # a launch that failed before is over: it serves
             # and what its stops left - Basalt's "stopped before serving", a Stop's "still running" (v3.98 patch59, item 13;
             # the owner, 20 Dec: "these notifications can be cleared from the top of the server card once it's running"):
@@ -13210,7 +13278,7 @@ def status_watch_loop():
                     if not watching and STACK_SEEN.get(s.get("id")) in (None, "down", "unknown") \
                             and time.time() - max(SLOT_LAUNCH_AT.get(s.get("id"), 0.0), FLEET_RUN["at"]) > 600:
                         return s.get("id"), None, None
-                    st = slot_status(ap)
+                    st = slot_judged(cfg, s, slot_status(ap))      # v3.98 patch60, item 2
                     return s.get("id"), "%s/%s" % (st.get("state"), st.get("http", "")), (st.get("state") or "", ap)
                 for k, v, w in ex.map(one, cfg.get("slots", [])):
                     if v is not None:
@@ -15448,8 +15516,10 @@ def fleet_wait_for(cfg, s, after):
 # 19 Dec 22:07 both of his stopped at 844 and 616 MiB while the TTS, song and lip-sync servers loaded beside them. So a start
 # - Launch All, the LLM button, a Basalt card's own Start - starts its Basalt servers in the panel, one at a time, ahead of
 # everything else: each once nothing else loads (seq_loading); a llama.cpp server on its card stopped first - asked once on
-# the page (item 16) - and started again once it serves or fails; its RAM checked once against what it needs (item 14).
-# Every wait ends on a server's own state: it serves, its process ends, or it is stopped - never on a timer (item 17). Then
+# the page (item 16) - and started again once it serves or fails; its RAM checked against what it needs (item 14). Every
+# wait on a server ends on its own state: it serves, its process ends, or it is stopped - never on a timer (item 17). The
+# RAM check's re-reads are the owner's own (v3.98 patch60, item 5; 20 Dec 11:51: "wait another 10 sec (repeat this 5 times
+# then give up and produce error for it)"): RAM a server that just stopped is still giving back. Then
 # the fleet launcher starts the rest, the Basalt servers left out (-NoBasalt), and Launch All the TTS, song and lip-sync
 # servers. The fleet terminal says each wait and how it ended.
 FLEET_SEQ = {"running": False, "by": "", "at": 0.0, "wait": "", "queued": []}
@@ -15458,6 +15528,8 @@ SEQ_TICK_S = 1.0
 BASALT_LOAD_FLOOR_MIB = 1024             # Basalt's RAM load check (19 Dec 22:07: 844 and 616 MiB "against the 1024 MiB floor")
 BASALT_CKPT_POOL_MIB = 4096              # its Checkpoint pool left empty (BASALT_PARAMS)
 BASALT_RAM_REST_MIB = 1024               # the token embedding and the draft codebooks, with no run to read them from
+SEQ_RAM_TRIES = 5                        # the RAM check read again this many times (v3.98 patch60, item 5)...
+SEQ_RAM_WAIT_S = 10                      # ...this far apart
 
 
 def seq_up(s):
@@ -15468,7 +15540,7 @@ def seq_up(s):
 def seq_slot_loading(cfg, s):
     """Whether an LLM server is loading: its port says so, or a start of it is in flight - spawned, not served, not exited,
     not stopped (slot_start_in_flight)."""
-    st = slot_status(seq_up(s)) or {}
+    st = slot_judged(cfg, s, slot_status(seq_up(s)))           # a Basalt server's by its log too (v3.98 patch60, item 2)
     if st.get("state") == "serving":
         return False
     with _PROJ_LOCK:
@@ -15602,8 +15674,9 @@ def basalt_ram_need(cfg, s):
 
 
 def basalt_ram_short(cfg, s, mem=None):
-    """The RAM check before a Basalt start (item 14), read once - after every wait for what was loading: "" when it fits, else
-    what is said, with both figures and the settings that free the most, largest first."""
+    """The RAM check before a Basalt start (item 14) - after every wait for what was loading, and read again by
+    seq_ram_wait: "" when it fits, else what is said, with both figures and the settings that free the most, largest
+    first."""
     m = _mem_status() if mem is None else mem
     if not m.get("total"):
         return ""
@@ -15614,6 +15687,31 @@ def basalt_ram_short(cfg, s, mem=None):
     return ("it needs ~%.1f GiB of RAM and Windows has %.1f GiB available (%s: %s)%s" % (
         n["need"] / 1024.0, m["avail"] / 1024.0, n["from"], ", ".join("%s %.1f GiB" % (r[0], r[1] / 1024.0) for r in n["rows"]),
         (" - frees the most: " + "; ".join("%s (%.1f GiB)" % (r[2], r[1] / 1024.0) for r in frees)) if frees else ""))
+
+
+def seq_ram_wait(sid, lab, say):
+    """The RAM check, read again while it falls short (v3.98 patch60, item 5): every SEQ_RAM_WAIT_S seconds, SEQ_RAM_TRIES
+    times, each wait said on the fleet terminal. (what is still short or "", what called the sequence off or "")."""
+    short = basalt_ram_short(load_config(), next((x for x in load_config().get("slots") or [] if x.get("id") == sid), {}))
+    n = 0
+    while short and n < SEQ_RAM_TRIES:
+        n += 1
+        c = load_config()
+        s = next((x for x in c.get("slots") or [] if x.get("id") == sid), {})
+        need, m = basalt_ram_need(c, s)["need"], _mem_status()
+        FLEET_SEQ["wait"] = "RAM for %s (%d of %d)" % (lab, n, SEQ_RAM_TRIES)
+        say("", "WAIT  RAM - %s needs ~%.1f GiB, Windows has %.1f GiB available - read again in %d s (%d of %d)" % (
+            lab, need / 1024.0, (m.get("avail") or 0) / 1024.0, SEQ_RAM_WAIT_S, n, SEQ_RAM_TRIES))
+        end = time.time() + SEQ_RAM_WAIT_S
+        while time.time() < end:
+            h = seq_halted(sid)
+            if h:
+                FLEET_SEQ["wait"] = ""
+                return short, h
+            time.sleep(SEQ_TICK_S)
+        short = basalt_ram_short(load_config(), s)
+    FLEET_SEQ["wait"] = ""
+    return short, ""
 
 
 def seq_basalt_one(sid, by, say):
@@ -15637,8 +15735,11 @@ def seq_basalt_one(sid, by, say):
         seq_wait(lab, lambda: [(o.get("id"), o.get("label") or o.get("id")) for o in stops
                                if slot_live(o) or slot_stop_in_flight(o.get("id"))], "the stopped servers let go of the card", say, sid)
     out = "short"
-    short = basalt_ram_short(load_config(), s)
-    if short:
+    short, h = seq_ram_wait(sid, lab, say)
+    if h:
+        say(sid, "✖ %s not started - %s stopped the start" % (lab, h))
+        out = "stopped"
+    elif short:
         say(sid, "✖ %s not started - %s" % (lab, short), kind="error", key="ram", field="card", short="not enough RAM")
         panel_log("[basalt] %s not started - %s" % (lab, short))
     else:
@@ -15654,10 +15755,12 @@ def seq_basalt_one(sid, by, say):
                 return [(sid, lab)] if x and seq_slot_loading(c, x) else []
             h = seq_wait("the next start", pending, "a Basalt server loads alone - the wait ends when it serves, its process ends or it is "
                          "stopped", say, sid)
-            st = (slot_status(seq_up(s)) or {}).get("state")
+            jd = slot_judged(load_config(), s, slot_status(seq_up(s)))
             stop = STOP_ASKED.get(sid)
-            out = ("stopped" if h or (stop and stop[0] >= asked) else "served" if st == "serving" else "failed")
-            say("", "      %s %s" % (lab, {"served": "serves", "failed": "did not serve - its process ended", "stopped": "was stopped"}[out]))
+            out = ("stopped" if h or (stop and stop[0] >= asked) else "served" if jd.get("state") == "serving" else "failed")
+            # a failed start says its error (v3.98 patch60, item 2)
+            say("", "      %s %s" % (lab, {"served": "serves", "failed": jd.get("fault") or "did not serve - its process ended",
+                                         "stopped": "was stopped"}[out]))
     for o in stops:                              # started again however the Basalt start went (item 6)
         if seq_halted():
             break
@@ -17665,9 +17768,9 @@ def slot_vram_report_text(text):
                 # the launcher's own words carry the code: "(exit -1073741819)" (v3.98 patch18)
                 _xc = re.search(r"\(exit (-?\d+)", ln)
                 out["exitCode"] = _xc.group(1) if _xc else ""
-            # Basalt's own end of load is "[server] ready    http://..." - an idle, loaded Basalt read as a launch that
-            # stopped without it (v3.98 patch47, item 8)
-            elif ln.startswith("Server ready") or "all slots are idle" in ln or ln.startswith(BASALT_READY_MARK):
+            # Basalt's own end of load is its weights line - an idle, loaded Basalt read as a launch that stopped without
+            # it (v3.98 patch47, item 8; its weights line, not its ready line, since patch60 item 1)
+            elif ln.startswith("Server ready") or "all slots are idle" in ln or BASALT_LOADED_RX.match(ln):
                 if not out["ready"]:
                     m = _VR_REL_RX.match(ln)
                     if m:
@@ -18801,6 +18904,8 @@ def api_settings(body):
         if _th2 != str(st.get("trustHostIp") or ""):
             st["trustHost"] = False                # a different host is asked for again
         st["trustHostIp"] = _th2
+    if "fleetListOn" in body:
+        st["fleetListOn"] = body.get("fleetListOn") is True          # (v3.98 patch60, item 9)
     if "trustHost" in body:
         if body.get("trustHost") is True and not str(st.get("trustHostIp") or ""):
             return {"error": "name the host's address first"}
@@ -18864,7 +18969,7 @@ def api_settings(body):
         _why = tts_cpu_refusal(cfg)                # Run on CPU only with the RAM to hold it (v3.91 patch7)
         if _why:
             return {"error": _why}
-    _HANDLED_KEYS = ("onePC", "devMode", "welcomeSeen", "termBlack", "networkMode", "themeName", "themeVars", "termScaleMode", "termFontSize", "termScaleOn", "termScales", "statsMonitoring", "customThemes", "srvEdOpen", "observerOn", "autoRefresh", "trustHost", "trustHostIp", "termAnimBox", "termAnimRows", "ttsAudioSpeed", "ttsAudioSpeedTag", "ttsSpeechRate", "githubToken", "githubPeerCache")
+    _HANDLED_KEYS = ("onePC", "devMode", "welcomeSeen", "termBlack", "networkMode", "themeName", "themeVars", "termScaleMode", "termFontSize", "termScaleOn", "termScales", "statsMonitoring", "customThemes", "srvEdOpen", "observerOn", "autoRefresh", "trustHost", "trustHostIp", "fleetListOn", "termAnimBox", "termAnimRows", "ttsAudioSpeed", "ttsAudioSpeedTag", "ttsSpeechRate", "githubToken", "githubPeerCache")
     _fam47 = str(st.get("ttsAcppFamily") or "")
     for k in DEF_SETTINGS:
         if k not in body or k in _HANDLED_KEYS:
@@ -38516,6 +38621,46 @@ def basalt_ck_extra(index, files, head):
     return out
 
 
+# A FILE THE INDEX NAMES BESIDE THE SHARDS (v3.98 patch60, item 15; the owner's 20 Dec 13:47 Build of
+# Nimbz/Gemma-4-Irrlicht-Untied-26B-A4B - "model-lmhead.safetensors is not a model-NNNNN-of-NNNNN shard and holds
+# lm_head.weight, which would be dropped"; approved 14:21): an untied finetune keeps its own head in a file of its own,
+# which its index names. Basalt's Checkpoint takes model tensors from files named model-NNNNN-of-NNNNN.safetensors alone -
+# by the name's form, not its numbers (checkpoint_file.py, v0.10.0 and main at 2026-12-19) - and its Gemma 4 reader takes an
+# untied lm_head.weight. So the view links such a file under a shard's name, after the checkpoint's last shard, at the
+# shards' own width - model-00012-of-00012.safetensors beside 11 shards - and not under its own, so no tensor is read twice;
+# a lone model.safetensors goes in as model-00001-of-N beside it. Hard-linked as the view's other files: nothing in the
+# checkpoint is renamed, copied or deleted. Basalt still checks every tensor - its readers refuse one they do not use.
+BASALT_SHARD_N_RX = re.compile(r"^model-(\d+)-of-(\d+)\.safetensors$")
+
+
+def basalt_ck_renamed(index, files, head):
+    """[[file, its name in the view, what it holds]] - each file the index names that is no shard and holds a tensor Basalt
+    does not take beside the shards; a lone model.safetensors first, as shard 1, when there is one to link beside it."""
+    if not index:
+        return []
+    odd = []
+    for f in sorted(files):
+        if not f.endswith(".safetensors") or f not in index or BASALT_SHARD_RX.match(f):
+            continue
+        names = head(f)
+        pre = BASALT_SIDE_FILES.get(f, "")
+        bad = [k for k in (names or []) if not BASALT_SIDE_RX.match(pre + k)]
+        if bad:
+            odd.append((f, bad))
+    if not odd:
+        return []
+    shards = sorted(f for f in files if BASALT_SHARD_N_RX.match(f))
+    lone = "model.safetensors" in files and not shards
+    w = max([len(BASALT_SHARD_N_RX.match(f).group(1)) for f in shards] or [5])
+    n = len(shards) + (1 if lone else 0) + len(odd)
+    out = [["model.safetensors", "model-%0*d-of-%0*d.safetensors" % (w, 1, w, n), "the model's weights"]] if lone else []
+    k = len(shards) + len(out)
+    for f, bad in odd:
+        k += 1
+        out.append([f, "model-%0*d-of-%0*d.safetensors" % (w, k, w, n), bad[0] + (" and %d more" % (len(bad) - 1) if len(bad) > 1 else "")])
+    return out
+
+
 def _basalt_st_names(path):
     """A safetensors file's tensor names, read from this PC - None unread."""
     try:
@@ -38637,10 +38782,12 @@ def basalt_ck_view(src):
     return os.path.join(os.path.dirname(src), BASALT_VIEW_DIR, os.path.basename(src))
 
 
-def basalt_ck_view_make(src, view, novision, leave=()):
-    """The view made afresh: every file of src hard-linked into it but the top-level files in leave, and with novision
+def basalt_ck_view_make(src, view, novision, leave=(), rename=()):
+    """The view made afresh: every file of src hard-linked into it but the top-level files in leave, each top-level file in
+    rename ((its name, its name in the view)) under its view's name alone (v3.98 patch60, item 15), and with novision
     config.json written without vision_config. Raises with why - a drive that takes no hard links among them."""
     shutil.rmtree(view, ignore_errors=True)
+    as_ = dict(rename or ())
     for root, _dirs, files in os.walk(src):
         rel = os.path.relpath(root, src)
         os.makedirs(os.path.join(view, rel), exist_ok=True)
@@ -38648,7 +38795,7 @@ def basalt_ck_view_make(src, view, novision, leave=()):
             if rel == "." and ((novision and f == "config.json") or f in leave):
                 continue
             try:
-                os.link(os.path.join(root, f), os.path.join(view, rel, f))
+                os.link(os.path.join(root, f), os.path.join(view, rel, as_.get(f, f) if rel == "." else f))
             except OSError as x:
                 raise RuntimeError("%s could not be hard-linked beside the checkpoint (%s) - its drive takes no hard links, and the "
                                    "panel copies no checkpoint" % (f, x.strerror or x))
@@ -38767,12 +38914,13 @@ def basalt_conv_local(cfg=None):
                 shp["vision"] = True                   # its release holds the Pixtral tower; --no-vision leaves it out
             miss, of = basalt_ck_missing(d, files)
             left = basalt_ck_extra(basalt_ck_index(d), files, lambda f, d=d: _basalt_st_names(os.path.join(d, f)))    # (item 28)
+            renamed = basalt_ck_renamed(basalt_ck_index(d), files, lambda f, d=d: _basalt_st_names(os.path.join(d, f)))   # (v3.98 patch60, item 15)
             vw = ""
             if verdict != "bad" and not miss and t in ("gemma4", "gemma4_unified"):    # its vision tower, now (item 20)
                 vw = basalt_g4_vision_why(d, c, basalt_ck_names(d, files))
                 if vw:                                 # it builds text-only (item 21)
                     verdict, why = "note", "%s - %s; with Vision left out it builds a text-only pack" % (label, vw)
-            out.append(dict(shp, path=d, name=name, type=t, label=label if verdict != "bad" else "", verdict=verdict, why=why, visionWhy=vw, leftOut=left,
+            out.append(dict(shp, path=d, name=name, type=t, label=label if verdict != "bad" else "", verdict=verdict, why=why, visionWhy=vw, leftOut=left, renamed=renamed,
                             missing=miss, files=of, drafterRepo="" if drafter else basalt_ck_drafter(t, shp["moe"], shp["layers"], shp["experts"]),
                             drafter=drafter, where="Models Folder" if root == st.get("modelsDir") else "Converter Work Folder",
                             repo=str(c.get("_name_or_path") or "") if hub_repo_ok(c.get("_name_or_path")) else "",
@@ -39356,6 +39504,139 @@ def bconv_name(b):
     return re.sub(r"[\x00-\x1f\"]", "", str(b.get("name") or "")).strip()[:120]
 
 
+def basalt_ck_voff(src, b):
+    """Gemma 4's vision left out, by the Vision row."""
+    return src["type"] in ("gemma4", "gemma4_unified") and bool(src["vision"]) and str(b.get("vision")) == "off"
+
+
+def basalt_ck_view_parts(src, b):
+    """(vision left out, files left out, files linked under a shard's name) - None when convert.py reads the folder itself."""
+    voff, ren = basalt_ck_voff(src, b), tuple(tuple(r[:2]) for r in src.get("renamed") or ())
+    return (voff, tuple(src["leftOut"]), ren) if voff or src["leftOut"] or ren else None
+
+
+# "CONVERTS" FROM BASALT'S OWN FILE CHECKS (v3.98 patch60, item 16; the owner, 20 Dec 14:21: "also look into improving model
+# check logic for basalt converter and this seems to happen often"; recorded 14:41). The Build's verdict was read from
+# config.json alone - its model type against BASALT_CK_READERS and its weights' precision - and never asked how convert.py
+# opens the files, so a checkpoint laid out in a way Basalt refuses said "Converts". convert.py has no check-only run for a
+# checkpoint (--dry-run is refused with --checkpoint and no --sections-from, v0.10.0), but its readers' first steps read
+# headers only and write nothing: Basalt's Checkpoint (checkpoint_file.py) reads config.json and every file's safetensors
+# header, and refuses a missing shard, a duplicate tensor or a tensor in a file it would drop; Gemma 4's Plan then checks
+# the config values its engine runs, the tied or untied head, every tensor's form and shape and "checkpoint tensors with
+# no pack counterpart" - both inside its try, before S.stage_pack. Those steps run here, in Basalt's own Python, on the files
+# convert.py will read (the folder, or its view), when a checkpoint on this PC is selected and again when Build is pressed.
+# Kept by its files' names, sizes and times, the converter's version and the rows that change the plan. The other readers
+# (Qwen3.6 35B A3B, Muse Glimmer, Mistral 5's own Checkpoint, ERNIE 5.5, DeepSeek V4.1) open files their own way: their
+# verdict stays the table's.
+BASALT_CK_PROBE = r"""
+import sys, json
+conv, mark, a = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
+sys.path.insert(0, conv)
+def out(o):
+    sys.stdout.write("\n" + mark + json.dumps(o, ensure_ascii=True, default=str) + "\n")
+    sys.stdout.flush()
+try:
+    import pathlib
+    import checkpoint as C
+except Exception as e:
+    out({"state": "error", "why": "Basalt's converter did not load in Basalt's Python - %s: %s" % (type(e).__name__, str(e)[:300])})
+    raise SystemExit(0)
+try:
+    d = pathlib.Path(a["dir"])
+    g4 = a["step"] == "plan"
+    ck = C.Checkpoint(str(d), side=({"mtp.safetensors": "mtp."} if a["reader"] == "inkling2_loop" else None),
+                      single=g4 and (d / "model.safetensors").is_file())
+    n = {"files": len(ck.files), "shards": len(ck.shards), "tensors": len(ck.t)}
+    if g4:
+        import checkpoint_gemma4 as G
+        dr = C.Checkpoint(a["drafter"], single=True) if a.get("drafter") else None
+        G.Plan(ck, dr, bool(a.get("mlp")))
+        n["plan"] = True
+    out({"state": "ok", "n": n})
+except Exception as e:
+    refused = type(e).__name__ in ("ConvertError", "SpecError")
+    out({"state": "bad" if refused else "error", "why": str(e)[:600] if refused else "%s: %s" % (type(e).__name__, str(e)[:300])})
+"""
+BASALT_CK_MARK = "@@pandorum-basalt-check@@"
+BASALT_CK_SEEN = {}                 # its signature -> its verdict
+BASALT_CK_PROBE_S = 120
+
+
+def basalt_ck_step(t):
+    """What Basalt's reader of a model type does first that reads headers alone: "plan" (Checkpoint, then Gemma 4's Plan),
+    "open" (Checkpoint), or "" - a reader that opens files its own way."""
+    if t in ("gemma4", "gemma4_unified"):
+        return "plan"
+    if t in ("qwen3_5_text", "inkling2_loop") or (BASALT_CK_READERS.get(t) or {}).get("label") == "Qwen4 MoE":
+        return "open"
+    return ""
+
+
+def basalt_ck_check(b, cfg, build=False):
+    """{"state": "ok" | "bad" | "none" | "error", "why", "say"} - Basalt's own reader's first steps on a selected checkpoint:
+    ok, it read the files; bad, it refused them (its sentence); none, a reader with no such step (or no checkpoint here);
+    error, the check could not run (why)."""
+    loc = {os.path.normcase(os.path.abspath(x["path"])): x for x in basalt_conv_local(cfg)}
+    src = loc.get(os.path.normcase(os.path.abspath(str(b.get("checkpoint") or "")))) if b.get("checkpoint") else None
+    if not src or src["drafter"] or src["verdict"] == "bad" or src["missing"]:
+        return {"state": "none", "why": ""}
+    step = basalt_ck_step(src["type"])
+    if not step:
+        return {"state": "none", "why": "", "say": "%s - Basalt's converter checks this reader's files only when a Build starts" % src["label"]}
+    conv, py = basalt_converter(cfg), conv_env_exe(basalt_env_dir(cfg))
+    if not conv or not os.path.isfile(py):
+        return {"state": "error", "why": "Basalt's converter is not installed" if not conv else "Basalt's Python is not installed"}
+    parts = basalt_ck_view_parts(src, b)
+    drafter = ""
+    if b.get("drafter"):
+        dr = loc.get(os.path.normcase(os.path.abspath(str(b["drafter"]))))
+        drafter = dr["path"] if dr and dr["drafter"] else ""
+    try:
+        files = sorted((f, os.path.getsize(os.path.join(src["path"], f)), int(os.path.getmtime(os.path.join(src["path"], f))))
+                       for f in os.listdir(src["path"]) if os.path.isfile(os.path.join(src["path"], f)))
+    except OSError as x:
+        return {"state": "error", "why": log_scrub(str(x))[:160]}
+    sig = json.dumps([os.path.normcase(src["path"]), files, (bconv_manifest() or {}).get("version"), drafter,
+                      str(b.get("mlpNvfp4")) == "on", parts], default=list)
+    if sig in BASALT_CK_SEEN:
+        return BASALT_CK_SEEN[sig]
+    if INSTALLS["bconv"].get("running") and parts and not build:
+        return {"state": "none", "why": "", "say": "a Build is running - its files are checked when the next Build starts"}
+    view = basalt_ck_view(src["path"]) if parts else ""
+    tmp = tempfile.mkdtemp(prefix="pandorum-bcheck-")
+    try:
+        if view:
+            basalt_ck_view_make(src["path"], view, *parts)
+        arg = json.dumps({"dir": view or src["path"], "reader": src["type"], "step": step, "drafter": drafter,
+                          "mlp": str(b.get("mlpNvfp4")) == "on"})
+        p = subprocess.run([py, "-X", "utf8", "-I", "-B", "-c", BASALT_CK_PROBE, os.path.dirname(conv), BASALT_CK_MARK, arg],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=BASALT_CK_PROBE_S,
+                           cwd=tmp, env=conv_env_clean(), **NOWIN)
+        got = [ln for ln in str(p.stdout or "").splitlines() if ln.startswith(BASALT_CK_MARK)]
+        r = json.loads(got[-1][len(BASALT_CK_MARK):]) if got else {"state": "error", "why": "Basalt's Python gave no answer (exit %s)" % p.returncode}
+    except subprocess.TimeoutExpired:
+        r = {"state": "error", "why": "Basalt's Python did not answer in %d s" % BASALT_CK_PROBE_S}
+    except Exception as x:
+        r = {"state": "error", "why": log_scrub(str(x))[:200]}
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+        if view and not build:
+            basalt_ck_view_drop(view)
+    r["why"] = log_scrub(str(r.get("why") or ""))[:600]
+    n = r.get("n") or {}
+    if r["state"] == "ok":
+        r["say"] = "Basalt's converter read its files: %d shards%s, %d tensors%s" % (
+            n.get("shards", 0), " and %d side files" % (n["files"] - n["shards"]) if n.get("files", 0) > n.get("shards", 0) else "",
+            n.get("tensors", 0), ", and Gemma 4's plan for each" if n.get("plan") else "")
+    elif r["state"] == "error":
+        panel_log("[basalt] the file check of %s did not run: %s" % (src["name"], r["why"]))
+    if r["state"] in ("ok", "bad"):
+        if len(BASALT_CK_SEEN) > 32:
+            BASALT_CK_SEEN.clear()
+        BASALT_CK_SEEN[sig] = r
+    return r
+
+
 def basalt_conv_args(b, cfg):
     """(convert.py's arguments for the page's rows, the source folder's facts, why not) - each row one of its own flags, its
     value checked here; the workers are Options' (item 11)."""
@@ -39369,10 +39650,10 @@ def basalt_conv_args(b, cfg):
         return None, None, "%s: %d of its %d weight files are not here yet - Get fetches them" % (src["name"], src["missing"], src["files"])
     fl = BASALT_CK_READERS[src["type"]]["flags"]
     on = lambda k: str(b.get(k)) == "on" and k in fl
-    voff = src["type"] in ("gemma4", "gemma4_unified") and src["vision"] and str(b.get("vision")) == "off"
+    voff = basalt_ck_voff(src, b)
     if src.get("visionWhy") and not voff:
         return None, None, "Vision: %s - set Vision to left out for a text-only pack" % src["visionWhy"]
-    src["view"] = (voff, tuple(src["leftOut"])) if voff or src["leftOut"] else None     # its view (items 21, 28)
+    src["view"] = basalt_ck_view_parts(src, b)          # its view (items 21, 28; v3.98 patch60, item 15)
     a = ["--checkpoint", basalt_ck_view(src["path"]) if src["view"] else src["path"]]
     if b.get("drafter"):
         dr = loc.get(os.path.normcase(os.path.abspath(str(b["drafter"]))))
@@ -39381,12 +39662,8 @@ def basalt_conv_args(b, cfg):
         a += ["--drafter", dr["path"]]
     if on("mlpNvfp4"):
         a.append("--mlp-nvfp4")
-    ex = str(b.get("expertsMxfp8") or "").strip() if "expertsMxfp8" in fl and src["moe"] else ""
+    ex = bcv_layers(bconv_mx_layers(b, src)) if "expertsMxfp8" in fl and src["moe"] else ""     # (v3.98 patch60, item 14)
     if ex:
-        if not re.fullmatch(r"\d+(-\d+)?(,\d+(-\d+)?)*", ex):
-            return None, None, "Experts in MXFP8: layers as convert.py takes them - 0,5,10-12"
-        if src["layers"] and any(int(x) >= src["layers"] for x in re.findall(r"\d+", ex)):
-            return None, None, "Experts in MXFP8: %s has layers 0 to %d" % (src["name"], src["layers"] - 1)
         a += ["--experts-mxfp8", ex]
     if "head" in fl and b.get("head") in ("fp8", "nvfp4"):
         a += ["--head", b["head"]]
@@ -39660,7 +39937,7 @@ def basalt_conv_forms(src, b):
     or None (as stored) - or None where the panel does not know its reader's."""
     t = src["type"]
     if t in ("gemma4", "gemma4_unified"):
-        mx = bcv_layer_set(str(b.get("expertsMxfp8") or "")) if src["moe"] else set()
+        mx = bconv_mx_layers(b, src) if src["moe"] else set()
         mlp4 = str(b.get("mlpNvfp4")) == "on"
 
         def g4(n, l):
@@ -39701,6 +39978,46 @@ def bcv_layer_set(spec):
     for a, z in re.findall(r"(\d+)(?:-(\d+))?", spec or ""):
         out.update(range(int(a), int(z or a) + 1))
     return out
+
+
+# THE MXFP8 EXPERTS, PICKED (v3.98 patch60, item 14; the owner, 20 Dec 14:08: "can we implement a better type of interaction
+# than text input form user that invents chance for syntax error?"; 14:34 and 14:41: a toggle for each of None, Layers and
+# All, each turning the other two off - "allow user to select any layers"): the Build's form keeps the toggle (expertsMode)
+# and the layers clicked under Layers (expertsMxfp8) apart, and convert.py's flag is written from them alone, through one
+# formatter, with the layers the checkpoint has - never text as typed. A build kept from before, with a typed list and no
+# toggle, is read through the same parser: none, every layer, or Layers with those layers.
+def bcv_layers(s):
+    """A set of layers as convert.py takes them: 0-1,28-29."""
+    a, out = sorted(s), []
+    i = 0
+    while i < len(a):
+        j = i
+        while j + 1 < len(a) and a[j + 1] == a[j] + 1:
+            j += 1
+        out.append("%d-%d" % (a[i], a[j]) if j > i else str(a[i]))
+        i = j + 1
+    return ",".join(out)
+
+
+def bconv_mx_set(b, n):
+    """The layers the build's list names - a layer past the checkpoint's last (n) dropped."""
+    return {x for x in bcv_layer_set(str((b or {}).get("expertsMxfp8") or "")) if not n or x < n}
+
+
+def bconv_mx_mode(b, n):
+    """none, layers or all - the toggle, else read from a kept build's list."""
+    m = str((b or {}).get("expertsMode") or "")
+    if m in ("none", "layers", "all"):
+        return m
+    s = bconv_mx_set(b, n)
+    return "none" if not s else "all" if n and len(s) == n else "layers"
+
+
+def bconv_mx_layers(b, src):
+    """The layers whose experts the Build writes as MXFP8."""
+    n = int((src or {}).get("layers") or 0)
+    m = bconv_mx_mode(b, n)
+    return set(range(n)) if m == "all" and n else bconv_mx_set(b, n) if m in ("layers", "all") else set()
 
 
 def basalt_conv_estimate(cfg, b, args, src):
@@ -39901,6 +40218,10 @@ def basalt_conv_run(b, cfg=None):
         return {"error": install_busy()}
     if BASALT_MATH["running"]:                    # its processes take the CPU the Build's would (item 22)
         return {"error": "the math check is running - the Build waits for it, a minute"}
+    if not gguf:                                  # Basalt's own file checks, again as Build is pressed (v3.98 patch60, item 16)
+        _ck60 = basalt_ck_check(b, cfg, build=True)
+        if _ck60.get("state") == "bad":
+            return {"error": "Basalt's converter refused the files - %s" % _ck60.get("why")}
     title = ("Checking %s" if dry else "Verifying %s" if ver else "Converting to %s" if gguf else "Building %s") % (
         repo_leaf(out) if out else repo_leaf(args[args.index("--verify") + 1]) if ver else "the pack")
     est = basalt_conv_estimate(cfg, b, args, dev["src"] if dev else None) if out else 0
@@ -39938,13 +40259,14 @@ def basalt_conv_run(b, cfg=None):
         t0 = time.time()
         try:
             if view:                                  # its view: Gemma 4's vision, a file the index does not name (items 21, 28)
-                novision, leave = dev["src"]["view"]
+                novision, leave, ren = dev["src"]["view"]
                 HIGGS_INSTALL["step"] = "linking the checkpoint's files into its view"
-                basalt_ck_view_make(dev["src"]["path"], view, novision, leave)
-                BASALT_CONV_LOG.append("convert.py reads %s - the checkpoint's files hard-linked, nothing copied%s%s" % (
+                basalt_ck_view_make(dev["src"]["path"], view, novision, leave, ren)
+                BASALT_CONV_LOG.append("convert.py reads %s - the checkpoint's files hard-linked, nothing copied%s%s%s" % (
                     view, ", its config.json without vision_config (vision left out)" if novision else "",
                     "; left out: %s - not in its model.safetensors.index.json, and Basalt's converter refuses a file beside the shards "
-                    "that holds model tensors; nothing is deleted" % ", ".join(leave) if leave else ""))
+                    "that holds model tensors; nothing is deleted" % ", ".join(leave) if leave else "",
+                    "; linked under a shard's name: %s - nothing renamed in the checkpoint" % ", ".join("%s as %s" % r for r in ren) if ren else ""))
             if stats:
                 HIGGS_INSTALL["step"] = "writing the expert statistics from the imatrix"
                 basalt_stats_npz(*stats_from)
@@ -40113,6 +40435,8 @@ def api_basalt_conv(body=None):
         return basalt_conv_quality(b.get("pack") or "", b.get("ref") or "", b.get("smoke") is not False)
     if act == "facts":
         return basalt_conv_facts(b.get("rows"))
+    if act == "check":                       # Basalt's own file checks on the selected checkpoint (v3.98 patch60, item 16)
+        return basalt_ck_check(b, load_config())
     if act == "local":
         return basalt_conv_sources()
     if act == "build":
@@ -40569,7 +40893,10 @@ def git_files_fetch(repo, lst, d, man, said):
     hub_log("converter", "%s: %d fetched, %d already here (the same git blob id)" % (said, got, kept))
     with open(os.path.join(stage, "manifest.json"), "w", encoding="utf-8") as fh:
         json.dump(man, fh, indent=1, sort_keys=True)
+    _rf60 = receipt_files(stage)                            # (v3.98 patch60, item 10)
     conv_swap(stage, d, old)
+    receipt_put("converter" if repo == CONV_REPO else "basalt-converter", d, _rf60,
+                {"what": said, "host": "github.com", "repo": repo, "release": lst.get("commit") or "", "file": "%d files" % len(lst["files"])})
 
 
 def conv_fetch_worker(lst):
@@ -40957,16 +41284,89 @@ def conv_py_dir():
     return os.path.join(STACK, CONV_PY_DIRNAME)
 
 
+# ITS OWN PYTHON'S LINE (v3.98 patch60, item 8; the owner, 20 Dec 12:04: "wasn't llama.cpp working with never pythons? why
+# did it downgrade to 3.14.11"): the newest Python 3 line the panel's lock has a full set of packages for - 3.15 with the
+# lock of 2026-11-06, whose 40 packages each have a 3.15 wheel. Patch54 held it at 3.14 with a fixed cap nothing required.
+# Whether python-build-standalone's release carries a Windows build of the line is asked at the fetch, which takes the
+# next older line when it does not. Each CPython goes into a folder of its own version under llama.cpp-convert-py, beside
+# the one in place: the environment is made from it and tested, swapped in, and only then is the older CPython removed -
+# an environment's pyvenv.cfg names its Python's folder, so neither is renamed once an environment is made from it. The
+# CPython patch54 put at the folder's root is read as before.
+CONV_PY_VER_RX = re.compile(r"^3\.\d+\.\d+$")
+
+
+def conv_py_full():
+    """The Python 3 lines the lock has every package for, oldest first: ["310", ... "315"] - a backport only older lines
+    take (exceptiongroup and tomli, for 3.10 alone) is no gap in a newer line's set."""
+    by = {}
+    for r in CONV_ENV_LOCK:
+        by.setdefault(r[0], set()).update(r[5].split())
+    return [x for x in CONV_ENV_PYS if all(x in ps or max(int(p) for p in ps) < int(x) for ps in by.values())]
+
+
 def conv_py_minor():
-    """The newest Python 3 minor covered by CONV_ENV_LOCK that python-build-standalone ships (e.g. '314')."""
-    cands = [x for x in CONV_ENV_PYS if int(x) <= 314]
-    return cands[-1] if cands else (CONV_ENV_PYS[-1] if CONV_ENV_PYS else "314")
+    """The converter's own Python's line: the newest the lock has a full set for (e.g. '315')."""
+    full = conv_py_full()
+    return full[-1] if full else (CONV_ENV_PYS[-1] if CONV_ENV_PYS else "314")
+
+
+def conv_py_exe(d):
+    """A python-build-standalone CPython's python in its folder."""
+    return os.path.join(d, "python.exe" if os.name == "nt" else os.path.join("bin", "python3"))
+
+
+def conv_py_homes():
+    """Every CPython of the converter's here, newest first: its version folders, then patch54's at the folder's root."""
+    root = conv_py_dir()
+    try:
+        vs = [n for n in os.listdir(root) if CONV_PY_VER_RX.match(n) and os.path.isfile(os.path.join(root, n, CONV_PY_REC))]
+    except OSError:
+        vs = []
+    vs.sort(key=lambda v: [int(x) for x in v.split(".")], reverse=True)
+    return [os.path.join(root, v) for v in vs] + ([root] if os.path.isfile(os.path.join(root, CONV_PY_REC)) else [])
+
+
+def conv_py_home():
+    """The converter's CPython in use: the one its environment was made from (pyvenv.cfg's home), else the newest here."""
+    homes = conv_py_homes()
+    h = conv_env_home()
+    if h:
+        hn = os.path.normcase(os.path.abspath(h))
+        for d in homes:
+            if os.path.normcase(os.path.abspath(d)) == hn:
+                return d
+    return homes[0] if homes else conv_py_dir()
+
+
+def conv_py_prune():
+    """The converter's other CPythons removed, once the environment made from the one in use passed its test and serves:
+    each other version folder, and patch54's at the root - its files, the version folders beside them kept."""
+    keep = os.path.normcase(os.path.abspath(conv_py_home()))
+    root = conv_py_dir()
+    for d in conv_py_homes():
+        if os.path.normcase(os.path.abspath(d)) == keep:
+            continue
+        if d == root:
+            for n in os.listdir(root):
+                if not CONV_PY_VER_RX.match(n):
+                    p = os.path.join(root, n)
+                    shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) and not os.path.islink(p) else _rm_quiet(p)
+        else:
+            shutil.rmtree(d, ignore_errors=True)
+
+
+def _rm_quiet(p):
+    try:
+        os.remove(p)
+    except OSError:
+        pass
 
 
 def conv_py_state():
-    """llama.cpp Converter's own standalone Python as the panel left it: {dir, exe, version, file, tag, xy}."""
-    d = conv_py_dir()
-    exe = os.path.join(d, "python.exe" if os.name == "nt" else os.path.join("bin", "python3"))
+    """llama.cpp Converter's own standalone Python as the panel left it: {dir, exe, version, file, tag, xy} - the one in
+    use (conv_py_home)."""
+    d = conv_py_home()
+    exe = conv_py_exe(d)
     try:
         with open(os.path.join(d, CONV_PY_REC), encoding="utf-8") as f:
             rec = json.load(f)
@@ -40981,8 +41381,19 @@ def conv_py_state():
 
 
 def conv_py_fetch(xy=None):
-    """Download and unpack llama.cpp Converter's own standalone CPython via python-build-standalone (v3.98 patch54)."""
-    return pbs_py_fetch(conv_py_dir(), xy or conv_py_minor(), "llama.cpp's converter", CONV_PY_REC)
+    """Download and unpack llama.cpp Converter's own standalone CPython via python-build-standalone (v3.98 patch54), into
+    a folder of its own version beside the one in place (patch60, item 8): the newest line the lock has in full, from xy
+    down, that the release carries a Windows build of. (its version, its folder, its line)."""
+    want = xy or conv_py_minor()
+    last = None
+    for x in [c for c in reversed(conv_py_full()) if int(c) <= int(want)] or [want]:
+        try:
+            ver = pbs_py_fetch(conv_py_dir(), x, "llama.cpp's converter", CONV_PY_REC, versioned=True, rkey="llpy-python")
+            return ver, os.path.join(conv_py_dir(), ver), x
+        except PbsNoLine as ex:
+            last = ex
+            _hi_log("python-build-standalone carries no Python %s for 64-bit Windows - the next older line" % conv_env_pyname(x))
+    raise last
 
 
 def conv_env_dir():
@@ -41007,10 +41418,8 @@ def conv_env_xy(v=None):
     if v is not None:
         return "%d%d" % (int(v[0]), int(v[1]))
     ps = conv_py_state()
-    if ps["exe"] and ps["xy"] in CONV_ENV_PYS:
-        return ps["xy"]
-    if os.name == "nt":
-        return conv_py_minor()
+    if ps["exe"] or os.name == "nt":
+        return conv_py_minor()          # its newest line: an environment on an older one is offered Update (v3.98 patch60, item 8)
     return "%d%d" % (int(sys.version_info[0]), int(sys.version_info[1]))
 
 
@@ -41083,7 +41492,8 @@ def conv_env_base():
         if xy not in CONV_ENV_PYS:
             return "", "the converter's packages are locked for Python %s to %s" % (
                 conv_env_pyname(CONV_ENV_PYS[0]), conv_env_pyname(CONV_ENV_PYS[-1]))
-        return (ps["exe"] or ("standalone:" + xy)), conv_env_deep_why(conv_env_dir())
+        # its CPython of that line, else fetched first (v3.98 patch60, item 8: an older line's is not the base of a newer)
+        return (ps["exe"] if ps["exe"] and ps["xy"] == xy else "standalone:" + xy), conv_env_deep_why(conv_env_dir())
     import importlib.util, platform, sysconfig
     exe = sys.executable or ""
     if not exe:
@@ -41134,7 +41544,8 @@ def conv_env_state():
     have = rec.get("pkgs") if isinstance(rec.get("pkgs"), dict) else {}
     ps = conv_py_state()
     out = {"dir": d, "lock": str(rec.get("lock") or ""), "want": CONV_ENV_LOCK_ID, "python": str(rec.get("python") or ""),
-           "base": ps["version"] or ("Python %s (standalone)" % conv_env_pyname(xy)), "ownPython": ps, "why": why, "broken": "",
+           "base": ps["version"] if ps["version"] and ps["xy"] == xy else ("Python %s (standalone)" % conv_env_pyname(xy)), "ownPython": ps,
+           "why": why, "broken": "", "newest": conv_env_pyname(conv_py_minor()),
            "pys": [conv_env_pyname(x) for x in CONV_ENV_PYS], "count": len(mine), "bytes": sum(r["size"] for r in mine),
            "installed": sum(r["installed"] for r in mine),
            "pkgs": [[r["name"], r["version"], str(have.get(r["name"]) or "")] for r in conv_env_set(rec.get("xy") or xy)]}
@@ -41150,6 +41561,9 @@ def conv_env_state():
         out["state"] = "update"
         # why: another lock, or the panel's Python it was made from - the converter has its own now (v3.98 patch55, item 28)
         out["updateWhy"] = "lock" if rec.get("lock") != CONV_ENV_LOCK_ID else "python"
+    elif (rec.get("standalone") or from_own) and str(rec.get("xy") or "").isdigit() and int(rec["xy"]) < int(conv_py_minor()):
+        out["state"] = "update"
+        out["updateWhy"] = "line"          # a newer line the lock has in full (v3.98 patch60, item 8)
     else:
         out["state"] = "ok"
     return out
@@ -41300,10 +41714,12 @@ def conv_env_worker(base, xy, rows):
     try:
         if not base or not os.path.isfile(base):
             HIGGS_INSTALL.update(step="fetching standalone Python %s for llama.cpp's converter" % conv_env_pyname(xy), at=time.time())
-            ver = conv_py_fetch(xy)
-            base = conv_py_state()["exe"]
-            if not base or not os.path.isfile(base):
+            ver, home, got = conv_py_fetch(xy)              # beside the one in place (v3.98 patch60, item 8)
+            base = conv_py_exe(home)
+            if not os.path.isfile(base):
                 raise RuntimeError("standalone Python for llama.cpp's converter did not unpack cleanly")
+            if got != xy:                                    # the release carried no build of the newest line
+                xy, rows = got, conv_env_set(got)
         hub_log("converter", "the converter's Python: %d packages for standalone Python %s (~%s to download)"
                 % (len(rows), ver, _hub_gb(sum(r["size"] for r in rows))))
         shutil.rmtree(stage, ignore_errors=True)
@@ -41352,8 +41768,12 @@ def conv_env_worker(base, xy, rows):
         with open(os.path.join(stage, CONV_ENV_REC), "w", encoding="utf-8") as f:
             json.dump({"lock": CONV_ENV_LOCK_ID, "xy": xy, "python": ver, "standalone": True, "at": int(time.time()),
                        "pkgs": {r["name"]: r["version"] for r in rows}}, f, indent=1, sort_keys=True)
+        _rf60 = receipt_files(stage)                        # (v3.98 patch60, item 10)
         with _CONV_RUN_LOCK:                                # no check or probe running it while it moves
             conv_swap(stage, d, old)
+            conv_py_prune()                                 # the older CPython, now nothing runs on it (v3.98 patch60, item 8)
+        receipt_put("llpy-env", d, _rf60, {"what": "llama.cpp's Python environment, the lock %s" % CONV_ENV_LOCK_ID, "host": "pypi.org",
+                    "release": CONV_ENV_LOCK_ID, "file": "%d packages" % len(rows)})
         shutil.rmtree(cache, ignore_errors=True)
         conv_forget()                                       # judged again with these packages
         what = "the converter's Python - Python %s, %d packages, each checked against its sha256" % (ver, len(rows))
@@ -53407,7 +53827,11 @@ def higgs_install_worker(fam=None, parts="auto", pick="", line_id="", page="tts"
             if [n for n in os.listdir(paths["engine"]) if n != "temp"]:    # its temp folder is no build (v3.98 patch28)
                 _hi_log("\U0001F5D1 Replacing %s - the engine is always installed fresh"
                         % paths["engine"])
+            _rf60 = receipt_files(stage)                 # its receipt, from the files it checked (v3.98 patch60, item 10)
             stage_swap(stage, paths["engine"], keep=("temp",))   # the old folder set aside until the new one is in (the review); its temp folder kept (v3.98 patch28)
+            receipt_put("acpp:" + _be, paths["engine"], _rf60, {"what": "audio.cpp %s %s" % (BACKEND_NAMES.get(_be, _be), tag), "host": "github.com",
+                        "repo": "audio.cpp", "release": _hit70.get("release") or tag, "file": [a["name"] for a in chosen],
+                        "sha256": [asset_sha(a) for a in chosen]})
             for a in chosen:
                 try:
                     os.remove(os.path.join(tmp, a["name"]))
@@ -54398,7 +54822,9 @@ BASALT_PARAMS = (
     ("resident-experts", "engine", "sel", ("true",), "by its profile", "Experts and memory", "Resident experts",
      "Keep the experts the card does not hold in page-locked RAM."),
     ("resident-budget-gib", "engine", "int", (0, 4096), "auto", "Experts and memory", "Resident budget (GiB)",
-     "At most this many GiB of experts in RAM, the hottest first."),
+     "At most this many GiB of experts in RAM, the hottest first. With auto, Basalt sizes its page-locked copy from the RAM "
+     "free at its start. Windows caps the RAM the GPUs page-lock - half the RAM by default, across the cards - so a start can "
+     "stop there with RAM free; a number here caps the copy."),          # (v3.98 patch60, items 4 and 17)
     ("ram-reserve-mib", "engine", "int", (0, 4194304), str(BASALT_RAM_RESERVE_MIB), "Experts and memory", "RAM reserve (MiB)",
      "Basalt's RAM guard, 2048 by default. Under this much free RAM a new request waits up to 30 s for RAM to come back; "
      "with free RAM under 1 GiB or half of this - on Windows, under it for 10 s straight - a running request is stopped "
@@ -55362,8 +55788,13 @@ def basalt_py_state(cfg=None, b="cuda"):
             "file": str(rec.get("file") or ""), "tag": str(rec.get("tag") or "")}
 
 
-def pbs_py_fetch(dest_dir, xy, label, rec_name=BASALT_PY_REC):
-    """Shared python-build-standalone CPython 3.<xy> installer for isolated runtimes (Basalt & llama.cpp Converter, v3.98 patch54)."""
+class PbsNoLine(RuntimeError):
+    """python-build-standalone's release carries no Windows build of the line asked for."""
+
+
+def pbs_py_fetch(dest_dir, xy, label, rec_name=BASALT_PY_REC, versioned=False, rkey=""):
+    """Shared python-build-standalone CPython 3.<xy> installer for isolated runtimes (Basalt & llama.cpp Converter, v3.98
+    patch54). versioned: into a folder of its own version inside dest_dir (the converter's, v3.98 patch60 item 8)."""
     import tarfile
     rel = gh_json("https://api.github.com/repos/%s/releases/latest" % PBS_REPO, force=True, keep=False)
     tag = str(rel.get("tag_name") or "")
@@ -55377,7 +55808,7 @@ def pbs_py_fetch(dest_dir, xy, label, rec_name=BASALT_PY_REC):
         if m and "3" + m.group(2) == xy and (best is None or int(m.group(3)) > best[2]):
             best = (p[1], p[0], int(m.group(3)), m.group(1))
     if not best:
-        raise RuntimeError("python-build-standalone %s holds no Python 3.%s for 64-bit Windows" % (tag, xy[1:]))
+        raise PbsNoLine("python-build-standalone %s holds no Python 3.%s for 64-bit Windows" % (tag, xy[1:]))
     name, sha, _patch, ver = best
     tmp = os.path.join(STACK, "logs", "_py-download")
     os.makedirs(tmp, exist_ok=True)
@@ -55385,7 +55816,7 @@ def pbs_py_fetch(dest_dir, xy, label, rec_name=BASALT_PY_REC):
     if not archive_kept(tp, sha):
         _hi_log("\u2B07 %s - Python %s for %s, python-build-standalone %s" % (name, ver, label, tag))
         _hi_download(base + quote(name), tp, "Python %s" % ver, sha)
-    d = dest_dir
+    d = os.path.join(dest_dir, ver) if versioned else dest_dir
     stage = d + ".staging"
     shutil.rmtree(stage, ignore_errors=True)
     HIGGS_INSTALL.update(step="unpacking Python %s" % ver, at=time.time())
@@ -55397,12 +55828,16 @@ def pbs_py_fetch(dest_dir, xy, label, rec_name=BASALT_PY_REC):
         raise RuntimeError("unpacked, but %s holds no python/python.exe" % name)
     with open(os.path.join(top, rec_name), "w", encoding="utf-8") as f:
         json.dump({"version": ver, "file": name, "sha": sha, "tag": tag, "at": int(time.time())}, f, indent=1)
+    _rf60 = receipt_files(top) if rkey else {}          # (v3.98 patch60, item 10)
     try:
         conv_swap(top, d, d + ".old")
     except OSError as x:
         raise RuntimeError("%s's Python could not be put in place - %s; a running process holds it" % (label, x))
     finally:
         shutil.rmtree(stage, ignore_errors=True)
+    if rkey:
+        receipt_put(rkey, d, _rf60, {"what": "Python %s for %s" % (ver, label), "host": "github.com", "repo": PBS_REPO,
+                    "release": tag, "file": name, "sha256": sha})
     try:
         os.remove(tp)
     except OSError:
@@ -55413,7 +55848,7 @@ def pbs_py_fetch(dest_dir, xy, label, rec_name=BASALT_PY_REC):
 
 def basalt_py_fetch(xy, cfg=None, b="cuda"):
     """A build's own Python via shared python-build-standalone fetcher."""
-    return pbs_py_fetch(basalt_py_dir(cfg or load_config(), b), xy, BASALT_BUILDS[b]["label"], BASALT_PY_REC)
+    return pbs_py_fetch(basalt_py_dir(cfg or load_config(), b), xy, BASALT_BUILDS[b]["label"], BASALT_PY_REC, rkey="basalt-python:" + b)
 
 
 def basalt_cuda_fetch(want=""):
@@ -55445,7 +55880,10 @@ def basalt_cuda_fetch(want=""):
     with open(os.path.join(stage, BASALT_CUDA_REC), "w", encoding="utf-8") as fh:       # what it was fetched from (v3.98 patch46)
         json.dump({"line": off["line"], "build": off["build"], "file": off["file"], "sha": off["sha"], "at": int(time.time())}, fh, indent=1)
     os.makedirs(dest, exist_ok=True)
+    _rf60 = receipt_files(stage)                         # (v3.98 patch60, item 10)
     stage_move(stage, dest)
+    receipt_put("cuda13", dest, _rf60, {"what": "the CUDA %s runtime" % off["line"], "host": "github.com", "repo": "ggml-org/llama.cpp",
+                "release": off["build"], "file": off["file"], "sha256": off["sha"]})
     try:
         os.remove(zp)
     except OSError:
@@ -55511,9 +55949,12 @@ def basalt_install_worker(what="engine", want="", b="cuda"):
                 raise RuntimeError("unpacked, but the archive holds no bin/%s - nothing was changed in %s" % (os.path.basename(basalt_exe(None, b)), dest))
             # the release's files replace the last release's whole - none of them left behind to say what this one is not
             # (its flags.toml, its uv.lock: v3.98 patch58) - its Python and the CUDA runtime moved in first
+            _rf60 = receipt_files(stage)                 # (v3.98 patch60, item 10)
             stage_swap(stage, dest, keep=(BASALT_ENV_DIRNAME, BASALT_PY_DIRNAME, BASALT_CUDA_DIRNAME), strict=True)
             with open(os.path.join(dest, BASALT_BUILD_REC), "w", encoding="utf-8") as f:        # (hotfix1)
                 json.dump({"release": ver, "file": a["name"], "sha": asset_sha(a)}, f)
+            receipt_put("basalt:" + b, dest, _rf60, {"what": "%s %s" % (lab, ver), "host": "github.com", "repo": "basalt",
+                        "release": ver, "file": a["name"], "sha256": asset_sha(a)})
             try:
                 os.remove(zp)
             except OSError:
@@ -55657,7 +56098,10 @@ def basalt_env_install(b="cuda"):
             json.dump({"basalt": basalt_version(cfg, b), "python": ver, "at": int(time.time()),
                        "pkgs": [{k: r[k] for k in ("name", "pinned", "version", "file", "url", "sha")} for r in rows]},
                       f, indent=1, sort_keys=True)
+        _rf60 = receipt_files(stage)                        # (v3.98 patch60, item 10)
         conv_swap(stage, d, old)
+        receipt_put("basalt-env:" + b, d, _rf60, {"what": "%s's Python environment" % lab, "host": "pypi.org",
+                    "release": basalt_version(cfg, b), "file": "%d packages" % len(rows)})
         shutil.rmtree(cache, ignore_errors=True)
         what = "%s's Python - its own Python %s, %d packages as it pins them, each checked against its sha256" % (lab, ver, len(rows))
         _hi_log("✅ %s" % what)
@@ -55833,14 +56277,19 @@ def basalt_metrics(port):
 # WHAT BASALT SAYS AS IT LOADS (v3.98 patch44): the second source of a card's report, read from the session's own log -
 # "[server] ram      floor 2.0 GiB of 7.3 GiB free" and "[server] loaded   16.0GiB 8.1s  cuda0=14.6GiB ram=1.4GiB", as
 # Basalt 0.7.3 writes them. A line it does not write is absent; nothing is worked out from another.
-BASALT_LOADED_RX = re.compile(r"^\[server\] loaded\s+([\d.]+)GiB\s+([\d.]+)s\b(.*)$")
+BASALT_TOTAL_RX = re.compile(r"^\[server\] loaded\s+([\d.]+)GiB\s+([\d.]+)s\b(.*)$")
 BASALT_LOGPATH_RX = re.compile(r"^\[server\] engine log: (.+?)\s*$")       # where Basalt says its engine.log is (v3.98 patch45)
 BASALT_FLOOR_RX = re.compile(r"^\[server\] ram\s+floor ([\d.]+) GiB of ([\d.]+) GiB free")
 BASALT_PART_RX = re.compile(r"\b([a-z]+\d*)=([\d.]+)GiB")
 # Basalt's start lines of its session state and its stop (v3.98 patch45, item 1): "[server] kv 10.2GiB cuda0 tokens=131072"
 # (serve/engine/progress.py kv_lines: backed now, or backed/ceiling for an elastic state); its draft head, said when it
 # does not fit (basalt mtp's own line, relayed in the server's error); the error a start stopped on
-BASALT_READY_MARK = "[server] ready "     # Basalt's line once it serves: "[server] ready    http://127.0.0.1:1236/v1  ..."
+# BASALT'S END OF A LOAD IS ITS WEIGHTS LINE (v3.98 patch60, item 1; the owner's Launch All, 20 Dec 11:51): Basalt prints
+# "[server] ready    http://..." when its port opens, before it loads ("the server listens before the models are checked",
+# serve/server.py in 0.7.2-ampere.1, 0.7.3, 0.8.0, 0.9.0 and 0.10.0), and "[server] weights  loaded, ctx=... images=..." once
+# every model byte is placed - after every load and every wake. Patch47's mark took the first for the end, so a start was
+# out of flight a second after its spawn and the sequence started the next server beside a Basalt server still loading.
+BASALT_LOADED_RX = re.compile(r"^\[server\] weights\s+loaded\b(?:.*?\bctx=(\d+))?")
 BASALT_KV_RX = re.compile(r"^\[server\] kv\s+([\d.]+)(?:/([\d.]+))?GiB\s+(\S+)(.*)$")
 BASALT_KVTOK_RX = re.compile(r"\b(?:tokens|solo|ceiling)=(\d+)|\bslots=(\d+)x(\d+)")
 BASALT_DRAFT_RX = re.compile(r"the draft head over (\d+) tokens needs (\d+) MiB of VRAM and (\d+) MiB is free")
@@ -55849,9 +56298,10 @@ BASALT_ERR_RX = re.compile(r"^\[server\] error: (.+)$")
 
 def basalt_start_lines(path):
     """{"total", "secs", "parts": {where: GiB}, "floor", "free"} from the newest session of a Basalt server's log - {} when
-    it says none of them yet. Its errors (v3.98 patch51, item 29): one before its "ready" line is what its start stopped
-    on ("error"); those after are requests it refused while it served ("servedErrors": the last three kinds, each with how
-    many times) - a 400 at 11:05 had been read as a start that stopped, on a server that served from 10:31 to 11:10."""
+    it says none of them yet. Its errors (v3.98 patch51, item 29): one before its weights line (patch60, item 1) is what its
+    start stopped on ("error"); those after are requests it refused while it served ("servedErrors": the last three kinds,
+    each with how many times) - a 400 at 11:05 had been read as a start that stopped, on a server that served from 10:31 to
+    11:10. "loaded": its weights line is there."""
     out = {}
     try:
         with open(path, "rb") as f:
@@ -55862,7 +56312,11 @@ def basalt_start_lines(path):
     ready, served = False, {}
     for i, ln in enumerate((text[n + 1:] if n >= 0 else text).splitlines()):
         ln = ANSI_RX.sub("", ln).strip()
-        ready = ready or ln.startswith(BASALT_READY_MARK)
+        _wl = None if ready else BASALT_LOADED_RX.match(ln)
+        if _wl:
+            ready = True
+            if _wl.group(1):
+                out["ctx"] = int(_wl.group(1))              # its context, as it loaded (v3.98 patch60, item 9)
         m = BASALT_DRAFT_RX.search(ln)                      # said in the error its start stops on
         if m and "draftHead" not in out:
             out["draftHead"] = [int(m.group(1)), int(m.group(2)), int(m.group(3))]
@@ -55876,7 +56330,7 @@ def basalt_start_lines(path):
             continue
         if i >= 400:                                        # its start's lines are its first; errors are read to the end
             continue
-        m = BASALT_LOADED_RX.match(ln)
+        m = BASALT_TOTAL_RX.match(ln)
         if m and "total" not in out:
             out.update(total=float(m.group(1)), secs=float(m.group(2)),
                        parts={k: float(v) for k, v in BASALT_PART_RX.findall(m.group(3))})
@@ -55903,13 +56357,15 @@ def basalt_start_lines(path):
                 out["kvTokens"] = toks
     if served:
         out["servedErrors"] = [[w, c] for w, c in list(served.items())[-3:]]
+    if ready:
+        out["loaded"] = True
     return out
 
 
 def basalt_report(cfg, s):
     """The report of a card on Basalt, in the shape the card's window reads: its pack, what Basalt said as it loaded
     (its start lines), and - once it serves - the parts Basalt itself reports on /metrics."""
-    sid, st = str(s.get("id") or ""), (slot_status(s.get("port")) or {}).get("state")
+    sid, st = str(s.get("id") or ""), slot_judged(cfg, s, slot_status(s.get("port"))).get("state")   # (v3.98 patch60, item 2)
     la = SLOT_LAUNCH_AT.get(sid) or 0.0
     rep = {"engine": "basalt", "any": False, "exited": False, "ready": st == "serving", "oom": False, "final": st == "serving",
            "where": {}, "why": "", "model": os.path.basename(str(slot_basalt(s).get("model") or "")),
@@ -56032,6 +56488,144 @@ def slot_engine_state(cfg, s, script):
     return out
 
 
+def slot_judged(cfg, s, st):
+    """A server's state as its port and - for a Basalt server - its log say it (v3.98 patch60, item 2; the owner's 20 Dec
+    11:47): after a failed start Basalt's /health answers 200 until its process exits ("loaded": false; serve/handler.py),
+    and the probe read that as serving - a ✅ line, a warm-up and the next start for a server that never loaded. A Basalt
+    server serves once its port answers and its run's log has the weights line (item 1); before it, it is loading while its
+    process lives; a start error before it ends the start - the port held, its error the fault. An idle-unloaded Basalt
+    answers the same, and its log has the line. A llama.cpp server's state is its port's."""
+    st = dict(st or {})
+    if st.get("state") != "serving" or slot_engine(s) != "basalt":
+        return st
+    path = _latest_srv_log((s or {}).get("id"), log_dir(cfg))
+    if not path:
+        return st
+    lines = _log_kept("bstart", path, basalt_start_lines) or {}
+    if lines.get("loaded"):
+        return st
+    if lines.get("error"):
+        st.update(state="wedged", fault="did not serve - " + lines["error"])
+    else:
+        st["state"] = "loading"
+    return st
+
+
+def slot_status_of(cfg, s):
+    """A server's judged state (slot_judged) from its launcher's port, else its card's."""
+    script = (s or {}).get("script") or ""
+    return slot_judged(cfg, s, slot_status((parse_ps1_port(script) if script else None) or (s or {}).get("port")))
+
+
+# THE SERVER LIST (v3.98 patch60, item 9; LLM Jobrunner's brief, and the owner, 20 Dec 12:59: "this could be a setting (on
+# remote access page) so that they can be read through the port as long as remote access is turned on"; 13:01: "model
+# labels aren't much of a security issue in my opinion so we can go ahead"): GET or HEAD /fleet.json on the panel's own
+# port, read-only, while "Server list" is on (Settings › Permissions › Remote Access, off by default) - this PC, and the PCs
+# Remote Access lets in while it is on; with it off, 404 to everyone; any other method on the path, 405. The document,
+# pandorum-fleet/1: each server in the cards' order - id, label, port, state, model, ctx, engine, forwarded, and what the
+# panel has read of its model (model_label, model_kind, family, size), from its own records only: a request never opens a
+# model file. Nothing private: no folders, command lines, keys, log text, machine or user names, or addresses.
+FLEET_LIST_PATH = "/fleet.json"
+FLEET_LIST_FORMAT = "pandorum-fleet/1"
+FLEET_LIST_MAX = 64                  # servers
+FLEET_LABEL_MAX = 80                 # characters of a label
+
+
+def fleet_list_on(st=None):
+    """Whether the server list is switched on."""
+    st = st if st is not None else (load_config_cached().get("settings") or {})
+    return st.get("fleetListOn") is True
+
+
+def fleet_list_state(cfg, s):
+    """running, starting, error or stopped - the panel's own reading of a server."""
+    sid = s.get("id")
+    st = slot_status_of(cfg, s)
+    k = st.get("state")
+    if k == "serving":
+        return "running"
+    if st.get("fault") or k == "wedged":
+        return "error"
+    if k == "loading" or seq_slot_loading(cfg, s):
+        return "starting"
+    err = SLOT_LAUNCH_ERR.get(sid)
+    if err and err[0] >= (START_ASKED.get(sid) or 0.0) - 1.0 and not STOP_ASKED.get(sid):
+        return "error"
+    return "stopped"
+
+
+def fleet_model_facts(cfg, s, path):
+    """What the panel has read of a server's model, from its records alone - {} for a model not read yet."""
+    if not path:
+        return {}
+    full = path if os.path.isabs(path) else os.path.join(str((cfg.get("settings") or {}).get("modelsDir") or ""), path)
+    out = {}
+    if slot_engine(s) == "basalt":
+        try:
+            stt = os.stat(full)
+        except OSError:
+            return {}
+        with _KIND_LOCK:
+            f = _kind_map(_BKIND).get(_kind_key(full))
+        if not isinstance(f, dict) or _kind_stale(f, stt) or not f.get("ok"):
+            return {}
+        fam = arch_family(f.get("arch"), [f.get("name") or ""])
+        out = {"model_label": str(f.get("name") or fam), "model_kind": "main", "family": fam}
+    else:
+        f = model_facts_kept(full)
+        if not f:
+            return {}
+        lin = f.get("lineage") or []
+        fam = arch_family(f.get("arch"), lin)
+        size = str(f.get("size") or "")
+        out = {"model_label": str(lin[0] if lin else " ".join(x for x in (fam, size) if x)),
+               "model_kind": "decision" if f.get("decisionModel") else str(f.get("kind") or ""), "family": fam, "size": size}
+    return {k: v[:FLEET_LABEL_MAX] for k, v in out.items() if v}
+
+
+def fleet_list_doc(cfg):
+    """The server list's document, pandorum-fleet/1."""
+    mir = set(getattr(PROXY, "_mirrors", {}) or {})
+    out = []
+    for s in (cfg.get("slots") or [])[:FLEET_LIST_MAX]:
+        script = s.get("script") or ""
+        try:
+            port = int((parse_ps1_port(script) if script else None) or s.get("port") or 0)
+        except (TypeError, ValueError):
+            port = 0
+        state = fleet_list_state(cfg, s)
+        model = slot_chosen_model(s)
+        ctx = None
+        if state == "running":
+            path = _latest_srv_log(s.get("id"), log_dir(cfg))
+            if path:
+                ctx = ((_log_kept("bstart", path, basalt_start_lines) or {}).get("ctx") if slot_engine(s) == "basalt"
+                       else (_log_kept("report", path, slot_vram_report) or {}).get("nCtx")) or None
+        row = {"id": str(s.get("id") or ""), "label": str(s.get("label") or s.get("id") or "")[:FLEET_LABEL_MAX], "port": port,
+               "state": state, "engine": "basalt" if slot_engine(s) == "basalt" else "llama.cpp", "forwarded": port in mir,
+               "model": os.path.basename(model.replace("\\", "/")) if model else "", "ctx": int(ctx) if ctx else None}
+        row.update(fleet_model_facts(cfg, s, model))
+        out.append(row)
+    return {"format": FLEET_LIST_FORMAT, "panel": APP_VER_UI, "at": int(time.time()), "servers": out}
+
+
+def fleet_list_answer(handler, head=False):
+    """/fleet.json's answer, past the door (client_scope): 404 while the list is off; the Host and Origin as the API's."""
+    if not fleet_list_on():
+        handler._send(404, "application/json", '{"error":"the server list is off"}'); return
+    if not origin_host_ok(handler):
+        handler._send(403, "application/json", '{"error":"origin/host rejected"}'); return
+    data = json.dumps(fleet_list_doc(load_config_cached()), ensure_ascii=False).encode("utf-8")
+    if head:
+        handler.send_response(200)
+        handler.send_header("Content-Type", "application/json; charset=utf-8")
+        handler.send_header("Content-Length", str(len(data)))
+        handler.send_header("Cache-Control", "no-store")
+        handler.end_headers()
+        return
+    handler._send(200, "application/json; charset=utf-8", data)
+
+
 def slot_live(s):
     """Whether a server answers on its port now - serving, loading, or holding the port without answering."""
     return (slot_status((s or {}).get("port")) or {}).get("state") in ("serving", "loading", "wedged")
@@ -56055,12 +56649,303 @@ def basalt_build_busy(cfg, b, every=False):
             if slot_engine(s) == "basalt" and slot_live(s) and (every or (slot_basalt_build(cfg, s) or "cuda") == b)]
 
 
+# INSTALL RECEIPTS (v3.98 patch60, item 10; the owner, 20 Dec 13:23: "the panel would know when something was downloaded
+# from genuine source and that particular download was installed and proof checked. Then if a user decides to mess with it
+# or replace it, the panel would know. Also make sure that this is not an intrusive feature"; 13:28: "these checks and notes
+# that the panel writes never include anything sensitive about the user and his computer"; 13:34: "it doesn't need extra
+# buttons and verification, it's just for me to know that the panel is using genuine engines and pythons"). Every install
+# the panel runs - each llama.cpp and audio.cpp build, each Basalt build, its own Python and environment, the CUDA 13
+# runtime, PowerShell 7's own copy, llama.cpp's own Python and environment, llama.cpp's and Basalt's converters - leaves a
+# receipt in install-receipts.json in the panel's folder, written only at the end of an install the panel ran, from the
+# staged files it checked before they moved into place: its source (host, repository, release, file, the publisher's
+# sha256 it matched), when and by which panel, and each file with its size, modified time and sha256. Nothing found on
+# disk is adopted; a failed install writes none and keeps the last; Uninstall removes it. The checks: at each start, sizes
+# and modified times alone (no file opened) - by content only for an install where one differs, to tell a touched date
+# from changed content; by content for all before Log › Save, its verdict packed as install-check.txt. The verdict goes to
+# each session's panel.log, Log › Errors (a warning) and the fields' own label. No absolute path, no name of this PC or its
+# user, no address: a file is named inside its install's folder, a folder inside the panel's. It reads only the files its
+# receipts list and one listing of each install's folder; it watches nothing, runs on no timer, deletes nothing.
+RECEIPTS_FILE = "install-receipts.json"
+RECEIPTS = {"map": None}
+_RCPT_LOCK = threading.Lock()
+RECEIPT_VIEW = {}                       # key -> its verdict, as the fields and a viewer read it
+RECEIPT_ADDED = (".exe", ".dll", ".pyd")  # what in an install's folder its receipt must name
+
+
+def receipts_map():
+    """install-receipts.json as read once: {key: receipt}."""
+    if RECEIPTS["map"] is None:
+        try:
+            with open(os.path.join(STACK, RECEIPTS_FILE), encoding="utf-8") as f:
+                m = json.load(f)
+            RECEIPTS["map"] = m.get("receipts") if isinstance(m, dict) and isinstance(m.get("receipts"), dict) else {}
+        except (OSError, ValueError):
+            RECEIPTS["map"] = {}
+    return RECEIPTS["map"]
+
+
+def receipts_flush():
+    """The receipts written whole (under _RCPT_LOCK)."""
+    p = os.path.join(STACK, RECEIPTS_FILE)
+    tmp = p + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"format": 1, "receipts": RECEIPTS["map"] or {}}, f, separators=(",", ":"), sort_keys=True)
+    os.replace(tmp, p)
+
+
+def receipt_rel(d):
+    """A folder named inside the panel's - None for one outside it."""
+    rel = os.path.relpath(os.path.abspath(d), os.path.abspath(STACK))
+    return None if rel.startswith("..") or os.path.isabs(rel) else rel.replace(os.sep, "/")
+
+
+def receipt_files(root, skip=()):
+    """{name inside root: [size, modified time, sha256]} - __pycache__ and .pyc left out (Python writes them as it runs),
+    and the folders in skip at its top (an install's own parts with receipts of their own)."""
+    out = {}
+    for r, dirs, files in os.walk(root):
+        rel = os.path.relpath(r, root)
+        dirs[:] = [x for x in dirs if x != "__pycache__" and not (rel == "." and x in skip)]
+        for fn in files:
+            if fn.endswith(".pyc"):
+                continue
+            p = os.path.join(r, fn)
+            try:
+                st = os.stat(p)
+            except OSError:
+                continue
+            out[fn if rel == "." else rel.replace(os.sep, "/") + "/" + fn] = [int(st.st_size), int(st.st_mtime), a2f_sha(p)[1]]
+    return out
+
+
+def receipt_put(key, root, files, source):
+    """An install's receipt, once its files are in place: source {"what", "host", "repo", "release", "file", "sha256"}."""
+    rel = receipt_rel(root)
+    if rel is None or not files:
+        return
+    src = {k: (str(v) if not isinstance(v, list) else [str(x) for x in v]) for k, v in (source or {}).items() if v}
+    with _RCPT_LOCK:
+        receipts_map()[key] = {"rel": rel, "source": src, "at": int(time.time()), "panel": APP_VER_UI, "files": files}
+        try:
+            receipts_flush()
+        except OSError as ex:
+            log_error("install", "its receipt was not written: %s" % log_scrub(str(ex))[:160], level="WARN")
+    try:
+        receipt_judge_one(load_config(), key)
+    except Exception:
+        pass
+
+
+def receipt_drop(keys):
+    """Receipts removed - an Uninstall's."""
+    with _RCPT_LOCK:
+        m = receipts_map()
+        if any(k in m for k in keys):
+            for k in keys:
+                m.pop(k, None)
+            try:
+                receipts_flush()
+            except OSError:
+                pass
+    for k in keys:
+        RECEIPT_VIEW.pop(k, None)
+
+
+def receipt_kinds(cfg):
+    """key -> (label, its folder in use now, whether it is here, the folders at its top that are parts of their own)."""
+    out = {}
+    for be in UNINSTALL_BACKENDS["llama"]:
+        d = engine_dir(cfg, "llama", be)
+        out["llama:" + be] = ("llama.cpp " + BACKEND_NAMES[be], d, os.path.isfile(os.path.join(d, "llama-server.exe")), ())
+    for be in UNINSTALL_BACKENDS["acpp"]:
+        d = engine_dir(cfg, "acpp", be)
+        out["acpp:" + be] = ("audio.cpp " + BACKEND_NAMES[be], d, bool(find_acpp_exe(d)) if os.path.isdir(d) else False, ("temp",))
+    for b in BASALT_BUILDS:
+        d, lab = basalt_dir(cfg, b), BASALT_BUILDS[b]["label"]
+        out["basalt:" + b] = (lab, d, os.path.isfile(basalt_exe(cfg, b)), BASALT_PY_PARTS + (BASALT_CUDA_DIRNAME,))
+        out["basalt-python:" + b] = (lab + "'s own Python", basalt_py_dir(cfg, b), bool(basalt_py_state(cfg, b)["exe"]), ())
+        out["basalt-env:" + b] = (lab + "'s Python environment", basalt_env_dir(cfg, b), os.path.isfile(conv_env_exe(basalt_env_dir(cfg, b))), ())
+    cd = os.path.join(basalt_dir(cfg), BASALT_CUDA_DIRNAME)
+    out["cuda13"] = ("the CUDA 13 runtime", cd, os.path.isdir(cd) and bool(os.listdir(cd)), ())
+    own = ps_own_list()
+    out["pwsh"] = ("PowerShell 7", os.path.dirname(own[0][1]) if own else ps_own_root(), bool(own), ())
+    home = conv_py_home()
+    vers = tuple(n for n in (os.listdir(home) if os.path.isdir(home) else []) if CONV_PY_VER_RX.match(n))
+    out["llpy-python"] = ("llama.cpp's own Python", home, bool(conv_py_state()["exe"]), vers)
+    out["llpy-env"] = ("llama.cpp's Python environment", conv_env_dir(), os.path.isfile(conv_env_exe()), ())
+    out["converter"] = ("llama.cpp's converter", conv_dir(), os.path.isfile(os.path.join(conv_dir(), "manifest.json")), ())
+    out["basalt-converter"] = ("Basalt's converter", bconv_dir(), os.path.isfile(os.path.join(bconv_dir(), "manifest.json")), ())
+    return out
+
+
+def receipt_compare(rec, root, skip, full=False, step=None, touched=None):
+    """[(name, "content" | "missing" | "added")] - the files its receipt names against the folder, then one listing of the
+    folder for executables and libraries the receipt does not name. full: each file by content; else by size and modified
+    time, and by content only where one differs (a touched date is no change - its new date put in touched, so the next
+    start does not read it again)."""
+    out = []
+    for name, (size, mt, sha) in sorted((rec.get("files") or {}).items()):
+        p = os.path.join(root, *name.split("/"))
+        try:
+            st = os.stat(p)
+        except OSError:
+            out.append((name, "missing"))
+            continue
+        if full or int(st.st_size) != size or int(st.st_mtime) != mt:
+            if int(st.st_size) != size or a2f_sha(p)[1] != sha:
+                out.append((name, "content"))
+            elif touched is not None and int(st.st_mtime) != mt:
+                touched[name] = int(st.st_mtime)
+        if step:
+            step()
+    names = set(rec.get("files") or {})
+    for r, dirs, files in os.walk(root):
+        rel = os.path.relpath(r, root)
+        dirs[:] = [x for x in dirs if x != "__pycache__" and not (rel == "." and x in skip)]
+        for fn in files:
+            if fn.lower().endswith(RECEIPT_ADDED):
+                k = fn if rel == "." else rel.replace(os.sep, "/") + "/" + fn
+                if k not in names:
+                    out.append((k, "added"))
+    return out
+
+
+def receipt_judge_one(cfg, key, full=False, step=None, kinds=None):
+    """One install's verdict, kept in RECEIPT_VIEW: ok - installed by the panel, as installed; changed - its files since;
+    none - not installed by the panel. None when it is not here."""
+    if key == "python":
+        return receipt_python_judge()
+    k = (kinds or receipt_kinds(cfg)).get(key)
+    if not k or not k[2]:
+        RECEIPT_VIEW.pop(key, None)
+        return None
+    label, here, _present, skip = k
+    with _RCPT_LOCK:
+        rec = dict(receipts_map().get(key) or {})
+    root = os.path.join(STACK, *str(rec.get("rel") or "").split("/")) if rec.get("rel") else ""
+    if not rec or os.path.normcase(os.path.abspath(root)) != os.path.normcase(os.path.abspath(here)):
+        v = {"state": "none", "what": label}
+    else:
+        moved = {}
+        ch = receipt_compare(rec, root, skip, full, step, moved)
+        if moved:                                    # the same content under a new date: the date kept, read once
+            with _RCPT_LOCK:
+                fs = (receipts_map().get(key) or {}).get("files") or {}
+                for n, t in moved.items():
+                    if n in fs:
+                        fs[n] = [fs[n][0], t, fs[n][2]]
+                try:
+                    receipts_flush()
+                except OSError:
+                    pass
+        v = {"state": "changed" if ch else "ok", "what": label, "from": (rec.get("source") or {}).get("host", ""),
+             "release": (rec.get("source") or {}).get("release", ""), "n": len(rec.get("files") or {}),
+             "files": [list(x) for x in ch[:24]], "more": max(0, len(ch) - 24), "full": bool(full)}
+    RECEIPT_VIEW[key] = v
+    return v
+
+
+def receipt_python_judge():
+    """The panel's own Python: the version winget installed at the panel's asking, against the one it runs on. It keeps no
+    files - Windows and winget update it, and other programs share it."""
+    with _RCPT_LOCK:
+        rec = dict(receipts_map().get("python") or {})
+    import platform
+    now = platform.python_version()
+    v = {"state": "none" if not rec else "ok" if rec.get("version") == now else "outside", "what": "the panel's Python " + now}
+    RECEIPT_VIEW["python"] = v
+    return v
+
+
+def receipt_python_put():
+    """A Python update winget made at the panel's asking: its package id and the version it installed."""
+    import platform
+    with _RCPT_LOCK:
+        receipts_map()["python"] = {"id": "Python.Python.%d.%d" % tuple(sys.version_info[:2]), "version": platform.python_version(),
+                                    "source": {"host": "winget"}, "at": int(time.time()), "panel": APP_VER_UI}
+        try:
+            receipts_flush()
+        except OSError:
+            pass
+
+
+def receipt_say(key, v):
+    """A verdict's panel.log line."""
+    if v["state"] == "ok":
+        return "%s%s: installed by the panel from %s, its %d files as installed" % (
+            v["what"], (" " + v["release"]) if v.get("release") else "", v.get("from") or "its publisher", v.get("n") or 0)
+    if v["state"] == "changed":
+        return "%s: changed since the panel installed it: %s%s" % (v["what"], ", ".join("%s (%s)" % (a, b) for a, b in v["files"][:8]),
+                                                                    " and %d more" % (len(v["files"]) - 8 + v.get("more", 0)) if len(v["files"]) > 8 or v.get("more") else "")
+    if v["state"] == "outside":
+        return "%s: updated outside the panel" % v["what"]
+    return "%s: not installed by the panel" % v["what"]
+
+
+def receipts_check(full=False, step=None, said=True):
+    """Every install here judged - by size and time (full: by content) - each said in panel.log, a changed one in Log ›
+    Errors as a warning. The verdicts: {key: verdict}."""
+    cfg = load_config()
+    kinds = receipt_kinds(cfg)
+    out = {}
+    for key in list(kinds) + ["python"]:
+        try:
+            v = receipt_judge_one(cfg, key, full, step, kinds)
+        except Exception as ex:
+            v = None
+            log_error("install", "%s: not checked - %s" % (key, log_scrub(str(ex))[:120]), level="WARN")
+        if not v:
+            continue
+        out[key] = v
+        if said:
+            panel_log("[install] " + receipt_say(key, v))
+            if v["state"] == "changed":
+                _record_issue("install", "warning: " + receipt_say(key, v))
+    return out
+
+
+def receipts_count():
+    """How many files a full check reads."""
+    with _RCPT_LOCK:
+        return sum(len(r.get("files") or {}) for r in receipts_map().values())
+
+
+def receipts_text(view):
+    """install-check.txt: the full check's verdict for each install, dated."""
+    rows = ["PandorumLLM %s - the installs, checked by content %s" % (APP_VER_UI, time.strftime("%Y-%m-%d %H:%M:%S")), ""]
+    rows += [receipt_say(k, v) for k, v in sorted(view.items())] or ["no install found"]
+    return "\n".join(rows) + "\n"
+
+
+def receipt_launch_note(cfg, s):
+    """A launch on a changed engine: one Server Terminal line, once per change (item 10)."""
+    eng = slot_engine(s)
+    key = ("basalt:" + (slot_basalt_build(cfg, s) or "cuda")) if eng == "basalt" else ("llama:" + (slot_backend(cfg, s) or "cuda"))
+    v = RECEIPT_VIEW.get(key) or {}
+    if v.get("state") != "changed":
+        return
+    sig = json.dumps(v.get("files") or [])
+    if RECEIPT_SAID.get((s.get("id"), key)) == sig:
+        return
+    RECEIPT_SAID[(s.get("id"), key)] = sig
+    server_note(s.get("id"), "warn", "%s changed since the panel installed it: %s - the launch goes ahead" % (
+        v["what"], ", ".join("%s (%s)" % (a, b) for a, b in (v.get("files") or [])[:6])))
+
+
+RECEIPT_SAID = {}
+
+
+def receipts_view(remote=False):
+    """The verdicts as the page reads them - a viewer's, the states alone."""
+    return {k: ({"state": v.get("state")} if remote else dict(v)) for k, v in RECEIPT_VIEW.items()}
+
+
 # UNINSTALL, ONE DOOR (v3.98 patch58 hotfix1, the owner, 19 Dec 21:05: "uninstall button next to install/update button for
 # these parts in backend engine pages" - Basalt's builds; v3.98 patch59, item 18, 20 Dec 00:19: "yes add the hotfix items as
 # well"): what the panel installed, on its field's Uninstall - a llama.cpp or audio.cpp build, a Basalt build (its folder's
 # files but its Python and the CUDA 13 runtime, each its own field) or its Python, llama.cpp's Python (its environment and
-# its own CPython), the CUDA 13 runtime in Basalt's folder, and an older line of the panel's Python (winget's uninstall, as
-# Update runs winget - never the line in use). Asked first: what goes, its size, what stays - the page's window says it;
+# its own CPython) and the CUDA 13 runtime in Basalt's folder (an older line of the panel's Python left with v3.98 patch60,
+# item 7 - the owner: "no point to show other older packs"). Asked first: what goes, its size, what stays - the page's window says it;
 # removed once confirmed. Refused while an install, an update or a Build runs, while the Performance Test runs, and while
 # a server it runs is up. A card's settings, packs, models and launchers stay. Host only: /api/uninstall is absent from
 # REMOTE_POST_OK.
@@ -56071,66 +56956,6 @@ UNINSTALL_KEEP = {"llama": "your models, launchers and cards' settings",
                   "basalt": "a card's settings for it, its packs, its launchers and Basalt's converter",
                   "llpy": "llama.cpp's converter itself and its Builds' files",
                   "cuda13": "the Basalt builds, and llama.cpp's own CUDA folder"}
-_PY_RM = {"minor": "", "running": False, "ok": None, "say": ""}   # an older Python line's uninstall, winget's (item 18)
-_PY_OLD = {"at": 0.0, "v": []}                                     # this PC's Python lines, read from the registry, kept a minute
-
-
-def py_installed_lines(found=None):
-    """Python.org's Pythons on this PC, by their registry entries (PEP 514: Software\\Python\\PythonCore, this user's and
-    this PC's): [{"minor", "version", "path"}], newest first - the 64-bit lines winget's Python.Python.3.<n> names alone
-    (not 3.12-32, not a free-threaded 3.13t), an entry whose folder is gone left out. found: the gate's stand-in for the
-    registry, [(tag, version, folder)]."""
-    if found is None:
-        found = []
-        try:
-            import winreg
-        except ImportError:
-            winreg = None
-        for hive in ((winreg.HKEY_CURRENT_USER, winreg.HKEY_LOCAL_MACHINE) if winreg else ()):
-            try:
-                k = winreg.OpenKey(hive, r"Software\Python\PythonCore", 0, winreg.KEY_READ | winreg.KEY_WOW64_64KEY)
-            except OSError:
-                continue
-            with k:
-                for n in itertools.count():
-                    try:
-                        tag = winreg.EnumKey(k, n)
-                    except OSError:
-                        break
-                    try:
-                        with winreg.OpenKey(k, tag + r"\InstallPath") as ip:
-                            path = str(winreg.QueryValueEx(ip, "")[0] or "")
-                        with winreg.OpenKey(k, tag) as t:
-                            try:
-                                ver = str(winreg.QueryValueEx(t, "Version")[0] or "")
-                            except OSError:
-                                ver = ""
-                    except OSError:
-                        continue
-                    found.append((tag, ver, path))
-    out, seen = [], set()
-    for tag, ver, path in found:
-        if not re.match(r"^3\.\d{1,2}$", str(tag)) or not path or not os.path.isdir(path):
-            continue
-        k = (tag, os.path.normcase(os.path.abspath(path)))
-        if k not in seen:
-            seen.add(k)
-            out.append({"minor": tag, "version": ver or tag, "path": path})
-    return sorted(out, key=lambda r: int(r["minor"].split(".")[1]), reverse=True)
-
-
-def py_old_lines():
-    """The panel's Python's older lines, for Runtimes: every 64-bit python.org line here but the one the panel runs on."""
-    if time.time() - _PY_OLD["at"] > 60.0:
-        try:
-            _PY_OLD.update(v=py_installed_lines(), at=time.time())
-        except Exception:
-            _PY_OLD.update(v=[], at=time.time())
-    run_m = "%d.%d" % tuple(sys.version_info[:2])
-    here = os.path.normcase(os.path.dirname(os.path.abspath(sys.executable or "")))
-    return [r for r in _PY_OLD["v"] if r["minor"] != run_m and os.path.normcase(os.path.abspath(r["path"])) != here]
-
-
 def _un_plan(label, paths, held, kind, **more):
     """An Uninstall's plan from what it removes: refused while what holds it runs, or when nothing is there."""
     if held:
@@ -56146,7 +56971,7 @@ def _un_plan(label, paths, held, kind, **more):
 def uninstall_plan(kind, ident, what, cfg=None):
     """What an Uninstall removes - {"label", "paths", "bytes", "keep", "say"} - or {"error"}, why it is refused."""
     cfg = cfg or load_config()
-    if any(r["running"] for r in INSTALLS.values()) or _PY_RM["running"]:
+    if any(r["running"] for r in INSTALLS.values()):
         return {"error": "an install, an update or a Build is running - one thing at a time"}
     job = PT.get("job")
     if job and not job.done:
@@ -56174,44 +56999,7 @@ def uninstall_plan(kind, ident, what, cfg=None):
     if kind == "cuda13":
         return _un_plan("The CUDA 13 runtime", [os.path.join(basalt_dir(cfg), BASALT_CUDA_DIRNAME)],
                         basalt_build_busy(cfg, "cuda", every=True), kind)
-    if kind == "pyline":
-        run_m = "%d.%d" % tuple(sys.version_info[:2])
-        if not re.match(r"^3\.\d{1,2}$", ident or ""):
-            return {"error": "Uninstall takes a Python line, as 3.14"}
-        if ident == run_m:
-            return {"error": "the panel runs on Python %s - its own line is never uninstalled" % run_m}
-        row = next((r for r in py_old_lines() if r["minor"] == ident), None)
-        if not row:
-            return {"error": "Python %s is not installed - or not as python.org's 64-bit Python" % ident}
-        if not winget_exe():
-            return {"error": "winget is not on this PC - uninstall Python %s from Windows' Installed apps" % ident}
-        size = _path_bytes(row["path"])
-        return {"label": "Python %s" % row["version"], "paths": [], "bytes": size, "minor": ident,
-                "keep": "the Python %s the panel runs on, and every Python of the panel's own making" % run_m,
-                "say": "winget uninstalls it - Python.Python.%s, in %s (~%s). The panel keeps running and Runtimes says when it is done; "
-                       "Windows asks for administrator rights where it was installed for every user." % (ident, log_scrub(row["path"]), _hub_gb(size))}
-    return {"error": "Uninstall takes llama, acpp, basalt, llpy, cuda13 or pyline"}
-
-
-def py_line_uninstall(minor, run=None):
-    """An older line of the panel's Python uninstalled by winget, in its own thread - its answer on Runtimes and in the
-    panel's log. run: the gate's stand-in for winget."""
-    pid = "Python.Python." + minor
-    _PY_RM.update(minor=minor, running=True, ok=None, say="winget is uninstalling %s..." % pid)
-    sse_notify("state")
-    try:
-        cmd = [winget_exe() if run is None else "winget", "uninstall", "--id", pid, "--exact", "--disable-interactivity"]
-        p = run(cmd) if run else subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900, **NOWIN)
-        tail = [ln.strip() for ln in str(p.stdout or "").splitlines() if ln.strip()][-1:]
-        ok, say = p.returncode == 0, ("Python %s uninstalled by winget" % minor if p.returncode == 0
-                                      else "winget did not uninstall Python %s (exit %s): %s" % (minor, p.returncode, log_scrub(" ".join(tail))[:160]))
-    except Exception as ex:
-        ok, say = False, "winget did not answer: %s" % log_scrub(str(ex))[:160]
-    _PY_OLD["at"] = 0.0
-    _PY_RM.update(running=False, ok=ok, say=say)
-    panel_log("[python] " + say)
-    sse_notify("state")
-    return ok
+    return {"error": "Uninstall takes llama, acpp, basalt, llpy or cuda13"}
 
 
 def engine_uninstall(kind, ident, what, confirm, cfg=None):
@@ -56222,10 +57010,6 @@ def engine_uninstall(kind, ident, what, confirm, cfg=None):
     plan = uninstall_plan(kind, ident, what, cfg)
     if plan.get("error"):
         return plan
-    if kind == "pyline":
-        threading.Thread(target=py_line_uninstall, args=(ident,), daemon=True).start()
-        return {"ok": True, "started": True}
-
     def _ro(fn, p, _x):                         # a read-only file - Windows' - made writable and removed again
         os.chmod(p, 0o666)
         fn(p)
@@ -56265,6 +57049,8 @@ def engine_uninstall(kind, ident, what, confirm, cfg=None):
     elif kind == "llpy":
         with _CONV_LOCK:
             _CONV["py"] = None                  # its check's answer was the python just removed
+    receipt_drop({"llama": [kind + ":" + ident], "acpp": [kind + ":" + ident], "cuda13": ["cuda13"], "llpy": ["llpy-python", "llpy-env"],
+                  "basalt": ["basalt-python:" + ident, "basalt-env:" + ident] if what == "python" else ["basalt:" + ident]}.get(kind, []))   # (v3.98 patch60, item 10)
     said = "%s uninstalled - %s" % (plan["label"], plan["say"])
     panel_log("[uninstall] " + said + (" - not removed, in use: " + ", ".join(left) if left else ""))
     sse_notify("state")
@@ -56766,7 +57552,12 @@ def llama_install_worker(line_id=""):
             raise RuntimeError(_ck16["say"] + (" - the build in %s is untouched" % dest if _had16 else " - nothing was put in place")
                                + "; the archives are kept for a retry")
         _hi_log("   %s" % _ck16["say"])
+        _rf60 = receipt_files(stage)                     # its receipt, from the files it checked (v3.98 patch60, item 10)
         stage_move(stage, dest)
+        receipt_put("llama:" + be, dest, _rf60, {"what": "llama.cpp %s %s" % (BACKEND_NAMES[be], tag), "host": "github.com",
+                    "repo": "ggml-org/llama.cpp", "release": _hit15.get("release") or tag,
+                    "file": [a["name"] for a, _w in ((main, ""),) + (((cudart, ""),) if be == "cuda" else ())],
+                    "sha256": [asset_sha(a) for a, _w in ((main, ""),) + (((cudart, ""),) if be == "cuda" else ())]})
         for zp, what in got:
             try:
                 os.remove(zp)
@@ -71594,6 +72385,23 @@ def api_logs_save(body=None):
                 made = []
                 try:
                     items = paths
+                    if not isinstance(_view, dict) and not _pics:
+                        # THE INSTALLS, BY CONTENT (v3.98 patch60, item 10): every file the receipts list read again, its
+                        # count in Save's own line; the verdict packed as install-check.txt
+                        _n60, _k60 = receipts_count(), [0]
+
+                        def _rs60():
+                            _k60[0] += 1
+                            if _k60[0] % 50 == 0 or _k60[0] == _n60:
+                                with _SAVE7Z_LOCK:
+                                    SAVE7Z.update(say="checking the installs - file %d of %d" % (_k60[0], _n60))
+                        try:
+                            _v60 = receipts_check(full=True, step=_rs60, said=False)
+                        except Exception as _x60:
+                            _v60 = {"check": {"state": "none", "what": "the check did not run (%s)" % log_scrub(str(_x60))[:120]}}
+                        items = list(paths) + [("install-check.txt", receipts_text(_v60).encode("utf-8"))]
+                        with _SAVE7Z_LOCK:
+                            SAVE7Z.update(say="")
                     if isinstance(_view, dict):
                         def _say(done, total, text):
                             with _SAVE7Z_LOCK:
@@ -76725,6 +77533,7 @@ def redact_state(st):
     st.pop("startFaults", None)                       # the host's own notice (v3.97 patch7)
     st.pop("rocmFound", None)                         # the places ROCm was found, by path (v3.98 patch32, the review)
     st.pop("runtimes", None)                          # the host's programs and their paths (v3.98 patch29)
+    st["receipts"] = receipts_view(remote=True)       # the states alone (v3.98 patch60, item 10)
     _b43 = st.get("basalt")
     if isinstance(_b43, dict):                        # Basalt's folders masked; a pack's file shows, its folders do not (v3.98 patch43)
         # each build's folder and its own Python's path (v3.98 patch58: the builds; the Python's path was left before)
@@ -76898,11 +77707,41 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _fleet_refused(self):
+        """Any method but GET and HEAD on the server list: 405 (v3.98 patch60, item 9) - True when it was."""
+        if self.path.split("?", 1)[0] != FLEET_LIST_PATH:
+            return False
+        if client_scope(self) is None:
+            self.send_response(403); self.send_header("Connection", "close"); self.end_headers(); return True
+        self._send(405, "application/json", '{"error":"the server list is read-only: GET or HEAD"}', {"Allow": "GET, HEAD"})
+        return True
+
+    def do_HEAD(self):
+        if self.path.split("?", 1)[0] == FLEET_LIST_PATH and client_scope(self) is not None:
+            fleet_list_answer(self, head=True); return
+        if self.path.split("?", 1)[0] == FLEET_LIST_PATH:
+            self.send_response(403); self.send_header("Connection", "close"); self.end_headers(); return
+        self.send_error(501, "Unsupported method ('HEAD')")
+
+    def do_PUT(self):
+        if not self._fleet_refused():
+            self.send_error(501, "Unsupported method ('PUT')")
+
+    def do_DELETE(self):
+        if not self._fleet_refused():
+            self.send_error(501, "Unsupported method ('DELETE')")
+
+    def do_PATCH(self):
+        if not self._fleet_refused():
+            self.send_error(501, "Unsupported method ('PATCH')")
+
     def do_GET(self):
         scope = client_scope(self)
         if scope is None:
             self.send_response(403); self.send_header("Connection", "close"); self.end_headers(); return
         self._scope = scope
+        if self.path.split("?", 1)[0] == FLEET_LIST_PATH:   # the server list, to any scope the door let in (v3.98 patch60, item 9)
+            fleet_list_answer(self); return
         if self.path.startswith("/client/"):          # a client's pages, on the host's screen (v3.91 patch2)
             self._relay("GET"); return
         self._sib = panel_sibling_origin(self) if self.path.split("?", 1)[0] == "/api/peer-hello" else ""
@@ -77240,6 +78079,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        if self._fleet_refused():                    # (v3.98 patch60, item 9)
+            return
         scope = client_scope(self)
         if scope is None:
             self.send_response(403); self.send_header("Connection", "close"); self.end_headers(); return
@@ -78109,8 +78950,9 @@ PAGE = """<!doctype html>
   .netband.netclus { gap:56px 64px; }
   .netclu { display:flex; flex-direction:column; align-items:center; }
   .netcrow { display:flex; justify-content:center; align-items:flex-start; gap:20px; margin-top:64px; }
-  .netnogpu { display:flex; align-items:center; justify-content:center; min-width:172px; min-height:40px;
-              border:1px dashed #3a4152; border-radius:12px; color:var(--dim); font-size:11.5px; }
+  /* the servers with no GPU shown: a cluster with no box, at its line's foot - in line with a GPU's servers beside it
+     (v3.98 patch60, item 12; the owner, 20 Dec 13:52: "I see zero reason to show no GPU box in any case") */
+  .netclu.netloose { align-self:flex-end; }
   .netcol { display:flex; flex-direction:column; align-items:center; gap:22px; }
   .netbox { position:relative; background:#12161d; border:none; border-radius:10px;
             padding:8px 12px; width:max-content; min-width:172px; box-sizing:border-box; cursor:grab;
@@ -81655,7 +82497,7 @@ function showPsub(s) {
 const PERM_TREE = {
   host: [
     ["FLEET AND SERVERS", [
-      "Launch / Terminate / Exit the fleet - Launch All, the LLM button and a Basalt card's Start start Basalt servers first and one at a time; a llama.cpp server on a Basalt server's card is stopped first, only after you say yes, and started again once Basalt serves or fails",
+      "Launch / Terminate / Exit the fleet - Launch All, the LLM button and a Basalt card's Start start Basalt servers first and one at a time; a llama.cpp server on a Basalt server's card is stopped first, only after you say yes, and started again once Basalt serves or fails - a Basalt server serves once its log says its weights are loaded; before a Basalt start the RAM check reads again every 10 s, five times, then refuses the start",
       "Create & edit launcher templates (.ps1)",
       "Assign launchers, swap models",
       "Edit sampler params, reset them, thinking source",
@@ -81679,10 +82521,10 @@ const PERM_TREE = {
       "Hub: reads huggingface.co only when you press Search, open a model or open Calibration's Texts - its lists, ggml-org's collection of decision models, config.json, a safetensors index, the first MiB of a file, the first few MiB of a decision model's GGUF for its keys, the general sets' file lists - and downloads the GGUF you pick or the general set you Get; a card's pictures come through the panel from huggingface.co, one hosted elsewhere is a link",
       "Converter's Build page: reads the model's repo and its quantization repos on huggingface.co for the imatrix files they hold (each by its header) when a model's Build page opens and on Look again - nothing downloads",
       "Converter: downloads a model's safetensors and the imatrix its Build takes from huggingface.co, and llama.cpp's converter files from github.com; converts and quantizes in the Converter Work Folder, checks each output's header, places it in the Models Folder, and keeps every run in its History",
-      "The Converter's Python: a CPython of its own - python-build-standalone's, from github.com, checked against its release's SHA256SUMS, in llama.cpp-convert-py in the panel's folder - and an environment made from it, its packages from PyPI's file host - each file checked against the sha256 PyPI publishes for it - built beside the one in place and swapped in once it passes its test",
+      "The Converter's Python: a CPython of its own - python-build-standalone's, from github.com, checked against its release's SHA256SUMS, in llama.cpp-convert-py in the panel's folder - and an environment made from it, its packages from PyPI's file host - each file checked against the sha256 PyPI publishes for it - built beside the one in place and swapped in once it passes its test - a newer Python line in a folder of its version, the older one removed once the new one serves",
       "Calibration: Harvest reads your own session logs; Compose writes calibration texts; the imatrix and the Tests run llama.cpp's tools on this PC; a Test's files are packed only when you press Pack",
       "Clean: deletes the Converter's work files you tick, and nothing else",
-      "Hub › Models › Basalt: reads huggingface.co only when you press Search - the lists, and a few KiB of a pack's header for its row; Download fetches a .basalt pack, checked against the sha256 Hugging Face publishes, into the Models Folder. Hub › Converter › Basalt: Install / Update fetches Basalt's own converter for your Basalt's version - tools/convert, the tools/ files it imports and data/draft-vocab - from Basalt's repository on github.com, each file checked against its git id, into basalt-convert in the panel's folder; it runs with Basalt's Python as it ships, writing the pack into the Models Folder; Get fetches a base's checkpoint and drafter into the Converter Work Folder, each file checked; Math check writes basalt-math-check.py in the panel's folder and runs it with Basalt's Python; the Converter keeps its page (bconv-state.json) and its Build History (bconv-history.json) in the Converter Work Folder; Quality check runs Basalt's own basalt-bench on the pack, against a reference file you pick, on one card, held as a Build's",
+      "Hub › Models › Basalt: reads huggingface.co only when you press Search - the lists, and a few KiB of a pack's header for its row; Download fetches a .basalt pack, checked against the sha256 Hugging Face publishes, into the Models Folder. Hub › Converter › Basalt: Install / Update fetches Basalt's own converter for your Basalt's version - tools/convert, the tools/ files it imports and data/draft-vocab - from Basalt's repository on github.com, each file checked against its git id, into basalt-convert in the panel's folder; it runs with Basalt's Python as it ships, writing the pack into the Models Folder; Get fetches a base's checkpoint and drafter into the Converter Work Folder, each file checked; Math check writes basalt-math-check.py in the panel's folder and runs it with Basalt's Python; the Converter keeps its page (bconv-state.json) and its Build History (bconv-history.json) in the Converter Work Folder; Quality check runs Basalt's own basalt-bench on the pack, against a reference file you pick, on one card, held as a Build's; Basalt's Python's Install and Update from its card too, as on Runtimes; a checkpoint selected on the Build page, and again at Build: its files' headers read by Basalt's own converter code in Basalt's Python - nothing written in the checkpoint; where convert.py needs it, a view of the checkpoint - basalt-view beside its folder, its files hard-linked, nothing copied, renamed or deleted, removed after the Build or the check; a file the index names beside the shards linked there under a shard's name",
       "Hub's Untagged RP models: each maker on the Makers list asked for its own models too, on Search, each answer kept a while"]],
     ["ENGINES AND RUNTIMES", [
       "TTS Samplers & Sampler Guide: reads model_specs/<family>.json inside your installed audio.cpp folder (read-only, no network); Audio Speed time-stretches finished WAV files locally in memory with Python's standard library",
@@ -81690,14 +82532,15 @@ const PERM_TREE = {
       "Basalt on Settings > Backend Engines, each on its own button and only while no Basalt server runs: its release from github.com; its own Python inside its folder - python-build-standalone's CPython from github.com, checked against its release's SHA256SUMS - and the environment made from it (Basalt's Python, on Runtimes), with the packages Basalt's uv.lock pins, from PyPI's file host, each checked against the lock's sha256; the CUDA 13 runtime from llama.cpp's release on github.com when none is here; with Update the Converter with Basalt on, its converter - tools/convert, the tools/ files it imports and data/draft-vocab - for the same version in the same go. Each through a window that names what it fetches, its size and GitHub's sha256, and only that is installed. A Basalt server keeps a cache of its own under your user folder (.cache\\\\basalt) - Basalt's, not the panel's",
       "PowerShell 7 installed or updated as the panel's own copy, from github.com, beside any other on this PC - nothing of Windows' is changed",
       "Hold clocks on a server card, this PC only: the first time it is switched on for a card, Windows asks (UAC) to register two tasks in Task Scheduler's PandorumLLM folder - hold and release, your own, run with highest privileges whether you are signed in or not, with no password stored, so no window shows - each running NVIDIA's nvidia-smi.exe (System32 or NVIDIA's folder) with fixed arguments: -lgc and -lmc at the card's top clocks, and -rgc and -rmc. The panel starts them with schtasks while a server with it on runs and when the last one stops; the cards it holds are kept in clock-hold.json in the panel's folder. Switching it off leaves the tasks; Task Scheduler removes them",
-      "Python's Update: the panel closes, winget - Windows' own installer - installs it from python.org, and the panel starts again; the llama.cpp and audio.cpp servers keep running - the Lip Sync server, which runs on the panel's Python, is stopped by hand first. An older python.org Python the panel no longer runs on can be uninstalled by winget from Runtimes - never the one it runs on",
+      "Python's Update: the panel closes, winget - Windows' own installer - installs it from python.org, and the panel starts again; the llama.cpp and audio.cpp servers keep running - the Lip Sync server, which runs on the panel's Python, is stopped by hand first. The panel keeps the package id and the version winget installed at its asking, to tell one updated outside it",
       "Before the panel starts, the launcher checks Python and PowerShell 7 and says what it found; its Install Python starts winget",
+      "Install receipts: install-receipts.json in the panel's folder - written only at the end of an install the panel ran, from the files it checked; at each start the files' sizes and times are compared, and by content before Log > Save. No paths, names or addresses; nothing is sent anywhere",
       "Checking for newer audio.cpp, llama.cpp, Basalt, PowerShell 7 and PandorumLLM releases (asks github.com), and for a newer Python (asks winget). GitHub's answers are kept in github-answers.json in the panel's folder, so a restart reads them; nothing is asked of GitHub's API while its hourly limit for this network is used up - the releases' own pages on github.com are read instead (releases.atom, each release's page and its file list). An optional GitHub token, set on Settings > Backend Engines, is kept in fleet-config.json, never shown on a page or written to a log, and sent to api.github.com alone. On a second PC, the AI PC's panel is asked first for the answers it keeps",
       "Updating PandorumLLM itself: fetches the release from github.com, checks it against the published sha256, replaces files inside the PandorumLLM folder only, keeps a backup of the previous version in logs, and restarts"]],
     ["SETTINGS, FILES AND LOGS", [
       "Settings: folders, engines, permissions - model folder, all file & log access",
       "panel-run.json in the panel's folder: this session's process id and port, removed as it exits - the next start waits for a session still closing instead of taking another port",
-      "Session logs: the newest sessions kept by the count you set, older ones deleted at the panel's start; Log > Save packs the ticked sessions' logs, Save pictures their kept pictures, and the viewer's archive, where your browser saves downloads; Begin a new session starts fresh log files in the same folder",
+      "Session logs: the newest sessions kept by the count you set, older ones deleted at the panel's start; Log > Save packs the ticked sessions' logs, Save pictures their kept pictures, and the viewer's archive, where your browser saves downloads; Begin a new session starts fresh log files in the same folder; Log > Save first checks the installs' files by content against their receipts and packs install-check.txt",
       "Log > Save also packs Basalt's engine.log - for each pack a Basalt server card runs, the lines of the ticked sessions, cleaned as the logs are; a Basalt card's memory report reads the parts its start placed from it. The one file the panel reads outside the folders you point it at: Basalt keeps it in the .cache folder of your user profile, under basalt; it is read, never changed",
       "A terminal's Separator and Clear, and their undo - marks in the session's own log",
       "The Payload window's Save to file: the record as one page, its pictures read from the session's kept pictures, packed in a .7z sent to your browser's downloads - its temporary file removed once sent, nothing kept",
@@ -81727,6 +82570,7 @@ const PERM_TREE = {
            "The Payload window's Save to file: the record as one page, packed by the host and sent to the viewer's browser - the host keeps nothing",
            "Read-only - changes nothing on the host, but for the Remote PC's Lip Sync import",
            "Sees the panel version and whether an update is available - the update itself can only be started on the host",
+           "With Server list on: /fleet.json, the servers' names, ports, states, models, contexts and engines, and what the host has read of each model - read-only, with no folders, logs, keys or addresses",
            "Proxy Setup, TTS and Provider Statistics are not offered; a terminal's Separator and Clear, the Log page's Save and its viewer's archive, and Runtimes are the host's alone",
            "SkyrimNet YAML only on the Remote PC's own page: Add its Providers.yaml and Download providers.yaml, built for it and written nowhere on the host",
            "Audio > Lip Sync only on the Remote PC's own page: Better Facial Animations imported into the host - dropped, or its archive chosen with Add mod - and the host's sets read-only. The host keeps what its own import keeps; a DLL only when Windows finds it signed by Microsoft Corporation",
@@ -81856,14 +82700,41 @@ function permSettingsHtml() {
         + "Turn it Off to remove that access. "
         + "Note: the first time PandorumLLM starts, Windows may ask to allow it on networks - allow Private networks "
         + "only. SkyrimNet reaches the provider ports, which follow the Remote IP on Proxy › Proxy Setup - this "
-        + "switch is the panel page alone.")
+        + "switch is the panel page alone, and the Server list below, when that is on too.")
     +   '<button id="netmode-on" class="stop" onclick="setNetMode(true)">On</button>'
     +   '<button id="netmode-off" class="stop" onclick="setNetMode(false)">Off</button>'
     +   '<span class="hint" id="netmode-state"></span></div>'
     + '<div id="netmode-url" class="hint" style="margin-top:8px"></div>'
     + '<div id="netmode-note" style="margin-top:10px;line-height:1.5;font-weight:600"></div>'
+    // THE SERVER LIST (v3.98 patch60, item 9): its own switch, under Remote Access's - a program on another PC reads the
+    // servers there, read-only, while both are on
+    + '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px">' + qmTip("<b>Server list</b>",
+        "A read-only list of the servers at /fleet.json on this panel's port, for a program on another PC: each server's name, "
+        + "port and state, the model it runs or will run, its context while it runs, its engine, whether its port is open to "
+        + "the Remote PC, and what the panel has read of its model - its name, kind, family and size. No folders, command lines, "
+        + "keys, logs, names of this PC or its user, or addresses. This PC reads it, and so do the PCs Remote Access lets in while "
+        + "it is on. Off by default: then the address answers 404")
+    +   '<button id="fleetlist-on" class="stop" data-hostonly onclick="setFleetList(true)">On</button>'
+    +   '<button id="fleetlist-off" class="stop" data-hostonly onclick="setFleetList(false)">Off</button>'
+    +   '<span class="hint" id="fleetlist-state"></span></div>'
+    + '<div id="fleetlist-url" class="hint" style="margin-top:8px"></div>'
     + '</div>'
     + trustCardHtml();
+}
+function fleetListPaint(r) {
+  const on = !!r.fleetList, lan = r.mode === "lan" && r.lanUrl;
+  const bon = document.getElementById("fleetlist-on"), boff = document.getElementById("fleetlist-off");
+  const st = document.getElementById("fleetlist-state"), url = document.getElementById("fleetlist-url");
+  if (bon) bon.classList.toggle("on", on);
+  if (boff) boff.classList.toggle("on", !on);
+  if (st) st.innerHTML = !on ? "OFF - /fleet.json answers 404" : lan ? '<span style="color:var(--ok)">ON - this PC and the PCs Remote Access lets in read it</span>'
+    : '<span style="color:var(--ok)">ON - this PC reads it; other PCs once Remote Access is on</span>';
+  if (url) url.innerHTML = !on ? "" : 'Read at: <b class="hb">' + esc((lan ? r.lanUrl : "http://127.0.0.1:" + (r.port || "") + "/") + "fleet.json") + '</b>';
+}
+async function setFleetList(on) {
+  const r = await post("/api/settings", { fleetListOn: !!on });
+  if (r && r.error) { uiAlert(r.error); return; }
+  await loadNetInfo();
 }
 async function loadNetInfo() {
   try {
@@ -81882,6 +82753,7 @@ async function loadNetInfo() {
     const note = document.getElementById("netmode-note");
     if (note) note.innerHTML = on ? "" : '<span style="color:var(--warn)">Remote access is OFF - only this PC can open the panel.</span>';
     trustPaint(r);                                 // this panel as a client (v3.91 patch2)
+    fleetListPaint(r);                             // the server list (v3.98 patch60, item 9)
   } catch (e) {}
 }
 async function setNetMode(on) {
@@ -83304,7 +84176,9 @@ function renderNetGuide() {
       'In SkyrimNet: <b>Voice › Text-to-Speech</b> at <code>http://&lt;AI PC&gt;:7860</code>, <b>Bard Singing</b> at '
         + '<code>http://&lt;AI PC&gt;:8002/v1/chat/completions</code>, and the BFA Remote Bridge’s <b>Server address</b> the AI PC, '
         + 'port 7871 (' + L("Audio › Lip Sync", "lips") + ' on the AI PC shows both).',
-      'The same page is the AI PC’s read-only view: Live Network, the terminals and the vaults - what you click plays on this PC.']]]);
+      'The same page is the AI PC’s read-only view: Live Network, the terminals and the vaults - what you click plays on this PC.',
+      'A program on this PC that needs the AI PC’s servers - their states, ports and models - reads <code>http://&lt;AI PC&gt;:' + esc(port)
+        + '/fleet.json</code> once <b>Server list</b> is on, under ' + remote + ' on the AI PC.']]]);
   else if (k === "multi") h += ngSteps([["On each client PC", [
       'On ' + ips + ': <b>2 PC setup</b>, <b>PandorumLLM PC (this machine)</b> this PC, <b>Remote PC (SkyrimNet PC)</b> the gaming PC - '
         + 'so SkyrimNet can reach the providers placed here.',
@@ -85052,11 +85926,14 @@ function renderConvGuide() {
               + 'from PyPI, each checked against the checksum the panel carries. They go into a private environment made from the converter&#39;s '
               + 'own Python - python-build-standalone&#39;s, from GitHub, apart from the Python the panel runs on; your own Python is never touched. '
               + 'The field lists every package with the version required and the version installed, and offers ' + B("Update") + ' when the panel needs '
-              + 'another version. ' + gL("Settings › Backend Engines › Runtimes", "eng:rt") + ' shows it as llama.cpp&#39;s Python.',
+              + 'another version - or a newer Python line, once the lock has a full set for it. ' + gL("Settings › Backend Engines › Runtimes", "eng:rt") + ' shows it as llama.cpp&#39;s Python.',
             B("Basalt") + ' - ' + gL("Hub › Converter › Basalt", "conv:basalt") + ' has a ' + B("Converter") + ' field of its own: Basalt&#39;s own converter for '
               + 'your Basalt&#39;s version, from Basalt&#39;s repository on GitHub, every file checked before it is used, run with Basalt&#39;s Python - or, with '
               + B("Update the Converter with Basalt") + ' on, at the foot of ' + gL("Settings › Backend Engines › Basalt", "eng:basalt")
-              + ', Basalt&#39;s own install brings it, whether one was installed before or not.'])   // (v3.98 patch46)
+              + ', Basalt&#39;s own install brings it, whether one was installed before or not. Basalt&#39;s Python is on the same card, with its '
+              + B("Install") + ' and ' + B("Update") + ' (Uninstall stays on Runtimes). On its Build page, ' + B("Converts") + ' means Basalt&#39;s own '
+              + 'converter read the checkpoint&#39;s files, for the readers it can check before a Build; a file it would refuse beside the shards '
+              + 'goes into the Build&#39;s view under a shard&#39;s name.'])   // (v3.98 patch46; patch60, items 8, 13, 15 and 16)
           + '<div style="margin-top:6px">Both are needed only for safetensors models. A BF16 GGUF needs neither: it goes straight to quantizing.</div>')
         + hgStep(3, "Check the folders", 'On ' + gL("Settings › Folder Settings", "folders") + ':'
           + ugList([gL("Converter Work Folder", "folders:convWorkDir") + ' - everything the Converter keeps while it works: downloads, the BF16 work files, '
@@ -85933,7 +86810,7 @@ function renderHub() {
 // HUB > CONVERTER > BASALT (v3.98 patch44): Basalt's own converter, run as it is with Basalt's Python - its sources a
 // checkpoint folder on this PC or a base its docs build in one run, fetched first; each row one of convert.py's flags
 const BCONV = { st: null, asked: 0, busy: false, tab: "build", pend: "",
-                form: { checkpoint: "", drafter: "", drafterRepo: "", withDrafter: "off", mlpNvfp4: "off", expertsMxfp8: "", head: "", dense: "",
+                form: { checkpoint: "", drafter: "", drafterRepo: "", withDrafter: "off", mlpNvfp4: "off", expertsMode: "", expertsMxfp8: "", head: "", dense: "",
                         pleQ: "", headI8: "off", layout: "off", expertStats: "", vision: "on", name: "", out: "" },
                 g: { gguf: "", sectionsFrom: "", vision: "", dspark: "", hfDir: "", bf16: "off", name: "", out: "" } };   // GGUF → Basalt's rows (v3.98 patch51)
 function bconvAsk() {
@@ -85960,7 +86837,7 @@ function bconvRow(lab, key, ctl, tip) {
 // A publisher's release keeps its own formats: no TYPE. The rows fill Name and Pack file until either is typed in.
 function bcvQuantTag(l, F) {
   const fl = ((((BCONV.st || {}).readers) || {})[l.type] || {}).flags || [], on = function (k) { return fl.indexOf(k) >= 0 && F[k] === "on"; };
-  const n = l.layers || 0, mx = fl.indexOf("expertsMxfp8") >= 0 && l.moe ? Object.keys(bcvLayerSet(F.expertsMxfp8)).filter(function (x) { return +x < n; }).length : 0;
+  const n = l.layers || 0, mx = fl.indexOf("expertsMxfp8") >= 0 && l.moe ? Object.keys(bcvMx(F, n)).length : 0;
   const ex = mx && mx >= n ? "MXFP8" : "NVFP4" + (mx ? "-MX8x" + mx : "");
   if (l.type === "gemma4" || l.type === "gemma4_unified") return "F8" + (l.moe ? "-EXP-" + ex : "") + (on("mlpNvfp4") ? "-MLP-NVFP4" : "") + (l.vision && F.vision === "off" ? "-TEXT" : "");
   if (l.type === "qwen3_5_moe" || l.type === "qwen3_5_text") return "NVFP4" + (F.head === "nvfp4" ? "" : "-hf8");
@@ -86003,7 +86880,7 @@ function bcvSelect(s) {
   const K = bcvKin(s), drep = K.drep, kf = (K.kin && K.kin.flags) || [], has = function (f) { return kf.indexOf(f) >= 0; };
   // its base's published pack's (v3.98 patch59, item 1): the table, the dense projections, the head and the layout as Basalt builds it
   Object.assign(F, { checkpoint: "", drafter: "", drafterRepo: drep, withDrafter: drep ? "on" : "off",
-                     mlpNvfp4: has("--mlp-nvfp4") ? "on" : "off", expertsMxfp8: "", head: "",
+                     mlpNvfp4: has("--mlp-nvfp4") ? "on" : "off", expertsMode: "", expertsMxfp8: "", head: "",
                      dense: has("--dense-i8 only") ? "i8" : has("--dense-q8-0") ? "q8" : "", pleQ: has("--ple-q iq4_nl") ? "iq4_nl" : "",
                      headI8: has("--head-i8") ? "on" : "off", layout: has("--one-copy") ? "on" : "off",
                      expertStats: "", vision: "on", name: stem, out: stem.replace(/[^A-Za-z0-9._-]+/g, "-") + ".basalt",
@@ -86045,6 +86922,20 @@ function bcvLayers(set) {
   }
   return out.join(",");
 }
+// THE MXFP8 EXPERTS' TOGGLE (v3.98 patch60, item 14): none, layers or all - the form's, else read from a kept build's list -
+// and the layers it sets, as bconv_mx_mode and bconv_mx_layers read them on the panel's side
+function bcvMxMode(F, n) {
+  if (["none", "layers", "all"].indexOf(F.expertsMode) >= 0) return F.expertsMode;
+  const k = Object.keys(bcvLayerSet(F.expertsMxfp8)).filter(function (x) { return !n || +x < n; }).length;
+  return !k ? "none" : n && k === n ? "all" : "layers";
+}
+function bcvMx(F, n) {
+  const m = bcvMxMode(F, n), out = {};
+  if (m === "all" && n) { for (let i = 0; i < n; i++) out[i] = true; return out; }
+  if (m === "none") return out;
+  Object.keys(bcvLayerSet(F.expertsMxfp8)).forEach(function (x) { if (!n || +x < n) out[x] = true; });
+  return out;
+}
 function bcvLayerSet(s) {
   const out = {};
   String(s || "").split(",").forEach(function (p) {
@@ -86057,7 +86948,7 @@ function bcvLayerSet(s) {
 // its docs' types - a cell a flag changes can be clicked, by its flag's own reach: the MLP as one, the experts by layer;
 // the rest greyed, Basalt's own. 48 px a cell (the owner, 19:16: "make sure that the tensor boxes are wide enough to fit text")
 function bcvMapRows(l, F) {
-  const t = l.type, mx = bcvLayerSet(F.expertsMxfp8);
+  const t = l.type, mx = bcvMx(F, l.layers || 0);
   if (t === "gemma4" || t === "gemma4_unified")
     return { strip: [["head", "Output head", "FP8", false]],
              rows: [["attn", "Attention", function () { return "FP8"; }, false], ["mlp", "MLP", function () { return F.mlpNvfp4 === "on" ? "NVFP4" : "FP8"; }, true]]
@@ -86070,12 +86961,21 @@ function bcvMapRows(l, F) {
                     ["experts", "Experts", function (i) { return mx[i] ? "MXFP8" : "NVFP4"; }, true]] };
   return null;
 }
+function bcvMxToggles(F, n) {
+  const m = bcvMxMode(F, n), tg = function (k, lab, tip) { return swToggle(m === k, 'data-act="hubBcMx" data-id="' + k + '" title="' + tip + '"', lab); };
+  return '<span class="swrow" style="display:inline-flex;flex-wrap:wrap;gap:6px 22px">' + tg("none", "None", "every layer&#39;s experts NVFP4")
+    + tg("layers", "Layers", "the layers you click in the map below MXFP8, the others NVFP4") + tg("all", "All", "every layer&#39;s experts MXFP8") + '</span>';
+}
 function bcvMapHtml(l, F) {
   const m = bcvMapRows(l, F);
   if (!m) return '<div class="hint">Basalt’s converter sets every tensor of this reader - no flag changes them.</div>';
+  const pick = bcvMxMode(F, l.layers || 0) === "layers";        // the experts take clicks under Layers alone (v3.98 patch60, item 14)
   const cell = function (g, i, ty, can) {
+    if (g === "experts" && can)
+      return '<span class="convcell ' + convTier(ty) + '"' + (pick ? ' data-act="hubBcCell" data-g="experts" data-l="' + i + '"' : "")
+        + ' title="' + esc(ty + (pick ? " - click: MXFP8 - click again: NVFP4" : " - None / All sets every layer - turn Layers on to pick layers")) + '">' + esc(ty) + '</span>';
     return '<span class="convcell ' + convTier(ty) + (can ? "" : " clock") + '"' + (can ? ' data-act="hubBcCell" data-g="' + g + '" data-l="' + i + '"' : "")
-      + ' title="' + esc(ty + (can ? " - a click sets it" + (g === "experts" ? " for this layer" : g === "mlp" || g === "dense" ? " for every layer" : "") : " - set by Basalt’s converter for this model")) + '">' + esc(ty) + '</span>';
+      + ' title="' + esc(ty + (can ? " - a click sets it" + (g === "mlp" || g === "dense" ? " for every layer" : "") : " - set by Basalt’s converter for this model")) + '">' + esc(ty) + '</span>';
   };
   const w = (($("bcv-model") || {}).clientWidth || 1100) - 220, per = Math.max(8, Math.floor(w / 51)), L = l.layers || 0;
   let h = '<div class="bcvmap"><div class="bcvrow">' + m.strip.map(function (s) { return '<span class="bcvlab" style="width:auto;margin-right:6px">' + esc(s[1]) + '</span>' + cell(s[0], -1, s[2], s[3]); }).join('<span style="width:18px"></span>') + '</div>';
@@ -86094,7 +86994,10 @@ function bcvCell(g, i) {
   else if (g === "dense") F.dense = { "": "q8", q8: "i8", i8: "" }[F.dense || ""];          // Q6_K, Q8_0, int8 rows (v3.98 patch59)
   else if (g === "ple") F.pleQ = F.pleQ === "iq4_nl" ? "" : "iq4_nl";
   else if (g === "head") { if (l && l.type === "qwen3_5_moe") F.head = F.head === "nvfp4" ? "" : "nvfp4"; else F.headI8 = F.headI8 === "on" ? "off" : "on"; }
-  else if (g === "experts") { const s = bcvLayerSet(F.expertsMxfp8); s[i] = !s[i]; F.expertsMxfp8 = bcvLayers(s); }
+  else if (g === "experts") {                       // under Layers alone: a click sets a layer, a second clears it (v3.98 patch60, item 14)
+    if (bcvMxMode(F, (l || {}).layers || 0) !== "layers") return;
+    const s = bcvLayerSet(F.expertsMxfp8); s[i] = !s[i]; F.expertsMxfp8 = bcvLayers(s);
+  }
   renderBConv();
 }
 // THE PLAN: the convert.py command the rows make, asked of the panel - its own rule, never the page's copy of it
@@ -86113,6 +87016,28 @@ function bcvInputFit(el, minPx) {
   el.style.width = bcvFitW(el.value, minPx);
   el.style.maxWidth = "100%";
 }
+// THE MODEL LINE'S VERDICT FROM BASALT'S OWN FILE CHECKS (v3.98 patch60, item 16): asked when a checkpoint on this PC is
+// selected and its rows change what the check reads; while it runs, passed, refused (Basalt's own sentence), a reader with no
+// such step (the table's verdict), or a check that could not run (the table's verdict and why, amber)
+function bcvCheckWant(l) {
+  const F = BCONV.form, sig = l && l.verdict !== "bad" ? JSON.stringify([l.path, F.drafter || "", F.mlpNvfp4, F.vision]) : "";
+  if (!sig || BCV.ckSig === sig) return;
+  BCV.ckSig = sig; BCV.ck = { state: "checking" };
+  post("/api/basalt-conv", { action: "check", checkpoint: l.path, drafter: F.drafter || "", mlpNvfp4: F.mlpNvfp4, vision: F.vision })
+    .then(function (r) { if (BCV.ckSig === sig) { BCV.ck = r || { state: "error", why: "the panel did not answer" }; renderBConv(); } });
+}
+function bcvCheckHtml(l) {
+  bcvCheckWant(l);
+  const c = BCV.ck || {}, table = '<span style="color:' + hubVc(l.verdict) + '">' + esc(l.why) + '</span>';
+  if (l.verdict === "bad" || !c.state) return table;
+  if (c.state === "checking") return '<span class="hubwait">checking with Basalt’s converter</span>';
+  if (c.state === "ok") return '<span class="convverdict" title="' + esc(c.say || "") + '"><span><b style="color:' + hubVc("ok") + '">Converts</b> ' + qmTip("", c.say || "") + '</span></span>';
+  if (c.state === "bad") return '<span class="convverdict" title="' + esc(c.why || "") + '"><span><b style="color:' + hubVc("bad") + '">Not as it stands</b> '
+    + qmTip("", "Basalt’s converter refused the files - the Build waits until it converts") + '</span><span class="hint convwhy" style="color:' + hubVc("bad") + '">Basalt’s converter: ' + esc(c.why || "") + '</span></span>';
+  if (c.state === "none") return table + (c.say ? " " + qmTip("", c.say) : "");
+  return '<span class="convverdict">' + table + '<span class="hint convwhy" style="color:var(--warn)" title="the verdict from config.json; panel.log says why the check did not run">'
+    + 'Basalt’s converter could not check the files - ' + esc(c.why || "") + '</span></span>';
+}
 function bcvModelHtml(S, g, busy) {
   const s = BCV.sel, F = BCONV.form;
   // its header as llama.cpp's Model card's: the title, and Clean at its right (v3.98 patch51; the owner 15 Dec 21:10)
@@ -86120,7 +87045,7 @@ function bcvModelHtml(S, g, busy) {
     + "are convert.py's own flags, shown where its reader takes them") + '</h3><span class="hubrow">' + convCleanBtn() + '</span></div>' + t + '</div>'; };
   if (!s) return head('<div class="hint">Select a model in Found - a checkpoint on Hugging Face or a folder on this PC.</div>');
   const f = s.hf ? BCV.facts[convKey(s)] || null : null, l = bcvLoc(S, s);
-  let h = '<div class="hubrow" style="gap:10px"><b>' + esc(s.hf || convLeaf(s.path)) + '</b>' + (f ? convVerdictHtml(f) : l ? '<span style="color:' + hubVc(l.verdict) + '">' + esc(l.why) + '</span>' : "") + '</div>';
+  let h = '<div class="hubrow" style="gap:10px"><b>' + esc(s.hf || convLeaf(s.path)) + '</b>' + (f ? convVerdictHtml(f) : l ? bcvCheckHtml(l) : "") + '</div>';
   // a GGUF: the GGUF → Basalt Converter's
   if (s.kind === "gguf") {
     const gh = installFor("hub"), here = !!s.path || ((S.gguf || {}).sources || []).some(function (x) { return convLeaf(x.path) === convLeaf(s.file); });
@@ -86163,12 +87088,19 @@ function bcvModelHtml(S, g, busy) {
   h += '<div class="hint" style="width:auto;margin-top:4px">' + esc(l.path) + ' \\u00b7 ' + esc(l.type) + ' \\u00b7 ' + hubGb(l.bytes) + (l.layers ? ' \\u00b7 ' + l.layers + ' layers' : "")
     + (l.experts ? ' \\u00b7 ' + l.experts + ' experts' : "") + '</div>';
   // 1 Quant
+  // (v3.98 patch60, item 15) a file the index names beside the shards: linked into the view under a shard's name
+  (l.renamed || []).forEach(function (r) {
+    h += '<div class="hint" style="width:auto;margin-top:6px">' + esc(r[0]) + ' holds ' + esc(r[2]) + (r[0] === "model.safetensors" ? "" : ' beside the shards')
+      + ' - convert.py reads it in the view as ' + esc(r[1]) + ', hard-linked; nothing in the checkpoint renamed or copied.</div>';
+  });
   if ((l.leftOut || []).length) h += '<div class="hint" style="width:auto;color:var(--warn);margin-top:6px">' + esc(l.leftOut.join(", ")) + ' - not in its '
     + 'model.safetensors.index.json: the Build leaves ' + (l.leftOut.length > 1 ? "them" : "it") + ' out (Basalt’s converter refuses a file beside the shards that holds '
     + 'model tensors). convert.py reads a view of the checkpoint without ' + (l.leftOut.length > 1 ? "them" : "it") + ' - its files hard-linked, nothing deleted.</div>';   // (v3.98 patch58, item 28)
   h += '<h4 class="hubh3" style="margin-top:14px">1 &middot; Quant' + (bcvStartTip() ? " " + qmTip("", bcvStartTip()) : "") + '</h4><div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr));gap:14px 28px;margin-top:6px">'
     + (has("mlpNvfp4") ? bconvRow("MLP in NVFP4", "mlp-nvfp4", sw("mlpNvfp4"), "The MLP's projections as NVFP4; the attention's stay FP8 (convert.py's words). The 31B needs it to fit a 32 GB card, by Basalt's docs") : "")
-    + (has("expertsMxfp8") && l.moe ? bconvRow("Experts in MXFP8 at layers", "experts-mxfp8", inp("expertsMxfp8", 160, "e.g. 0,5,10-12"), "The layers whose routed experts are MXFP8, rounded once from BF16 - the others NVFP4. A click on an expert cell in the map sets its layer") : "")
+    + (has("expertsMxfp8") && l.moe ? bconvRow("Experts in MXFP8", "experts-mxfp8", bcvMxToggles(F, l.layers || 0),
+        "The layers whose routed experts are MXFP8, rounded once from BF16 - the others NVFP4. One toggle is on: None, Layers or All. With Layers on, a "
+        + "click on a layer's Experts cell in the map below makes it MXFP8, and a second click takes it back to NVFP4; nothing is picked for you") : "")
     + (has("head") ? bconvRow("Output head", "head", sel("head", [["", "FP8 - convert.py's default"], ["nvfp4", "NVFP4"]]), "A BF16 head rounded to FP8 rows with a scale per row, or to NVFP4") : "")
     + (has("dense") ? bconvRow("Dense projections", "dense-q8-0 / dense-i8", sel("dense", [["", "Q6_K - convert.py’s default"], ["q8", "Q8_0"],
           ["i8", "int8 rows - Basalt’s published pack"]]), "The attention, GDN and shared-expert projections: Q6_K (convert.py’s default), Q8_0 (--dense-q8-0), or int8 "
@@ -86303,7 +87235,7 @@ function bconvField(S, bs) {
     + (S.version ? instLinkHtml("https://github.com/jesdga95/basalt/releases/tag/v" + S.version) + " " : "")      // (v3.98 patch51, item 5)
     + (!S.installed ? instPill("Basalt not installed", INST.err) : !f ? instPill("not installed", INST.dim)
       : instPill("Installed v" + f.version + " · " + f.files + " files", old || miss ? INST.warn : INST.ok) + (old ? " " + instPill("Update available! - your Basalt is v" + S.version, INST.warn)
-        : miss ? " " + instPill("Update needed - fetched without " + miss.join(" and "), INST.warn) : ""))];
+        : miss ? " " + instPill("Update needed - fetched without " + miss.join(" and "), INST.warn) : "")) + rcptPill("basalt-converter")];   // (v3.98 patch60, item 10)
   if (!S.installed) rows.push(convFieldHint('<span style="color:var(--warn)">Install Basalt on ' + bs + ' first.</span>'));
   rows.push(convFieldHint('installs into <code>' + esc(S.dir || "") + '</code>'));
   let end = "";
@@ -86341,10 +87273,16 @@ function bconvTabs() {
 // the converter's card, each page's: its title, Basalt's converter and Basalt's Python - then This PC, and on Build its
 // Options (v3.98 patch51, item 11)
 function bconvCard(S, title, tip, opts) {
-  const rt = pageLink("Settings \u203a Backend Engines \u203a Runtimes", "goEng", "rt"), bs = pageLink("Settings \u203a Backend Engines \u203a Basalt", "goEng", "basalt");
+  const bs = pageLink("Settings \u203a Backend Engines \u203a Basalt", "goEng", "basalt");
+  // BASALT'S PYTHON WITH ITS RUNTIMES CONTROLS (v3.98 patch60, item 13): Install, Update or Rebuild from the one builder,
+  // and the install's bar while it runs; Uninstall stays on Runtimes
+  const env = (basaltB("cuda") || {}).env || {};
   return '<div class="card set">' + tsectTip(title, tip) + bconvField(S, bs) + instField([
-      instHead("Basalt’s Python", "Basalt's own environment - its packages on Settings › Backend Engines › Runtimes") + " "
-        + (S.python.ok ? instPill("installed \u00b7 Python " + (S.python.version || "?"), INST.ok) : instPill("not installed", INST.err) + ' <span style="color:var(--warn)">install it on ' + rt + '</span>')])
+      instHead("Basalt’s Python", "Basalt's own environment - its packages on " + "Settings › Backend Engines › Runtimes, where its Uninstall is") + " " + basaltPyBtns("cuda") + " "
+        + (!S.python.ok ? instPill("not installed", INST.err)
+          : env.ok && env.stale ? instPill("installed \u00b7 Python " + (S.python.version || "?") + " - " + env.stale, INST.warn)
+          : instPill("installed \u00b7 Python " + (S.python.version || "?"), INST.ok)) + rcptPill(["basalt-python:cuda", "basalt-env:cuda"])])
+    + basaltInstallHtml(installFor(basaltPage("cuda")), ["python"])
     + '<div class="convlines">' + convPcLine("bpc", S.res, S.work) + (opts ? bconvOptsLine(S) : "") + '</div></div>';
 }
 // BASALT'S CONVERTER'S OPTIONS (v3.98 patch51, item 11; the owner 15 Dec 21:13: "add resource reporter and resource selector
@@ -87787,6 +88725,7 @@ function hubAct(d, el, ev) {
     return true;
   }
   if (d.act === "hubBcSwitch") { BCONV.form[id] = BCONV.form[id] === "on" ? "off" : "on"; renderBConv(); return true; }
+  if (d.act === "hubBcMx") { BCONV.form.expertsMode = ["none", "layers", "all"].indexOf(id) >= 0 ? id : "none"; renderBConv(); return true; }   // (v3.98 patch60, item 14)
   if (d.act === "hubBcTab") { BCONV.tab = id === "gguf" ? "gguf" : "build"; bconvAsk(); renderBConv(); return true; }      // (v3.98 patch51, item 1)
   if (d.act === "hubBgPick") { bggufPick(id); renderBConv(); return true; }
   if (d.act === "hubBgSwitch") { BCONV.g[id] = BCONV.g[id] === "on" ? "off" : "on"; renderBConv(); return true; }
@@ -88244,7 +89183,8 @@ function convConvField(s) {
       + (!f ? "Install" : old ? "Update" : "Reinstall") + '</button> '
       + (s.build ? instLinkHtml("https://github.com/ggml-org/llama.cpp/releases/tag/" + b) + " " : "")      // (v3.98 patch51, item 5)
       + (!s.build ? instPill("llama.cpp names no build", INST.err) : !f ? instPill("not installed", INST.dim)
-        : instPill("Installed b" + f.build + " · " + f.files + " files", old ? INST.warn : INST.ok) + (old ? " " + instPill("Update available! - your llama.cpp is " + b, INST.warn) : "")));
+        : instPill("Installed b" + f.build + " · " + f.files + " files", old ? INST.warn : INST.ok) + (old ? " " + instPill("Update available! - your llama.cpp is " + b, INST.warn) : "")
+          + rcptPill("converter")));                                                     // (v3.98 patch60, item 10)
     if (!s.build) rows.push(convFieldHint('<span style="color:var(--warn)">Install llama.cpp on ' + pageLink("Settings › Backend Engines › llama.cpp", "goEng", "llama") + ' first.</span>'));
     rows.push(convFieldHint('installs into <code>' + esc(s.dir || "") + '</code>'));
   }
@@ -88266,7 +89206,7 @@ function convPyField(s) {
   // with it - greyed, red, and said, until the converter above is installed
   const noConv = !custom && !s.has;
   if (custom) head += " " + instPill("your own environment", INST.dim, p.py || "");
-  else head += " " + convEnvCtl(e, noConv, false);
+  else head += " " + convEnvCtl(e, noConv, false) + rcptPill(["llpy-python", "llpy-env"]);      // (v3.98 patch60, item 10)
   rows.push(head);
   if (custom || e.state === "ok" || e.state === "update") rows.push(convPyCheckRow(s, p, t, custom));
   if (noConv) rows.push(convFieldHint('<span style="color:var(--err)">Install the Converter above first - the Python is made for '
@@ -88294,8 +89234,9 @@ function convEnvCtl(e, noConv, rt) {
       : e.state === "broken" ? " " + instPill(e.broken === "home" ? "broken - the Python it was made from is gone: reinstall it"
         : "broken - its python is missing: reinstall it", INST.err)
       : (rt ? "" : " " + instPill("Installed · Python " + e.python + " · " + (e.pkgs || []).length + " packages", e.state === "update" ? INST.warn : INST.ok))
-        + (e.state === "update" ? " " + instPill(e.updateWhy === "python"
-            ? "Update available! - made from the panel's Python; the converter has its own now (~" + hubGb(e.bytes) + " to download)"
+        + (e.state === "update" ? " " + instPill(e.updateWhy === "python"           // (v3.98 patch60, items 6 and 8)
+            ? "Update available! - made from python.org’s Python " + e.python + "; the converter has its own now (~" + hubGb(e.bytes) + " to download)"
+            : e.updateWhy === "line" ? "Update available! - Python " + e.newest + " is the converter’s newest (~" + hubGb(e.bytes) + " to download)"
             : "Update available! - the panel's packages of " + e.want, INST.warn) : ""));
 }
 // UNINSTALL, ONE BUTTON (v3.98 patch58 hotfix1, the owner: "uninstall button next to install/update button"; v3.98 patch59,
@@ -92759,6 +93700,7 @@ function llField(s, be) {
   const fault = s.state === "absent" ? [engNeeded(s) || be === "cuda" ? INST.err : INST.dim, "not installed"]
               : s.state === "unknown" ? [INST.warn, "installed, but it will not say which build" + (s.version ? " (" + s.version + ")" : "")]
               : null;
+  s = Object.assign({}, s, { rcpt: "llama:" + be });          // its receipt's verdict beside its name (v3.98 patch60, item 10)
   return instEngineField(name, s, "llama", llamaInstallBtn(s, false, be) + (s.state !== "absent" ? uninstallBtn("llama", be, "engine", installFor("llama").running,
     "delete " + name + "’s folder - your models and launchers stay") : ""), fault, llDrop(s, be));
 }
@@ -99156,11 +100098,17 @@ function installAnyRunning() {
 }
 function installVisiblePage() {
   // whose bars are on screen: the page being looked at
-  if (pwshInStart || onEngine("rt")) return "pwsh";     // PowerShell 7's field, in the Start-up checks or on Runtimes (v3.98 patch29)
+  if (pwshInStart) return "pwsh";                       // PowerShell 7's field, in the Start-up checks (v3.98 patch29)
+  // RUNTIMES (v3.98 patch60, item 6): the install running among its fields - llama.cpp's Python's (the Converter's record),
+  // a Basalt build's Python's - so its bar moves and its end repaints the page; else PowerShell 7's
+  if (onEngine("rt")) return ["converter"].concat(["cuda"].concat(Object.keys(((state && state.basalt) || {}).builds || {})).map(basaltPage))
+    .filter(function (p) { const g = installFor(p); return g.running && (p === "converter" ? g.what === "convenv" : g.what === "basalt" && g.item === "python"); })[0] || "pwsh";
   if (onTts()) return "tts";
   // Settings > Backend Engines (v3.91 patch5); the Converter's fetch that llama.cpp's update started, while it runs (v3.98 patch30)
   if (onEngine("llama")) return llamaFollowRunning() ? "converter" : "llama";
   if (onEngine("acpp")) return "acpp";
+  if (curTab === "hub" && curHbSub === "converter" && HB_ENG.converter === "basalt" && (installFor("basalt").running && installFor("basalt").item === "python"))
+    return "basalt";                                // Basalt's Python's install, on its card (v3.98 patch60, item 13)
   if (curTab === "hub") return curHbSub === "converter" ? (HB_ENG.converter === "basalt" ? (BCV.imGo ? "converter" : "bconv") : "converter")    // Basalt's its own (v3.98 patch51), its imatrix's fetch the Converter's (patch58)
     : curHbSub === "calib" ? "calib" : "hub";   // the Hub's downloader, the Converter's (v3.98 patch7), Calibration's (patch20)
   return "";
@@ -99428,7 +100376,7 @@ function pwshFieldHtml() {
   const R = rtData(), ps = R.ps || {}, g = installFor("pwsh"), owns = ps.owns || [];
   const here = ps.ok === true, missing = !here && !ps.path, busy = g.what === "pwsh" && g.running;
   const fault = here ? null : !R.win ? [INST.dim, "not run on this system"] : [INST.err, missing ? "not installed" : "not usable"];
-  let h = instEngineField("PowerShell 7", pwshEngine(), "rt", pwshBtn(), fault, { field: "pwsh", link: ps.releases || "",
+  let h = instEngineField("PowerShell 7", Object.assign(pwshEngine(), { rcpt: "pwsh" }), "rt", pwshBtn(), fault, { field: "pwsh", link: ps.releases || "",
     what: (ps.latest || {}).name || "PowerShell 7’s Windows zip" });                                          // (v3.98 patch51, item 5)
   if (ps.fault) h += '<div class="hint" style="width:auto;line-height:1.7;margin-top:8px;color:var(--err)">' + esc(ps.fault) + '</div>';
   else if (R.win && missing) h += '<div class="hint" style="width:auto;line-height:1.7;margin-top:8px;color:var(--err)">Every server launch runs PowerShell 7 (pwsh.exe). It was not found on this PC, so no server can start.</div>';
@@ -99487,6 +100435,26 @@ function pyEngine() {
 const BASALT_BUILD_IDS = ["cuda", "ada", "ampere"];
 function basaltB(b) { const B = state && state.basalt; return !B ? null : b === "cuda" || !b ? B : (B.builds || {})[b] || null; }
 function basaltPage(b) { return b === "cuda" || !b ? "basalt" : "basalt-" + b; }
+// BASALT'S PYTHON'S BUTTONS, ONE BUILDER (v3.98 patch60, item 13; the owner, 20 Dec 13:55: "can you also add install/update
+// ... for converter python on converter page?"): Runtimes' field and Hub › Converter's Basalt card draw the same - one rule
+// for its button, the page's (v3.98 patch45, the owner: "what makes basalt's python have install again option but llama.cpp's
+// only have greyed out update?"): Install when there is none; Update, amber, when it is stale - its reason on its pill and
+// the button's tip; greyed when current. Rebuild only beside a failed check (his "way B"). Uninstall is Runtimes' alone.
+function basaltPyBtns(b) {
+  b = b || "cuda";
+  const B = basaltB(b);
+  if (!B) return "";
+  const env = B.env || {}, g = installFor(basaltPage(b)), busy = g.what === "basalt" && g.running, lab = B.label || "Basalt";
+  const live = !busy && B.installed, stale = env.ok && !!env.stale, broken = env.ok && !!env.broken;
+  const at = ' data-hostonly data-act="basaltInstall" data-w="python" data-b="' + b + '"';
+  return !env.ok
+    ? '<button class="mandybtn"' + at + (live ? "" : " disabled")
+      + ' title="' + esc(B.installed ? "make " + lab + "’s environment: its own Python, then the packages it pins, each checked" : lab + " first - Settings › Backend Engines › Basalt") + '">Install</button>'
+    : '<button class="mandybtn' + (stale ? " updamb" : "") + '"' + at + (live && stale ? "" : " disabled")
+      + ' title="' + esc(stale ? env.stale + " - Update makes it again" : "installed and current") + '">Update</button>'
+      + (broken ? ' <button class="mandybtn mandyfix"' + at + (live ? "" : " disabled")
+          + ' title="make the environment again from nothing: its packages fetched again and checked">Rebuild</button>' : "");
+}
 function basaltPyFieldHtml(b) {
   b = b || "cuda";
   const B = basaltB(b), env = (B || {}).env || {}, g = installFor(basaltPage(b)), busy = g.what === "basalt" && g.running;
@@ -99508,20 +100476,12 @@ function basaltPyFieldHtml(b) {
       + "python-build-standalone's CPython " + (own.minor || "") + ", from github.com, checked against its release's SHA256SUMS. Its server refuses any package at another version than it pins "
       + "(its uv.lock; a release before Basalt 0.8.0, its requirements.txt, whose wheels the panel holds with PyPI's sha256)"
       + ((B.reqs || []).length ? " - " + B.reqs.map(function (r) { return r[0] + " " + r[1]; }).join(", ") : "")
-      + "; Install fetches each wheel from PyPI's file host and checks it against its sha256. Only on this button." });
-  // ONE RULE FOR ITS BUTTON, THE PAGE'S (v3.98 patch45, the owner: "what makes basalt's python have install again option
-  // but llama.cpp's only have greyed out update?"): Install when there is none; Update, amber, when it is stale - its
-  // reason on its pill and the button's tip; greyed when current. Rebuild only beside a failed check (his "way B").
-  const live = !busy && B.installed, stale = env.ok && !!env.stale, broken = env.ok && !!env.broken;
-  const at = ' data-hostonly data-act="basaltInstall" data-w="python" data-b="' + b + '"';
-  const btn = !env.ok
-    ? '<button class="mandybtn"' + at + (live ? "" : " disabled")
-      + ' title="' + esc(B.installed ? "make " + lab + "’s environment: its own Python, then the packages it pins, each checked" : lab + " first - Settings › Backend Engines › Basalt") + '">Install</button>'
-    : '<button class="mandybtn' + (stale ? " updamb" : "") + '"' + at + (live && stale ? "" : " disabled")
-      + ' title="' + esc(stale ? env.stale + " - Update makes it again" : "installed and current") + '">Update</button>'
-      + (broken ? ' <button class="mandybtn mandyfix"' + at + (live ? "" : " disabled")
-          + ' title="make the environment again from nothing: its packages fetched again and checked">Rebuild</button>' : "")
+      + "; Install fetches each wheel from PyPI's file host and checks it against its sha256. Install and Update here and on Hub › Converter › "
+      + "Basalt - one set of buttons; Uninstall here only." });          // (v3.98 patch60, items 13 and 17)
+  const stale = env.ok && !!env.stale, broken = env.ok && !!env.broken;
+  const btn = basaltPyBtns(b)
       + (env.ok || own.version ? uninstallBtn("basalt", b, "python", busy, "delete " + lab + "’s Python - its environment and its own CPython") : "");
+  eng.rcpt = ["basalt-python:" + b, "basalt-env:" + b];       // (v3.98 patch60, item 10)
   return instEngineField(lab + "’s Python", eng, "rt", btn, !env.ok ? [B.installed ? INST.err : INST.dim, B.installed ? "not installed" : "after " + lab]
                          : broken ? [INST.err, "fails its check - " + env.broken] : stale ? [INST.warn, env.stale] : null,
                          B.installed ? { field: "basaltpy", what: "a wheel " + lab + " pins" } : null)   // (v3.98 patch51, items 5 and 23)
@@ -99536,21 +100496,10 @@ function pyBtn() {
 }
 function pyFieldHtml() {
   const py = rtData().py || {};
-  return instEngineField("The panel’s Python", pyEngine(), "rt", pyBtn(), py.bits === 64 ? null : [INST.warn, (py.bits || "?") + "-bit"])
+  return instEngineField("The panel’s Python", Object.assign(pyEngine(), { rcpt: "python" }), "rt", pyBtn(), py.bits === 64 ? null : [INST.warn, (py.bits || "?") + "-bit"])
     // what the last update left, said once by the run of the panel that follows it (v3.98 patch31)
     + (py.updated && py.updated.say ? '<div style="line-height:1.7;margin-top:8px;color:' + (py.updated.ok ? "var(--ok)" : "var(--err)") + '">'
-       + (py.updated.ok ? "\u2705 " : "\u274C ") + esc(py.updated.say) + '</div>' : "")
-    + pyOldHtml(py);
-}
-// ITS OLDER LINES (v3.98 patch59, item 18): a python.org Python an update installed beside it, which the panel no longer
-// runs on - each with its Uninstall, winget's; never the line in use, so none for it
-function pyOldHtml(py) {
-  const rm = py.rm || {};
-  return (py.old || []).map(function (r) {
-    return '<div class="hint" style="width:auto;line-height:1.7;margin-top:6px">Python ' + esc(r.version) + ' is here too, in <code>' + esc(r.path)
-      + '</code> - the panel no longer runs on it.' + uninstallBtn("pyline", r.minor, "python", !!rm.running, "winget uninstall --id Python.Python." + r.minor + " --exact") + '</div>';
-  }).join("") + (rm.say ? '<div style="line-height:1.7;margin-top:6px;color:' + (rm.running ? "var(--dim)" : rm.ok ? "var(--ok)" : "var(--err)") + '">'
-    + (rm.running ? "" : rm.ok ? "\u2705 " : "\u274C ") + esc(rm.say) + '</div>' : "");
+       + (py.updated.ok ? "\u2705 " : "\u274C ") + esc(py.updated.say) + '</div>' : "");
 }
 // LLAMA.CPP'S PYTHON, ON RUNTIMES (v3.98 patch59, item 4; the owner, 16 Dec: "I thought we already had a separate python
 // for the panel, llama.cpp and basalt each. It has to be separate for each"): the environment llama.cpp's converter runs
@@ -99558,9 +100507,14 @@ function pyOldHtml(py) {
 // Converter's own (convEnvCtl), one install path
 function llPyFieldHtml() {
   const e = rtData().llpy || {}, own = e.ownPython || {}, pk = e.pkgs || [], tree = {};
-  const g0 = installFor("converter"), running = !!g0.running && g0.what === "convenv";
-  const xy = String(own.xy || ""), id = pyMinorOf(own.version) || (xy ? xy.charAt(0) + "." + xy.slice(1) : "");
-  const line = pbsLine(id, "llama.cpp’s converter’s own Python");
+  const g0 = installFor("converter"), g = g0.what === "convenv" ? g0 : {};
+  const xy = String(own.xy || ""), ownId = pyMinorOf(own.version) || (xy ? xy.charAt(0) + "." + xy.slice(1) : "");
+  // MADE FROM ANOTHER PYTHON (v3.98 patch60, item 6): until Update gives it its own, its row is the Python it was made from -
+  // its line, its packages under it - and nothing is said to be "not recorded"
+  const other = e.state === "update" && e.updateWhy === "python", envId = pyMinorOf(e.python), id = other ? envId : ownId;
+  const line = other ? { id: envId, label: "Python " + envId, short: "python.org’s",
+                         who: "python.org’s Python " + e.python + " - the environment was made from it before the converter had a Python of its own" }
+    : pbsLine(id, "llama.cpp’s converter’s own Python");
   const made = e.state === "ok" || e.state === "update";
   if (made && id) tree[id] = [[1, pyFoldHead("llpy", "Converter’s packages", pk.length, "What llama.cpp's converter imports, at the versions the panel's lock names for Python " + id
       + ": each wheel from PyPI, checked against its sha256"), instPill("the panel’s lock " + (e.want || ""), e.state === "update" && e.updateWhy === "lock" ? INST.warn : INST.ok, "")]]
@@ -99569,16 +100523,23 @@ function llPyFieldHtml() {
       return [2, instPill(r[0], INST.dim, ""), r[2] ? instPill(r[2], off ? INST.warn : INST.ok, off ? "the lock names " + r[1] : "the lock's version")
         + (off ? ' <span class="hint">the lock: ' + esc(r[1]) + '</span>' : "") : instPill("not installed", INST.dim, "the lock names " + r[1])];
     }) : []);
-  const eng = Object.assign({}, pyEngine(), { engName: "llama.cpp’s Python", lineDefs: id ? [line] : [], lines: id ? { [id]: own.version || "" } : {}, tree: tree,
-    installedLine: made ? pyMinorOf(e.python) : "", version: made ? e.python : "", behind: false, next: "", err: "", use: null, kind: own.version ? "64-bit" : "",
-    need: "llama.cpp’s converter runs on it - a Python of its own" + (own.version ? " (" + own.version + ")" : "") + ", apart from the panel’s", dir: e.dir || "",
+  const eng = Object.assign({}, pyEngine(), { engName: "llama.cpp’s Python", lineDefs: id ? [line] : [], lines: id ? { [id]: other ? e.python : (own.version || "") } : {}, tree: tree,
+    installedLine: made ? pyMinorOf(e.python) : "", version: made ? e.python : "", behind: false, next: "", err: "", use: null, kind: other || own.version ? "64-bit" : "",
+    need: other ? "made from python.org’s Python " + e.python + " until Update gives it its own (Python " + (e.newest || ownId) + ")"
+      : "llama.cpp’s converter runs on it - a Python of its own" + (own.version ? " (" + own.version + ")" : "") + ", apart from the panel’s", dir: e.dir || "",
+    // (v3.98 patch60, items 6, 8 and 17)
     headTip: "llama.cpp's converter (Hub › Converter) is a Python program: an environment in the panel's folder, made from its own Python beside it - "
-      + "python-build-standalone's CPython " + id + ", from github.com, checked against its release's SHA256SUMS. Its packages are the panel's lock "
-      + (e.want || "") + ", each wheel from PyPI checked against its sha256. Install and Update are Hub › Converter's own" });
+      + "python-build-standalone's CPython, the newest Python line the panel's lock has a full set of packages for (" + (e.newest || id) + " today), from github.com, "
+      + "checked against its release's SHA256SUMS. Update moves it to a newer line once the lock has one - in a folder of its version, beside the one in place until "
+      + "its environment passes its test. Its packages are the panel's lock " + (e.want || "") + ", each wheel from PyPI checked against its sha256. Install and "
+      + "Update are Hub › Converter's own - their progress shows on both pages" });
+  // THE INSTALL'S OWN PROGRESS BLOCK (v3.98 patch60, item 6; the owner, 20 Dec 12:02: "there is no progress bar (the usual
+  // update we do) instead it makes labels change"): Hub › Converter's - the bar with Stop, then the done or failed line
+  eng.rcpt = ["llpy-python", "llpy-env"];                    // (v3.98 patch60, item 10)
   return instEngineField("llama.cpp’s Python", eng, "rt", convEnvCtl(e, !e.hasConv, true)
-      + (e.state !== "absent" || own.version ? uninstallBtn("llpy", "", "python", !!g0.running, "delete llama.cpp’s Python - its environment and its own CPython") : "")
-      + (running ? " " + instPill("installing - " + (g0.step || "starting..."), INST.dim) : ""), null)
-    + (e.why ? '<div class="hint" style="width:auto;line-height:1.7;margin-top:8px;color:var(--warn)">It cannot be installed here: ' + esc(e.why) + '</div>' : "");
+      + (e.state !== "absent" || own.version ? uninstallBtn("llpy", "", "python", !!g0.running, "delete llama.cpp’s Python - its environment and its own CPython") : ""), null)
+    + (e.why ? '<div class="hint" style="width:auto;line-height:1.7;margin-top:8px;color:var(--warn)">It cannot be installed here: ' + esc(e.why) + '</div>' : "")
+    + convFieldEnd(g, "Installing llama.cpp’s Python", e.state === "absent" ? "Not installed" : "Not updated - the environment in place serves on");
 }
 // a minor of a version: "3.14.2" -> "3.14"
 function pyMinorOf(v) { return String(v || "").split(".").slice(0, 2).join("."); }
@@ -99752,6 +100713,7 @@ function acppEngineHtml() {
     // a build nothing here runs is not a fault, and says so in grey
     const fault = (e.state === "ok" || e.state === "update" || e.state === "retired") ? null   // retired: its row says so
       : (e.state === "absent" && be !== "cuda" && !engNeeded(e)) ? [INST.dim, "not installed"] : acppVerdict(e);
+    e = Object.assign({}, e, { rcpt: "acpp:" + be });          // its receipt's verdict beside its name (v3.98 patch60, item 10)
     return instEngineField(name, e, "acpp", acppInstallBtn(e, be) + (e.state && e.state !== "absent" ? uninstallBtn("acpp", be, "engine", installFor("acpp").running || installFor("tts").running,
       "delete " + name + "’s folder - your voices and models stay") : ""), fault, drop);
   }).join("") + acppIllegalRow();
@@ -100018,6 +100980,64 @@ function instPill(text, colour, tip, cls) {
   return '<span class="mandy' + (cls ? " " + cls : "") + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + ' style="' + statFill(colour) + 'color:' + colour
     + (name ? ';background:#1f232a;border-color:#2e333c' : ';border-color:' + colour + "33") + '">' + esc(text) + '</span>';   // darker grey (patch14)
 }
+// A WRAPPED LABEL'S FILL STOPS WHERE ITS TEXT ENDS (v3.98 patch60, item 11; the owner, 20 Dec 13:31: "make label backgrounds
+// only go as far as text does and not the whole rows ... globally in the panel"; 13:44: "keep text and label as it was, but
+// know where the content ends and stop label background there"). A label is an inline-block box: once its text wraps it
+// takes all the room it has, and its fill ran past the text's last line to the row's end. The label stays as it is - its
+// box, text, spacing, colours, corners - and its fill is cut after its text's last line: a clip path from the text's own
+// line boxes (Range.getClientRects), rounded with the label's own corner radius, the inner corner too; above the last line
+// the box's edge is straight. A label on one line is not touched. A glowing label's path is grown by its glow. Run for each
+// label as it appears (one MutationObserver for the page, its work batched to one animation frame) and when its width
+// changes (one ResizeObserver) - never on a timer. Buttons are not labels.
+const LABEL_FIT_SEL = ".mandy,.mand,.badfit,.tbs,.pg-def,.chip,.pill";
+const LABEL_FIT_SKIP = "button,.mandybtn,.tagbtn,.pathbtn";
+const LABEL_FIT_GLOW = 12;          // the reach of --warnglow, 7px blurred and 2px spread
+function labelFit(el) {
+  if (!el) return;
+  if (!el.isConnected) { if (LABEL_FIT_RO) LABEL_FIT_RO.unobserve(el); return; }       // gone from the page: let go
+  if (el.style.clipPath) el.style.clipPath = "";
+  if (el.offsetHeight < 28) return;                          // one line: as it is
+  const r = el.getBoundingClientRect();
+  if (!r.width) return;
+  const rg = document.createRange();
+  rg.selectNodeContents(el);
+  const rs = Array.from(rg.getClientRects()).filter(function (x) { return x.width > 0 && x.height > 0; });
+  if (rs.length < 2) return;
+  const last = rs[rs.length - 1];
+  const prev = rs.filter(function (x) { return x.top < last.top - 2; }).pop();
+  if (!prev) return;
+  const cs = getComputedStyle(el);
+  const pr = parseFloat(cs.paddingRight) || 0, rad = Math.min(parseFloat(cs.borderTopRightRadius) || 0, 6);
+  const W = r.width, H = r.height, m = el.classList.contains("warnglow") ? LABEL_FIT_GLOW : 0;
+  const x = Math.min(W, last.right - r.left + pr), y = (prev.bottom + last.top) / 2 - r.top;
+  if (x >= W - 2 * rad - 1) return;                          // the last line reaches the edge: nothing to cut
+  const k = rad, f = function (n) { return n.toFixed(2); }, A = function (sweep, x2, y2) { return " A " + k + " " + k + " 0 0 " + sweep + " " + f(x2) + " " + f(y2); };
+  el.style.clipPath = m
+    // grown by its glow: the box's outside kept to the glow's reach, the cut after the text as for any label
+    ? "path('M " + f(-m) + " " + f(-m) + " H " + f(W + m) + " V " + f(y) + " H " + f(x + k) + A(0, x, y + k) + " V " + f(H + m) + " H " + f(-m) + " Z')"
+    : "path('M " + f(k) + " 0 H " + f(W - k) + A(1, W, k) + " V " + f(y - k) + A(1, W - k, y) + " H " + f(x + k) + A(0, x, y + k)
+      + " V " + f(H - k) + A(1, x - k, H) + " H " + f(k) + A(1, 0, H - k) + " V " + f(k) + A(1, k, 0) + " Z')";
+}
+const LABEL_FIT_DUE = new Set();
+const LABEL_FIT_RO = typeof ResizeObserver === "function" ? new ResizeObserver(function (es) { es.forEach(function (x) { labelFitDue(x.target); }); }) : null;
+function labelFitDue(el) {
+  if (!el || (el.matches && el.matches(LABEL_FIT_SKIP))) return;
+  if (LABEL_FIT_RO && !el.__lfo) { el.__lfo = 1; LABEL_FIT_RO.observe(el); }
+  if (!LABEL_FIT_DUE.size) requestAnimationFrame(function () { const due = Array.from(LABEL_FIT_DUE); LABEL_FIT_DUE.clear(); due.forEach(labelFit); });
+  LABEL_FIT_DUE.add(el);
+}
+function labelFitStart() {
+  const scan = function (n) {
+    if (!n || n.nodeType !== 1) return;
+    if (n.matches(LABEL_FIT_SEL)) labelFitDue(n);
+    n.querySelectorAll(LABEL_FIT_SEL).forEach(labelFitDue);
+  };
+  scan(document.body);
+  if (typeof MutationObserver === "function")
+    new MutationObserver(function (ms) { ms.forEach(function (mu) { mu.addedNodes.forEach(scan); }); })
+      .observe(document.body, { childList: true, subtree: true });
+}
+try { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", labelFitStart); else labelFitStart(); } catch (e) {}
 // a band's name - and what it is, behind a "?" beside it, when it has a description (v3.98 patch15)
 function instHead(text, tip) {
   return '<span class="mandy' + (tip ? ' qmtip' : '') + '"' + (tip ? ' title="' + esc(tip) + '"' : '')
@@ -100224,6 +101244,19 @@ function ghLeftSay(sep) {
   return (sep || "") + (g.spent ? "GitHub's " + g.limit + " calls an hour for this network are used up - it answers again at " + at
     : "GitHub: " + g.left + " of " + g.limit + " calls left this hour for this network" + (at ? " - they come back at " + at : ""));
 }
+// WHO INSTALLED IT (v3.98 patch60, item 10): a plain label, no button - installed by the panel, changed since the panel
+// installed it (its files in the "?"), not installed by the panel, or - the panel's own Python - updated outside the panel
+function rcptPill(key) {
+  const R = (state && state.receipts) || {}, rank = { changed: 3, outside: 2, none: 1, ok: 0 };
+  const v = Array.isArray(key) ? key.map(function (k) { return R[k]; }).filter(Boolean).sort(function (a, b) { return (rank[b.state] || 0) - (rank[a.state] || 0); })[0]
+    : key && R[key];
+  if (!v || !v.state) return "";
+  const files = (v.files || []).map(function (f) { return f[0] + " (" + f[1] + ")"; }).join(", ") + (v.more ? " and " + v.more + " more" : "");
+  return " " + (v.state === "ok" ? instPill("installed by the panel", INST.ok, "its files as the panel installed them" + (v.from ? ", from " + v.from : ""))
+    : v.state === "changed" ? instPill("changed since the panel installed it", INST.warn, files || "its files differ from what the panel installed")
+    : v.state === "outside" ? instPill("updated outside the panel", INST.dim, "not the version winget installed at the panel's asking")
+    : instPill("not installed by the panel", INST.dim, "the panel holds no receipt of installing it - installed by hand, or before v3.98 patch60"));
+}
 function instEngineField(name, s, engine, btnHtml, faultPair, drop) {
   const lines = s.lineDefs || [];   // its build's own lines (v3.96 patch2) - the release's (v3.98 patch15)
   // a copy whose line the panel never recorded - installed by hand - still says what
@@ -100233,6 +101266,7 @@ function instEngineField(name, s, engine, btnHtml, faultPair, drop) {
   const head = instHead(name, (s.headTip || "") + ghLeftSay(s.headTip ? " · " : "")) + " " + (btnHtml || "")
     + (drop && drop.link ? " " + instLinkHtml(drop.link) : "")                 // its Link (v3.98 patch51, item 5)
     + (faultPair ? " " + instPill(faultPair[1], faultPair[0]) : "")
+    + rcptPill(s.rcpt)                                                         // (v3.98 patch60, item 10)
     + (here && !onALine && !faultPair ? " " + (s.retired
         // a line the release no longer builds: what is here, and that it is no longer built (v3.98 patch15)
         ? instPill("Installed " + here + " · CUDA " + s.retired + " - no longer built", INST.warn, s.note || "")
@@ -106035,9 +107069,11 @@ function buildNet() {
       + netBox("gpu", g.id, esc(nm), esc(g.mem || ""), "#" + esc(g.index), gcol[g.id])
       + '</div>' + (row ? '<div class="netcrow">' + row + '</div>' : '') + '</div>';
   });
+  // NO "NO GPU" BOX (v3.98 patch60, item 12): a server with no GPU chosen, or whose GPU is hidden or gone, stands in the band
+  // after the GPU clusters - no box above it, no line to a GPU; it still takes providers and can be dragged onto a GPU
   const loose = servers.filter(s => !(s.gpuId in gcol));
   if (loose.length)
-    h += '<div class="netclu"><div class="netnogpu">no GPU</div><div class="netcrow">' + loose.map(srvCol).join("") + '</div></div>';
+    h += '<div class="netclu netloose"><div class="netcrow">' + loose.map(srvCol).join("") + '</div></div>';
   h += '</div>';
   if (!servers.length) h += '<div class="hint" style="text-align:center;margin-top:12px">no servers configured</div>';
 
@@ -106066,8 +107102,6 @@ function netEqualize() {
       wrap.querySelectorAll(".netdrop").forEach(function(z) { z.style.minWidth = (w + 20) + "px"; });
     }
   });
-  const dk = wrap.querySelector(".netdock");      // the "no GPU" place as tall as a GPU's (patch35 item 14)
-  wrap.querySelectorAll(".netnogpu").forEach(function(z) { z.style.height = dk ? dk.getBoundingClientRect().height + "px" : ""; });
 }
 function drawNetLines() {
   const wrap = document.getElementById("netwrap"), svg = document.getElementById("netlines");
@@ -106924,7 +107958,7 @@ function basaltBuildFieldHtml(b) {
   const eBtn = '<button class="mandybtn" data-hostonly data-act="basaltEngPick" data-b="' + b + '"' + (busy || (B.installed && !behind) ? " disabled" : "")
     + ' title="' + esc(!B.installed ? "install " + lab : behind ? "a newer " + lab + " is published" : "installed and current") + '">' + (B.installed ? "Update" : "Install") + '</button>';
   const eFault = B.installed ? (B.floor ? [INST.err, "older than the panel runs"] : null) : [cards ? INST.err : INST.dim, "not installed"];
-  return instEngineField(lab + " CUDA", basaltEngField(B), "basalt", eBtn + (B.installed ? uninstallBtn("basalt", b, "engine", busy, "delete " + lab + "’s files - its Python and the CUDA 13 runtime stay") : ""), eFault,
+  return instEngineField(lab + " CUDA", Object.assign(basaltEngField(B), { rcpt: "basalt:" + b }), "basalt", eBtn + (B.installed ? uninstallBtn("basalt", b, "engine", busy, "delete " + lab + "’s files - its Python and the CUDA 13 runtime stay") : ""), eFault,
       { field: basaltPage(b), link: B.newestUrl || "https://github.com/" + (B.repo || "jesdga95/basalt") + "/releases", what: lab + "’s Windows x64 zip" })     // (v3.98 patch51, item 5)
     + basaltInstallHtml(g, ["engine"]);
 }
@@ -106945,7 +107979,7 @@ function renderEngBasalt() {
                + "data/flags.toml where it ships one, else the panel's table of Basalt's releases - an update unlocks what it brings. The CUDA 13 runtime is "
                + "one for all three. The converter is Basalt's own.", engCheckHtml("basalt"))
     + basaltBuildFieldHtml("cuda") + basaltBuildFieldHtml("ada") + basaltBuildFieldHtml("ampere")
-    + instEngineField("CUDA 13 runtime", basaltCudaField(B), "basalt", cBtn, cFault,
+    + instEngineField("CUDA 13 runtime", Object.assign(basaltCudaField(B), { rcpt: "cuda13" }), "basalt", cBtn, cFault,
         { field: "basaltcuda", link: "https://github.com/ggml-org/llama.cpp/releases" + ((cu.offer || {}).build ? "/tag/" + cu.offer.build : ""),
           what: (cu.offer || {}).file || "llama.cpp’s CUDA 13 runtime zip" })
     + basaltInstallHtml(g, ["cuda"]) + basaltConvFollowRow() + '</div>');
@@ -112905,7 +113939,7 @@ const PG_BA = [
       how:"<p>Basalt's RAM guard. Under this much free RAM a new request waits up to 30 s for RAM to come back; with free RAM under 1 GiB or half of this - on Windows, under it for 10 s straight - a running request is stopped with an error.</p><p>Basalt never page-locks into the reserve as it loads: its expert cache and its file-read staging leave it free for the rest of the fleet. 0 turns the guard off - on a PC whose RAM the fleet fills, Basalt's page-locked RAM then takes what the TTS, the song server and the other servers need.</p>" },
     { name:"Basalt: experts in memory", flag:"expert-cache / resident-experts / resident-budget-gib", keys:["expert-cache", "resident-experts", "resident-budget-gib"],
       range:"auto by default",
-      how:"<p><b>expert-cache</b>: expert blobs kept in VRAM - auto takes what fits after the weights, the session and the reserve; or a count. <b>resident-experts</b>: keep the experts the card does not hold in page-locked RAM. <b>resident-budget-gib</b>: at most this many GiB of experts in RAM, the hottest first.</p>" },
+      how:"<p><b>expert-cache</b>: expert blobs kept in VRAM - auto takes what fits after the weights, the session and the reserve; or a count. <b>resident-experts</b>: keep the experts the card does not hold in page-locked RAM. <b>resident-budget-gib</b>: at most this many GiB of experts in RAM, the hottest first.</p><p>With auto, Basalt sizes its page-locked copy from the RAM free at its start. Windows caps the RAM the GPUs page-lock - half the RAM by default, across the cards - so a start can stop there with RAM free; a number here caps the copy.</p>" },
     { name:"Basalt: checkpoint pool", flag:"checkpoint-pool-mib", keys:["checkpoint-pool-mib"], range:"MiB · default 4,096",
       how:"<p>Page-locked RAM the conversation checkpoints of every slot share, held from the start.</p><p>Basalt's prompt cache, given no row: <b>prompt-cache</b> (6 by default) and <b>prompt-cache-root</b> (2048 by default), Basalt's own.</p>" },
     { name:"Basalt: conversation cache", flag:"conversation-cache-mib", keys:["conversation-cache-mib"], range:"MiB · 0 = off (default)",
@@ -115250,6 +116284,8 @@ function basaltVramModel(r) {
       + (E.imgBorrow ? " or to an image (up to " + vramVal(E.imgBorrow) + ")" : "") + ". While lent, those experts come from this copy over the card's PCIe link"
       + (E.pcie ? " (" + E.pcie + " GB/s, its probe)" : "") + (E.lendKept && E.lendAll && E.lendKept < E.lendAll
         ? ", and from the SSD for the " + Math.round(E.lendAll - E.lendKept) + " of " + Math.round(E.lendAll) + " lendable slots it does not cover" : "") + "."
+      // how the copy is sized and what caps it (v3.98 patch60, item 4)
+      + " The copy is sized from the RAM free at the start, so a start with more free RAM takes more; Resident budget (GiB) caps it."
     : (R.experts ? "What Basalt holds in RAM now, from its /metrics" : said("resident RAM mode: " + (ramXp / 1024).toFixed(2) + " GiB of experts in RAM (page-locked)"))
       + (E.liveRam ? " - replies read " + (E.liveRamPct != null ? E.liveRamPct + "%" : vramVal(E.liveRam)) + " of the experts from RAM: " + said("experts live in VRAM … RAM "
         + (E.liveRam / 1024).toFixed(1) + " GiB") : ""));
@@ -118206,6 +119242,7 @@ def main():
                         # clears what one may have left behind
                         panel_verify_install()
                         panel_update_tidy()
+                        receipts_check()             # every install's receipt, by size and time (v3.98 patch60, item 10)
                 except Exception:
                     pass
                 try:
