@@ -5,7 +5,7 @@
   const css = '<style id="p59css">'
     + '.p59cap{margin:20px 0 8px;color:var(--dim);font-size:12.5px}.p59cap b{color:var(--txt)}'
     + '.p59was{opacity:.55}'
-    + '.p59term{font:12px Consolas,monospace;background:#0a0c10;border-radius:8px;padding:10px 12px;color:#c9ced6;overflow-x:auto;white-space:pre;line-height:1.7;'
+    + '.p59term{font:12px Consolas,monospace;background:#0a0c10;border-radius:8px;padding:10px 12px;color:#c9ced6;overflow-x:auto;white-space:pre-wrap;word-break:break-word;line-height:1.7;'
     + 'box-shadow:0 0 0 1px #1d2026}'
     + '.p59term .ok{color:var(--ok)}.p59term .wa{color:var(--warn)}.p59term .er{color:#ff5d5d}.p59term .dm{color:#7d8592}'
     + '.p59dlg{max-width:560px;padding:16px 18px;border-radius:10px;background:#14171d;box-shadow:0 0 0 1px #2b2f37,0 12px 40px rgba(0,0,0,.5)}'
@@ -167,14 +167,18 @@
     + '[23:07:31] SPAWN Server 1: GIGABYTE RTX 5090\n'
     + '[23:07:44] <span class="ok">✅ Server 1: GIGABYTE RTX 5090 serving on :1236 - loaded in 13 s</span>\n'
     + '[23:07:44] <span class="dm">RAM</span>   Server 3: needs ~16.1 GiB (n-gram table in RAM 10.7, image encoder 0.8, checkpoints 0.6, the rest 1.0, '
-    + 'floor 1.0, reserve 2.0) - 7.2 GiB available\n'
-    + '[23:08:44] <span class="wa">✖ Server 3: ASUS RTX 3090 not started - ~16.1 GiB of RAM needed, 7.4 GiB available after 60 s. '
+    + 'floor 1.0, reserve 2.0) - 7.2 GiB available, nothing else loading\n'
+    + '[23:07:44] <span class="wa">✖ Server 3: ASUS RTX 3090 not started - ~16.1 GiB of RAM needed, 7.2 GiB available. '
     + 'Frees most: Per-layer embeddings direct (10.7 GiB), Vision off (0.8 GiB)</span>\n'
-    + '[23:08:44] SPAWN Server 2: GIGABYTE RTX 5090\n'
-    + '[23:08:45] ▶ TTS, then lip sync\n'
+    + '[23:07:44] SPAWN Server 2: GIGABYTE RTX 5090\n'
+    + '[23:07:45] ▶ TTS, then lip sync\n'
     + '\n'
-    + '<span class="dm">A wait that runs out:</span>\n'
-    + '[23:14:09] <span class="wa">WAIT  gave up waiting for the song server after 5 min - starting Server 1 (Basalt)</span></div>';
+    + '<span class="dm">Every wait ends on the server’s own state - no timer. The song server, started before Launch All:</span>\n'
+    + '[23:21:09] <span class="dm">WAIT</span>  Server 1: for the song server to finish loading first\n'
+    + '[23:23:40] <span class="dm">WAIT</span>  Server 1: the song server serves - starting Server 1 (Basalt)\n'
+    + '<span class="dm">or, had it failed:</span>\n'
+    + '[23:23:40] <span class="wa">WAIT  Server 1: the song server stopped before serving - starting Server 1 (Basalt)</span>\n'
+    + '<span class="dm">The RAM check is read once, after those waits: nothing else is loading then.</span></div>';
 
   // ---------------------------------------------------------------- items 10, 11 and 13: terminal lines and the card
   window.__t1 = '<div class="p59cap"><b>Item 10 - the Proxy terminal.</b> Today, then proposed: a queued row shows its own time; the wait stays.</div>'

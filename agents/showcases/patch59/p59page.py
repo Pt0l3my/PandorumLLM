@@ -28,7 +28,7 @@ NOTES = {
                  "Hover a row's name for its tip.",
     "launch": "<b>Item 15:</b> the card's warning under Per-layer embeddings set to RAM. <b>Item 16:</b> the one question before a start stops a "
               "llama.cpp server on the Basalt server's card. <b>Items 6, 14 and 17:</b> the fleet terminal of a Launch All - Basalt first and alone, "
-              "the RAM check before each Basalt start, and a wait that runs out.",
+              "the RAM check before each Basalt start, and a wait that ends on the server's own state, with no timer.",
     "terminal": "<b>Item 10:</b> a queued row's own time in the Proxy terminal. <b>Item 11:</b> a pack switch says what it changed. "
                 "<b>Item 13:</b> a server's notices leave its card once it serves; the Server Terminal keeps them.",
 }
@@ -68,7 +68,7 @@ script = """<script>
 extra = (":root{color-scheme:dark}\nbody{overflow-x:clip}\n.p59v > *{max-width:920px}\n"
          ".p59pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;max-width:1100px!important}\n"
          ".p59pair .vramline{max-width:none}\n"
-         ".bcvmap{overflow-x:auto;max-width:100%}\n.p59term{white-space:pre-wrap;word-break:break-word}\n"
+         ".bcvmap{overflow-x:auto;max-width:100%}\n.p59term{white-space:pre-wrap!important;word-break:break-word}\n"
          "@media (max-width:900px){.p59pair{grid-template-columns:1fr}}\n"
          "@media (max-width:700px){header,nav{display:none}.wrap{display:block}main .row{flex-wrap:wrap!important}"
          ".p59term{white-space:pre-wrap!important;word-break:break-word}.instrow{flex-wrap:wrap}}\n"
