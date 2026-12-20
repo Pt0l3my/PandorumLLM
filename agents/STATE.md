@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 13:59 UTC.
+Updated 2026-12-20 14:01 UTC.
 
 ## Versions
 
@@ -34,8 +34,8 @@ item 12 13:52, item 13 13:55. On patch59.
   line) - everywhere.
 - Item 12 (13:52): Live Network - no "no GPU" box; only the servers and GPUs that exist (host and clients).
 - Item 13 (13:55-13:57): Hub › Converter's Basalt card - Basalt's Python with its Runtimes controls (no Link).
-- **Showcase:** ([showcases/patch60/](showcases/patch60/README.md)) items 1-9 approved 13:04; items 10-13's views added 13:30-13:58,
-  waiting for the owner's word. Then the word to begin.
+- **Showcase:** ([showcases/patch60/](showcases/patch60/README.md)) approved - items 1-9 13:04, items 10-13 14:00
+  ("showcase accepted"). Nothing waits but the word to begin.
 
 ## patch59 - BUILT and delivered (2026-12-20 03:20)
 
