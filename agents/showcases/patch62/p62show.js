@@ -368,4 +368,108 @@
     + card(term, 980)
     + cap("<b>Log › Errors</b> - the same, once per start")
     + card(errs, 980);
+  // ---------------------------------------------------------------- items 12-13: the Proxy Terminal's repeated faults
+  // The rows as report() writes them (proxy_line_text, a row under it, the session seam); drawn by the panel's own
+  // paintProxy. The proposed fold and the probe's line are this showcase's stand-ins for what the build adds to paintTail.
+  const pad = function (s, n, left) { s = String(s); while (s.length < n) s = left ? s + " " : " " + s; return s; };
+  const rec = function (st, title, port, inp, out, pf, dc, secs, id, mark) {
+    return ("[" + st + "] " + (mark || "\u21C4") + " " + pad(title, 15, true) + " [" + port + "]  " + pad(inp, 6) + " / " + pad(out, 5) + " "
+            + pad("", 8, true) + " tok  " + pad(pf, 5) + " / " + pad(dc, 3) + " tps  " + pad(secs.toFixed(3), 8) + " sec").replace(/ +$/, "")
+           + "  \u27E6" + id + "\u27E7";
+  };
+  const kid = function (st, s) { return "[" + st + "]    \u251C\u2500 " + s; };
+  const SEAM = SEAM_MARK + "\u2500".repeat(8) + " previous session ended " + "\u2500".repeat(9);
+  const E404 = "\u26A0 HTTP 404: Invalid URL (POST /v1/systemone)";
+  const probe = function (st, title, port, id) {
+    return "[" + st + "] \u21C4 " + title + " [" + port + "]  probe: an empty POST to /v1/systemone - 404 Invalid URL  \u27E6" + id + "\u27E7";
+  };
+  // his screenshot of 22:34, as the logs hold it
+  const shotToday = [
+    rec("18:31:51.33", "Direct Server 3", 1238, "-", "-", "-", "-", 0.018, 141697), kid("18:31:51.33", E404),
+    rec("18:44:10.33", "Direct Server 3", 1238, "-", "-", "-", "-", 0.695, 141698), kid("18:44:10.33", E404),
+    rec("18:44:22.12", "Direct Server 3", 1238, "-", "-", "-", "-", 0.015, 141699), kid("18:44:22.13", E404),
+    SEAM,
+    rec("22:28:16.82", "Direct Server 1", 1236, "-", "-", "-", "-", 0.701, 141700), kid("22:28:16.82", E404),
+    rec("22:28:29.25", "Direct Server 3", 1238, "-", "-", "-", "-", 0.669, 141701), kid("22:28:29.25", E404)].join("\n");
+  const shotProp = [
+    probe("18:31:51.33", "Direct Server 3", 1238, 141697), probe("18:44:10.33", "Direct Server 3", 1238, 141698),
+    probe("18:44:22.12", "Direct Server 3", 1238, 141699), SEAM,
+    probe("22:28:16.82", "Direct Server 1", 1236, 141700), probe("22:28:29.25", "Direct Server 3", 1238, 141701)].join("\n");
+  // an example: a fault that is the server's - Direct Server 2 loading, asked three times, GM's replies between; then it serves; then it loads again
+  const E503 = "\u26A0 HTTP 503: Loading model";
+  const realToday = [
+    rec("22:50:04.11", "Direct Server 2", 1237, "-", "-", "-", "-", 0.004, 141710), kid("22:50:04.11", E503),
+    rec("22:50:06.20", "GM", 1237, 3013, 36, 21351, 263, 0.510, 141711, "\uD83C\uDFB2"),
+    rec("22:50:09.15", "Direct Server 2", 1237, "-", "-", "-", "-", 0.003, 141712), kid("22:50:09.15", E503),
+    rec("22:50:14.18", "Direct Server 2", 1237, "-", "-", "-", "-", 0.003, 141713), kid("22:50:14.18", E503),
+    rec("22:50:21.40", "Direct Server 2", 1237, 2210, 64, 18904, 241, 0.381, 141714), kid("22:50:21.40", "The road north is clear for now."),
+    rec("22:58:30.02", "Direct Server 2", 1237, "-", "-", "-", "-", 0.004, 141715), kid("22:58:30.02", E503)].join("\n");
+  // THE FOLD (item 13): a record whose answer - its fault row, or a probe's line - is the one the last record of the same title and port
+  // gave, since the session's seam, is folded into that first one: its count and its last time on it. Any other answer ends the fold.
+  const foldFaults = function (text) {
+    const L = String(text).split("\n"), drop = {}, open = {}, heads = [];
+    const isKid = function (l) { const h = l.slice(0, 40); return h.indexOf("\u251C") >= 0 || h.indexOf("\u2514") >= 0; };
+    for (let i = 0; i < L.length; i++) {
+      const l = L[i];
+      if (l.indexOf(SEAM_MARK) === 0) { for (const k in open) delete open[k]; continue; }
+      if (isKid(l) || l.indexOf("\u27E6") < 0) continue;
+      const m = l.match(/^\[([0-9:.]+)\] \S+ (.+?) +\[([0-9]{4})\]/);
+      if (!m) continue;
+      const key = m[2] + "|" + m[3];
+      let j = i + 1; while (j < L.length && isKid(L[j])) j++;
+      const pr = l.indexOf(" probe: ");
+      let ans = null, at = -1;
+      if (pr > 0) { ans = l.slice(pr).replace(/ +\u27E6[0-9]+\u27E7$/, ""); at = i; }
+      else for (let k = i + 1; k < j; k++) { const f = L[k].indexOf("\u26A0 "); if (f >= 0) { ans = L[k].slice(f); at = k; break; } }
+      const o = open[key];
+      if (ans && o && o.ans === ans) { for (let k = i; k < j; k++) drop[k] = 1; o.n++; o.last = m[1].slice(0, 8); }
+      else if (ans) { open[key] = { ans: ans, at: at, n: 1, last: "" }; heads.push(open[key]); }
+      else delete open[key];
+      i = j - 1;
+    }
+    heads.forEach(function (o) {
+      if (o.n < 2) return;
+      const s = L[o.at], tag = "  \u00B7 \u00D7 " + o.n + " \u00B7 last " + o.last;
+      const id = s.match(/ +\u27E6[0-9]+\u27E7$/);
+      L[o.at] = id ? s.slice(0, id.index) + tag + id[0] : s + tag;
+    });
+    return L.filter(function (x, i) { return !drop[i]; }).join("\n");
+  };
+  const tailHtml = function (text, probes) {
+    const host = document.createElement("div");
+    host.style.cssText = "position:absolute;left:-9999px;top:0;width:1100px";
+    host.innerHTML = '<div class="tailbox" style="height:auto;max-height:none;min-height:0"><pre class="tail p62term" id="p62tail"></pre></div>';
+    document.body.appendChild(host);
+    const el = host.querySelector("pre");
+    paintProxy(el, fixTree(text), "dashboard");
+    if (probes) el.querySelectorAll(".tseg").forEach(function (b) {
+      if (b.textContent.indexOf(" probe: ") < 0) return;
+      const d = document.createElement("div");
+      d.className = "p62probe";
+      d.innerHTML = b.innerHTML;
+      b.replaceWith(d);
+    });
+    el.querySelectorAll(".tsegnew, .tnew").forEach(function (x) { x.classList.remove("tsegnew"); x.classList.remove("tnew"); });
+    el.removeAttribute("id");
+    const h = host.innerHTML;
+    host.remove();
+    return h;
+  };
+  const tcard = function (h) { return '<div class="card" style="max-width:1000px;background:#0d0f13;padding:8px 14px">' + h + '</div>'; };
+  const css12 = '<style>.p62probe{margin:6px 0 6px calc(var(--seggap, 5px) + .25em);opacity:.8}.p62probe,.p62probe *{color:var(--dim)!important;'
+              + 'background:none!important;border-color:transparent!important;text-shadow:none!important}'
+              + '.p62probe .tl{height:auto!important;min-height:0!important;white-space:pre-wrap!important}</style>';
+  window.__e1 = css + css12
+    + cap("<b>Proxy Terminal, today</b> - your screenshot of 22:34 as the logs hold it: each card a new request, each the same one - an empty POST "
+          + "to /v1/systemone from the other PC after a server started (Basalt has no /v1/systemone: 404). The three above the line are the last session's")
+    + '<div class="p62was">' + tcard(tailHtml(shotToday)) + '</div>'
+    + cap("<b>Proposed</b> - <b>item 12</b>: the empty probe is one dim line, not a red card - it asks what a server serves, it is no fault; its title "
+          + "still opens the request. <b>Item 13</b>: the same answer from the same server again is folded into the first, with its count and last time")
+    + '<div class="p62new">' + tcard(tailHtml(foldFaults(shotProp), true)) + '</div>'
+    + cap("<b>A fault that is the server's, today</b> - an example: Direct Server 2 asked while it loads, three times, GM's reply between; "
+          + "then it serves; then it loads again")
+    + '<div class="p62was">' + tcard(tailHtml(realToday)) + '</div>'
+    + cap("<b>Proposed</b> - one red card with its count and last time; the working reply ends the fold, so the next 503 is a card of its own. "
+          + "GM's reply on the same server is another title and does not end it. The payload log and the log files keep every request")
+    + '<div class="p62new">' + tcard(tailHtml(foldFaults(realToday))) + '</div>';
 })();
