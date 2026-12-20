@@ -15,8 +15,10 @@ Created as the artifact "Patch61 showcase" (in the owner's Claude account) on 20
 - **A tied Gemma 4** with Vision left out: the strip and its Output head and Vision cards.
 - **Item 5:** the Plan line's estimate today (19.3 GiB) and proposed (17.9 GiB).
 
-`#file` - item 6: the Build page's run end and Final Check today and with **File** at the end of the Final Check's line;
-Build History today (the panel's own `bcvHistHtml`) and with **File** between Log and Build again - none on a failed row,
+`#file` - item 6 (redrawn 17:45): the Build page's run end and Final Check today and with **File**, in the accent, at the
+end of the run's "written" line;
+Build History today (the panel's own `bcvHistHtml`) and with **File** between Log and Build again, each row's words and
+buttons in columns of their own - none on a failed row,
 and a row whose pack is no longer in the Models Folder (an example); a sketch of Explorer with the pack selected.
 
 The files:
