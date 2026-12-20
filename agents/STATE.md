@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 17:42 UTC.
+Updated 2026-12-20 17:49 UTC.
 
 ## Versions
 
@@ -10,7 +10,7 @@ Updated 2026-12-20 17:42 UTC.
 - **Latest build on this branch:** patch60 - sha256 `9ddec9b10b3cded2c7282972b91d196196f39444913933abbac04744b1066790`,
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is patch59's (sha256 `58550c93…aebe4`).
 
-## patch61 - items 1-7, showcase (items 1-5 approved), not built (2026-12-20 17:40)
+## patch61 - items 1-7, showcase approved, not built (2026-12-20 17:48)
 
 [plans/v3.98-patch61.md](plans/v3.98-patch61.md) - the owner: "okay design it yourself, make it neat and user friendly
 layout, and try to keep the map as compact as possible. compile showcase for it" (16:50). On patch60.
@@ -24,7 +24,7 @@ layout, and try to keep the map as compact as possible. compile showcase for it"
   references (Hugging Face, jesdga/basalt-quality-v2) with Get now, the user's own added, each matched to the pack by its
   header; the tips corrected.
 - **Showcase:** ([showcases/patch61/](showcases/patch61/README.md)) created 16:58, items 1-5 approved 17:07; `#file` (item 6)
-  added 17:24, `#refs` (item 7) 17:40 - both wait for his word. The build waits for the owner's word to begin.
+  added 17:24, `#refs` (item 7) 17:40; every view approved 17:48 ("all approved"). The build waits for the owner's word to begin.
 
 ## patch60 - BUILT and delivered (2026-12-20 16:50)
 
