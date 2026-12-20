@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 00:40 UTC.
+Updated 2026-12-20 00:30 UTC.
 
 ## Versions
 
@@ -34,6 +34,11 @@ Updated 2026-12-20 00:40 UTC.
 - Items 11-13 (00:05-00:07, "fix it please"; "Fix the other things you noticed"): the 5090 card's reserve lost on a pack
   switch (cause not found - the recall's line names what it changed; the page's sequence re-run at the build); the Proxy
   Watch's notes name a Basalt server's pack and engine; a card's "stopped before serving" notices end once it serves.
+- Items 14-18 (00:19, "do what you recommend"; "yes add the hotfix items as well"): a RAM check before each Basalt
+  start; the card's warning for an n-gram table in RAM; one confirm before a start stops a server; a 5-minute limit on
+  each launch wait; Uninstall for llama.cpp, audio.cpp, llama.cpp's Python, the CUDA 13 runtime and an old panel Python.
+- **Showcase** "Patch59 showcase" created 00:26 (items 1-4, 8, 10, 11, 13-18;
+  [showcases/patch59](showcases/patch59/README.md)) - waits for the owner's approval; then the word to build.
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
