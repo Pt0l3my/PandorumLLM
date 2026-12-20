@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 17:08 UTC.
+Updated 2026-12-20 17:30 UTC.
 
 ## Versions
 
@@ -10,7 +10,7 @@ Updated 2026-12-20 17:08 UTC.
 - **Latest build on this branch:** patch60 - sha256 `9ddec9b10b3cded2c7282972b91d196196f39444913933abbac04744b1066790`,
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is patch59's (sha256 `58550c93…aebe4`).
 
-## patch61 - items 1-5, showcase approved, not built (2026-12-20 17:07)
+## patch61 - items 1-6, showcase (items 1-5 approved), not built (2026-12-20 17:24)
 
 [plans/v3.98-patch61.md](plans/v3.98-patch61.md) - the owner: "okay design it yourself, make it neat and user friendly
 layout, and try to keep the map as compact as possible. compile showcase for it" (16:50). On patch60.
@@ -18,8 +18,10 @@ layout, and try to keep the map as compact as possible. compile showcase for it"
   named by its tensors; a hover card per cell with each tensor's name, shape, form and pack name; the strip names the
   output head (`lm_head`, or `embed_tokens` tied), the embeddings, the norms and the vision tower. No row added.
 - Item 5: the size estimate counts an untied Gemma 4 head once (~1.4 GiB high today).
-- **Showcase:** ([showcases/patch61/](showcases/patch61/README.md)) created 16:58, approved 17:07. The build waits for
-  the owner's word to begin.
+- Item 6 (17:24): a File button for a built pack - Build History beside Log, and the Final Check's line - opens
+  Explorer with the pack selected; host only.
+- **Showcase:** ([showcases/patch61/](showcases/patch61/README.md)) created 16:58, items 1-5 approved 17:07; `#file` (item 6)
+  added 17:24, waits for his word. The build waits for the owner's word to begin.
 
 ## patch60 - BUILT and delivered (2026-12-20 16:50)
 

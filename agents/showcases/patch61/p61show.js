@@ -31,6 +31,10 @@
     + '.p61cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,470px),1fr));gap:12px;align-items:start}'
     + '.p61cards .p61lab{font-size:11.5px;color:var(--dim);margin:0 0 5px}'
     + '.p61cards .tmt td.s,.p61cards .tmt td.p{white-space:nowrap}'
+    + '.p61new{box-shadow:0 0 0 1px color-mix(in srgb,var(--acc) 65%,transparent)}'
+    + '.p61exp{border-radius:8px;overflow:hidden;background:#1c1f24;box-shadow:0 0 0 1px #2b2f37;font:12.5px "Segoe UI",system-ui,sans-serif}'
+    + '.p61exp-bar{padding:6px 10px;background:#24282e;color:#c4ccd6;font-size:12px}'
+    + '.p61exp-row{padding:4px 12px;color:#dfe6ef;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.p61exp-row.sel{background:#2d4a6b;box-shadow:inset 0 0 0 1px #4d7fb8}'
     + '</style>';
 
   // ------------------------------------------------------------------ the checkpoint, as the panel would send it
@@ -204,4 +208,61 @@
     + '<div class="card set p61was">' + planLine("19.3 GiB") + '</div>'
     + '<div class="p61cap"><b>Item 5 - Proposed</b> - embed_tokens as stored, lm_head.weight FP8</div>'
     + '<div class="card set">' + planLine("17.9 GiB") + '</div>';
+
+  // ------------------------------------------------------------------ item 6: File - Explorer on the pack's folder, the pack selected
+  const GiB = 1073741824;
+  const hist = [
+    { id: "h1", ok: true, out: "Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt", at: "2026-12-20 17:14:11", card: "CPU", duration: "6 min 30 s",
+      final: { ok: true, bytes: 17.16 * GiB }, here: true },
+    { id: "h2", ok: false, out: "Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4-MLP-NVFP4.basalt", at: "2026-12-20 14:09:00", card: "CPU", duration: "1 s",
+      error: "Basalt's converter ended with exit code 1 - its last line: convert: model-lmhead.safetensors is not a model-NNNNN-of-NNNNN shard and holds lm_head.weight, which would be dropped" },
+    { id: "h3", ok: true, out: "Qwen4-35B-A3B-StyleTune.i1-NVFP4-DQ6_K-PLE-IQ4_NL-hq8.basalt", at: "2026-12-19 21:58:14", card: "CPU", duration: "8 min 6 s",
+      imatrix: "Qwen4-35B-A3B-StyleTune.imatrix.gguf", final: { ok: true, bytes: 33.1 * GiB }, here: true },
+    { id: "h4", ok: true, out: "Qwen4-35B-A3B-StyleTune.i1-NVFP4-DQ6_K-hq8.basalt", at: "2026-12-19 18:47:50", card: "CPU", duration: "7 min 1 s",
+      imatrix: "Qwen4-35B-A3B-StyleTune.imatrix.gguf", final: { ok: true, bytes: 42.6 * GiB }, here: false }];
+  // the proposed rows: bcvHistHtml's, with File between Log and Build again where the pack is in the Models Folder
+  const hist61 = function (rows) {
+    return '<div class="card set" style="margin-top:12px"><div class="hubhead2"><h3 class="hubh3">Build History</h3><span class="hint" style="width:auto">' + rows.length + ' recent builds</span></div>'
+      + rows.map(function (r) {
+          const fc = r.final || {};
+          const fcTxt = (fc.ok ? ("Final Check OK · " + hubGb(fc.bytes)) : (r.error ? r.error : "")) + (r.ok && !r.here ? " · the pack is not in the Models Folder now" : "");
+          return '<div class="hubrowx" style="padding:8px 10px;border-radius:8px;margin-top:6px;background:rgba(255,255,255,.025)">'
+            + '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">'
+            + '<span style="color:' + (r.ok ? "var(--ok)" : "var(--err)") + ';font-weight:700">' + (r.ok ? "✓" : "✖") + '</span>'
+            + '<b>' + esc(r.out) + '</b>'
+            + '<span class="hint" style="width:auto">' + esc([r.at, r.card, r.duration, r.imatrix ? "imatrix: " + r.imatrix : ""].filter(Boolean).join(" · ")) + '</span>'
+            + '<span style="margin-left:auto" class="row">'
+            + '<button class="stop">Log</button>'
+            + (r.ok && r.here ? '<button class="stop p61new" title="Windows&#39; Explorer on the Models Folder, ' + esc(r.out) + ' selected">File</button>' : "")
+            + '<button class="stop">Build again</button></span></div>'
+            + (fcTxt ? '<div class="hint" style="width:auto;margin-top:4px;color:' + (r.ok ? "var(--dim)" : "var(--err)") + '">' + esc(fcTxt) + '</div>' : "")
+            + '</div>';
+        }).join("") + '</div>';
+  };
+  const fcLine = function (withFile) {
+    return '<h4 class="hubh3" style="margin-top:16px">Final Check</h4><div class="hubchecks">'
+      + convMark("ok", "Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt read back: a version 2 pack, 10 sections, 17.2 GiB - gemma4, 262,144 context. "
+        + "Drafters: assistant; vision: in it. It is on the Model menu of a card on Basalt."
+        + (withFile ? ' <button class="stop p61new" style="margin-left:8px" title="Windows&#39; Explorer on the Models Folder, the pack selected">File</button>' : ""))
+      + '</div>';
+  };
+  const runEnd = '<div class="hint" style="width:auto;color:var(--ok);margin-top:4px">✅ Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt written (6 min 30 s)</div>'
+    + '<div style="margin-top:6px"><button class="stop">Dismiss</button></div>';
+  BCONV.histOpen = {};
+  window.__f1 = '<div class="p61cap"><b>Hub › Converter › Basalt › Build</b> - a Build just finished (the owner&#39;s 17:22 picture)</div>'
+    + '<div class="p61cap"><b>Today</b></div>'
+    + '<div class="card set p61was">' + runEnd + fcLine(false) + '</div>'
+    + '<div class="p61cap"><b>Proposed</b> - <b>File</b> at the end of the Final Check&#39;s line, where the pack is named and read back; it stays after Dismiss</div>'
+    + '<div class="card set">' + runEnd + fcLine(true) + '</div>'
+    + '<div class="p61cap" style="margin-top:22px"><b>Build History - today</b></div>'
+    + '<div class="p61was">' + bcvHistHtml({ history: hist }, false) + '</div>'
+    + '<div class="p61cap"><b>Build History - proposed</b> - <b>File</b> between Log and Build again on a Build that finished; none on a failed one; '
+    + 'a pack moved or deleted since (the last row, an example) says so and draws none</div>'
+    + hist61(hist)
+    + '<div class="p61cap" style="margin-top:18px"><b>What File does</b> - Windows&#39; Explorer opens the Models Folder with the pack selected:</div>'
+    + '<div class="card set" style="max-width:720px"><div class="p61exp"><div class="p61exp-bar">Models Folder</div>'
+    + ['Gemma-4-Irrlicht-Untied-26B-A4B.F8-EXP-NVFP4.basalt', 'G4-LuneLight-v1.1-31B.F8-MLP-NVFP4-TEXT.basalt', 'Qwen4-35B-A3B-StyleTune.i1-NVFP4-DQ6_K-PLE-IQ4_NL-hq8.basalt']
+        .map(function (f, i) { return '<div class="p61exp-row' + (i ? "" : " sel") + '">' + esc(f) + '</div>'; }).join("")
+    + '</div><div class="hint" style="width:auto;margin-top:8px">The panel finds the file itself - the Final Check&#39;s own path, or the row&#39;s pack name '
+    + 'in the Models Folder - and asks Explorer to select it; nothing is moved or changed. A remote viewer&#39;s page has no File.</div></div>';
 })();

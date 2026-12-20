@@ -1,6 +1,8 @@
 # patch61 showcase (items 1-5: the Basalt Build map's tensor names and layer titles; the size estimate)
 
-Created as the artifact "Patch61 showcase" (in the owner's Claude account) on 20 Dec 16:58. One page:
+Created as the artifact "Patch61 showcase" (in the owner's Claude account) on 20 Dec 16:58; `#file` added 17:24. Two tabs:
+
+`#map` - items 1-5:
 
 - **Today and proposed** - Hub › Converter › Basalt › Build for Nimbz/Gemma-4-Irrlicht-Untied-26B-A4B, 30 layers, Layers
   on with 28 and 29 clicked (the owner's 16:43 picture). Today: the patch60 panel's own map (`bcvMapHtml`). Proposed:
@@ -12,6 +14,10 @@ Created as the artifact "Patch61 showcase" (in the owner's Claude account) on 20
   an Experts cell clicked under Layers, the norms, the vision tower and the embeddings.
 - **A tied Gemma 4** with Vision left out: the strip and its Output head and Vision cards.
 - **Item 5:** the Plan line's estimate today (19.3 GiB) and proposed (17.9 GiB).
+
+`#file` - item 6: the Build page's run end and Final Check today and with **File** at the end of the Final Check's line;
+Build History today (the panel's own `bcvHistHtml`) and with **File** between Log and Build again - none on a failed row,
+and a row whose pack is no longer in the Models Folder (an example); a sketch of Explorer with the pack selected.
 
 The files:
 
