@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 12:10 UTC.
+Updated 2026-12-20 12:15 UTC.
 
 ## Versions
 
@@ -34,6 +34,8 @@ says what was built and how it was gated.
 - **20 Dec 11:51, his Launch All:** the 3090's Basalt server stopped (Basalt's page-locked copy, not RAM) and three faults in
   the start sequence - [reports/2026-12-20-launch-all-basalt-3090.md](reports/2026-12-20-launch-all-basalt-3090.md). Five
   items proposed, not recorded.
+- **20 Dec 12:02, Runtimes:** llama.cpp's Python's update has no progress bar; the panel's Python lists older python.org
+  lines (one still under the converter's environment). Two more items proposed (progress 12:15).
 
 ## patch57 - a Basalt server starts first on its card (2026-12-19 15:48)
 
