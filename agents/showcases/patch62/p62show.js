@@ -12,8 +12,9 @@
     + '.p62card{display:inline-block;max-width:640px;padding:10px 12px;background:#12161d;border-radius:10px;font-size:12px;line-height:1.55;color:#dfe6ef;'
     + 'border:1px solid color-mix(in srgb,var(--acc) 40%,transparent);margin:6px 0 10px}'
     + '.p62card code{font-size:11px}.p62card .ff{font:11.5px Consolas,"SF Mono",monospace;color:#cfe3f5}'
-    + '.p62new .tsect{display:flex;align-items:center;flex-wrap:wrap;row-gap:6px}.p62new .tsect .qm{margin-left:6px}'
-    + '.p62new .tsect .engchk{margin:0 0 0 14px;color:var(--acc)}.p62new .tsect .engchk[disabled]{opacity:.55}'
+    + '.p62new .tsect{display:flex;align-items:baseline;flex-wrap:wrap;row-gap:6px}.p62new .tsect .qm{margin-left:6px}'
+    + '.p62new .tsect .engchk{margin:0;padding:3px 7px;color:var(--acc)}.p62new .tsect .engchk:first-of-type{margin-left:24px}'
+    + '.p62new .tsect .engchk[disabled]{opacity:.55}'
     + '</style>';
   const keep = { state: state, rcptPill: window.rcptPill, engCheckHtml: window.engCheckHtml, installFor: window.installFor };
   const cap = function (t) { return '<div class="p62cap">' + t + '</div>'; };
