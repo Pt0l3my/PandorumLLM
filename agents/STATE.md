@@ -10,8 +10,9 @@ Updated 2026-12-20 22:41 UTC.
 - **Latest build on this branch:** patch61 - sha256 `d5d5aaa20e38f88eb73d7a0464704515e95b83c6baca18e18725ee702355440a`,
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is patch59's (sha256 `58550c93…aebe4`).
 
-## patch62 - items 1-11 and every view approved (22:01, 22:28); not built - waits for the word to begin; 22:34's repeated
-## terminal errors found (the other PC's empty /v1/systemone probe), two items proposed, his word awaited
+## patch62 - items 1-11 approved (22:01, 22:28), not built; items 12-13 proposed 22:41, his word awaited
+
+- 22:34: the repeated red cards are the other PC's empty `/v1/systemone` probe after each server start - see the plan.
 
 [plans/v3.98-patch62.md](plans/v3.98-patch62.md) - the verifier (the owner, 20:57-21:16): every engine, Python and tool
 matched byte for byte against the release the panel would install, that release checked against its publisher's
