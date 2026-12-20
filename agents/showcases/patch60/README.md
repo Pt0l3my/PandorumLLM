@@ -1,6 +1,7 @@
-# patch60 showcase (items 4, 6 and 7, with the lines items 1-3, 5 and 8 change)
+# patch60 showcase (items 4, 6, 7 and 9, with the lines items 1-3, 5 and 8 change)
 
-Created as the artifact "Patch60 showcase" (in the owner's Claude account) on 20 Dec 12:19. It has two views:
+Created as the artifact "Patch60 showcase" (in the owner's Claude account) on 20 Dec 12:19; `#serverlist` added 13:15.
+It has three views:
 
 - `#runtimes` - Settings › Backend Engines › Runtimes:
   - item 7: the panel's Python today (every python.org Python in the registry, each with winget's Uninstall) and proposed
@@ -13,11 +14,13 @@ Created as the artifact "Patch60 showcase" (in the owner's Claude account) on 20
     with its added sentence;
   - items 1-3: the fleet terminal of that Launch All, the lines that change marked;
   - item 5: a start whose first RAM reading is short (an example).
+- `#serverlist` - item 9: the "Server list" switch under Remote Access's own, on and off, and the document a program reads
+  at `/fleet.json`, every value invented.
 
 The files:
 
 - `p60show.js` draws every part with the patch59 panel's own helpers: `instEngineField`, `instPill`, `pyEngine`,
-  `pyOldHtml`, `pyFoldHead`, `pbsLine`, `uninstallBtn`, `convFieldEnd`, `installProgressHtml`. Every figure is an
+  `pyOldHtml`, `pyFoldHead`, `pbsLine`, `uninstallBtn`, `convFieldEnd`, `installProgressHtml`, `qmTip`. Every figure is an
   example; paths are neutral (`%LOCALAPPDATA%`).
 - `p60drive.js OUT_DIR` draws them in a running patch59 panel at 127.0.0.1:50607 (a scratch copy, its own folder) and
   saves the HTML, the panel's CSS, header and nav.

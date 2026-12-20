@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 13:10 UTC.
+Updated 2026-12-20 13:15 UTC.
 
 ## Versions
 
@@ -13,7 +13,7 @@ Updated 2026-12-20 13:10 UTC.
 
 ## patch60 - items, not built (2026-12-20 12:08)
 
-[plans/v3.98-patch60.md](plans/v3.98-patch60.md) - the owner: "add them as patch 60 items". On patch59.
+[plans/v3.98-patch60.md](plans/v3.98-patch60.md) - the owner: "add them as patch 60 items" (12:08); item 9 13:01. On patch59.
 - Items 1-3: Basalt's end of a load is its weights line, not its ready line; a Basalt server serves once its port answers
   and its log has that line; "loaded in" from a server's own spawn.
 - Item 4: a Basalt start stopped by the GPUs' cap on page-locked RAM - the notice names the backup copy and Resident
@@ -22,10 +22,10 @@ Updated 2026-12-20 13:10 UTC.
 - Items 6-8: Runtimes' llama.cpp's Python with the install's progress bar, its end repainted and true words while made
   from another Python; the panel's Python's older python.org lines and their Uninstall removed; llama.cpp's own Python
   follows the lock's newest full set (3.15).
-- **Showcase:** items 4, 6 and 7 - created 12:19 ([showcases/patch60/](showcases/patch60/README.md)); waiting for the owner's
+- Item 9 (13:01): a read-only server list for programs on another PC - `/fleet.json` on the panel's port, a switch on
+  the Remote Access page, off by default (LLM Jobrunner's brief).
+- **Showcase:** items 4, 6, 7 and 9 - created 12:19, item 9 added 13:15 ([showcases/patch60/](showcases/patch60/README.md)); waiting for the owner's
   word on it, then the word to begin.
-- **20 Dec 12:52, LLM Jobrunner's brief:** a read-only server list for the Remote PC - proposed as item 9, not recorded;
-  the owner prefers the panel's own port behind Remote Access, a switch on its page (progress 13:05, 13:10).
 
 ## patch59 - BUILT and delivered (2026-12-20 03:20)
 

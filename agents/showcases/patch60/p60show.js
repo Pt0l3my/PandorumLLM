@@ -139,4 +139,44 @@
     + '[18:02:33] ▶ Server 3: ASUS RTX 3090 starting - its card\'s Start\n'
     + '</div><div class="hint" style="width:auto;margin-top:8px;line-height:1.6">Still short after the fifth reading: “✖ Server 3: ASUS RTX 3090 not started - '
     + 'it needs ~6.1 GiB of RAM and Windows has 5.4 GiB available …”, with the settings that free the most - as today’s single reading says it.</div>';
+
+  // ------------------------------------------------------------------ item 9: the server list, on Settings › Permissions › Remote Access
+  const lanUrl = function (u) { return '<b class="hb" style="color:#4da3ff;text-shadow:0 0 7px rgba(77,163,255,.6),0 0 2px rgba(77,163,255,.9)">' + esc(u) + '</b>'; };
+  const raCard = '<div class="card"><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">' + qmTip("<b>Remote Access</b>",
+      "By default the panel is reachable only from this PC. Turn this On to also open the read-only view from other PCs on your network.")
+    + '<button class="stop on">On</button><button class="stop">Off</button>'
+    + '<span class="hint"><span style="color:var(--ok)">ON - other PCs on your LAN can open the read-only view</span></span></div>'
+    + '<div class="hint" style="margin-top:8px">Open from another PC at: ' + lanUrl("http://<this PC>:50607/") + '</div></div>';
+  const listTip = "A read-only list of the servers, for a program on another PC - LLM Jobrunner, say: each server’s slot id, label, port and state, "
+    + "the model file it runs (its name alone) and what the panel read of that model - its name, kind, family and size. GET /fleet.json on the panel’s port; "
+    + "reading it changes nothing. The PCs Remote Access lets in can read it, while Remote Access is on. Off, the address answers no one. "
+    + "It holds no folders, addresses, command lines or log text.";
+  const listCard = function (on, ra) {
+    return '<div class="card" style="margin-top:14px"><div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">' + qmTip("<b>Server list</b>", listTip)
+      + '<button class="stop' + (on ? " on" : "") + '">On</button><button class="stop' + (on ? "" : " on") + '">Off</button>'
+      + '<span class="hint">' + (!on ? "OFF - the server list answers no one"
+        : ra ? '<span style="color:var(--ok)">ON - programs on the PCs Remote Access lets in can read the server list</span>'
+        : '<span style="color:var(--warn)">ON - readable from this PC only while Remote Access is off</span>') + '</span></div>'
+      + (on ? '<div class="hint" style="margin-top:8px">Programs read it at: ' + lanUrl(ra ? "http://<this PC>:50607/fleet.json" : "http://127.0.0.1:50607/fleet.json") + '</div>' : "")
+      + '</div>';
+  };
+  const doc = '{"format": "pandorum-fleet/1", "panel": "v3.98-p60 Beta", "at": 1797770000,\n'
+    + ' "servers": [\n'
+    + '  {"id": "slot1", "label": "Server 1: example card A", "port": 1236, "state": "running", "engine": "basalt", "forwarded": true,\n'
+    + '   "model": "Example-31B.F8-MLP-NVFP4.basalt", "ctx": 24576,\n'
+    + '   "model_label": "Example 31B", "model_kind": "main", "family": "Gemma 4", "size": "31B"},\n'
+    + '  {"id": "slot2", "label": "Server 2: example card A", "port": 1237, "state": "starting", "engine": "llama.cpp", "forwarded": true,\n'
+    + '   "model": "example-12b-it.Q4_K_M.gguf", "ctx": null,\n'
+    + '   "model_label": "Example 12B It", "model_kind": "main", "family": "Gemma 3", "size": "12B"},\n'
+    + '  {"id": "slot3", "label": "Server 3: example card B", "port": 1238, "state": "stopped", "engine": "llama.cpp", "forwarded": false,\n'
+    + '   "model": "", "ctx": null}\n'
+    + ' ]}';
+  window.__s1 = '<div class="p60cap"><b>Settings › Permissions › Remote Access</b> - the switch under Remote Access’s own (off by default; hover its “?”)</div>'
+    + raCard + listCard(true, true)
+    + '<div class="p60cap"><b>Off</b>, as it starts</div>' + listCard(false, true)
+    + '<div class="p60cap"><b>What a program reads</b> - <code>GET http://&lt;this PC&gt;:50607/fleet.json</code>, every value invented</div>'
+    + '<div class="p60term">' + esc(doc) + '</div>'
+    + '<div class="hint" style="width:auto;margin-top:8px;line-height:1.6">Headers: <code>Content-Type: application/json; charset=utf-8</code>, '
+    + '<code>Cache-Control: no-store</code>, no CORS. Any other method on the path: 405. Off: 404. A LAN PC with Remote Access off is refused at the door, '
+    + 'as for every page of the panel.</div>';
 })();
