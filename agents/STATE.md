@@ -1,23 +1,26 @@
 # State
 
-Updated 2026-12-21 12:48 UTC.
+Updated 2026-12-21 14:43 UTC.
 
 ## Versions
 
-- **Public:** v3.97 Beta's release (tag `v3.97-beta`); `main` holds v3.99 Beta, rebuilt, since 21 Dec 12:46 (commit `4b2f607`,
-  the repo zip's tree byte for byte). v3.98 Beta was never released publicly.
-- **Latest built:** v3.99 Beta, rebuilt 21 Dec 11:21-12:47 with [plans/v3.99-patch1.md](plans/v3.99-patch1.md)'s items 1-7 (the
-  start-up screen holds what the install lacks to run; v3.97's settings by the update; `basalt-req-lock.py` gone) -
-  `APP_VERSION = "v3.99 Beta"`, `APP_PATCH = 0`. Zips handed to the owner 12:47: release `a24ee057…be6e`, repo
-  `c919ddf4…404c`. The tag `v3.99-beta` and the GitHub release are the owner's (this session's git push of a tag is refused,
-  HTTP 403); the notes: [reports/2026-12-21-v3.99-beta-release-notes.md](reports/2026-12-21-v3.99-beta-release-notes.md).
-- **Latest build on this branch:** v3.99 Beta, rebuilt - sha256 `83c12700…`, at [`code/fleet-panel.py`](../code/fleet-panel.py);
-  its `PandorumLLM.exe` as v3.99's first build (`4d98fadb…e423`).
-- **Open, the owner's rule (14:21):** "update means the existing one gets updated, it always was this way" - v3.99's update
-  from v3.97 installs beside the old folder (patch62 item 18, approved 00:15 without its effect said plainly); a v3.99
-  hotfix of `update-helper.py` to update in place waits for his word (he is out of usage, 14:19).
-- **For the next patch:** DEVELOPMENT.md's gotcha that a fresh install's first config is not empty (the rebuild's live
-  start - plans/v3.99-patch1.md, Build).
+- **Public:** v3.97 Beta's release (tag `v3.97-beta`); the owner's GitHub release v3.99 Beta (tag `v3.99-beta`) carries the
+  first rebuild's zip (`a24ee057…be6e`), whose update from v3.97 installs beside the old folder - to be replaced by rebuild
+  2's zip. `main` holds v3.99 Beta, rebuilt twice, since 21 Dec 14:41 (commit `5d8004f`, the repo zip's tree byte for byte).
+  v3.98 Beta was never released publicly.
+- **Latest built:** v3.99 Beta, rebuild 2 (21 Dec 14:24-14:42; [plans/v3.99-patch1.md](plans/v3.99-patch1.md), Rebuild 2):
+  every update updates in place, v3.97's included (`beside_install` gone from `update-helper.py`); each card's launcher is
+  written again from the card at a new version's first start (`launchers_rebuild`, `launchersBuiltFor`). Zips handed to the
+  owner 14:42: release `3b91dc41…8340a4`, repo `9fce0e83…a483e323`. The owner replaces the release's zip and sha256 and
+  moves the tag `v3.99-beta` to `5d8004f` (tag pushes from this session are refused, HTTP 403); the notes:
+  [reports/2026-12-21-v3.99-beta-release-notes.md](reports/2026-12-21-v3.99-beta-release-notes.md) ("Update in place").
+- **Latest build on this branch:** v3.99 Beta, rebuild 2 - sha256 `97da06f8…4fc35096`, at
+  [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` as v3.99's first build (`4d98fadb…e423`).
+- **The owner's rule (14:21):** "update means the existing one gets updated, it always was this way" - an update never puts a
+  version in a new folder.
+- **For the next patch:** remove the dormant transfer code (`transfer_pending`, `transfer_go`, `TRANSFER_STATE`, its start
+  step and report, `READY_LATER`/`ready_declare` if nothing else uses them) with its gate checks - explained to the owner
+  first; DEVELOPMENT.md's gotcha that a fresh install's first config is not empty (plans/v3.99-patch1.md, Build).
 
 ## patch62 - the public release v3.99 Beta; built 21 Dec 00:29-02:40 - items 1-24, delivered
 
