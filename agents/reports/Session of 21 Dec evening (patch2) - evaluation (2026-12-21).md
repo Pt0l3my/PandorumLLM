@@ -55,5 +55,6 @@ Status: findings, 21 Dec 22:52-22:58. Nothing recorded as an item or built. The 
 - **/api/state is slow in play:** 385 slow reads, median 631 ms, worst 2,253 ms, 62 ms of it its own CPU - it waits for the
   panel's other threads. Cause not traced.
 - **Checkpoint pool off on Server 1 at all three starts** (2,048 MiB fits fewer than two 800 MiB checkpoints with the load's
-  headroom): the setting had no effect.
+  headroom). Corrected 23:27: it did have an effect - with the pool off each prompt read took about 75-130 ms longer
+  (plans/v3.99-patch3.md, item 6).
 - **"llama.cpp's work on it was stopped"** is written for requests Basalt served (two lines, fixed text).
