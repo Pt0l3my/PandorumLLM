@@ -21915,8 +21915,9 @@ function shouldDismiss(where, g) {
   var installFor = function (p) { return (state.installs || {})[p] || {}; };
   var onTts = function () { return where === "tts"; }, onSong = function () { return where === "song"; };
   var onEngine = function (s) { return where === s; };
-  var pwshInStart = false;        // retold v3.98 patch29: the Start-up checks' PowerShell 7 field is not on screen here
-  var $ = function () { return null; };   // retold v3.99: nor the Start-up checks themselves (their llama.cpp's bar, item 20)
+  var bootHeld = false, bootRd = null;   // retold v3.99 rebuilt: the start-up screen is not holding its checks here (items 1-2)
+  var bootChecksOf = function () { return {}; };
+  var $ = function () { return null; };
   var llamaFollowRunning = function () { return false; };     // retold v3.98 patch30: no Converter fetch follows a llama.cpp update here
   var HB_ENG = { converter: "llama" };   // retold v3.98 patch51 item 7
   var curTab = where === "hub" || where === "conv" ? "hub" : "x", curHbSub = where === "conv" ? "converter" : "models", curAsub = where === "song" ? "song" : "tts";
@@ -24653,7 +24654,7 @@ except Exception as _e130b:
 try:
     _decl130 = re.findall(r'\("(\w+)",\s*"[^"]+"\),', seg(py, "READY_STEPS = (", "_READY = {}"))
     _unmarked130 = [_k for _k in _decl130
-                    if ('ready_step("%s")' % _k) not in py
+                    if ('ready_step("%s"' % _k) not in py           # retold v3.99 rebuilt: a step's note beside its key
                     and ('ready_mark("%s"' % _k) not in py]
     check(not _unmarked130,
           "every declared boot step is actually MARKED somewhere - patch128 "
@@ -26380,15 +26381,16 @@ check('.sellist { position:absolute; top:calc(100% + 5px); left:0; right:0; widt
       "name and overhang the bar it belongs to")
 check(".selopt > span { overflow:hidden; text-overflow:ellipsis; }" in py,
       "a row longer than the bar ends in an ellipsis rather than widening the menu")
-check('u.path == "/api/boot":' in py and "json.dumps(ready_state())" in seg(py, 'u.path == "/api/boot":', 'u.path == "/api/models-rescan"'),
-      "a door carrying the boot steps and nothing else")
+check('u.path == "/api/boot":' in py and 'json.dumps(boot_view(getattr(self, "_scope", "host") != "remote"))' in seg(py, 'u.path == "/api/boot":', 'u.path == "/api/models-rescan"')
+      and "    r = ready_state()" in seg(py, "def boot_view(host):", "def _kind_say_flush") and "    if host:" in seg(py, "def boot_view(host):", "def _kind_say_flush"),
+      "a door carrying the boot steps - and, retold v3.99 rebuilt, for this PC's page alone what the start-up screen holds")
 _bw152 = seg(JS, "function bootWatch()", "let loadTimer = null")
 check('fetch("/api/boot")' in _bw152 and "if (state) state.ready = rd;" in _bw152
       and "}, 250);" in _bw152,
       "and the boot screen ASKS - it painted every 120ms from a state nothing "
       "refreshed, so the count sat still and then jumped from 19 to done")
-check("let bootAsking = false;" in _bw152 and "if (!bootAsking) {" in _bw152,
-      "one request in flight, so a slow answer cannot pile up behind itself")
+check("let bootAsking = false;" in _bw152 and "if (!bootAsking && (!bootHeld || Date.now() - bootAskAt > 1000)) {" in _bw152,
+      "one request in flight, so a slow answer cannot pile up behind itself (retold v3.99 rebuilt: once a second while it holds the checks)")
 _ag152 = seg(JS, "function renderTtsGuide()", "let ttsModels = null;")   # retold v3.95: one guide
 check("const repos = [];" in _ag152 and 'hgCode("https://huggingface.co/" + r)' in _ag152,
       "the repo the models come from is named at the top, taken from the packs "
@@ -45102,7 +45104,8 @@ finally:
 check({(1251, "provider"), (1236, "server"), (1236, "mirror"), (7860, "ttswrap"), (1240, "ttssrv"), (7861, "songsrv"),
        (8002, "songbridge"), (7871, "lips")} <= set(_uses710)   # retold v3.98 patch35: the bridge's port is 8002
        and fp.PORT not in [p for p, k in _uses710]
-      and "/api/port-check" in fp.NO_CFG_LOCK and "startFaults" not in fp.redact_state({"settings": {}, "startFaults": {"ports": [1]}})
+      and "/api/port-check" in fp.NO_CFG_LOCK and '"startFaults": start_faults_view(cfg)' not in py   # retold v3.99 rebuilt: no notice in the state -
+      and "checks" not in fp.boot_view(False)                                                     # the start-up screen's, this PC's page alone
       and seg(py, "        _lk = _NullLock() if self.path in NO_CFG_LOCK else CFG_LOCK", "with _lk:").count("launch_port_fault(body)") == 1,
       "10: every port the panel will use is checked - its providers, each server and its LAN port, Proxy TTS, the TTS, song "
       "and lip-sync servers, the song bridge - its own page's excepted; the lookups run outside the config lock; a viewer "
@@ -80835,27 +80838,38 @@ F.PY_OPEN.llpy = false;""", where=_sd62)
         os.makedirs(fp.STACK)
         try:
             _w62(os.path.join(fp.STACK, "pandorum-transfer.json"), json.dumps({"from": _old}))
-            _offer = fp.transfer_offer(fp.load_config())
-            _pl = fp.api_transfer({"action": "plan", "from": _old})
-            _go = fp.api_transfer({"action": "go", "confirm": True, "from": _old})
+            _keepcf = fp.CONFIG
+            fp.CONFIG = os.path.join(fp.STACK, "fleet-config.json")
+            _offer = fp.transfer_pending()
+            _pl = fp.transfer_plan(_old)
+            _go = fp.transfer_go(_old)
             _c = _cf["c"]
             _vault = os.path.isfile(os.path.join(fp.STACK, "Sample Vault", "Lydia.wav"))
-            _again = fp.transfer_offer(_c)
-            _bad = fp.api_transfer({"action": "plan", "from": fp.STACK})                      # control: no older panel
+            _again = fp.transfer_pending()                                                     # the note, carried out: gone
+            try:
+                fp.transfer_plan(fp.STACK)                                                     # control: no older panel
+                _bad = {}
+            except ValueError as _ex:
+                _bad = {"error": str(_ex)}
+            fp.CONFIG = _keepcf
         finally:
             fp.STACK = _keepst
         st = _c.get("settings") or {}
-        return (_offer and _offer["from"] == os.path.abspath(_old) and _offer["version"] == "v3.97 Beta" and _pl.get("slots") == 2 and _go.get("ok")
+        _pt = _go.get("parts") or {}
+        return (_offer and _offer[0] == os.path.abspath(_old) and _offer[1] == "v3.97 Beta" and len(_pl.get("slots")) == 2 and _go.get("ok")
+                and [x[0] for x in _pt.get("came", [])][:2] == ["Server 1", "Server 2"] and ["decisionAutoScan", ""] in _pt.get("gone", [])
+                and (_pt.get("copied") or [[""]])[0][0] == "Sample Vault" and "transferSeen" not in st
                 and st.get("networkMode") == "lan" and st.get("ttsPlayerName") == "P" and "decisionAutoScan" not in st and "outputDir" not in st
                 and "llamacppPath" not in st and "llamaVersion" not in st and "ttsAutoCalMedian" not in st and "launcherDir" not in st
-                and st.get("modelsDir") == os.path.join(_old, "Models", "LLM") and st.get("transferSeen") is True
+                and st.get("modelsDir") == os.path.join(_old, "Models", "LLM") and st.get("transferredFrom") == "v3.97 Beta"
                 and "script" not in _c["slots"][0] and _c["slots"][1]["script"] == os.path.join(_sd62, "mine.ps1") and _c["slots"][0]["providers"][0]["title"] == "Dialogue"
                 and _c["unallocatedProviders"][0]["title"] == "Mine" and _c["gpus"][0]["uuid"] == "GPU-1" and _vault and _again is None
                 and "error" in _bad and _tree62(_old) == _before), repr((_offer, _pl, _go, st))[:900]
-    _p9("19. run: a fresh install's Start-up checks offer v3.97 Beta's settings, its folder found by the helper's note; the transfer carries the GPUs, "
-        "the server cards with their providers, the user's own providers and the choices; not the engines, the measurements, the launcher folder "
-        "or the 7 settings gone; a generated launcher is written again, the user's own kept; the old model folder used where it is, the Sample Vault "
-        "copied in; the old folder unchanged; offered once (the owner, 00:05 - control: a folder of no older panel)", _c62_12)
+    _p9("19. run (retold, v3.99 rebuilt item 6): the update's note names v3.97 Beta's folder and the new install brings its settings over - the "
+        "GPUs, the server cards with their providers, the user's own providers and the choices; not the engines, the measurements, the launcher "
+        "folder or the 7 settings gone; a generated launcher is written again, the user's own kept; the old model folder used where it is, the "
+        "Sample Vault copied in; the report in parts; the old folder unchanged; once - the note carried out (the owner, 00:05, 11:01 - control: a "
+        "folder of no older panel)", _c62_12)
 
     # ================================================================ 20. the Start-up checks' llama.cpp
     def _c62_13():
@@ -80874,11 +80888,12 @@ F.PY_OPEN.llpy = false;""", where=_sd62)
         finally:
             fp.engine_dir = _ed
         return (_nv == ["cuda"] and _amd == ["vulkan"] and _mix == ["cuda", "vulkan"] and _igpu == ["cuda"] and _igpu2 == ["cuda"] and _off == ["vulkan"]
-                and _have == ["vulkan"] and 'data-act="llamaPick" data-be="' in seg(JS, "function startLlamaHtml(", "\n}")
-                and "data-stllama" in seg(JS, "function startNoticeShow(f, force) {", "\n}")), repr((_nv, _amd, _mix, _igpu, _off, _have))
-    _p9("20. run: the Start-up checks offer llama.cpp for the cards found - CUDA when all are NVIDIA's, Vulkan when none is, both when mixed; a "
-        "switched-off card and an integrated GPU beside a discrete one do not count; an installed build is not offered; Install is Backend Engines' "
-        "own (the owner, 00:05 - control: a mixed PC)", _c62_13)
+                and _have == ["vulkan"] and 'data-act="startLlama" data-be="' in seg(JS, "function startLlamaHtml(", "\n}")
+                and "llDrop(s, be)" in seg(JS, "function startLlamaHtml(", "\n}") and "llamaPick" not in seg(JS, "function startLlamaHtml(", "\n}")
+                and "data-stllama" not in JS), repr((_nv, _amd, _mix, _igpu, _off, _have))
+    _p9("20. run (retold, v3.99 rebuilt items 1-2): the start-up screen wants llama.cpp for the cards found - CUDA when all are NVIDIA's, Vulkan "
+        "when none is, both when mixed; a switched-off card and an integrated GPU beside a discrete one do not count; an installed build is not "
+        "wanted; its field's own Install and Backend Engines' drop zone (the owner, 00:05, 11:19 - control: a mixed PC)", _c62_13)
 
     # ================================================================ 8 and 9. the Pythons follow their builds
     def _c62_14():
@@ -80937,12 +80952,13 @@ F.PY_OPEN.llpy = false;""", where=_sd62)
                 and "WHAT IT REACHES ONLINE" in _rt and "HISTORY.txt" in _rt and not re.search(r"(?m)^v3\.\d+ Beta[^:\n]*:", _rt.replace("\r", "")) and "VERSION HISTORY" not in _rt
                 and "no outbound" not in _rt and "v3.99 Beta:" in _hs and before(_hs, "v3.99 Beta:", "v3.98 Beta patch61:")
                 and "The verifier:" in _pt and "pypi.org: a package's own record" in _pt and "python.org: the installer of the panel's own Python's version" in _pt
-                and "The Start-up checks:" in _pt and "a new folder beside that one" in _pt and "VERIFY_WHEN" in seg(JS, "function engFolderTip(", "\n}")
+                and "The start-up screen, before the panel opens" in _pt and "a new folder beside that one" in _pt and "VERIFY_WHEN" in seg(JS, "function engFolderTip(", "\n}")
                 and (_cl is None or ("## v3.99 Beta" in _cl and "**Current version:** v3.99 Beta." in _cl))
                 and (_dv is None or (all(("**%d. " % n) in _dv for n in range(1359, 1369)) and "- **v3.99 Beta:" in _dv and _wrap))
                 and (_cl is None) == (_dv is None)), repr(_wrap)
     _p9("22, 23. docs: the README is the guide for a new install - what it is, what it needs, installing, coming from v3.97 Beta, what it reaches "
-        "online - and the release history is HISTORY.txt, v3.99 above patch61; the Permission Tree names the verifier, the Start-up checks, PyPI's "
+        "online - and the release history is HISTORY.txt, v3.99 above patch61; the Permission Tree names the verifier, the start-up screen (retold, "
+        "v3.99 rebuilt), PyPI's "
         "records and python.org; the pages' tooltips say what verified means; in the repo the changelog and the development notes (gotchas "
         "1359-1368, wrapped)", _c62_d)
 finally:
@@ -80951,6 +80967,165 @@ finally:
     for _d62, _v62 in zip((fp.RECEIPTS, fp.VERIFY_VIEW, fp.RECEIPT_VIEW, fp.VERIFY_JOB, fp._PBS_NEWEST), _rc62):
         _d62.clear(); _d62.update(_v62)
     shutil.rmtree(_sd62, ignore_errors=True)
+
+
+section("v3.99 Beta, rebuilt: the start-up screen holds what the install lacks to run, before the panel opens and at every start; no pop-up after launch; the welcome after it; v3.97 Beta's settings brought by the update; basalt-req-lock.py gone")
+# the owner's words of 21 Dec 10:51-11:24 (Project doc "v3.99 patch1 plan"): v3.99 rebuilt with them. Every card, folder and port here is a
+# stand-in in its shape - no network, no one's names or addresses
+_sd63 = tempfile.mkdtemp()
+_keep63 = {k: getattr(fp, k) for k in ("STACK", "CONFIG", "load_config", "load_config_cached", "engine_dir", "panel_log", "log_error", "sse_notify",
+                                       "save_config", "regen_slot_script", "log_dir")}
+_st63 = (dict(fp.PS_STATE), dict(fp.START_FAULTS), dict(fp.START_CARRIED), dict(fp.TRANSFER_STATE), dict(fp._READY))
+try:
+    fp.panel_log = lambda *a, **k: None
+    fp.log_error = lambda *a, **k: None
+    fp.sse_notify = lambda *a, **k: None
+
+    # ================================================================ 1, 3, 4. the start-up screen's door: the checks, for this PC's page
+    def _c63_1():
+        fp.engine_dir = lambda cfg, eng, be: os.path.join(_sd63, "eng-" + be)
+        _cfg = {"settings": {"llamaVersion": "b13518"}, "slots": [], "gpus": [
+            {"id": "g0", "vendor": "nvidia", "name": "NVIDIA GeForce RTX 5090"}, {"id": "g1", "vendor": "nvidia", "name": "NVIDIA GeForce RTX 3090"},
+            {"id": "g2", "vendor": "nvidia", "name": "NVIDIA GeForce RTX 3090"},
+            {"id": "g3", "vendor": "intel", "uuid": "VK-9", "igpu": True, "name": "Intel UHD Graphics 770"}]}
+        fp.load_config = lambda: json.loads(json.dumps(_cfg))
+        fp.load_config_cached = fp.load_config
+        fp.PS_STATE["fault"] = ""
+        fp.START_FAULTS.update(ports=[], at=0)
+        fp.START_CARRIED["on"] = False
+        fp.TRANSFER_STATE.update(state="", parts=None)
+        fp.ready_init()
+        _early = fp.boot_view(True)                                        # the steps still working: no checks yet
+        for _k, _l in fp.READY_STEPS:
+            if _k not in fp.READY_LATER:
+                fp.ready_mark(_k, "ready")
+        _host, _remote = fp.boot_view(True), fp.boot_view(False)           # control: a remote page
+        _w62(os.path.join(_sd63, "eng-cuda", "llama-server.exe"), b"x")
+        _have = fp.boot_view(True)
+        fp.api_boot_carry({})
+        _carried = fp.boot_view(True).get("carried")
+        _declared = "transfer" in [s["key"] for s in _early["steps"]]
+        fp.ready_declare("transfer", "Settings from v3.97 Beta")
+        _wait = fp.ready_state()["done"]
+        fp.ready_mark("transfer", "ready")
+        _done = fp.ready_state()["done"]
+        c = _host.get("checks") or {}
+        _rok = seg(py, "REMOTE_POST_OK = {", "}")
+        return ("checks" not in _early and c.get("llama") == ["cuda"] and c.get("gone") == ["cuda"]
+                and (c.get("cards") or {}).get("found") == "NVIDIA GeForce RTX 5090, NVIDIA GeForce RTX 3090 \u00d7 2 - CUDA"
+                and (c.get("cards") or {}).get("skip") == "Intel UHD Graphics 770: integrated, beside a discrete card - not counted"
+                and "checks" not in _remote and "transfer" not in _remote and "carried" not in _remote
+                and (_have.get("checks") or {}).get("llama") == [] and _carried is True and not _declared and _wait is False and _done is True
+                and '"/api/boot-carry": api_boot_carry' in py and "/api/boot-carry" not in _rok and '"startFaults": start_faults_view(cfg)' not in py), \
+            repr((_early.get("checks"), c, _remote.keys(), _have.get("checks"), _carried, _declared, _wait, _done))[:900]
+    _p9("1, 3, 4. run: the start-up screen's door, once its steps are done, holds what this install lacks to run - llama.cpp for the cards found, "
+        "the cards named and an integrated GPU not counted, one that was here before said so - for this PC's page alone; an installed build is "
+        "not wanted; Open the panel without it holds it no more this session; the update's step is declared only by a start that runs it; the "
+        "state no longer carries the old notice (the owner, 10:51-10:59 - control: a remote page)", _c63_1)
+
+    # ================================================================ 1, 2, 4, 5. the screen's fields, as the page draws them
+    def _c63_2():
+        _o = _js9(["bootNeeds", "bootChecksHtml", "bootTransferHtml", "BOOT_FOLD", "llStat", "startNoticeShow"],
+                  "globalThis.__s63 = function (s) { state = s; };", """
+L.ctx.__s63({ installs: {}, receipts: {}, verify: {}, runtimes: { win: true, ps: { ok: false, latest: {}, held: [] }, py: {} }, settings: {} });
+F.llStat.data = { state: "absent", lineDefs: [{ id: "12.4", label: "CUDA 12.4", backend: "cuda", who: "x" }, { id: "13.1", label: "CUDA 13.1", backend: "cuda", who: "x" }],
+                  lines: { "13.1": "b13559" } };
+const ck = { ps: null, ports: [], llama: ["cuda"], gone: [], cards: { found: "NVIDIA GeForce RTX 5090 - CUDA", skip: "" } };
+out.need = F.bootNeeds({ done: true, checks: ck, carried: false });
+out.carried = F.bootNeeds({ done: true, checks: ck, carried: true });
+out.none = F.bootNeeds({ done: true, checks: { ps: null, ports: [], llama: [] }, carried: false });
+out.tx = F.bootNeeds({ done: true, checks: { ps: null, ports: [], llama: [] }, carried: false, transfer: { state: "done", parts: {} } });
+out.remote = F.bootNeeds({ done: true });
+out.html = F.bootChecksHtml({ done: true, checks: ck });
+out.ports = F.bootChecksHtml({ done: true, checks: { ps: { fault: "x" }, ports: [{ port: 1236, what: "Server 1", held: "x.exe (PID 1)", route: "srv" }], llama: [] } });
+out.shut = F.bootTransferHtml({ state: "done", parts: { gone: [["outputDir", ""], ["ttsCalTemp", ""]] } });
+F.BOOT_FOLD.gone = true;
+out.open = F.bootTransferHtml({ state: "done", parts: { gone: [["outputDir", ""], ["ttsCalTemp", ""]] } });
+F.BOOT_FOLD.gone = false;
+out.run = F.bootTransferHtml({ state: "running", prog: { done: 5, total: 20, what: "Sample Vault" } });""", where=_sd63)
+        _h, _p, _s, _op, _r = (_o.get(k) or "" for k in ("html", "ports", "shut", "open", "run"))
+        _bw, _bd, _ns = seg(JS, "function bootWatch() {", "\n}"), seg(JS, "function bootDone() {", "\n}"), seg(JS, "function startNoticeShow(f, force) {", "\n}")
+        return (_o.get("need") is True and _o.get("carried") is False and _o.get("none") is False and _o.get("tx") is True and _o.get("remote") is False
+                and 'data-act="startLlama" data-be="cuda" data-line="13.1"' in _h and 'data-field="llama:cuda"' in _h and "Found: NVIDIA GeForce RTX 5090 - CUDA" in _h
+                and "Before the panel opens" in _h and "Open the panel without it<" in _h and "llamaPick" not in _h
+                and "A port is taken" in _p and 'data-act="bootCheck"' in _p and "Open the panel without them<" in _p and ">1236<" in _p and "data-pwsh" in _p
+                and "Left behind (2)" in _s and "outputDir" not in _s and "outputDir" in _op and "ttsCalTemp" in _op
+                and "Copying its Sample Vault - 5 of 20 files" in _r and "width:25.0%" in _r
+                and "if (bootNeeds(rd)) bootHold(rd); else bootDone();" in _bw and "if (!bootHeld && Date.now() - bootAt > BOOT_MAX_MS)" in _bw
+                and "bootHeld = false;" in _bd and "setTimeout(maybeWelcome, 300)" in _bd and JS.count("setTimeout(maybeWelcome") == 1
+                and "llama" not in _ns and "transfer" not in _ns and "f.ps" not in _ns and "startFaultsWatch" not in JS and "startTransfer" not in JS
+                and "pwshInStart" not in seg(JS, "function installVisiblePage() {", "\n}")), repr((_o.get("err"), _h[:400], _p[:200], _s[:200], _r[:200]))[:900]
+    _p9("1, 2, 4, 5. run: the start-up screen holds the checks until they are settled - llama.cpp's own field with its newest CUDA line's Install, "
+        "its drop zone and the cards found; PowerShell 7's field and a taken port's card with Check again; Open the panel without it or them - and "
+        "lets go with nothing to settle, or once it was let go; the update's report, each part a heading that unfolds, and its bar while it copies; "
+        "the welcome after the screen; the pop-up a server's own start opens holds ports alone (the owner, 10:51-11:19 - control: nothing to "
+        "settle, and a screen let go)", _c63_2)
+
+    # ================================================================ 6. the update's note, carried out at the first start
+    def _c63_3():
+        _old = os.path.join(_sd63, "PandorumLLM")
+        _w62(os.path.join(_old, "fleet-panel.py"), 'APP_VERSION = "v3.97 Beta"\n')
+        _w62(os.path.join(_old, "fleet-config.json"), "{}")
+        _new = os.path.join(_sd63, "PandorumLLM-v3.99-Beta")
+        os.makedirs(_new)
+        fp.STACK, fp.CONFIG = _new, os.path.join(_new, "fleet-config.json")
+        _none = fp.transfer_pending()                                      # no note
+        _w62(os.path.join(_new, "pandorum-transfer.json"), json.dumps({"from": _new}))
+        _self = fp.transfer_pending()                                      # control: a note naming no older panel
+        _w62(os.path.join(_new, "pandorum-transfer.json"), json.dumps({"from": _old}))
+        _yes = fp.transfer_pending()
+        _w62(fp.CONFIG, json.dumps({"slots": [{"id": "slot1"}]}))
+        _cards = fp.transfer_pending()                                     # server cards here already
+        _bi = seg(py, "def _background_init():", 'with ready_step("config"):')
+        # a real first start: load_config seeds the default server cards before the transfer writes - the old ones replace them
+        _w62(os.path.join(_old, "fleet-config.json"), json.dumps({"settings": {"networkMode": "lan"}, "slots": [{"id": "slot1", "port": 8091,
+                                                                   "providers": [{"id": "p1", "title": "Dialogue"}]}]}))
+        _cf = {"c": {"settings": {}, "slots": [{"id": "slot1"}, {"id": "slot2"}, {"id": "slot3"}], "gpus": []}}
+        fp.load_config = lambda: json.loads(json.dumps(_cf["c"]))
+        fp.save_config = lambda c, path=None: _cf.update(c=json.loads(json.dumps(c)))
+        fp.regen_slot_script = lambda cfg, s: ""
+        fp.log_dir = lambda *a, **k: os.path.join(_sd63, "logs")
+        _seeded = fp.transfer_go(_old, fresh=True)
+        _ports = [s.get("port") for s in _cf["c"]["slots"]]
+        _refused = fp.transfer_go(_old)                                    # control: not the start's own - cards of its own refuse it
+        return (_none is None and _self is None and _yes == (os.path.abspath(_old), "v3.97 Beta") and _cards is None
+                and _seeded.get("ok") and _ports == [8091] and "error" in _refused
+                and "_tr6 = transfer_go(_tp6[0], fresh=True)" in _bi
+                and "_tp6 = transfer_pending()" in _bi and 'ready_declare("transfer", "Settings from " + _tp6[1])' in _bi
+                and 'with ready_step("transfer", "brought by the update"):' in _bi
+                and "os.remove(os.path.join(STACK, TRANSFER_NOTE))" in seg(py, "def transfer_go(old, fresh=False):", "# THE START-UP CHECKS INSTALL LLAMA.CPP")
+                and "def api_transfer(" not in py and "def transfer_offer(" not in py and '"transferSeen": False' not in py
+                and 'if "transferSeen" in st:' in py and 'st.pop("transferSeen")' in py), repr((_none, _self, _yes, _cards))
+    _p9("6. run: v3.97 Beta's settings come by the update - its note names the old folder and the new install carries them over as the first "
+        "step of its first start, before anything reads its config, the default cards its first config seeds replaced by the old ones; no note, "
+        "server cards already here, or a folder of no older panel: none; the offer, its door and its setting gone (the owner, 11:01 - control: a "
+        "note naming no older panel, and a transfer that is not the start's own)", _c63_3)
+
+    # ================================================================ 7. the leftover tool, gone - and the docs
+    def _c63_4():
+        _dvp, _clp = os.path.join(ROOT, "DEVELOPMENT.md"), os.path.join(ROOT, "CHANGELOG.md")
+        _dv = open(_dvp, encoding="utf-8").read() if os.path.isfile(_dvp) else None
+        _cl = open(_clp, encoding="utf-8").read() if os.path.isfile(_clp) else None
+        _rt = rd("README.txt").decode("utf-8", "replace").replace("\r\n", "\n")
+        _hs = rd("HISTORY.txt").decode("utf-8", "replace").replace("\r\n", "\n")
+        _pt = seg(JS, "const PERM_TREE = {", "\n};")
+        _gb = _dv[_dv.find("**1369. "):] if _dv and "**1369. " in _dv else ""
+        return (not os.path.exists(os.path.join(ROOT, "gate-tools", "basalt-req-lock.py")) and "BASALT_REQ_LOCKS = " not in py
+                and "The page opens on the start-up screen" in _rt and "brings\nyour settings over as it starts" in _rt and "Start-up checks" not in _rt
+                and "v3.97 Beta's Update brings its settings over" in _hs.replace("\n", " ").replace("  ", " ")
+                and "The start-up screen, before the panel opens, at every start" in _pt and "From v3.97 Beta, its own Update brings its settings over" in _pt
+                and (_cl is None or "**The start-up screen holds what the install lacks to run**" in _cl)
+                and (_dv is None or ("`basalt-req-lock.py` went in v3.99" in _dv and "gate-tools/basalt-req-lock.py" not in _dv and "**1370. " in _gb
+                                     and all(len(l) <= 125 for l in _gb[:_gb.find("\n\n", _gb.index("**1370. "))].splitlines())))
+                and (_cl is None) == (_dv is None)), repr((_dv is None, "**1370. " in _gb))
+    _p9("7 and the docs: gate-tools/basalt-req-lock.py gone with the table it wrote; the README, HISTORY.txt and the Permission Tree tell the "
+        "start-up screen and the update's transfer; in the repo the changelog and the development notes (gotchas 1369-1370, wrapped) (the owner, 11:24)", _c63_4)
+finally:
+    for _k63, _v63 in _keep63.items():
+        setattr(fp, _k63, _v63)
+    for _d63, _v63 in zip((fp.PS_STATE, fp.START_FAULTS, fp.START_CARRIED, fp.TRANSFER_STATE, fp._READY), _st63):
+        _d63.clear(); _d63.update(_v63)
+    shutil.rmtree(_sd63, ignore_errors=True)
 
 
 section("v3.76 patch24: the terminal differ runs, and can say no")

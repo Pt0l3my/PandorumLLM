@@ -6063,9 +6063,10 @@ llama.cpp's Python is on Hub > Converter alone. No "?" inside labels; Check for
 updates; Remote Access's switches; another program's probe keeps its card, and the same
 answer again is folded into the first. Audio Speed is in the terminals' Options. Test
 providers arrive off. Diary's grammar rail has its own switch and stands aside on a
-Basalt server without GBNF grammar. The Start-up checks bring v3.97 Beta's settings
-over and install llama.cpp for the cards found. The README is the guide for a new install; this file
-holds the history.
+Basalt server without GBNF grammar. v3.97 Beta's Update brings its settings over into
+the new install. The start-up screen holds what the install lacks to run - PowerShell 7,
+llama.cpp for the cards found, a taken port - installed there before the panel opens. The
+README is the guide for a new install; this file holds the history.
 
 v3.98 Beta patch61: Basalt Build's map now names each row's tensors and RP labels, pills
 the full-attention layers, shows the head, embeddings, norms and vision, and gives a card

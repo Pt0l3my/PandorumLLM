@@ -221,7 +221,7 @@ def start_panel(root, port):
 
 def beside_install(args, zf, man, members, old):
     """A panel before v3.99 (item 18): the release into a new folder beside the old one, matched, started there - the old
-    folder only read. The new panel's Start-up checks offer the old one's settings (item 19), its folder named here."""
+    folder only read. The note names it: the new panel brings its settings over at its first start (v3.99 rebuilt, item 6)."""
     global LOGDIR
     new = beside_folder(args.root)
     say("PandorumLLM v%d.%d is a fresh install - the panel here is v%d.%d: writing it into %s, beside this one, which is left "

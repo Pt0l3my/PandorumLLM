@@ -69,10 +69,9 @@ it: see section 8), `entity-diff.js` (the entity resolver's answers - ready
 set and probes - between two builds; the gate runs it with a moved-palette
 control) and, since v3.98 patch8, `llama-quantize-b12079.json` (llama.cpp
 b12079's own llama-quantize - its usage and dry runs, captured from a build of
-it - that the patch8 section's llama-quantize answers from). Since v3.98 patch58,
-`basalt-req-lock.py`: the developer's writer of `BASALT_REQ_LOCKS`' rows - each pin
-of a Basalt release's requirements.txt with its wheels and PyPI's sha256 - run by
-hand when a release before 0.8.0 is added; the panel never runs it.
+it - that the patch8 section's llama-quantize answers from). (v3.98 patch58's
+`basalt-req-lock.py` went in v3.99: the table it wrote, `BASALT_REQ_LOCKS`, is gone -
+a Basalt release's pins are read from PyPI, `basalt_req_lock`.)
 
 **Runtime-created, never shipped and never committed:** `fleet-config.json`,
 `panel-port.txt`, `profiles/`, `logs/`, `models/`, `providerYAML/`, `generated-launchers/`.
@@ -376,8 +375,14 @@ construction, not to `build()`.**
   `conv_env_follow`, `conv_env_build`; `convPyField`, `convPkgTree` (`llPyFieldHtml`, `convPkgsRow` gone); `verifyPill`,
   `rcptPill`, `verifyBtnHtml`, `verifyAll`; `swStatePaint`; `PROBE_HEAD`, `direct_probe`, line class `probe`,
   `foldRepeats`; `netsrvrow`; `ttsSpeedOut`, `termAudioSpeed`, `termOptFit`, `toptgrid`; `test_providers_off_once`,
-  `provHome`, `netoff`; `transfer_*`, `api_transfer` (/api/transfer), `start_llama_wants`, `startLlamaHtml`,
-  `startTransferHtml`; `slot_rail_off`, the providers' `railOff`, Diary's `diaryGrammar` switch.
+  `provHome`, `netoff`; `transfer_*` (`TRANSFER_STATE`, `transfer_pending`; the update's note, `TRANSFER_NOTE`),
+  `start_llama_wants`, `start_cards`, `start_llama_cards`; `slot_rail_off`, the providers' `railOff`, Diary's
+  `diaryGrammar` switch. Rebuilt (the start-up screen holds the Start-up checks): `READY_LATER`, `ready_declare`,
+  `boot_view` (/api/boot: `checks`, `carried`, `transfer` for this PC's page), `api_boot_carry` (/api/boot-carry),
+  `START_CARRIED`; the page's `bootHeld`, `bootNeeds`, `bootHold`, `bootChecksHtml`, `bootTransferHtml`, `BOOT_FOLD`,
+  `startLlamaHtml` (its own field, `startLlamaPick`, `startLlamaGo`), `startPortsHtml` (one drawing for the start-up
+  screen and a server start's window). `api_transfer`, `transfer_offer`, `transfer_finds`, `transferSeen`,
+  `startTransferHtml`, `startFaultsWatch`, `pwshInStart` and the state's `startFaults` went.
 - **patch61: the Basalt map's tensors, kinds and cards; an untied head counted once; File; the Quality check's references;
   the RP labels where they apply; b13518's keep rules; a start leaves out what its pack does not take; the packs a build
   cannot run; the Final Check's cards; a Basalt engine's end and its server stopped**: `BASALT_G4_PACK`,
@@ -436,8 +441,8 @@ construction, not to `build()`.**
   `slot_basalt(s, cfg)` / `slot_basalt_mut` (a card's settings under its build's key; a card that keeps none reads no
   card), `basalt_dir(cfg, b)` and every install, version, Python and lock function with `b`; `basalt_asset_rx(b)`,
   `basalt_page(b)`, `stage_swap(..., strict=True)` (a build's folder replaced whole). Capabilities: `BASALT_FLOOR`,
-  `BASALT_CAPS`, `BASALT_KEY_SINCE`, `BASALT_ARCH_SINCE`, `BASALT_BUILD_EXTRA`, `BASALT_REQ_LOCKS` (written by
-  `gate-tools/basalt-req-lock.py`), `basalt_flags_text`, `basalt_caps`, `basalt_key_why`, `basalt_opt_why`,
+  `BASALT_CAPS`, `BASALT_KEY_SINCE`, `BASALT_ARCH_SINCE`, `BASALT_BUILD_EXTRA` (`BASALT_REQ_LOCKS` went in v3.99 -
+  `basalt_req_lock` reads PyPI), `basalt_flags_text`, `basalt_caps`, `basalt_key_why`, `basalt_opt_why`,
   `basalt_pack_why`; the card's `basaltOff`, `basaltOptOff`, `basaltPackWhy`, `basaltCaps`, `basaltVer`. Models:
   `HUB_BASES` (+ Muse Glimmer 1.5, Mistral 5 Nano, Inkling 2 Mini), `basalt_guide_pack`, `BASALT_DRAFTER_ARCHES` /
   `BASALT_IN_ENGINE_VISION` / `BASALT_RESERVE_MIB` (museglimmer, mistral5), `BASALT_CONV_BASES` (5-tuples with
@@ -2659,9 +2664,11 @@ construction, not to `build()`.**
   (`is_default_provider`).
 - **Start-up checks (v3.97 patch7)** — two steps of `READY_STEPS` before the listeners open: `powershell`
   (`ps_check`, `PS_STATE`) and `ports` (`port_check_start` over `panel_port_uses`, `START_FAULTS`); a server's port again
-  in `api_action` before its launch (`portFault`). The state's `startFaults` (`start_faults_view`, host-only - removed
-  by `redact_state`) drives the page's notice (`startFaultsWatch`, `startNoticeShow`): each row's `stop` command,
-  `route` (an `UG_ROUTES` id) and `follow`, from `PORT_KINDS`. Check again is `/api/port-check`. One PowerShell runner,
+  in `api_action` before its launch (`portFault`). Since v3.99 (rebuilt) the start-up screen holds them, with llama.cpp
+  for the cards found: `/api/boot`'s `checks` (`start_faults_view`, this PC's page alone - `boot_view`), drawn under the
+  steps (`bootChecksHtml`), the panel opening once they are settled or by Open the panel without it (`/api/boot-carry`);
+  a server's own start on a taken port opens the window (`startNoticeShow`, ports alone): each row's `stop` command,
+  `route` (an `UG_ROUTES` id) and `follow`, from `PORT_KINDS`, drawn by `startPortsHtml`. Check again is `/api/port-check`. One PowerShell runner,
   `ps_run` (gotcha 775); one listener base, `_PanelHTTPServer` (gotcha 774).
 - **Lists that keep their place (v3.95)** — `paintKeep(el, h)` repaints a pane and gives each of its
   `.hublist` fields back its scrollTop/scrollLeft, in order; `hubPaint` paints through it (`renderDecHub` too,
@@ -7090,6 +7097,14 @@ its vaults copied; the old folder is left as it was, and its generated launchers
 
 **1368. AN OLDER PANEL'S UPDATE RUNS THE NEW HELPER.** v3.97 runs the new archive's update-helper.py, so the new helper
 decides how it lands: beside the old folder, never over it (`beside_install`). (v3.99)
+
+**1369. THE OLD PANEL'S PAGE DRAWS ONLY ITS OWN STEPS.** v3.97's Update window has fixed rows; a step the new helper adds is
+not drawn there. What the update does after it hands over - bringing the settings - is the new panel's own start step,
+seen on its start-up screen (`transfer_pending`, `TRANSFER_STATE`). (v3.99, rebuilt)
+
+**1370. WHAT A START CHECKS IS WHAT RUNS, NOT WHAT IS NEWEST.** The start-up screen holds what is missing or too old for the
+panel to run - a newer release is Check for updates' to say - and its fields go once settled; a remote page gets the
+steps alone (`boot_view`). (v3.99, rebuilt)
 
 **987. A REPEAT IN CALIBRATION TEXT ADDS WEIGHT, NOT INFORMATION.** llama-imatrix averages each column's squared
 activations over the tokens it reads, so a template resent with every request would count once per request and pull the

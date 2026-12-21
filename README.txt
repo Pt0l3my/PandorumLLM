@@ -24,7 +24,7 @@ WHAT IT NEEDS
    (the Vulkan build; ROCm and SYCL builds where they are ready).
  - SkyrimNet, and GGUF models of your choice - the panel's Hub finds
    and downloads them from Hugging Face if you like.
- - Python and PowerShell 7 - the launcher and the Start-up checks
+ - Python and PowerShell 7 - the launcher and the start-up screen
    install them for you when they are missing.
 
 
@@ -36,26 +36,28 @@ INSTALLING
     (all paths are relative to the folder, so it can live anywhere).
  2. Double-click PandorumLLM.exe. Where this PC has no Python, it
     offers to install it through winget, Windows' own installer.
- 3. The page opens with the Start-up checks: PowerShell 7 when it is
-    missing, the llama.cpp build your cards want (CUDA for NVIDIA
-    cards, Vulkan for others, both when you have both), and any port
-    another program holds. Each Install is checked against the
-    sha256 its publisher states.
+ 3. The page opens on the start-up screen. Before the panel opens it
+    shows what this install still lacks to run: PowerShell 7, the
+    llama.cpp build your cards want (CUDA for NVIDIA cards, Vulkan for
+    others, both when you have both), and any port another program
+    holds. Each installs right there, checked against the sha256 its
+    publisher states - or drop its file on the field's square. The
+    same screen catches anything removed later, at every start.
  4. Settings > Backend Engines installs the rest when you want them:
     audio.cpp for the TTS, Basalt for RTX 30, 40 and 50 cards, and
     their Pythons.
 
 COMING FROM v3.97 BETA
-v3.99 is a fresh install. v3.97 Beta's Update button puts v3.99 in a
-new folder beside the old one and opens it there; or extract this zip
-into a new folder yourself. Either way the Start-up checks offer
-"Bring your settings from v3.97 Beta": your GPUs, server cards with
-their models, parameters and providers, your own providers and your
-choices come over. The engines do not - the new install has its own -
-nor do measurements, caches, generated launchers (written again) and
-logs. The old install's model folders are used where they are; its
-Sample Vault and Voice Vault are copied in. The old folder is only
-read: delete it yourself once you are happy.
+v3.99 is a fresh install. Use v3.97 Beta's own Update button: it puts
+v3.99 in a new folder beside the old one, opens it there, and brings
+your settings over as it starts - your GPUs, server cards with their
+models, parameters and providers, your own providers and your choices.
+The start-up screen shows what came over. The engines do not - the new
+install has its own - nor do measurements, caches, generated launchers
+(written again) and logs. The old install's model folders are used
+where they are; its Sample Vault and Voice Vault are copied in. The
+old folder is only read: delete it yourself once you are happy. A
+v3.99 extracted by hand starts fresh.
 
 WHAT IT REACHES ONLINE
 Only what is listed under SAFETY & TRUST below: the update checks,

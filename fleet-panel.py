@@ -4064,7 +4064,6 @@ DEF_SETTINGS = {
     # the button (patch38)
     "ttsActionOut": "on",                         # show the action ActionEval chose
     "ttsTargetOut": "on",                         # show who the target selector chose (p186)
-    "transferSeen": False,                        # the Start-up checks' offer of an older install's settings, taken or declined (v3.99)
     "transferredFrom": "",                        # the release they came from, once brought over (v3.99)
     "ttsSpeedOut": "on",                          # the Audio Speed in a spoken line's realtime bracket - the terminals' Options (v3.99)
     "ttsDecisionOut": "on",                       # show a typed decision's other answers (v3.98 patch49, item 4)
@@ -4841,6 +4840,11 @@ def load_config():
     # button tidies the rest
     if "modelAutoSort" in st:
         st.pop("modelAutoSort")
+        changed = True
+    # one-time (v3.99 rebuilt, item 6): the Start-up checks' offer of an older install's settings is gone - the update brings
+    # them - and the setting that remembered it with it
+    if "transferSeen" in st:
+        st.pop("transferSeen")
         changed = True
     # one-time (v3.97 patch7): patch1's lip-sync folder (a2fDir) was offered for import since patch2; the offer is gone,
     # and the setting with it. Its folder is not touched - it can be dropped or added like any BFA download.
@@ -9924,6 +9928,7 @@ _KIND_SAY = []
 # Each step declares itself before it starts, so a step that never runs is still
 # visible as waiting rather than simply missing. (p128)
 READY_STEPS = (
+    ("transfer", "Settings from an older PandorumLLM"),  # the update's, before anything reads the config (v3.99 rebuilt, item 6)
     ("config",   "Settings and folders"),
     ("powershell", "PowerShell 7"),                  # every launch runs it (v3.97 patch7)
     ("ports",    "Checking the ports"),              # every port the panel will use, before its listeners open (v3.97 patch7)
@@ -9942,8 +9947,19 @@ def ready_init():
     with _READY_LOCK:
         _READY.clear()
         for key, label in READY_STEPS:
+            if key in READY_LATER:
+                continue
             _READY[key] = {"label": label, "state": "waiting", "note": "",
                            "at": time.time(), "took": 0.0}
+
+
+READY_LATER = ("transfer",)     # declared by the start that runs it, so every other start is done without it
+
+
+def ready_declare(key, label):
+    """A step only some starts run, declared as it begins - the update's transfer (v3.99 rebuilt, item 6)."""
+    with _READY_LOCK:
+        _READY[key] = {"label": label, "state": "waiting", "note": "", "at": time.time(), "took": 0.0}
 
 
 def ready_mark(key, state, note=""):
@@ -10017,6 +10033,22 @@ def ready_state():
     return {"steps": steps, "done": done,
             "ready": len([s for s in steps if s["state"] == "ready"]),
             "total": len(steps)}
+
+
+def boot_view(host):
+    """The start-up screen's answer (v3.99 rebuilt, items 1 and 6): its steps; on this PC's page, once they are done, what this
+    install lacks to run - PowerShell 7, llama.cpp for the cards found, a port taken - and the update's transfer and its report.
+    A remote page gets the steps alone."""
+    r = ready_state()
+    if host:
+        r["carried"] = START_CARRIED["on"]
+        r["transfer"] = dict(TRANSFER_STATE) if TRANSFER_STATE.get("state") else None
+        if r["done"]:
+            try:
+                r["checks"] = start_faults_view()
+            except Exception:
+                r["checks"] = None
+    return r
 
 
 def _kind_say_flush():
@@ -11624,7 +11656,6 @@ def api_state():
             # reads. Anything that would otherwise invent an explanation for
             # missing data can ask instead. (p128)
             "ready": ready_state(),
-            "startFaults": start_faults_view(cfg),     # PowerShell 7 and the ports, checked at start (v3.97 patch7); llama.cpp, the transfer (v3.99)
             "rocmFound": rocm_found_view(cfg),         # AMD's ROCm, found - the page asks Yes or No (v3.98 patch32)
             "runtimes": runtimes_view(cfg),            # what the panel and its launches run on (v3.98 patch29)
             "receipts": receipts_view(),               # each install's verdict (v3.98 patch60, item 10)
@@ -12177,7 +12208,7 @@ def api_rt_open(body=None):
 
 
 def runtimes_view(cfg=None):
-    """Settings > Backend Engines > Runtimes, and the Start-up checks' PowerShell 7 field: what the panel and its
+    """Settings > Backend Engines > Runtimes, and the start-up screen's PowerShell 7 field: what the panel and its
     launches run on. Host only (redact_state drops it)."""
     import platform
     late = dict(_PS_LATEST)
@@ -12787,39 +12818,56 @@ def port_check_start(cfg):
     return rows
 
 
+def api_boot_carry(body=None):
+    """Open the panel without it, on the start-up screen (v3.99 rebuilt, item 1): this session's start-up screen holds no more -
+    the next start checks again. Host-only."""
+    START_CARRIED["on"] = True
+    return {"ok": True}
+
+
+START_CARRIED = {"on": False}
+
+
 def api_port_check(body=None):
-    """The notice's Check again: the whole check, run now. Host-only."""
+    """The start-up screen's and a server start's window's Check again: the whole check, run now. Host-only."""
     ps_check()                                  # and PowerShell 7, whose fault the notice shows (v3.98 patch29)
     rows = port_check_start(load_config())
     return {"ok": True, "startFaults": start_faults_view()}
 
 
 def start_faults_view(cfg=None):
-    """What the notice over the page shows: PowerShell 7's fault (item 9), the taken ports, the llama.cpp builds the cards
-    found want (v3.99, item 20) and v3.97 Beta's settings to bring over (v3.99, item 19). Host-only."""
+    """What this install lacks to run, for the start-up screen (v3.99 rebuilt, item 1): PowerShell 7's fault, the taken ports,
+    the llama.cpp builds the cards found want - with the cards, and which of them were here before (item 3). The ports are the
+    window a server's own start opens too. Host-only."""
     ps = None
     if PS_STATE.get("fault"):
         ps = {"what": PS_NAMES["pwsh"], "fault": PS_STATE["fault"], "path": PS_STATE.get("path") or "",
               "fix": PS_FIX, "url": PS_RELEASES, "at": PS_STATE.get("at") or 0}
     cfg = cfg or load_config_cached()
     try:
-        llama, offer = start_llama_wants(cfg), transfer_offer(cfg)
+        llama = start_llama_wants(cfg)
+        cards = start_llama_cards(cfg) if llama else None
     except Exception:
-        llama, offer = [], None
-    return {"ps": ps, "ports": list(START_FAULTS["ports"]), "at": START_FAULTS["at"], "llama": llama, "transfer": offer}
+        llama, cards = [], None
+    st = cfg.get("settings", {}) or {}
+    gone = [be for be in llama if st.get({"cuda": "llamaVersion", "vulkan": "llamaVkVersion"}.get(be, ""))]
+    return {"ps": ps, "ports": list(START_FAULTS["ports"]), "at": START_FAULTS["at"], "llama": llama, "cards": cards, "gone": gone}
 
 
 # V3.97 BETA'S SETTINGS INTO A FRESH V3.99 INSTALL (v3.99, item 19; the owner, 21 Dec 00:05: "this will be a "fresh install"
 # requirement, but it's a good idea to allow some degree of transition from latest v3.97 beta public release, so v3.99 beta
-# will transfer user settings that are applicable/transferable"). Offered once, in the Start-up checks of an install with no
-# server card yet: "Bring your settings from v3.97 Beta", the folder of an older install found beside this one - or named
-# by the update helper that wrote this one (update-helper.py, item 18) - filled in. The old install is only read: its
-# fleet-config.json - the GPUs, the server cards with their models, parameters and providers, the unallocated providers, the
-# choices. Not carried: the engines (their folders, lines and versions - this install's own, Start-up checks install them),
-# the measurements and caches, the generated launchers (written again from the cards), the logs, and the 7 settings v3.99
-# no longer has. The old install's model folders are used where they are; its Sample Vault and Voice Vault - folders fixed
-# inside an install since v3.98 patch32 - are copied in; its outputs are left where they are, named in the report. A report
-# says what came over and what did not, in the log and in logs/transfer-report.txt. load_config's migrations take the rest.
+# will transfer user settings that are applicable/transferable"). Brought by the update (v3.99 rebuilt, item 6; the owner,
+# 11:01: "this one should be part of the normal panel updater, when the user decides to update the panel"): v3.97's own
+# Update runs v3.99's update-helper.py, which writes v3.99 into a new folder beside the old one with a note naming it
+# (TRANSFER_NOTE); at its first start, before anything reads its config, this install carries the settings over - a step of
+# the start-up screen, its report under it. No question and no offer; a v3.99 unzipped by hand starts fresh. The old install
+# is only read: its fleet-config.json - the GPUs, the server cards with their models, parameters and providers, the
+# unallocated providers, the choices. Not carried: the engines (their folders, lines and versions - this install's own, the
+# start-up screen installs them), the measurements and caches, the generated launchers (written again from the cards), the
+# logs, and the 7 settings v3.99 no longer has. The old install's model folders are used where they are; its Sample Vault
+# and Voice Vault - folders fixed inside an install since v3.98 patch32 - are copied in; its outputs are left where they are.
+# The report, in parts that fold on the start-up screen, in the log and in logs/transfer-report.txt. load_config's
+# migrations take the rest.
 TRANSFER_BEFORE = (3, 99)
 TRANSFER_NOTE = "pandorum-transfer.json"             # written by update-helper.py beside a v3.99 it put in a new folder
 TRANSFER_GONE = ("decisionAutoScan", "modelAutoSort", "outputDir", "songBridge_heartmula", "songBridge_minimax_music3",
@@ -12851,43 +12899,27 @@ def transfer_version(root):
     return None
 
 
-def transfer_finds():
-    """Older installs whose settings this one may bring over: the one the update helper named, then each folder beside this
-    one holding a panel before v3.99 and its fleet-config.json - [(folder, version words)]."""
-    seen, out = set(), []
-    cands = []
+TRANSFER_STATE = {"state": "", "version": "", "prog": None, "parts": None, "error": ""}   # this start's, for the start-up screen
+
+
+def transfer_pending():
+    """The update's note beside this install (item 6): the older install it names and its release words - None with no note, a
+    folder that holds no PandorumLLM before v3.99, or server cards here already."""
     try:
         with open(os.path.join(STACK, TRANSFER_NOTE), encoding="utf-8") as f:
-            cands.append(str(json.load(f).get("from") or ""))
-    except (OSError, ValueError):
-        pass
-    parent = os.path.dirname(os.path.abspath(STACK))
-    try:
-        cands += sorted(os.path.join(parent, n) for n in os.listdir(parent))
-    except OSError:
-        pass
-    for d in cands:
-        k = os.path.normcase(os.path.abspath(d)) if d else ""
-        if not k or k in seen or k == os.path.normcase(os.path.abspath(STACK)):
-            continue
-        seen.add(k)
-        v = transfer_version(d) if os.path.isfile(os.path.join(d, "fleet-config.json")) else None
-        if v and v[:2] < TRANSFER_BEFORE:
-            out.append((os.path.abspath(d), v[2]))
-    return out
-
-
-def transfer_offer(cfg):
-    """The Start-up checks' offer: {"from", "version", "others"} - None once taken or declined, once a card exists, or when
-    no older install is found."""
-    st = cfg.get("settings", {}) or {}
-    if st.get("transferSeen") or cfg.get("slots"):
+            old = str(json.load(f).get("from") or "")
+    except (OSError, ValueError, AttributeError):
+        return None
+    v = transfer_version(old) if old and os.path.isfile(os.path.join(old, "fleet-config.json")) else None
+    if not v or v[:2] >= TRANSFER_BEFORE:
         return None
     try:
-        f = transfer_finds()
-    except Exception:
-        return None
-    return {"from": f[0][0], "version": f[0][1], "others": [x[0] for x in f[1:6]]} if f else None
+        with open(CONFIG, encoding="utf-8") as f:
+            if (json.load(f) or {}).get("slots"):
+                return None
+    except (OSError, ValueError, AttributeError):
+        pass
+    return os.path.abspath(old), v[2]
 
 
 def transfer_read(old):
@@ -12932,14 +12964,16 @@ def transfer_plan(old):
             "unallocated": [p for p in o.get("unallocatedProviders") or [] if isinstance(p, dict)]}
 
 
-def transfer_go(old):
+def transfer_go(old, fresh=False):
     """The transfer: the plan's settings, GPUs, cards and providers written into this install's config, its migrations
-    run on them, each card's launcher written again; the vaults copied in. The old install only read. The report."""
+    run on them, each card's launcher written again; the vaults copied in. The old install only read. The report.
+    fresh: the start's own, for an install with no config before it (transfer_pending) - its first load_config seeds the
+    default server cards, which the old install's replace; otherwise an install with cards of its own is refused."""
     pl = transfer_plan(old)
     gen_old = os.path.normcase(os.path.join(os.path.abspath(old), os.path.basename(GEN_LAUNCHER_DIR))) + os.sep
     with CFG_LOCK:
         cfg = load_config()
-        if cfg.get("slots"):
+        if cfg.get("slots") and not fresh:
             return {"error": "this install has server cards of its own already - the transfer is for a fresh install"}
         st = cfg.setdefault("settings", {})
         st.update(pl["settings"])
@@ -12953,7 +12987,6 @@ def transfer_go(old):
             slots.append(s)
         cfg["slots"] = slots
         cfg["unallocatedProviders"] = pl["unallocated"]
-        st["transferSeen"] = True
         st["transferredFrom"] = pl["version"]
         save_config(cfg)
         cfg = load_config()                        # the migrations, on what came over
@@ -12966,30 +12999,38 @@ def transfer_go(old):
                 except Exception:
                     pass
         save_config(cfg)
-    copied = []
+    # the vaults' files, counted first so the start-up screen's bar can say how far it is (item 6)
+    todo = []
     for k in pl["vaults"]:
         src = str(pl["old"].get(k) or "").strip() or os.path.join(old, *TTS_FIXED_DIRS[k])
         dst = tts_fixed_dir(k)
+        if not os.path.isdir(src) or os.path.islink(src) or (os.path.isdir(dst) and os.listdir(dst)):
+            continue
+        files = []
+        for r, dirs, fl in os.walk(src):             # its files alone: a link is not followed out of the old folder
+            dirs[:] = [x for x in dirs if not os.path.islink(os.path.join(r, x))]
+            files += [p for p in (os.path.join(r, fn) for fn in fl) if not os.path.islink(p) and os.path.isfile(p)]
+        todo.append((k, src, dst, files))
+    total, n, copied = sum(len(t[3]) for t in todo), 0, []
+    for k, src, dst, files in todo:
+        name, size = TTS_FIXED_DIRS[k][-1], 0
         try:
-            if os.path.isdir(src) and not os.path.islink(src) and not (os.path.isdir(dst) and os.listdir(dst)):
-                for r, dirs, fl in os.walk(src):             # its files alone: a link is not followed out of the old folder
-                    dirs[:] = [x for x in dirs if not os.path.islink(os.path.join(r, x))]
-                    for fn in fl:
-                        p = os.path.join(r, fn)
-                        if os.path.islink(p) or not os.path.isfile(p):
-                            continue
-                        q = os.path.join(dst, os.path.relpath(p, src))
-                        os.makedirs(os.path.dirname(q), exist_ok=True)
-                        shutil.copy2(p, q)
-                copied.append(TTS_FIXED_DIRS[k][-1])
+            for p in files:
+                q = os.path.join(dst, os.path.relpath(p, src))
+                os.makedirs(os.path.dirname(q), exist_ok=True)
+                shutil.copy2(p, q)
+                size += os.path.getsize(q)
+                n += 1
+                TRANSFER_STATE["prog"] = {"done": n, "total": total, "what": name}
+            copied.append((name, len(files), size))
         except OSError as ex:
-            log_error("panel", "the transfer could not copy %s: %s" % (TTS_FIXED_DIRS[k][-1], log_scrub(str(ex))[:120]), level="WARN")
+            log_error("panel", "the transfer could not copy %s: %s" % (name, log_scrub(str(ex))[:120]), level="WARN")
     rows = ["PandorumLLM %s - settings brought over from %s, %s" % (APP_VER_UI, pl["version"], time.strftime("%Y-%m-%d %H:%M:%S")), "",
             "Carried: %d settings, %d GPUs, %d server cards with %d providers, %d unallocated providers" % (
                 len(pl["settings"]), len(pl["gpus"]), len(pl["slots"]), pl["providers"], len(pl["unallocated"])),
             "Launchers written again for this install: %d" % wrote,
             "Model folders used where they are: %s" % (", ".join(TTS_FIXED_DIRS[k][-1] for k in pl["folders"]) or "none"),
-            "Copied in: %s" % (", ".join(copied) or "nothing"),
+            "Copied in: %s" % (", ".join(c[0] for c in copied) or "nothing"),
             "Not carried - the engines (installed for this install): %s" % (", ".join(pl["drop"]["engines"]) or "none"),
             "Not carried - measurements and caches: %s" % (", ".join(pl["drop"]["measured"]) or "none"),
             "Not carried - this install's own folders and launchers: %s" % (", ".join(pl["drop"]["own"]) or "none"),
@@ -13002,46 +13043,64 @@ def transfer_go(old):
         pass
     for r in rows[2:]:
         panel_log("[transfer] " + log_scrub(r))
-    sse_notify("state")
-    return {"ok": True, "report": rows[2:]}
-
-
-def api_transfer(body):
-    """The Start-up checks' transfer, host only: plan, go (confirmed), dismiss."""
-    b = body or {}
-    act = str(b.get("action") or "plan")
-    if act == "dismiss":
-        with CFG_LOCK:
-            cfg = load_config()
-            cfg.setdefault("settings", {})["transferSeen"] = True
-            save_config(cfg)
-        return {"ok": True}
-    old = str(b.get("from") or "").strip()
-    if not old or not os.path.isdir(old):
-        return {"error": "name the folder of the older PandorumLLM"}
+    # the report's parts, for the start-up screen: each a heading that unfolds into its entries (item 6, the owner, 11:15)
+    def _names(gs):
+        ns = [str(g.get("name") or "a graphics card") for g in gs]
+        return ", ".join(x + (" \u00d7 %d" % ns.count(x) if ns.count(x) > 1 else "") for x in dict.fromkeys(ns))
+    keys = list(pl["settings"])
+    tts, song = len([k for k in keys if k.startswith("tts")]), len([k for k in keys if k.startswith("song")])
+    parts = {"came": [["Server %d" % (i + 1) if not s.get("label") else str(s.get("label")),
+                       "its model, parameters and %d provider%s" % (len(s.get("providers") or []), "" if len(s.get("providers") or []) == 1 else "s")]
+                      for i, s in enumerate(pl["slots"])]
+                     + ([["Unallocated providers", "%d, with their sampler values" % len(pl["unallocated"])]] if pl["unallocated"] else [])
+                     + ([["GPUs", _names(pl["gpus"]) + ", by their ids"]] if pl["gpus"] else [])
+                     + [["Settings", "%d - TTS %d \u00b7 Song Generator %d \u00b7 other %d" % (len(keys), tts, song, len(keys) - tts - song)]],
+             "used": [[TTS_FIXED_DIRS[k][-1], str(pl["settings"].get(k) or "")] for k in pl["folders"]],
+             "copied": [[c[0], "%d files, %s" % (c[1], _dec_size(c[2]))] for c in copied],
+             "not": ([["Its engines", "this install installs its own"]] if pl["drop"]["engines"] else [])
+                    + ([["Measurements and caches", "the TTS calibration\u2019s figures and diagnostics - measured again"]] if pl["drop"]["measured"] else [])
+                    + [["Its launchers", "written again for this install (%d)" % wrote], ["Its logs", "stay in its folder"],
+                       ["Its outputs", "TTS audio and the Song Vault - left in its folder"]],
+             "gone": [[k, ""] for k in pl["drop"]["gone"]]}
     try:
-        if act == "plan":
-            pl = transfer_plan(old)
-            return {"ok": True, "version": pl["version"], "settings": len(pl["settings"]), "gpus": len(pl["gpus"]),
-                    "slots": len(pl["slots"]), "providers": pl["providers"], "unallocated": len(pl["unallocated"]),
-                    "folders": [TTS_FIXED_DIRS[k][-1] for k in pl["folders"]], "vaults": [TTS_FIXED_DIRS[k][-1] for k in pl["vaults"]],
-                    "drop": {k: len(v) for k, v in pl["drop"].items()}}
-        if act == "go" and b.get("confirm") is True:
-            return transfer_go(old)
-    except (OSError, ValueError) as ex:
-        return {"error": log_scrub(str(ex))[:200]}
-    return {"error": "the transfer runs once its window is confirmed"}
+        os.remove(os.path.join(STACK, TRANSFER_NOTE))    # the update's note, carried out: the next start is an ordinary one
+    except OSError:
+        pass
+    sse_notify("state")
+    return {"ok": True, "report": rows[2:], "parts": parts}
 
 
 # THE START-UP CHECKS INSTALL LLAMA.CPP FOR THE CARDS FOUND (v3.99, item 20; the owner, 21 Dec 00:05: "llama.cpp for detected
 # GPUs (cuda if nvidia only and vulkan if anything else, both if nvidia and other GPUs)"): the CUDA build when every card is
 # NVIDIA's, Vulkan when none is, both when there are both - only switched-on cards counting, and an integrated GPU beside a
-# discrete card not. Each shown while it is missing, with Backend Engines' own Install.
-def start_llama_wants(cfg):
-    """The llama.cpp builds the cards found want and this install lacks: ["cuda"], ["vulkan"], both, or none."""
+# discrete card not. On the start-up screen, before the panel opens, at every start (v3.99 rebuilt, items 1-3: "the start up
+# checks should happen in initial start up, before the panel starts"; "if the user decides to delete llama.cpp or something
+# this will be caught on this initial start up screen"): what the install lacks to run, not whether a newer release is out.
+def start_cards(cfg):
+    """The cards the start-up checks count - switched on, and an integrated GPU beside a discrete one set aside - and those
+    set aside."""
     gs = [g for g in cfg.get("gpus") or [] if g.get("enabled") is not False]
     if any(not g.get("igpu") for g in gs):
-        gs = [g for g in gs if not g.get("igpu")]
+        return [g for g in gs if not g.get("igpu")], [g for g in gs if g.get("igpu")]
+    return gs, []
+
+
+def start_llama_cards(cfg):
+    """The start-up screen's line under llama.cpp's field: the cards found, the build each runs, and an integrated GPU not
+    counted (v3.99 rebuilt, item 1)."""
+    gs, skip = start_cards(cfg)
+    def names(lst):
+        ns = [str(g.get("name") or "a graphics card") for g in lst]
+        return ", ".join(n + (" \u00d7 %d" % ns.count(n) if ns.count(n) > 1 else "") for n in dict.fromkeys(ns))
+    nv = [g for g in gs if gpu_vendor(g) == "nvidia"]
+    other = [g for g in gs if gpu_vendor(g) != "nvidia"]
+    found = " \u00b7 ".join(x for x in (names(nv) + " - CUDA" if nv else "", names(other) + " - Vulkan" if other else "") if x)
+    return {"found": found, "skip": names(skip) + ": integrated, beside a discrete card - not counted" if skip else ""}
+
+
+def start_llama_wants(cfg):
+    """The llama.cpp builds the cards found want and this install lacks: ["cuda"], ["vulkan"], both, or none."""
+    gs = start_cards(cfg)[0]
     nv = any(gpu_vendor(g) == "nvidia" for g in gs)
     other = any(gpu_vendor(g) != "nvidia" for g in gs)
     want = (["cuda"] if nv else []) + (["vulkan"] if other else [])
@@ -79421,7 +79480,6 @@ def redact_state(st):
     """Deep-copy-lite redaction of a state dict for remote viewers: strip IPs, paths, UUIDs, filenames."""
     import copy
     st = copy.deepcopy(st)
-    st.pop("startFaults", None)                       # the host's own notice (v3.97 patch7)
     st.pop("rocmFound", None)                         # the places ROCm was found, by path (v3.98 patch32, the review)
     st.pop("runtimes", None)                          # the host's programs and their paths (v3.98 patch29)
     st["receipts"] = receipts_view(remote=True)       # the states alone (v3.98 patch60, item 10)
@@ -79795,7 +79853,7 @@ class Handler(BaseHTTPRequestHandler):
             # be asked four times a second. /api/state is far too heavy for
             # that, which is why the boot screen had been repainting one
             # snapshot instead of following the scan. (p152)
-            self._send(200, "application/json", json.dumps(ready_state()))
+            self._send(200, "application/json", json.dumps(boot_view(getattr(self, "_scope", "host") != "remote")))
         elif u.path == "/api/models-rescan":
             # asked by a model menu opening, or the Servers or TTS page being
             # entered. It answers with what it found; the page then re-reads
@@ -80146,7 +80204,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/basalt-status": api_basalt_status, "/api/basalt-install": api_basalt_install,   # Basalt's page (v3.98 patch43)
             "/api/uninstall": api_uninstall,                                     # every engine's, runtime's and Python's (v3.98 patch59, item 18)
             "/api/verify": api_verify,                                           # Verify All, a subtab's (v3.99, item 3)
-            "/api/transfer": api_transfer,                                       # v3.97 Beta's settings, brought over (v3.99, item 19)
+            "/api/boot-carry": api_boot_carry,                                   # Open the panel without it (v3.99 rebuilt, item 1)
             "/api/launch-plan": api_launch_plan,                                 # what a start will stop, asked once (item 16)
             "/api/basalt-conv": api_basalt_conv,                                                    # Hub > Converter > Basalt (v3.98 patch44)
             "/api/slot-engine": api_slot_engine, "/api/slot-basalt": api_slot_basalt,             # a card's engine and its Basalt settings
@@ -82368,6 +82426,10 @@ PAGE = """<!doctype html>
   .bootrow.failed .bootmark { opacity:1; color:var(--warn); }
   @keyframes bootPulse { 0%,100% { opacity:.35 } 50% { opacity:1 } }
   .boothint { margin-top:12px; font-size:11px; color:var(--dim); opacity:.7; }
+  /* the start-up screen holding what needs the user (v3.99 rebuilt, item 1): wider, and scrolling inside itself */
+  .bootcard.bootwide { width:100%; max-width:min(860px, 94vw); box-sizing:border-box; max-height:92vh; overflow:auto; }
+  .bootneed { font-weight:600; color:var(--txt); margin:16px 0 4px; padding-top:12px; border-top:1px solid rgba(255,255,255,.06); }
+  .boottx { margin:2px 0 8px 22px; }
   /* no borders: a box around a two-word label is more furniture than the label
      is worth, and the colour already separates them. (p113) */
   /* the label is its own flex line: at font-size 10px inside a 13px row it
@@ -84475,9 +84537,9 @@ const PERM_TREE = {
       "Before the panel starts, the launcher checks Python and PowerShell 7 and says what it found; its Install Python starts winget",
       "Install receipts: install-receipts.json in the panel's folder - written only at the end of an install the panel ran, from the files it checked; at each start the files' sizes and times are compared, and by content before Log > Save. No paths, names or addresses; nothing is sent anywhere. A receipt is an install's Install ID",
       "The verifier: every engine, Python and tool the panel installs matched against the release the panel would install for it, file by file by SHA-256 - its match record beside the receipts in install-receipts.json. After each install from the files it checked, at each start in the background, and when a server, the TTS, the Song Generator or a Build starts (a difference said, the start goes on); Verify All on each Backend Engines page. An install with no record is matched against its release once - downloaded from its publisher into logs\\_verify, checked against its sha256, compared and deleted. Nothing on an install is changed but Python's compiled caches; the panel's own Python is matched against python.org's installer, its packages unpacked by Windows' msiexec /a into a scratch folder - nothing installed, nothing registered",
-      "The Start-up checks: PowerShell 7, the llama.cpp build the cards found want - CUDA for NVIDIA cards, Vulkan for others, both for both, as Backend Engines installs it - and the ports in use",
+      "The start-up screen, before the panel opens, at every start: what this install lacks to run - PowerShell 7, the llama.cpp build the cards found want (CUDA for NVIDIA cards, Vulkan for others, both for both), a port in use - each installed there as Backend Engines installs it, its file droppable there too; not whether a newer release is out",
       "PandorumLLM's own files matched at each start against its release's manifest.sha256.txt, and after its own update as the update's last stage",
-      "A fresh install's Start-up checks offer an older PandorumLLM's settings: its fleet-config.json read, never run, the old folder never changed; its Sample Vault and Voice Vault copied in",
+      "From v3.97 Beta, its own Update brings its settings over: at the new install's first start its fleet-config.json is read, never run, the old folder never changed; its Sample Vault and Voice Vault copied in; the report on the start-up screen and in transfer-report.txt in the logs folder",
       "Checking for newer audio.cpp, llama.cpp, Basalt, PowerShell 7 and PandorumLLM releases (asks github.com), and for a newer Python (asks winget). GitHub's answers are kept in github-answers.json in the panel's folder, so a restart reads them; nothing is asked of GitHub's API while its hourly limit for this network is used up - the releases' own pages on github.com are read instead (releases.atom, each release's page and its file list). An optional GitHub token, set on Settings > Backend Engines, is kept in fleet-config.json, never shown on a page or written to a log, and sent to api.github.com alone. On a second PC, the AI PC's panel is asked first for the answers it keeps",
       "Updating PandorumLLM itself: fetches the release from github.com, checks it against the published sha256, replaces files inside the PandorumLLM folder only, keeps a backup of the previous version in logs, matches every file against the release's manifest, and restarts; asked by a panel before v3.99, it writes v3.99 into a new folder beside that one, leaves the old folder as it was, and starts it there"]],
     ["SETTINGS, FILES AND LOGS", [
@@ -102430,8 +102492,8 @@ function installAnyRunning() {
 }
 function installVisiblePage() {
   // whose bars are on screen: the page being looked at
-  if ($("pl-start") && installFor("llama").running) return "llama";   // the Start-up checks' llama.cpp (v3.99, item 20)
-  if (pwshInStart) return "pwsh";                       // PowerShell 7's field, in the Start-up checks (v3.98 patch29)
+  if (bootHeld && installFor("llama").running) return "llama";       // the start-up screen's llama.cpp (v3.99 rebuilt, item 2)
+  if (bootHeld && bootChecksOf(bootRd).ps) return "pwsh";             // PowerShell 7's field, on the start-up screen
   // RUNTIMES (v3.98 patch60, item 6): the install running among its fields - a Basalt build's Python's - so its bar moves and
   // its end repaints the page; else PowerShell 7's (llama.cpp's Python is Hub › Converter's alone since v3.99, item 10)
   if (onEngine("rt")) return ["cuda"].concat(Object.keys(((state && state.basalt) || {}).builds || {})).map(basaltPage)
@@ -102456,7 +102518,7 @@ function installPressPage() {
 // reader goes; the Hub's note stays until dismissed - two until v3.98 patch5, when its pages were two.
 const INSTALL_DOOR = { llama: "/api/llama-install", acpp: "/api/higgs-install", tts: "/api/higgs-install", song: "/api/song-install",
                        converter: "/api/converter",                                    // Hub › Converter's own (v3.98 patch7)
-                       pwsh: "/api/pwsh" };                                            // Runtimes' and the Start-up checks' (v3.98 patch29)
+                       pwsh: "/api/pwsh" };                                            // Runtimes' and the start-up screen's (v3.98 patch29)
 function installLeave() {
   const page = installVisiblePage() || (onSong() ? "song" : ""), g = installFor(page);
   if (INSTALL_DOOR[page] && g.what && !g.running && (g.done || g.error))
@@ -102682,7 +102744,7 @@ function renderEngine() {
 }
 // SETTINGS > BACKEND ENGINES > RUNTIMES (v3.98 patch29, the owner: "proper updater/installer with labels for Powershell
 // 7"): what the panel and its launches run on, each in its own field - PowerShell 7 with its Install, Update and
-// Check for updates; Python with what the panel runs on. The PowerShell 7 field is the Start-up checks' too: one
+// Check for updates; Python with what the panel runs on. The PowerShell 7 field is the start-up screen's too: one
 // drawing (pwshFieldHtml), repainted wherever it stands (pwshPaint).
 function rtData() { return (state && state.runtimes) || { win: false, ps: { latest: {}, held: [] }, py: {} }; }
 // DRAWN AS THE ENGINES ARE (the owner: "the same layout as llama.cpp and audio.cpp (with labels and neat rows, exact same
@@ -114507,7 +114569,11 @@ document.addEventListener("click", ev => {
     return;
   }
   if (d.act === "ugGo") { ugGo(d.id); return; }   // the Network Guide's links (v3.97 patch5)
-  if (d.act === "startGo") { startNoticeClose(); ugGo(d.id); return; }    // the start checks' notice (v3.97 patch7)
+  if (d.act === "startGo") { startNoticeClose(); if (bootHeld) { post("/api/boot-carry", {}); bootDone(); } ugGo(d.id); return; }   // a port's card (v3.97 patch7)
+  if (d.act === "startLlama") { startLlamaGo(d.be, d.line); return; }                   // the start-up screen's llama.cpp (v3.99 rebuilt, item 2)
+  if (d.act === "bootCarry") { post("/api/boot-carry", {}); bootDone(); return; }      // Open the panel without it (item 1)
+  if (d.act === "bootCheck") { post("/api/port-check", {}); return; }                   // PowerShell 7 and the ports, again
+  if (d.act === "bootFold") { BOOT_FOLD[d.id] = !BOOT_FOLD[d.id]; bootPaint(); return; }   // a part of the transfer's report (item 6)
   if (d.act === "startClose") { startNoticeClose(); return; }
   if (d.act === "pwshInstall") { pwshInstall(); return; }                  // PowerShell 7 (v3.98 patch29)
   if (d.act === "pwshCancel") { post("/api/pwsh", { action: "cancel" }); return; }
@@ -114526,10 +114592,8 @@ document.addEventListener("click", ev => {
   if (d.act === "pyFold") { PY_OPEN[d.id] = !PY_OPEN[d.id]; if (d.id === "llpy") renderConv(); else renderEngRt(); return; }      // (v3.98 patch30; the converter's, v3.99)
   if (d.act === "pythonUpdate") { pythonUpdate(); return; }
   if (d.act === "pwshDismiss") { post("/api/pwsh", { action: "dismiss" }).then(function () { return load(); }).then(pwshPaint); return; }
-  if (d.act === "startTransfer") { startTransfer(); return; }     // (v3.99, item 19)
-  if (d.act === "startTransferNo") { post("/api/transfer", { action: "dismiss" }).then(function () { return load(); }).then(function () { startNoticeShow(state.startFaults, true); }); return; }
   if (d.act === "startCheck") {
-    post("/api/port-check", {}).then(function (r) { if (r && r.startFaults) { state.startFaults = r.startFaults; startNoticeShow(r.startFaults, true); } });
+    post("/api/port-check", {}).then(function (r) { if (r && r.startFaults) startNoticeShow(r.startFaults, true); });
     return;
   }
   if (d.act === "ngPick") { curNetSetup = d.id || "one"; renderNetGuide(); return; }
@@ -118180,7 +118244,6 @@ async function loadRun() {
     paintProvs(state && state.routing);
     appTagCheck();
     drawUiBadge();
-    startFaultsWatch();
     rocmFoundWatch();            // AMD's ROCm, found: Yes or No (v3.98 patch32)
     pwshPaint();                 // PowerShell 7's field, wherever it stands (v3.98 patch29)
     dupWatch();                  // the duplicate models' window (v3.98 patch17)
@@ -119607,6 +119670,7 @@ function bootShow() {
   el.innerHTML = '<div id="bootpane"><div class="bootcard">'
     + '<div class="boothead">Starting PandorumLLM</div>'
     + '<div class="bootlist" id="bootlist"></div>'
+    + '<div id="bootchecks"></div>'
     + '<div class="boothint" id="boothint">reading what is on this machine</div>'
     + "</div></div>";
   document.body.appendChild(el.firstChild);
@@ -119621,6 +119685,7 @@ function bootPaint() {
   if (!steps.length) return;
   let h = "";
   steps.forEach(function (s) {
+    const tx = s.key === "transfer" && r.transfer ? bootTransferHtml(r.transfer) : "";   // the update's transfer, its bar or report (item 6)
     const mark = s.state === "ready" ? "\u2713"
                : s.state === "failed" ? "\u2715"
                : s.state === "working" ? "\u2022" : "\u00b7";
@@ -119628,16 +119693,127 @@ function bootPaint() {
     h += '<div class="bootrow ' + esc(s.state) + '">'
        + '<span class="bootmark">' + mark + "</span>"
        + '<span class="bootlab">' + esc(s.label) + "</span>"
-       + '<span class="bootnote">' + esc(s.note || "") + esc(took) + "</span></div>";
+       + '<span class="bootnote">' + esc(s.note || "") + esc(took) + "</span></div>" + tx;
   });
-  list.innerHTML = h;
+  if (list.__bootH !== h) { list.innerHTML = h; list.__bootH = h; }   // a fold head pressed stays under the pointer between asks
   const hint = $("boothint");
-  if (hint && r) hint.textContent = r.ready + " of " + r.total + " ready";
+  const n = bootHeld ? bootNeedCount(r) : 0;
+  if (hint && r) hint.textContent = r.ready + " of " + r.total + " ready" + (n ? " \u00b7 " + n + (n === 1 ? " thing needs" : " things need") + " you" : "");
+}
+// WHAT THIS INSTALL LACKS TO RUN, BEFORE THE PANEL OPENS (v3.99 rebuilt, items 1-5; the owner, 21 Dec 10:51-11:19: "the start
+// up checks should happen in initial start up, before the panel starts"; "we don't need that other pop up past launch";
+// "initial start up checks are about checking the current install has everything to run, not that they are the latest").
+// Once its steps are done the screen holds what needs the user - PowerShell 7, llama.cpp for the cards found, a port taken -
+// each a field under the steps, its install run there with its bar, its drop zone as Backend Engines' (items 2, 11:19);
+// and the update's transfer, its report folding by part (item 6). It goes by itself once nothing needs the user, or by Open
+// the panel without it - for this session; the next start checks again (item 3). The welcome comes after it (item 5).
+let bootHeld = false, bootRd = null, bootAskAt = 0, startLlamaBe = "";
+const startLlamaErr = {}, BOOT_FOLD = {};
+function bootChecksOf(rd) { return (rd && rd.checks) || {}; }
+function bootNeedCount(rd) {
+  const c = bootChecksOf(rd);
+  return (c.ps ? 1 : 0) + (c.ports || []).length + (c.llama || []).length;
+}
+function bootNeeds(rd) {
+  if (!rd || rd.carried || FRAMED) return false;
+  return bootNeedCount(rd) > 0 || !!(rd.transfer && rd.transfer.state !== "running");
+}
+function bootHold(rd) {
+  bootHeld = true;
+  const card = document.querySelector("#bootpane .bootcard"), el = $("bootchecks");
+  if (card) card.classList.add("bootwide");
+  if ((bootChecksOf(rd).llama || []).length) llStatPoll();          // the line and its newest release, as Backend Engines asks
+  const h = bootChecksHtml(rd);
+  if (el && el.__bootH !== h) { el.innerHTML = h; el.__bootH = h; }
+  bootPaint();
+}
+function bootRepaint() { if (bootRd && bootHeld) bootHold(bootRd); }
+function bootChecksHtml(rd) {
+  const c = bootChecksOf(rd), n = bootNeedCount(rd), ports = c.ports || [];
+  let h = "";
+  if (n) {
+    h += '<div class="bootneed">Before the panel opens</div>';
+    if (c.ps) h += '<div class="tsect">PowerShell 7</div><div data-pwsh>' + pwshFieldHtml() + '</div>';
+    if ((c.llama || []).length) h += startLlamaHtml(c);
+    if (ports.length) h += '<div class="tsect">' + (ports.length === 1 ? 'A port is taken' : ports.length + ' ports are taken') + '</div>' + startPortsHtml(ports);
+  }
+  const say = !n ? "Your settings came over - the panel opens when you have read what came over."
+    : (c.llama || []).length === n ? "The panel opens once llama.cpp is installed." : "The panel opens once these are settled.";
+  return h + '<div class="row" style="gap:10px;align-items:center;margin-top:14px;flex-wrap:wrap"><span class="hint" style="width:auto;line-height:1.6">'
+    + esc(say) + '</span><span style="margin-left:auto"></span>'
+    + (c.ps || ports.length ? '<button class="stop" data-act="bootCheck" title="PowerShell 7 and the ports, read again now">Check again</button>' : '')
+    + '<button class="stop" data-act="bootCarry" title="' + esc(n ? "The panel opens now; what is missing stays missing - a server cannot start without llama.cpp, "
+      + "PowerShell 7 or a free port. Settings › Backend Engines installs them too, and the next start checks again." : "Open the panel") + '">'
+    + (!n ? "Open the panel" : n > 1 ? "Open the panel without them" : "Open the panel without it") + '</button></div>';
+}
+// the line llama.cpp's field installs: the newest CUDA line for NVIDIA cards, the build's own line for the others
+function startLlamaPick(s, be) {
+  const L = (s.lineDefs || []).filter(function (l) { return (l.backend || "cuda") === be; });
+  return (be === "cuda" ? L[L.length - 1] : L[0]) || null;
+}
+function startLlamaHtml(c) {
+  const g = installFor("llama"), d = llStat.data || {};
+  return '<div class="tsect">llama.cpp for your graphics cards</div>'
+    + (c.cards && c.cards.found ? '<div class="hint" style="width:auto;line-height:1.7;margin:2px 0 8px">Found: ' + esc(c.cards.found)
+      + (c.cards.skip ? ' \u00b7 <span style="color:var(--dim)">' + esc(c.cards.skip) + '</span>' : '') + '</div>' : '')
+    + (c.llama || []).map(function (be) {
+      const s = be === "cuda" ? d : ((d.backends || {})[be] || {}), name = "llama.cpp " + BACKEND_NAME[be], pick = startLlamaPick(s, be);
+      const was = (c.gone || []).indexOf(be) >= 0;
+      if (g.running && g.what === "llama" && startLlamaBe === be)
+        return instField([instHead(name, ""), '<div style="flex:1 1 100%;width:100%;min-width:0">'
+          + installProgressHtml(g, "Installing " + name + (pick ? " " + pick.label : ""), "llamaCancel") + '</div>'], llDrop(s, be));
+      const err = startLlamaErr[be] || (!g.running && g.what === "llama" && g.error && startLlamaBe === be
+        ? (g.error === "cancelled" ? "The install was stopped." : g.error) : "");
+      const busy = g.running || !pick || updGuardOn(be === "cuda" ? "llama" : "llama-" + be);
+      const btn = '<button class="mandybtn" data-act="startLlama" data-be="' + be + '" data-line="' + esc(pick ? pick.id : "") + '"' + (busy ? " disabled" : "")
+        + ' title="' + esc(!pick ? "checking the release list" : g.running ? "another install is running" : "install " + name + " " + pick.label
+          + " - its newest release, checked against GitHub\u2019s sha256") + '">Install</button>';
+      const fault = was ? [INST.err, "not found - llama-server.exe is not in its folder"] : !pick ? [INST.dim, "checking..."] : null;
+      const s2 = Object.assign({}, s, { lineDefs: pick ? [pick] : [], installedLine: "", version: "", installed: "", retired: "", was: "",
+        need: (be === "cuda" ? "Your NVIDIA cards run it" : "Your AMD or Intel cards run it") + (was ? " - it was here at the last start"
+          : " - the newest release of the line Backend Engines picks for them, checked against GitHub\u2019s sha256") });
+      return instEngineField(name, s2, "llama", btn, fault, llDrop(s, be))
+        + (err ? '<div class="hint" style="width:auto;line-height:1.6;color:#ff5d5d">' + esc(err) + '</div>' : '');
+    }).join("");
+}
+async function startLlamaGo(be, line) {
+  if (!line) return;
+  startLlamaBe = be; startLlamaErr[be] = "";
+  const r = await post("/api/llama-install", { confirm: true, line: line });
+  if (!r || r.error) { startLlamaErr[be] = (r && r.error) || "the panel did not answer"; startLlamaBe = ""; bootRepaint(); return; }
+  installSet("llama", { running: true, what: "llama", page: "llama", pct: 0, step: "starting..." });
+  bootRepaint();
+}
+// the update's transfer on the start-up screen (item 6): its bar while the vaults copy; then its report, each part a heading
+// that unfolds into its entries in the panel's own tree (the owner, 11:15)
+function bootTransferHtml(t) {
+  if (t.state === "running") {
+    const p = t.prog || {}, pct = p.total ? Math.min(100, 100 * p.done / p.total) : 0;
+    return '<div class="boottx"><div class="hint" style="width:auto;line-height:1.7">' + (p.total ? "Copying its " + esc(p.what) + " - " + p.done + " of "
+      + p.total + " files" : "Reading its settings") + '</div><div style="height:6px;border-radius:3px;background:rgba(255,255,255,.07);margin-top:6px;'
+      + 'overflow:hidden"><div style="height:100%;width:' + pct.toFixed(1) + '%;background:var(--acc);transition:width .3s"></div></div></div>';
+  }
+  if (t.state === "failed") return '<div class="boottx hint" style="width:auto;line-height:1.6;color:#ff5d5d">' + esc(t.error || "the transfer stopped")
+    + ' - this install starts as a fresh one; your older install is as it was.</div>';
+  const P = t.parts || {};
+  const part = function (id, title, sum, items) {
+    if (!items || !items.length) return "";
+    const o = !!BOOT_FOLD[id];
+    const head = '<button class="mandybtn" data-act="bootFold" data-id="' + id + '" aria-expanded="' + o + '">' + (o ? "\u25BE " : "\u25B8 ")
+      + esc(title) + " (" + items.length + ")</button>";
+    return hftHtml([[0, head, '<span class="hint" style="width:auto">' + esc(sum) + '</span>']].concat(o ? items.map(function (x) {
+      return [1, instPill(x[0], INST.dim, ""), x[1] ? '<span class="hint" style="width:auto">' + esc(x[1]) + '</span>' : ""];
+    }) : []));
+  };
+  return '<div class="boottx">' + part("came", "Came over", "into this install", P.came) + part("used", "Used where they are", "its folders, as folders you set", P.used)
+    + part("copied", "Copied in", "their files, into this install", P.copied) + part("not", "Not carried", "and why", P.not)
+    + part("gone", "Left behind", "settings v3.99 no longer has", P.gone) + '</div>';
 }
 
 function bootDone() {
   clearInterval(bootTimer);
   bootTimer = null;
+  bootHeld = false;
   const el = $("bootpane");
   if (el) {
     el.classList.add("gone");
@@ -119662,16 +119838,18 @@ function bootWatch() {
     // refreshed the state it painted from - the one load() before it was the
     // only fetch - so the count sat still and then jumped from 19 to done.
     // One request in flight at a time, so a slow answer cannot pile up. (p152)
-    if (!bootAsking) {
+    if (!bootAsking && (!bootHeld || Date.now() - bootAskAt > 1000)) {   // once a second while it holds the checks
       bootAsking = true;
+      bootAskAt = Date.now();
       fetch("/api/boot").then(r => r.json()).then(function (rd) {
         bootAsking = false;
         if (state) state.ready = rd;
+        bootRd = rd;
         bootPaint();
-        if (rd && rd.done) bootDone();
+        if (rd && rd.done) { if (bootNeeds(rd)) bootHold(rd); else bootDone(); }   // what needs the user, before the panel opens (item 1)
       }).catch(function () { bootAsking = false; });
     }
-    if (Date.now() - bootAt > BOOT_MAX_MS) {
+    if (!bootHeld && Date.now() - bootAt > BOOT_MAX_MS) {
       // something never reported. Opening anyway beats holding the page shut on
       // a step that may never speak.
       bootDone();
@@ -120231,7 +120409,6 @@ function uiDialog(opts) {
 // THE START CHECKS' NOTICE (v3.97 patch7): PowerShell 7 and the ports, over the page - shown once for what the check
 // found, again when it finds something new, and for a port a launch found taken. Each taken port: what uses it, what
 // holds it, the command that stops it (a click copies it) and the setting that changes it, with what must follow.
-let startSeen = "";
 // AMD'S ROCM, FOUND (v3.98 patch32): the places the panel found, each its kind, version and where it was read from, in
 // colour - one chosen, Yes sets the ROCm Folder to it, No asks no more about these. The host's alone, once a look.
 let rocmSeen = "";
@@ -120259,16 +120436,6 @@ function rocmFoundWatch() {
       if (r.value === true && window.__rocmPick) post("/api/rocm-find", { set: window.__rocmPick }).then(function () { load(); });
       else post("/api/rocm-find", { decline: f.items.map(function (i) { return i.path; }) });
     });
-}
-function startFaultsWatch() {
-  const f = (state && state.startFaults) || null;
-  if (!f || pageIsRemote() || FRAMED) return;
-  const key = (f.ps ? "ps" + f.ps.at : "") + "|" + (f.ports || []).map(function (r) { return r.port + "/" + r.held; }).join(",")
-    + (f.transfer ? "|t" : "") + ((f.llama || []).length ? "|l" + f.llama.join("+") : "");
-  if ($("pl-start")) startLlamaPaint(f);
-  if (key === "|" || key === startSeen) return;
-  startSeen = key;
-  startNoticeShow(f);
 }
 // DUPLICATE MODELS (v3.98 patch17, the owner): the launch step's window, once its check is done - each copy beside the
 // one that stays, ticked for the Recycle Bin by default; an Ignore tick the panel remembers. A copy something uses, or a
@@ -120329,52 +120496,7 @@ function dupSend(apply) {
     .then(r => { if (r && r.error) uiAlert(r.error); else if (r && r.started) dupAwait = true; })
     .then(load);
 }
-let pwshInStart = false;        // the Start-up checks show PowerShell 7's field: its install's bar is theirs (v3.98 patch29)
-// THE START-UP CHECKS' LLAMA.CPP (v3.99, item 20): each build the cards want, missing here, with Backend Engines' own Install -
-// its line picker, its download checked against GitHub's sha256 - and its bar while it installs
-function startLlamaHtml(want) {
-  const g = installFor("llama");
-  if (g.running && g.what === "llama") return llamaUpdateRow();
-  const why = { cuda: "your cards are NVIDIA's", vulkan: "your cards are AMD's or Intel's - Vulkan runs them" };
-  return (want || []).map(function (be) {
-    return instField([instHead("llama.cpp " + BACKEND_NAME[be], "The engine every LLM server runs - " + (want.length > 1 ? "this PC has NVIDIA cards and others: both builds" : why[be])
-        + ". From github.com/ggml-org/llama.cpp, checked against the sha256 GitHub states - as Settings › Backend Engines › llama.cpp installs it.")
-      + ' <button class="mandybtn" data-act="llamaPick" data-be="' + be + '" data-hostonly>Install</button> ' + instPill("not installed", INST.dim)]);
-  }).join("");
-}
-function startLlamaPaint(f) {
-  const el = document.querySelector("[data-stllama]");
-  if (el) paint(el, (f.llama || []).length || installFor("llama").running ? startLlamaHtml(f.llama || [])
-    : '<div class="hint" style="width:auto;color:var(--ok)">\u2705 llama.cpp is installed for your cards.</div>');
-}
-// V3.97 BETA'S SETTINGS (v3.99, item 19): the older install found beside this one filled in; Transfer shows what comes over
-// before anything is written; Not now leaves this install as it is, and the offer does not come back
-function startTransferHtml(t) {
-  return '<div class="hint" style="width:auto;line-height:1.7">A fresh v3.99 install. The servers, their models and providers, the GPUs and your choices '
-    + 'come over from your older PandorumLLM - its folder is only read. Its engines do not: this install has its own. Its model folders are used where they are.</div>'
-    + '<div class="row" style="gap:8px;align-items:center;margin-top:8px"><input id="st-transfer-from" style="flex:1;min-width:0" value="' + esc(t.from) + '">'
-    + '<button class="stop" data-act="startTransfer" data-hostonly>Transfer</button><button class="stop" data-act="startTransferNo" data-hostonly>Not now</button></div>'
-    + ((t.others || []).length ? '<div class="hint" style="width:auto;margin-top:4px">Also found: ' + t.others.map(esc).join(", ") + '</div>' : "");
-}
-async function startTransfer() {
-  const from = (($("st-transfer-from") || {}).value || "").trim();
-  const pl = await post("/api/transfer", { action: "plan", from: from });
-  if (!pl || pl.error || pl.__refused) { uiAlert((pl && pl.error) || "the panel did not answer", "Bring your settings"); return; }
-  const NL = String.fromCharCode(10);
-  if (!await uiConfirm("Bring your settings from " + pl.version + "?" + NL + NL + "Comes over: " + pl.settings + " settings, " + pl.gpus + " GPUs, "
-      + pl.slots + " server cards with " + pl.providers + " providers, " + pl.unallocated + " unallocated providers."
-      + (pl.folders.length ? NL + "Used where they are: its " + pl.folders.join(", ") + " folders." : "")
-      + (pl.vaults.length ? NL + "Copied in: its " + pl.vaults.join(", ") + "." : "") + NL + NL
-      + "Not carried: its engines (" + pl.drop.engines + "), measurements and caches (" + pl.drop.measured + "), its own folders and launchers ("
-      + pl.drop.own + "; the launchers are written again), and " + pl.drop.gone + " settings v3.99 no longer has. Its folder is only read.",
-      { okLabel: "Transfer" })) return;
-  const r = await post("/api/transfer", { action: "go", confirm: true, from: from });
-  if (!r || r.error) { uiAlert((r && r.error) || "the panel did not answer", "Bring your settings"); return; }
-  uiAlert(r.report.join(String.fromCharCode(10)), "Your settings came over");
-  await load();
-  startNoticeShow(state.startFaults, true);
-}
-function startNoticeClose() { const ov = $("pl-start"); if (ov) ov.parentNode.removeChild(ov); pwshInStart = false; }
+function startNoticeClose() { const ov = $("pl-start"); if (ov) ov.parentNode.removeChild(ov); }
 // A START ON A CARD A CONVERTER RUN USES (v3.98 patch23, item 5): Launch All and the LLM button ask first, a server's own
 // Start is refused with the same answer; a server on a card a Converter step holds brings up this pop-up and nothing
 // starts - OK closes it, Launch Servers on Free GPUs starts the rest, each through its own path (the panel holds the
@@ -120478,35 +120600,34 @@ function convLandPaint() {
   el.classList.add("convjoblit");
   setTimeout(function () { const e = document.getElementById("convjob-" + L.id); if (e && !convLit(L.id)) e.classList.remove("convjoblit"); }, 1850);
 }
-function startNoticeShow(f, force) {
-  if ($("pl-start") && !force) return;
-  startNoticeClose();
-  const rows = (f && f.ports) || [];
-  let h = '<div class="card" style="max-width:860px;width:94%;max-height:86vh;overflow:auto;padding:18px 20px">'
-    + '<div class="sect" style="margin-bottom:10px">Start-up checks</div>';
-  // its field, with Install (v3.98 patch29): the same drawing as Settings > Backend Engines > Runtimes, repainted as it installs
-  if (f && f.ps) h += '<div class="tsect">PowerShell 7</div><div data-pwsh>' + pwshFieldHtml() + '</div>';
-  pwshInStart = !!(f && f.ps);
-  if (f && f.transfer) h += '<div class="tsect">Bring your settings from ' + esc(f.transfer.version) + '</div><div data-sttransfer>' + startTransferHtml(f.transfer) + '</div>';
-  if (f && (f.llama || []).length) h += '<div class="tsect">llama.cpp for your cards</div><div data-stllama>' + startLlamaHtml(f.llama) + '</div>';
-  if (rows.length) h += '<div class="tsect">' + (rows.length === 1 ? 'A port is taken' : rows.length + ' ports are taken') + '</div>'
-    + '<div class="hint" style="width:auto;line-height:1.6;margin-bottom:6px">What uses one cannot start until it is free. The panel stops '
+// A PORT TAKEN, ITS CARD (v3.97 patch7): the start-up screen's (v3.99 rebuilt, item 1) and the window a server's own start
+// opens when its port is taken - one drawing
+function startPortsHtml(rows) {
+  return '<div class="hint" style="width:auto;line-height:1.6;margin-bottom:6px">What uses one cannot start until it is free. The panel stops '
     + 'nothing and changes no port by itself - stop what holds it, or give the panel another port.</div>'
     + rows.map(function (r) {
       return '<div class="card" style="margin:8px 0;padding:10px 12px"><div class="row" style="gap:10px;align-items:baseline;flex-wrap:wrap">'
         + '<b style="font-size:1.1em">' + Number(r.port) + '</b><span>' + esc(r.what) + '</span>'
         + '<span class="hint" style="width:auto;color:var(--warn)">held by ' + esc(r.held) + '</span></div>'
-        + (r.path ? '<div class="hint" style="width:auto">' + esc(r.path) + '</div>' : '')
+        + (r.path ? '<div class="hint" style="width:auto;overflow-wrap:anywhere">' + esc(r.path) + '</div>' : '')
         + (r.stop ? '<div class="hint" style="width:auto;margin-top:6px">To stop it, in PowerShell (a click copies it):</div>' + hgCode(r.stop) : '')
         + (r.warn ? '<div class="hint" style="width:auto;color:var(--dim)">' + esc(r.warn) + '</div>' : '')
         + '<div class="row" style="gap:10px;align-items:center;margin-top:6px"><button class="stop" data-act="startGo" data-id="' + esc(r.route) + '">Change the port</button>'
         + (r.follow ? '<span class="hint" style="width:auto">' + esc(r.follow) + '</span>' : '<span class="hint" style="width:auto">the panel\u2019s own - nothing else follows</span>')
         + '</div></div>';
     }).join("");
-  h += '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px">'
-    + (rows.length ? '<button class="stop" data-act="startCheck">Check again</button>' : '')
-    + '<button class="stop" data-act="startClose">Close</button></div></div>';
-  if (!(f && f.ps) && !rows.length && !(f && f.transfer) && !(f && (f.llama || []).length)) h = '<div class="card" style="max-width:520px;padding:18px 20px"><div class="sect">Start-up checks</div>'
+}
+// the window a server's own start opens when its port is taken (v3.97 patch7) - not at the panel's start any more: the
+// start-up screen holds those (v3.99 rebuilt, item 4)
+function startNoticeShow(f, force) {
+  if ($("pl-start") && !force) return;
+  startNoticeClose();
+  const rows = (f && f.ports) || [];
+  const h = rows.length ? '<div class="card" style="max-width:860px;width:94%;max-height:86vh;overflow:auto;padding:18px 20px">'
+    + '<div class="sect" style="margin-bottom:10px">' + (rows.length === 1 ? 'A port is taken' : rows.length + ' ports are taken') + '</div>' + startPortsHtml(rows)
+    + '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="stop" data-act="startCheck">Check again</button>'
+    + '<button class="stop" data-act="startClose">Close</button></div></div>'
+    : '<div class="card" style="max-width:520px;padding:18px 20px"><div class="sect">Ports</div>'
     + '<div class="hint" style="width:auto;line-height:1.7;color:var(--ok)">Every port the panel uses is free.</div>'
     + '<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="stop" data-act="startClose">Close</button></div></div>';
   document.body.insertAdjacentHTML("beforeend", '<div id="pl-start" style="position:fixed;inset:0;z-index:9990;background:rgba(4,6,10,.66);'
@@ -121644,6 +121765,18 @@ def main():
             # every step declares itself before any of them starts, so one that
             # never runs is visible as waiting rather than simply absent (p128)
             ready_init()
+            _tp6 = transfer_pending()          # the update's note: an older install's settings, before anything reads the config (item 6)
+            if _tp6:
+                ready_declare("transfer", "Settings from " + _tp6[1])
+                TRANSFER_STATE.update(state="running", version=_tp6[1], prog=None, parts=None, error="")
+                try:
+                    with ready_step("transfer", "brought by the update"):
+                        _tr6 = transfer_go(_tp6[0], fresh=True)      # the seeded default cards replaced by the old install's
+                        if _tr6.get("error"):
+                            raise RuntimeError(_tr6["error"])
+                    TRANSFER_STATE.update(state="done", parts=_tr6.get("parts"))
+                except Exception as _te6:
+                    TRANSFER_STATE.update(state="failed", error=log_scrub(str(_te6))[:200])
             try:
                 with ready_step("config"):
                     cfg0 = load_config()   # migrate/seed config + settings
