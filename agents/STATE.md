@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-21 18:31 UTC.
+Updated 2026-12-21 22:58 UTC.
 
 ## Versions
 
@@ -30,6 +30,8 @@ Updated 2026-12-21 18:31 UTC.
   showcase (he asked for the update itself). Waits for his next log set: the trim's figures with Higgs, the budget with both
   Basalt servers, the warning's figures. The upstream check's list now reads the Basalt forks' refusals at each release.
 - **Settled (16:46):** the owner chose Higgs TTS 3 himself - no v3.99 fault.
+- **Evaluated:** the session of 21 Dec 17:38 on patch2 - `reports/Session of 21 Dec evening (patch2) - evaluation
+  (2026-12-21).md`; its fixes proposed to the owner, not recorded as items.
 - **Open plan:** [plans/v3.99-patch3.md](plans/v3.99-patch3.md) - item 1 recorded 18:30 (the owner, 18:27): Fit max tokens
   on by default for Basalt server cards - the panel's one default of its own; existing cards on from their next start.
   Not built.
