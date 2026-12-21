@@ -15,7 +15,8 @@ css=r'''
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--txt);margin:0;font:500 14px/1.55 "Plus Jakarta Sans",Inter,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;font-feature-settings:"tnum";padding-block:22px 60px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
 button{font-family:inherit;font-weight:600;word-spacing:3px}
-main{max-width:760px;margin:0 auto}
+main{max-width:960px;margin:0 auto}
+.lead{max-width:65ch}
 h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:38px 0 4px}
 .lead{color:var(--dim);max-width:65ch;margin:0 0 14px}
 .states{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
@@ -78,7 +79,7 @@ html='''<title>v3.99 patch3 showcase</title>
 <p class="lead">Three proposed changes, drawn with the panel's own styles. New: speed labels in the model menus. The other two are approved.</p>
 
 <h2>Speed labels</h2>
-<p class="lead">In every model menu, right after the name, as the TTS menu has them: average prompt reading, then average reply speed, then the drafter used. The Basalt figures are from this PC's logs; the GGUF ones are examples.</p>
+<p class="lead">Right after the name: average prompt reading, average reply speed, then the drafter used. The checkpoint delay is taken out of the reading speed and shown on its own with 🏁, only on a model that has one. The Basalt figures are from this PC's logs; the GGUF ones are examples.</p>
 <div id="speed"></div>
 
 <h2>Viewer for sessions</h2>
@@ -145,11 +146,14 @@ function cards(){document.getElementById("cards").innerHTML=C.map(function(c,i){
 draw();cards();
 const NM=__NM__;
 function tag(k,v,t){return '<span class="tsl tsl'+k+'"'+(t?' title="'+t+'"':"")+'>'+v+'</span>';}
-function spd(p,d,dr){const n=x=>x.toLocaleString("en-GB");return tag("rt","\\u{1F680} "+[p?n(p)+" t/s":"",d?n(d)+" t/s":""].filter(Boolean).join(", ")+(dr?'<span class="dr">('+dr+')</span>':""),"Average of the last prompts and replies on this card: prompt reading"+(d?", then reply speed":"")+(dr?", drafting with "+dr:""));}
-const MENUS=[["Server 1: RTX 5090, Basalt",[[NM.a,6516,94,"lookup",["Gemma 4","dense"],1],[NM.b,6987,101,"lookup",["Gemma 4","dense"]],[NM.c,6957,97,"lookup",["Gemma 4","dense"]],[NM.d,0,0,"",["Gemma 4","dense"]]]],
- ["Server 3: RTX 3090, Basalt",[[NM.q,5055,171,"dflash2",["Qwen4","MoE","dflash2"],1]]],
- ["A llama.cpp card (examples)",[["Example-27B-Q4_K_M",3120,62,"MTP",["Gemma 4","dense"],1],["Example-12B-Q6_K",5480,88,"",["Mistral","dense"]],["Example-decision-4B-Q4_K_M",9400,0,"",["decision","dense"]]]]];
-document.getElementById("speed").innerHTML=MENUS.map(m=>'<div class="mt">'+m[0]+'</div><div class="mm">'+m[1].map(r=>'<div class="r'+(r[5]?" on":"")+'">'+tag("arch",r[4][0])+'<span class="n" style="margin-left:7px">'+r[0]+'</span>'+(r[1]||r[2]?spd(r[1],r[2],r[3]):"")+tag("role","LLM")+r[4].slice(1).map(x=>tag(x==="MoE"?"moe":x==="dense"?"dense":"feat",x)).join("")+'</div>').join("")+'</div>').join("");
+const FLAG=String.fromCodePoint(0x1F3C1),ROCKET=String.fromCodePoint(0x1F680);
+function dly(x){return "+"+x.toFixed(3)+"s "+FLAG;}
+function spd(p,d,dr,x){const n=v=>v.toLocaleString("en-GB")+" tok/s";return tag("rt",ROCKET+" "+[p?n(p):"",d?n(d):""].filter(Boolean).join(" / ")+(dr?'<span class="dr">('+dr+')</span>':"")+(x?"&nbsp;&nbsp;"+dly(x):""),"Average of the last prompts and replies on this card: prompt reading"+(d?", then reply speed":"")+(dr?", drafting with "+dr:"")+(x?". Checkpoint delay on every prompt, not counted in the speed":""));}
+const S1=[[NM.a,7226,94,"lookup",["Gemma 4","dense"],1,.080],[NM.b,7166,101,"lookup",["Gemma 4","dense"]],[NM.c,6983,97,"lookup",["Gemma 4","dense"]],[NM.d,0,0,"",["Gemma 4","dense"]]];
+const MENUS=[["Server 1: RTX 5090 - the delay at the end of the row (recommended)",S1,"end"],["Server 1: RTX 5090 - the delay beside the speeds",S1.slice(0,2),"in"],
+ ["Server 3: RTX 3090",[[NM.q,5055,171,"dflash2",["Qwen4","MoE","dflash2"],1]],"end"],
+ ["A llama.cpp card (examples)",[["Example-27B-Q4_K_M",3120,62,"MTP",["Gemma 4","dense"],1],["Example-decision-4B-Q4_K_M",9400,0,"",["decision","dense"]]],"end"]];
+document.getElementById("speed").innerHTML=MENUS.map(m=>'<div class="mt">'+m[0]+'</div><div class="mm">'+m[1].map(r=>'<div class="r'+(r[5]?" on":"")+'">'+tag("arch",r[4][0])+'<span class="n" style="margin-left:7px">'+r[0]+'</span>'+(r[1]||r[2]?spd(r[1],r[2],r[3],m[2]==="in"?r[6]:0):"")+tag("role","LLM")+r[4].slice(1).map(x=>tag(x==="MoE"?"moe":x==="dense"?"dense":"feat",x)).join("")+(m[2]==="end"&&r[6]?tag("no",dly(r[6]),"Checkpoint pool off: every prompt waits this long for its checkpoint. Not counted in the reading speed."):"")+'</div>').join("")+'</div>').join("");
 </script>
 '''
 html=html.replace("__NM__",json.dumps(NM))
