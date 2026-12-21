@@ -1,13 +1,18 @@
 # State
 
-Updated 2026-12-21 02:35 UTC.
+Updated 2026-12-21 02:40 UTC.
 
 ## Versions
 
-- **Public:** v3.97 Beta (`main`, tag `v3.97-beta`). v3.98 Beta was never released publicly.
+- **Public:** v3.97 Beta's release (tag `v3.97-beta`); `main` holds v3.99 Beta since 21 Dec 02:35 (commit `d792fef`, the
+  repo zip's tree byte for byte). v3.98 Beta was never released publicly.
 - **Latest built:** v3.99 Beta - `APP_VERSION = "v3.99 Beta"`, `APP_RELEASE_TAG = "v3.99-beta"`, `APP_PATCH = 0` (built
-  2026-12-21 by Claude as patch62, the public release; release and repo zips handed to the owner 02:40, **not** pushed to
-  GitHub - publishing is the owner's).
+  2026-12-21 by Claude as patch62, the public release; release and repo zips handed to the owner 02:40). The tag
+  `v3.99-beta` and the GitHub release are the owner's (this session's git push of a tag is refused, HTTP 403); its notes:
+  [reports/2026-12-21-v3.99-beta-release-notes.md](reports/2026-12-21-v3.99-beta-release-notes.md).
+- **Open, for the owner's word:** `gate-tools/basalt-req-lock.py` writes rows of `BASALT_REQ_LOCKS`, which patch62 removed;
+  DEVELOPMENT.md still names both (its gate-tools list, and the Basalt code-map entry). The tool ships in the release zip
+  too (its gate-tools folder); DEVELOPMENT.md is the repo's alone.
 - **Latest build on this branch:** v3.99 Beta - sha256 `812331a12cf13ada80f4f5e9db58bc3e628e73dfcae35f7cf0b1d89789d7aca1`,
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is built anew for 3.99 (sha256 `4d98fadb…e423`).
 
