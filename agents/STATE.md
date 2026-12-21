@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-20 23:55 UTC.
+Updated 2026-12-21 00:20 UTC.
 
 ## Versions
 
@@ -12,8 +12,10 @@ Updated 2026-12-20 23:55 UTC.
 
 ## patch62 - items 1-17 and every view approved (22:01, 22:28, 23:08, 23:47); not built - waits for the word to begin
 
-- Patch62 is to be the public release (the owner, 23:48). Eight pre-release points raised 23:55 - see the plan's "Before the
-  public release"; his word awaited.
+- Patch62 is the public release, v3.99 Beta, built once (the owner, 23:48, 21 Dec 00:05): items 18-22 recorded 00:20 - the
+  version and a fresh install, v3.97 Beta's settings carried over, the Start-up checks installing llama.cpp for the GPUs found,
+  the verifier as every updater's last stage, the README. Two of his calls open (items 18, 19). Upstream checked 21 Dec:
+  [reports/2026-12-21-upstream-check.md](reports/2026-12-21-upstream-check.md) - nothing to change.
 
 - 23:19: the Audio Speed tag - patch61 draws it only with "⏩ Terminals" on (off by default); 23:28: item 15 moves it to the
   terminals' Options, on by default, its figure in the realtime ink; item 16 (retold 23:34): Providers in 4 columns,
