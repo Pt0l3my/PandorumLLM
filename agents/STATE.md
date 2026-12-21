@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-21 16:44 UTC.
+Updated 2026-12-21 16:51 UTC.
 
 ## Versions
 
@@ -18,16 +18,13 @@ Updated 2026-12-21 16:44 UTC.
   [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` as v3.99's first build (`4d98fadb…e423`).
 - **The owner's rule (14:21):** "update means the existing one gets updated, it always was this way" - an update never puts a
   version in a new folder.
-- **Open plan:** [plans/v3.99-patch2.md](plans/v3.99-patch2.md) - items 1-2 recorded 21 Dec 15:29 (Basalt-Ampere's refusals
-  by version, for its release carrying pull request #7; Basalt-Ada's MXFP8 refusal removed - patch61's misread); item 3
-  recorded 16:43 (the TTS server's RAM freed once it serves - a switch, on by default; audio.cpp keeps a family's file in
-  RAM on Windows); item 3's showcase not yet drawn; not built.
-- **Asked, not answered (16:32):** whether the owner chose Higgs TTS 3 himself - today's TTS server ran Higgs with the model
-  id still "drama3", after Drama 3 in every session of 19-20 Dec; if not, a v3.99 fault to trace (the first v3.99
-  session's logs needed).
-- **For the next patch:** remove the dormant transfer code (`transfer_pending`, `transfer_go`, `TRANSFER_STATE`, its start
-  step and report, `READY_LATER`/`ready_declare` if nothing else uses them) with its gate checks - explained to the owner
-  first; DEVELOPMENT.md's gotcha that a fresh install's first config is not empty (plans/v3.99-patch1.md, Build).
+- **Open plan:** [plans/v3.99-patch2.md](plans/v3.99-patch2.md) - items 1-9 recorded 21 Dec 15:29-16:50: Basalt-Ampere's
+  refusals by version; Basalt-Ada's MXFP8 refusal removed; the TTS server's RAM freed once it serves (a switch, on by
+  default); a Resident budget for Basalt cards on auto; the Basalt servers' page-locked RAM checked against Windows' cap; the
+  verifier's three faults; the update's transfer code removed; two DEVELOPMENT gotchas; docs. Items 3-5's showcase not yet
+  drawn; not built.
+- **Settled (16:46):** the owner chose Higgs TTS 3 himself - no v3.99 fault.
+- **For the next patch:** in plans/v3.99-patch2.md (items 7-8).
 
 ## patch62 - the public release v3.99 Beta; built 21 Dec 00:29-02:40 - items 1-24, delivered
 
