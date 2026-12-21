@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-21 00:20 UTC.
+Updated 2026-12-21 00:30 UTC.
 
 ## Versions
 
@@ -10,11 +10,11 @@ Updated 2026-12-21 00:20 UTC.
 - **Latest build on this branch:** patch61 - sha256 `d5d5aaa20e38f88eb73d7a0464704515e95b83c6baca18e18725ee702355440a`,
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is patch59's (sha256 `58550c93…aebe4`).
 
-## patch62 - items 1-17 and every view approved (22:01, 22:28, 23:08, 23:47); not built - waits for the word to begin
+## patch62 - items 1-22 approved (to 00:15); item 23 (guides, Permission Tree) and `#release` await approval; not built
 
 - Patch62 is the public release, v3.99 Beta, built once (the owner, 23:48, 21 Dec 00:05): items 18-22 recorded 00:20 - the
   version and a fresh install, v3.97 Beta's settings carried over, the Start-up checks installing llama.cpp for the GPUs found,
-  the verifier as every updater's last stage, the README. Two of his calls open (items 18, 19). Upstream checked 21 Dec:
+  the verifier as every updater's last stage, the README. His two calls made 00:15 (a new folder beside the old; the old data folders used where they are). Upstream checked 21 Dec:
   [reports/2026-12-21-upstream-check.md](reports/2026-12-21-upstream-check.md) - nothing to change.
 
 - 23:19: the Audio Speed tag - patch61 draws it only with "⏩ Terminals" on (off by default); 23:28: item 15 moves it to the

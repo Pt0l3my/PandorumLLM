@@ -661,4 +661,92 @@
     + cap("<b>Proposed</b> (item 17) - a switched-off provider on no server is not drawn (Test1-3 gone from the providers); one on a server "
           + "stays on it, greyed - GM under server 1. Switched on again, it is drawn as before")
     + '<div class="p62new">' + netDraw(offProp, false, greyOff) + '</div>';
+  // ---------------------------------------------------------------- items 18-21: the release - a fresh install, its Start-up checks
+  // The Start-up checks by the panel's own startNoticeShow on a fresh install's stand-in state (no PowerShell 7, nothing
+  // installed); the sections added in its own classes and builders (tsect, instEngineField, instPill, installProgressHtml,
+  // bootrow). Paths, sizes and counts are examples.
+  const fresh = Object.assign({}, owner, { runtimes: Object.assign({}, owner.runtimes, {
+    ps: { ok: false, own: false, latest: { ver: "7.7.1" }, releases: "https://github.com/PowerShell/PowerShell/releases" } }) });
+  const snap = function (st, f) {
+    state = st;
+    startNoticeShow(f, true);
+    const box = document.getElementById("pl-start");
+    const h = box ? box.firstElementChild.outerHTML : "";
+    startNoticeClose();
+    state = keep.state;
+    return h;
+  };
+  const stToday = snap(fresh, { ps: true, ports: [] });
+  const llNew = function (name, id, label, need) {
+    return instEngineField(name, { lineDefs: [{ id: id, label: label, short: "" }], lines: {}, latest: { [id]: "b13559" },
+      installedLine: "", version: "", need: need }, "llama", '<button class="go">Install</button>', null);
+  };
+  const xferSect = '<div class="tsect">Bring your settings from v3.97 Beta</div>'
+    + '<div class="hint" style="width:auto;line-height:1.7;margin-bottom:8px">A v3.97 Beta install was found beside this one. Its servers, providers, '
+    + 'network, terminal, TTS and Song Generator settings come over; its Models, Sample Vault, Song Vault and outputs are used where they are - nothing '
+    + 'is downloaded again. Its engines are not: this install puts in its own. The old folder is only read.</div>'
+    + '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><input class="txt" style="min-width:320px" value="C:\\Tools\\PandorumLLM" readonly>'
+    + '<button class="stop">Choose folder</button><button class="go">Transfer</button><button class="stop">Not now</button></div>';
+  const gpuSay = function (found, skip) {
+    return '<div class="hint" style="width:auto;line-height:1.7;margin:2px 0 8px">Found: ' + found + (skip ? ' · <span style="color:var(--dim)">' + skip + '</span>' : '') + '</div>';
+  };
+  const llSect = function (rows, found, skip) { return '<div class="tsect">llama.cpp for your graphics cards</div>' + gpuSay(found, skip) + rows; };
+  const startCard = function (inner) {
+    return '<div class="card" style="max-width:860px;padding:18px 20px"><div class="sect" style="margin-bottom:10px">Start-up checks</div>' + inner
+      + '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px"><button class="stop">Close</button></div></div>';
+  };
+  state = fresh;
+  // the proposed views as items 4 and 6 leave them: no "?" inside a label, and nothing installed carries no Install ID
+  const kIH = window.instHead, kRP = window.rcptPill;
+  window.instHead = function (text, tip) { return kIH(text, tip).replace('<span class="qm">?</span>', "").replace(" qmtip", ""); };
+  window.rcptPill = function () { return ""; };
+  const psSect = '<div class="tsect">PowerShell 7</div><div>' + pwshFieldHtml() + '</div>';
+  const stNv = startCard(xferSect + psSect + llSect(llNew("llama.cpp CUDA", "cu13", "CUDA 13", "Your NVIDIA cards run it"),
+    "NVIDIA GeForce RTX 5090, NVIDIA GeForce RTX 3090 × 2 - CUDA", "Intel UHD Graphics 770: integrated, beside a discrete card - not counted"));
+  const stMix = startCard(psSect + llSect(llNew("llama.cpp CUDA", "cu13", "CUDA 13", "Your NVIDIA card runs it")
+    + llNew("llama.cpp Vulkan", "vk", "Vulkan", "Your AMD card runs it"), "NVIDIA GeForce RTX 4070 - CUDA · AMD Radeon RX 7800 XT - Vulkan"));
+  state = keep.state; window.instHead = kIH; window.rcptPill = kRP;
+  const report = '<div class="p62card" style="max-width:760px"><b>Settings brought from v3.97 Beta</b> - C:\\Tools\\PandorumLLM, read only'
+    + '<br>\u2713 <b>Came over:</b> 3 servers with their models, parameters and providers · 2 providers of your own · the GPUs · 118 settings - network, terminals, TTS, Song Generator · the folder you set: D:\\models'
+    + '<br>\u2713 <b>Used where they are:</b> its Models, Sample Vault, Song Vault and outputs'
+    + '<br><span style="color:var(--dim)">\u00b7 <b>Not carried over:</b> its engines (installed here) · the TTS calibration\u2019s figures (measured again) · its launchers (written again) · its logs</span>'
+    + '<br><span style="color:var(--dim)">\u00b7 <b>Left behind:</b> 4 settings v3.99 no longer has</span></div>';
+  const helperCard = '<div class="p62card" style="max-width:760px"><b>Updating from v3.97 Beta\u2019s own Update button</b> - v3.97 checks the release against its '
+    + 'sha256 and hands it to v3.99\u2019s update helper, which unpacks it into a new folder beside the old one - <span class="ff">C:\\Tools\\PandorumLLM-v3.99</span> - '
+    + 'and opens it there with <b>Bring your settings from v3.97 Beta</b> filled in. The old folder is left as it was.</div>';
+  // item 21: Verify as every updater's last stage
+  const bootrows = function (rows) {
+    return '<div style="max-width:620px">' + rows.map(function (r) {
+      return '<div class="bootrow ' + r[0] + '"><span>' + (r[0] === "ready" ? "\u2713" : r[0] === "working" ? "\u2022" : "\u00b7") + '</span><span>'
+        + esc(r[1]) + '</span><span>' + esc(r[2] || "") + '</span></div>';
+    }).join("") + '</div>';
+  };
+  const panelUpd = bootrows([["ready", "Downloading the release", "1.4 MB"], ["ready", "Checking the download against the published sha256", "matches"],
+    ["ready", "Checking the archive and its file manifest", "read from inside the archive"], ["ready", "Staged", "nothing on disk has been touched"],
+    ["ready", "Closing the panel for the swap", "the helper saw it go"], ["ready", "Replacing the files", "24 file(s) written, 0 already current"],
+    ["ready", "Panel answering again", "now v3.99-beta"], ["ready", "Clearing the old files", "old files and staging removed"],
+    ["ready", "Verify - the panel\u2019s files against the release\u2019s manifest", "24 files, each byte for byte"]]);
+  const engRun = installProgressHtml({ what: "llama", running: true, pct: 96, step: "Verify - matching llama.cpp CUDA 13 b13559 against its release: 52 of 74 files", at: Date.now() / 1000 },
+                                     "Updating llama.cpp CUDA 13", "higgsCancel");
+  const pnlRow = instField([instHead("PandorumLLM", "") + " " + instPill("verified \u00b7 v3.99-beta", INST.ok,
+    VER_TIP + "\n\nThis one: v3.99-beta - PandorumLLM-v3_99-Beta.zip, its manifest.sha256.txt: 24 files, each byte for byte, at this start", "p62tip"),
+    '<span class="hint" style="width:auto;line-height:1.5">The panel itself - matched against its release\u2019s file list at each start and after each update</span>']);
+  window.__q1 = css
+    + cap("<b>Start-up checks, today</b> - a fresh install with no PowerShell 7: its field, and the ports")
+    + '<div class="p62was">' + stToday + '</div>'
+    + cap("<b>Proposed</b> (items 19-20) - on your PC: your v3.97 Beta settings offered first; PowerShell 7 as today; llama.cpp for the cards "
+          + "found - all NVIDIA, so CUDA; the integrated GPU beside them is not counted. Each Install checked against GitHub\u2019s sha256, its bar here")
+    + '<div class="p62new">' + stNv + '</div>'
+    + cap("<b>A PC with an NVIDIA and an AMD card</b> - both lines (item 20); a PC of other cards alone gets Vulkan alone")
+    + '<div class="p62new">' + stMix + '</div>'
+    + cap("<b>After Transfer</b> (item 19) - the report, kept in the log")
+    + '<div class="p62new">' + report + '</div>'
+    + cap("<b>Coming by v3.97\u2019s own Update button</b> (item 18)")
+    + '<div class="p62new">' + helperCard + '</div>'
+    + cap("<b>Verify, the last stage of every updater</b> (item 21) - PandorumLLM\u2019s own update: its stages as today, then its files matched against the release\u2019s manifest")
+    + '<div class="p62new">' + card(panelUpd, 760) + '</div>'
+    + cap("<b>An engine\u2019s install or update</b> - its bar\u2019s last step is the match")
+    + '<div class="p62new">' + card(engRun, 760) + '</div>'
+    + cap("<b>The panel itself on Runtimes</b> - its verified label, as every install has")
+    + '<div class="p62new">' + card(pnlRow, 760) + '</div>';
 })();
