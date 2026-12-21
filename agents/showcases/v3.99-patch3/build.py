@@ -1,5 +1,6 @@
-import re
-src=open("/home/claude/w/p64/work/fleet-panel.py",encoding="utf-8").read().replace("\r\n","\n").split("\n")
+import re, sys
+src=open(sys.argv[1]   # fleet-panel.py
+         ,encoding="utf-8").read().replace("\r\n","\n").split("\n")
 def rng(a,b): return "\n".join(src[a-1:b]).replace("\\\\","\\")
 i=next(n for n,l in enumerate(src,1) if l.startswith("  .selwrap { position:relative"))
 sel=rng(i,i+50)
