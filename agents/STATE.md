@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-21 22:58 UTC.
+Updated 2026-12-21 23:25 UTC.
 
 ## Versions
 
@@ -31,10 +31,10 @@ Updated 2026-12-21 22:58 UTC.
   Basalt servers, the warning's figures. The upstream check's list now reads the Basalt forks' refusals at each release.
 - **Settled (16:46):** the owner chose Higgs TTS 3 himself - no v3.99 fault.
 - **Evaluated:** the session of 21 Dec 17:38 on patch2 - `reports/Session of 21 Dec evening (patch2) - evaluation
-  (2026-12-21).md`; its fixes proposed to the owner, not recorded as items.
-- **Open plan:** [plans/v3.99-patch3.md](plans/v3.99-patch3.md) - item 1 recorded 18:30 (the owner, 18:27): Fit max tokens
-  on by default for Basalt server cards - the panel's one default of its own; existing cards on from their next start.
-  Not built.
+  (2026-12-21).md`; its fixes are patch3 items 2-7; Server 3's load is intended (the owner, 23:03).
+- **Open plan:** [plans/v3.99-patch3.md](plans/v3.99-patch3.md) - items 1-8: Fit max tokens on by default; the Resident
+  budget's fault; server warnings without a page; doubled logs; the slow state read (cause found: Python's lock);
+  the Checkpoint pool as a menu; small fixes; the viewer's window. Showcase for 6 and 8 waits for the owner. Not built.
 
 ## patch62 - the public release v3.99 Beta; built 21 Dec 00:29-02:40 - items 1-24, delivered
 
