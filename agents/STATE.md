@@ -13,6 +13,9 @@ Updated 2026-12-21 12:48 UTC.
   HTTP 403); the notes: [reports/2026-12-21-v3.99-beta-release-notes.md](reports/2026-12-21-v3.99-beta-release-notes.md).
 - **Latest build on this branch:** v3.99 Beta, rebuilt - sha256 `83c12700…`, at [`code/fleet-panel.py`](../code/fleet-panel.py);
   its `PandorumLLM.exe` as v3.99's first build (`4d98fadb…e423`).
+- **Open, the owner's rule (14:21):** "update means the existing one gets updated, it always was this way" - v3.99's update
+  from v3.97 installs beside the old folder (patch62 item 18, approved 00:15 without its effect said plainly); a v3.99
+  hotfix of `update-helper.py` to update in place waits for his word (he is out of usage, 14:19).
 - **For the next patch:** DEVELOPMENT.md's gotcha that a fresh install's first config is not empty (the rebuild's live
   start - plans/v3.99-patch1.md, Build).
 
