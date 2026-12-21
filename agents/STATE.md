@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-21 14:53 UTC.
+Updated 2026-12-21 15:30 UTC.
 
 ## Versions
 
@@ -18,6 +18,8 @@ Updated 2026-12-21 14:53 UTC.
   [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` as v3.99's first build (`4d98fadb…e423`).
 - **The owner's rule (14:21):** "update means the existing one gets updated, it always was this way" - an update never puts a
   version in a new folder.
+- **Open plan:** [plans/v3.99-patch2.md](plans/v3.99-patch2.md) - items 1-2 recorded 21 Dec 15:29 (Basalt-Ampere's refusals
+  by version, for its release carrying pull request #7; Basalt-Ada's MXFP8 refusal removed - patch61's misread); not built.
 - **For the next patch:** remove the dormant transfer code (`transfer_pending`, `transfer_go`, `TRANSFER_STATE`, its start
   step and report, `READY_LATER`/`ready_declare` if nothing else uses them) with its gate checks - explained to the owner
   first; DEVELOPMENT.md's gotcha that a fresh install's first config is not empty (plans/v3.99-patch1.md, Build).
