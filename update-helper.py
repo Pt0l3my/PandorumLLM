@@ -38,8 +38,6 @@ import zipfile
 
 MANIFEST = "manifest.sha256.txt"
 SELF = "update-helper.py"
-FRESH_FROM = (3, 99)                 # a panel older than this release gets it in a folder beside its own (v3.99, item 18)
-TRANSFER_NOTE = "pandorum-transfer.json"
 
 
 def say(msg):
@@ -165,31 +163,6 @@ def verdict(ok, stage, reason, wrote=0, kept=0, backup=""):
         pass
 
 
-def root_version(root):
-    """The version of the panel in root, read from its fleet-panel.py's APP_VERSION line - (major, minor), or None."""
-    try:
-        with open(os.path.join(root, "fleet-panel.py"), encoding="utf-8", errors="replace") as f:
-            for i, line in enumerate(f):
-                if line.startswith("APP_VERSION"):
-                    bits = line.split('"')[1].lstrip("v").split()[0].split(".")
-                    return int(bits[0]), int(bits[1])
-                if i > 400:
-                    break
-    except Exception:
-        pass
-    return None
-
-
-def beside_folder(root):
-    """A new folder beside root for the fresh install: PandorumLLM-v3.99-Beta, numbered when one is there already."""
-    base = os.path.join(os.path.dirname(os.path.abspath(root)), "PandorumLLM-v%d.%d-Beta" % FRESH_FROM)
-    d, n = base, 1
-    while os.path.exists(d) and os.listdir(d):
-        n += 1
-        d = "%s-%d" % (base, n)
-    return d
-
-
 def verify_files(root, man, skip=()):
     """ITS LAST STAGE, VERIFY (v3.99, item 21): every file the manifest names read back from the disk and matched - the
     names that differ."""
@@ -217,59 +190,6 @@ def start_panel(root, port):
             return True
         time.sleep(0.5)
     return False
-
-
-def beside_install(args, zf, man, members, old):
-    """A panel before v3.99 (item 18): the release into a new folder beside the old one, matched, started there - the old
-    folder only read. The note names it: the new panel brings its settings over at its first start (v3.99 rebuilt, item 6)."""
-    global LOGDIR
-    new = beside_folder(args.root)
-    say("PandorumLLM v%d.%d is a fresh install - the panel here is v%d.%d: writing it into %s, beside this one, which is left "
-        "as it is" % (FRESH_FROM + old + (os.path.basename(new),)))
-    try:
-        os.makedirs(new, exist_ok=True)
-        for key in sorted(man):
-            raw = zf.read(members[key])
-            if sha_of(raw) != man[key]:
-                raise RuntimeError("%s does not match the manifest" % key)
-            dst = os.path.join(new, key.replace("/", os.sep))
-            if not inside(new, dst):
-                raise RuntimeError("%s would land outside the new folder" % key)
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            with open(dst, "wb") as f:
-                f.write(raw)
-        for nm in zf.namelist():
-            flat = nm.replace("\\", "/")
-            if flat.endswith("/" + MANIFEST) or flat == MANIFEST:
-                with open(os.path.join(new, MANIFEST), "wb") as f:
-                    f.write(zf.read(nm))
-                break
-        progress("wrote")
-        bad = verify_files(new, man)
-        if bad:
-            raise RuntimeError("%s did not match the release once written" % ", ".join(bad[:4]))
-        say("verify: %d file(s) in the new folder match the release's manifest" % len(man))
-        progress("verified-files")
-        import json
-        with open(os.path.join(new, TRANSFER_NOTE), "w", encoding="utf-8") as f:
-            json.dump({"from": os.path.abspath(args.root), "version": "v%d.%d" % old, "at": int(time.time())}, f)
-        os.makedirs(os.path.join(new, "logs"), exist_ok=True)
-    except Exception as e:
-        say("FAILED: %s - the panel here is left as it was" % e)
-        verdict(False, "swapping", str(e))
-        shutil.rmtree(new, ignore_errors=True)
-        return 1
-    _PROG["beside"] = os.path.basename(new)
-    if not start_panel(new, args.port):
-        say("the new panel has not answered in 60s - start PandorumLLM.exe in %s yourself" % new)
-        verdict(False, "back", "v%d.%d is written into %s but did not answer within 60 seconds" % (FRESH_FROM + (os.path.basename(new),)), len(man))
-        return 1
-    say("the new panel is answering on %s from %s - the folder of v%d.%d is left as it was" % ((args.port, os.path.basename(new)) + old))
-    progress("cleared")
-    verdict(True, "", "", len(man))
-    LOGDIR = os.path.join(new, "logs")                  # the returning panel reads its own log folder's verdict
-    verdict(True, "", "", len(man))
-    return 0
 
 
 def read_manifest(zf):
@@ -368,7 +288,6 @@ def main():
                 % ", ".join(missing[:4]))
             return 2
 
-        old = root_version(args.root)
         # 3. WAIT FOR THE PANEL TO LET GO. It was asked to shut down as this
         #    started; give it time, and do not proceed while it holds its files.
         say("waiting for the panel to close")
@@ -382,8 +301,6 @@ def main():
             return 2
         time.sleep(1.0)
         progress("panel-closed")
-        if old is not None and old < FRESH_FROM:
-            return beside_install(args, zf, man, members, old)
 
         # 4. BACK UP EVERY FILE THIS WILL TOUCH, before touching any of them.
         backup = os.path.join(LOGDIR, "_update-backup-%d" % int(time.time()))

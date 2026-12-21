@@ -4065,6 +4065,7 @@ DEF_SETTINGS = {
     "ttsActionOut": "on",                         # show the action ActionEval chose
     "ttsTargetOut": "on",                         # show who the target selector chose (p186)
     "transferredFrom": "",                        # the release they came from, once brought over (v3.99)
+    "launchersBuiltFor": "",                      # the version whose first start wrote the cards' own launchers again (v3.99, rebuilt)
     "ttsSpeedOut": "on",                          # the Audio Speed in a spoken line's realtime bracket - the terminals' Options (v3.99)
     "ttsDecisionOut": "on",                       # show a typed decision's other answers (v3.98 patch49, item 4)
     "termHideProv": "",                           # provider ids the Proxy terminal hides
@@ -12858,9 +12859,11 @@ def start_faults_view(cfg=None):
 # requirement, but it's a good idea to allow some degree of transition from latest v3.97 beta public release, so v3.99 beta
 # will transfer user settings that are applicable/transferable"). Brought by the update (v3.99 rebuilt, item 6; the owner,
 # 11:01: "this one should be part of the normal panel updater, when the user decides to update the panel"): v3.97's own
-# Update runs v3.99's update-helper.py, which writes v3.99 into a new folder beside the old one with a note naming it
-# (TRANSFER_NOTE); at its first start, before anything reads its config, this install carries the settings over - a step of
-# the start-up screen, its report under it. No question and no offer; a v3.99 unzipped by hand starts fresh. The old install
+# Update runs v3.99's update-helper.py, which wrote v3.99 into a new folder beside the old one with a note naming it
+# (TRANSFER_NOTE); at its first start, before anything reads its config, this install carried the settings over - a step of
+# the start-up screen, its report under it. SINCE V3.99 REBUILT (the owner, 21 Dec 14:21: "update means the existing one gets
+# updated, it always was this way") the helper updates the install in place and writes no note: this code acts on none and
+# is dormant - to go at the next patch, with the gate's checks of it. No question and no offer; a v3.99 unzipped by hand starts fresh. The old install
 # is only read: its fleet-config.json - the GPUs, the server cards with their models, parameters and providers, the
 # unallocated providers, the choices. Not carried: the engines (their folders, lines and versions - this install's own, the
 # start-up screen installs them), the measurements and caches, the generated launchers (written again from the cards), the
@@ -20714,6 +20717,33 @@ def launchers_migrate():
         save_config(cfg)
     for who, where in said:
         panel_log("[slot] %s: its hand-edited launcher is a launcher of your own now - %s" % (who, where))
+    return len(said)
+
+
+def launchers_rebuild():
+    """ONCE A VERSION, AT ITS FIRST START (v3.99, rebuilt; the owner, 21 Dec 14:24: "make sure that the server cards and their
+    template files are properly updated and user settings get taken over previous version templates (launcher files)"): every
+    card that runs the panel's own launcher has it written again from the card - its settings, the user's, into this
+    version's template (regen_slot_script; one edited by hand outside the panel is refused, as at a start). A launcher of the
+    user's own waits for its start, which reads it into the card first (launch_prepare). A line a card in the panel log."""
+    said = []
+    with CFG_LOCK:
+        cfg = load_config()
+        st = cfg.setdefault("settings", {})
+        if st.get("launchersBuiltFor") == APP_VERSION:
+            return 0
+        for s in cfg.get("slots", []) or []:
+            if slot_user_launcher(s) or not ((s.get("params") or {}).get("model") or "").strip():
+                continue
+            try:
+                r = regen_slot_script(cfg, s)
+                said.append((s.get("label") or s.get("id"), str(r.get("error") or "") if isinstance(r, dict) else ""))
+            except Exception as ex:
+                said.append((s.get("label") or s.get("id"), str(ex)[:120]))
+        st["launchersBuiltFor"] = APP_VERSION
+        save_config(cfg)
+    for who, err in said:
+        panel_log("[slot] %s: its launcher written again from its card for %s%s" % (who, APP_VER_UI, " - not written: " + err if err else ""))
     return len(said)
 
 
@@ -84539,9 +84569,9 @@ const PERM_TREE = {
       "The verifier: every engine, Python and tool the panel installs matched against the release the panel would install for it, file by file by SHA-256 - its match record beside the receipts in install-receipts.json. After each install from the files it checked, at each start in the background, and when a server, the TTS, the Song Generator or a Build starts (a difference said, the start goes on); Verify All on each Backend Engines page. An install with no record is matched against its release once - downloaded from its publisher into logs\\_verify, checked against its sha256, compared and deleted. Nothing on an install is changed but Python's compiled caches; the panel's own Python is matched against python.org's installer, its packages unpacked by Windows' msiexec /a into a scratch folder - nothing installed, nothing registered",
       "The start-up screen, before the panel opens, at every start: what this install lacks to run - PowerShell 7, the llama.cpp build the cards found want (CUDA for NVIDIA cards, Vulkan for others, both for both), a port in use - each installed there as Backend Engines installs it, its file droppable there too; not whether a newer release is out",
       "PandorumLLM's own files matched at each start against its release's manifest.sha256.txt, and after its own update as the update's last stage",
-      "From v3.97 Beta, its own Update brings its settings over: at the new install's first start its fleet-config.json is read, never run, the old folder never changed; its Sample Vault and Voice Vault copied in; the report on the start-up screen and in transfer-report.txt in the logs folder",
+      "From v3.97 Beta, its own Update updates that install in place, as every update does: your settings stay where they are, and each card's own launcher is written again from the card at the first start",
       "Checking for newer audio.cpp, llama.cpp, Basalt, PowerShell 7 and PandorumLLM releases (asks github.com), and for a newer Python (asks winget). GitHub's answers are kept in github-answers.json in the panel's folder, so a restart reads them; nothing is asked of GitHub's API while its hourly limit for this network is used up - the releases' own pages on github.com are read instead (releases.atom, each release's page and its file list). An optional GitHub token, set on Settings > Backend Engines, is kept in fleet-config.json, never shown on a page or written to a log, and sent to api.github.com alone. On a second PC, the AI PC's panel is asked first for the answers it keeps",
-      "Updating PandorumLLM itself: fetches the release from github.com, checks it against the published sha256, replaces files inside the PandorumLLM folder only, keeps a backup of the previous version in logs, matches every file against the release's manifest, and restarts; asked by a panel before v3.99, it writes v3.99 into a new folder beside that one, leaves the old folder as it was, and starts it there"]],
+      "Updating PandorumLLM itself: fetches the release from github.com, checks it against the published sha256, replaces files inside the PandorumLLM folder only, keeps a backup of the previous version in logs, matches every file against the release's manifest, and restarts - into the same folder, from any version"]],
     ["SETTINGS, FILES AND LOGS", [
       "Settings: folders, engines, permissions - model folder, all file & log access",
       "panel-run.json in the panel's folder: this session's process id and port, removed as it exits - the next start waits for a session still closing instead of taking another port",
@@ -121784,6 +121814,7 @@ def main():
                     for _p34 in PANEL_PROVIDERS:
                         panel_prov_ready(_p34["id"], cfg0, start=True)   # on and wired to nothing (v3.98 patch34)
                     launchers_migrate()    # a card's hand-edited launcher, kept as a launcher of the user's (v3.98 patch32)
+                    launchers_rebuild()    # each card's own launcher from the card, at a new version's first start (v3.99, rebuilt)
                 try:
                     rocm_find_start(cfg0)  # an AMD card here and no ROCm Folder: look for AMD's ROCm (v3.98 patch32)
                 except Exception:

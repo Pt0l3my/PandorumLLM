@@ -80799,21 +80799,20 @@ F.PY_OPEN.llpy = false;""", where=_sd62)
         _uh.start_panel = lambda root, port: True
         _uh._PROG = {"steps": []}
 
-        class _A:
-            root, port = _old, 1
-        with zipfile.ZipFile(_zp) as _z:
-            _rc = _uh.beside_install(_A(), _z, _man, {k: "PandorumLLM/" + k for k in _files}, (3, 97))
-        _new = os.path.join(_sd62, "PandorumLLM-v3.99-Beta")
-        _note = json.load(open(os.path.join(_new, "pandorum-transfer.json")))
-        _bad = _uh.verify_files(_new, dict(_man, **{"README.txt": "00" * 32}))                 # control: a file that differs
+        _hs = open(_hp, encoding="utf-8").read()
+        _w62(os.path.join(_sd62, "inplace", "fleet-panel.py"), _files["fleet-panel.py"])
+        _w62(os.path.join(_sd62, "inplace", "README.txt"), _files["README.txt"])
+        _ok = _uh.verify_files(os.path.join(_sd62, "inplace"), _man)
+        _bad = _uh.verify_files(os.path.join(_sd62, "inplace"), dict(_man, **{"README.txt": "00" * 32}))    # control: a file that differs
+        _main = seg(_hs, "def main():", "\nif __name__")
         return (fp.APP_VERSION == "v3.99 Beta" and fp.APP_RELEASE_TAG == "v3.99-beta" and fp.APP_PATCH == 0 and fp.APP_VER_UI == "v3.99 Beta"
                 and fp._ver_tuple("v3.99-beta") > fp._ver_tuple("v3.97-beta") and _pick == "PandorumLLM-v3_99-Beta.zip"
-                and _rc == 0 and _tree62(_old) == _before and _uh.verify_files(_new, _man) == [] and _note["from"] == os.path.abspath(_old)
-                and _note["version"] == "v3.97" and _bad == ["README.txt"] and _uh.root_version(_new) == (3, 99) and "verified-files" in _uh._PROG["steps"]
-                and 'data-pu="verify"' in JS and '"verified-files"' in JS), repr((_rc, _bad, _note))[:500]
-    _p9("18, 21. run: v3.99 Beta, its tag v3.99-beta and no patch; v3.97's Update reads it as newer and picks its zip; v3.99's helper, asked by a "
-        "panel before v3.99, writes it into a new folder beside the old one, matches every file against the release's manifest - its last stage, "
-        "Verify - names the old folder for the transfer and leaves it as it was (the owner, 00:05, 00:15 - control: a file that differs)", _c62_11)
+                and "beside_install" not in _hs and "FRESH_FROM" not in _hs and "def root_version" not in _hs and "TRANSFER_NOTE" not in _hs
+                and before(_main, 'progress("panel-closed")', "# 4. BACK UP EVERY FILE THIS WILL TOUCH") and _ok == [] and _bad == ["README.txt"]
+                and 'data-pu="verify"' in JS and '"verified-files"' in JS), repr((_ok, _bad))[:500]
+    _p9("18, 21. run (retold, v3.99 rebuilt): v3.99 Beta, its tag v3.99-beta and no patch; v3.97's Update reads it as newer and picks its zip; "
+        "v3.99's helper updates that install in place, as every update - no folder beside it - and matches every file against the release's "
+        "manifest, its last stage Verify (the owner, 00:05; 14:21: \"update means the existing one gets updated\" - control: a file that differs)", _c62_11)
 
     # ================================================================ 19. v3.97 Beta's settings
     def _c62_12():
@@ -80952,7 +80951,7 @@ F.PY_OPEN.llpy = false;""", where=_sd62)
                 and "WHAT IT REACHES ONLINE" in _rt and "HISTORY.txt" in _rt and not re.search(r"(?m)^v3\.\d+ Beta[^:\n]*:", _rt.replace("\r", "")) and "VERSION HISTORY" not in _rt
                 and "no outbound" not in _rt and "v3.99 Beta:" in _hs and before(_hs, "v3.99 Beta:", "v3.98 Beta patch61:")
                 and "The verifier:" in _pt and "pypi.org: a package's own record" in _pt and "python.org: the installer of the panel's own Python's version" in _pt
-                and "The start-up screen, before the panel opens" in _pt and "a new folder beside that one" in _pt and "VERIFY_WHEN" in seg(JS, "function engFolderTip(", "\n}")
+                and "The start-up screen, before the panel opens" in _pt and "into the same folder, from any version" in _pt and "VERIFY_WHEN" in seg(JS, "function engFolderTip(", "\n}")
                 and (_cl is None or ("## v3.99 Beta" in _cl and "**Current version:** v3.99 Beta." in _cl))
                 and (_dv is None or (all(("**%d. " % n) in _dv for n in range(1359, 1369)) and "- **v3.99 Beta:" in _dv and _wrap))
                 and (_cl is None) == (_dv is None)), repr(_wrap)
@@ -81111,15 +81110,37 @@ out.run = F.bootTransferHtml({ state: "running", prog: { done: 5, total: 20, wha
         _pt = seg(JS, "const PERM_TREE = {", "\n};")
         _gb = _dv[_dv.find("**1369. "):] if _dv and "**1369. " in _dv else ""
         return (not os.path.exists(os.path.join(ROOT, "gate-tools", "basalt-req-lock.py")) and "BASALT_REQ_LOCKS = " not in py
-                and "The page opens on the start-up screen" in _rt and "brings\nyour settings over as it starts" in _rt and "Start-up checks" not in _rt
-                and "v3.97 Beta's Update brings its settings over" in _hs.replace("\n", " ").replace("  ", " ")
-                and "The start-up screen, before the panel opens, at every start" in _pt and "From v3.97 Beta, its own Update brings its settings over" in _pt
+                and "The page opens on the start-up screen" in _rt and "it updates that install in place" in _rt and "Start-up checks" not in _rt
+                and "v3.97 Beta's Update updates it in place" in _hs.replace("\n", " ").replace("  ", " ")
+                and "The start-up screen, before the panel opens, at every start" in _pt and "From v3.97 Beta, its own Update updates that install in place" in _pt
                 and (_cl is None or "**The start-up screen holds what the install lacks to run**" in _cl)
                 and (_dv is None or ("`basalt-req-lock.py` went in v3.99" in _dv and "gate-tools/basalt-req-lock.py" not in _dv and "**1370. " in _gb
                                      and all(len(l) <= 125 for l in _gb[:_gb.find("\n\n", _gb.index("**1370. "))].splitlines())))
                 and (_cl is None) == (_dv is None)), repr((_dv is None, "**1370. " in _gb))
     _p9("7 and the docs: gate-tools/basalt-req-lock.py gone with the table it wrote; the README, HISTORY.txt and the Permission Tree tell the "
         "start-up screen and the update's transfer; in the repo the changelog and the development notes (gotchas 1369-1370, wrapped) (the owner, 11:24)", _c63_4)
+    # ================================================================ the cards' own launchers, written again at a new version's first start
+    def _c63_5():
+        _cfg = {"settings": {"launcherDir": "x"}, "slots": [{"id": "slot1", "params": {"model": "a.gguf"}}, {"id": "slot2", "params": {"model": "b.gguf"}, "user": True},
+                                                            {"id": "slot3", "params": {}}]}
+        _got, _keep = [], (fp.slot_user_launcher, fp.regen_slot_script)
+        fp.load_config = lambda: _cfg
+        fp.save_config = lambda c, path=None: None
+        fp.slot_user_launcher = lambda s: bool(s.get("user"))
+        fp.regen_slot_script = lambda cfg, s, force=(): _got.append(s["id"]) or ""
+        try:
+            _n1 = fp.launchers_rebuild()
+            _n2 = fp.launchers_rebuild()                                   # control: once a version
+            _cfg["settings"]["launchersBuiltFor"] = "v3.97 Beta"
+            _n3 = fp.launchers_rebuild()                                   # an older version's: written again
+        finally:
+            fp.slot_user_launcher, fp.regen_slot_script = _keep
+        _bi = seg(py, "def _background_init():", 'with ready_step("powershell"):')
+        return (_n1 == 1 and _n2 == 0 and _n3 == 1 and _got == ["slot1", "slot1"] and _cfg["settings"]["launchersBuiltFor"] == fp.APP_VERSION
+                and before(_bi, "launchers_migrate()", "launchers_rebuild()") and '"launchersBuiltFor": ""' in py), repr((_n1, _n2, _n3, _got))
+    _p9("the cards' launchers: at a new version's first start each card that runs the panel's own launcher has it written again from the "
+        "card - the user's settings in this version's template; a launcher of the user's own waits for its start, a card with no model is "
+        "passed; once a version (the owner, 21 Dec 14:24 - control: a second start of the same version)", _c63_5)
 finally:
     for _k63, _v63 in _keep63.items():
         setattr(fp, _k63, _v63)

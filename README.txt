@@ -48,16 +48,11 @@ INSTALLING
     their Pythons.
 
 COMING FROM v3.97 BETA
-v3.99 is a fresh install. Use v3.97 Beta's own Update button: it puts
-v3.99 in a new folder beside the old one, opens it there, and brings
-your settings over as it starts - your GPUs, server cards with their
-models, parameters and providers, your own providers and your choices.
-The start-up screen shows what came over. The engines do not - the new
-install has its own - nor do measurements, caches, generated launchers
-(written again) and logs. The old install's model folders are used
-where they are; its Sample Vault and Voice Vault are copied in. The
-old folder is only read: delete it yourself once you are happy. A
-v3.99 extracted by hand starts fresh.
+Use v3.97 Beta's own Update button: it updates that install in place,
+as every update does. Your settings, server cards, providers and
+folders stay as they are; each card's launcher is written again from
+the card at the first start, and the start-up screen installs any
+engine v3.99 needs that is missing.
 
 WHAT IT REACHES ONLINE
 Only what is listed under SAFETY & TRUST below: the update checks,

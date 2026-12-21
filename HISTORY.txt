@@ -6063,8 +6063,8 @@ llama.cpp's Python is on Hub > Converter alone. No "?" inside labels; Check for
 updates; Remote Access's switches; another program's probe keeps its card, and the same
 answer again is folded into the first. Audio Speed is in the terminals' Options. Test
 providers arrive off. Diary's grammar rail has its own switch and stands aside on a
-Basalt server without GBNF grammar. v3.97 Beta's Update brings its settings over into
-the new install. The start-up screen holds what the install lacks to run - PowerShell 7,
+Basalt server without GBNF grammar. v3.97 Beta's Update updates it in place, each
+card's launcher written again from the card. The start-up screen holds what the install lacks to run - PowerShell 7,
 llama.cpp for the cards found, a taken port - installed there before the panel opens. The
 README is the guide for a new install; this file holds the history.
 

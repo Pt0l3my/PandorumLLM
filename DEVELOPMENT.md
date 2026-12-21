@@ -369,7 +369,7 @@ construction, not to `build()`.**
   `verify_put` (from `receipt_put`), `verify_compare`, `verify_judge`, `verify_say`, `verify_ref` and its kinds
   (`verify_ref_engine`, `_basalt`, `_cuda`, `_pwsh`, `_pbs`, `_env`, `_conv`, `_python`), `verify_match`, `verify_run`,
   `verify_start`, `verify_start_keys`, `verify_at_start`, `api_verify` (/api/verify), `verify_rid` (the Install ID);
-  `PANEL_INSTALLED["verify"]`, `panelVerifyField`; update-helper's `verify_files`, `beside_install`, `root_version`;
+  `PANEL_INSTALLED["verify"]`, `panelVerifyField`; update-helper's `verify_files`;
   `pypi_wheels`, `basalt_req_lock(ask)`, `BASALT_REQ_CACHE`, `basalt_requires_python`, `basalt_py_minor(lock, spec)`,
   `pbs_newest`, `py_newer`, `basalt_env_install(b, follow)`; `pypi_newest`, `_pep508_env_ok`, `conv_env_rows`,
   `conv_env_follow`, `conv_env_build`; `convPyField`, `convPkgTree` (`llPyFieldHtml`, `convPkgsRow` gone); `verifyPill`,
@@ -377,7 +377,9 @@ construction, not to `build()`.**
   `foldRepeats`; `netsrvrow`; `ttsSpeedOut`, `termAudioSpeed`, `termOptFit`, `toptgrid`; `test_providers_off_once`,
   `provHome`, `netoff`; `transfer_*` (`TRANSFER_STATE`, `transfer_pending`; the update's note, `TRANSFER_NOTE`),
   `start_llama_wants`, `start_cards`, `start_llama_cards`; `slot_rail_off`, the providers' `railOff`, Diary's
-  `diaryGrammar` switch. Rebuilt (the start-up screen holds the Start-up checks): `READY_LATER`, `ready_declare`,
+  `diaryGrammar` switch. Rebuilt: an update from v3.97 lands in place (`beside_install`, `beside_folder`, `root_version`,
+  `FRESH_FROM` and the helper's note went; the transfer code, dormant, goes at the next patch); `launchers_rebuild`
+  (`launchersBuiltFor`). The start-up screen holds the Start-up checks: `READY_LATER`, `ready_declare`,
   `boot_view` (/api/boot: `checks`, `carried`, `transfer` for this PC's page), `api_boot_carry` (/api/boot-carry),
   `START_CARRIED`; the page's `bootHeld`, `bootNeeds`, `bootHold`, `bootChecksHtml`, `bootTransferHtml`, `BOOT_FOLD`,
   `startLlamaHtml` (its own field, `startLlamaPick`, `startLlamaGo`), `startPortsHtml` (one drawing for the start-up
@@ -7096,11 +7098,11 @@ its vaults copied; the old folder is left as it was, and its generated launchers
 (`transfer_go`). (v3.99)
 
 **1368. AN OLDER PANEL'S UPDATE RUNS THE NEW HELPER.** v3.97 runs the new archive's update-helper.py, so the new helper
-decides how it lands: beside the old folder, never over it (`beside_install`). (v3.99)
+decides how it lands - in place, as every update (v3.99 rebuilt; its first build's `beside_install` went). (v3.99)
 
 **1369. THE OLD PANEL'S PAGE DRAWS ONLY ITS OWN STEPS.** v3.97's Update window has fixed rows; a step the new helper adds is
-not drawn there. What the update does after it hands over - bringing the settings - is the new panel's own start step,
-seen on its start-up screen (`transfer_pending`, `TRANSFER_STATE`). (v3.99, rebuilt)
+not drawn there. What a new version does after the swap is its own first start's work, said in its log - each card's own
+launcher written again from the card (`launchers_rebuild`). (v3.99, rebuilt)
 
 **1370. WHAT A START CHECKS IS WHAT RUNS, NOT WHAT IS NEWEST.** The start-up screen holds what is missing or too old for the
 panel to run - a newer release is Check for updates' to say - and its fields go once settled; a remote page gets the
