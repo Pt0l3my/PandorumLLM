@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-21 23:20 UTC.
+Updated 2026-12-21 23:21 UTC.
 
 ## Versions
 
@@ -34,7 +34,8 @@ Updated 2026-12-21 23:20 UTC.
   (2026-12-21).md`; its fixes are patch3 items 2-7; Server 3's load is intended (the owner, 23:03).
 - **Open plan:** [plans/v3.99-patch3.md](plans/v3.99-patch3.md) - items 1-8: Fit max tokens on by default; the Resident
   budget's fault; server warnings without a page; doubled logs; the slow state read (cause found: Python's lock);
-  the Checkpoint pool as a menu; small fixes; the viewer's window. Showcase for 6 and 8 waits for the owner. Not built.
+  the Checkpoint pool as a menu; small fixes; the viewer's window. All approved, the showcase of 6 and 8 too (the owner, 23:20:
+  "all approved, only add as items"). Not built; waits for his word.
 
 ## patch62 - the public release v3.99 Beta; built 21 Dec 00:29-02:40 - items 1-24, delivered
 
