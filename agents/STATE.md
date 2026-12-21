@@ -1,18 +1,18 @@
 # State
 
-Updated 2026-12-21 14:43 UTC.
+Updated 2026-12-21 14:53 UTC.
 
 ## Versions
 
-- **Public:** v3.97 Beta's release (tag `v3.97-beta`); the owner's GitHub release v3.99 Beta (tag `v3.99-beta`) carries the
-  first rebuild's zip (`a24ee057…be6e`), whose update from v3.97 installs beside the old folder - to be replaced by rebuild
-  2's zip. `main` holds v3.99 Beta, rebuilt twice, since 21 Dec 14:41 (commit `5d8004f`, the repo zip's tree byte for byte).
-  v3.98 Beta was never released publicly.
+- **Public:** v3.99 Beta (tag `v3.99-beta` at `5d8004f`, moved by the owner 14:50; the GitHub release, latest, carries rebuild
+  2's zip `3b91dc41…8340a4` and its sha256 file, checked 14:53). Its notes' install paragraph still says "Install into a new
+  folder" - the owner to replace it with the in-place line. `main` = `5d8004f`, the repo zip's tree byte for byte. v3.98
+  Beta was never released publicly.
 - **Latest built:** v3.99 Beta, rebuild 2 (21 Dec 14:24-14:42; [plans/v3.99-patch1.md](plans/v3.99-patch1.md), Rebuild 2):
   every update updates in place, v3.97's included (`beside_install` gone from `update-helper.py`); each card's launcher is
   written again from the card at a new version's first start (`launchers_rebuild`, `launchersBuiltFor`). Zips handed to the
-  owner 14:42: release `3b91dc41…8340a4`, repo `9fce0e83…a483e323`. The owner replaces the release's zip and sha256 and
-  moves the tag `v3.99-beta` to `5d8004f` (tag pushes from this session are refused, HTTP 403); the notes:
+  owner 14:42: release `3b91dc41…8340a4`, repo `9fce0e83…a483e323`. The owner replaced the release's zip and sha256 and
+  moved the tag `v3.99-beta` to `5d8004f` (14:50; tag pushes from this session are refused, HTTP 403); the notes:
   [reports/2026-12-21-v3.99-beta-release-notes.md](reports/2026-12-21-v3.99-beta-release-notes.md) ("Update in place").
 - **Latest build on this branch:** v3.99 Beta, rebuild 2 - sha256 `97da06f8…4fc35096`, at
   [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` as v3.99's first build (`4d98fadb…e423`).
