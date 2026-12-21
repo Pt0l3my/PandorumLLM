@@ -43,7 +43,7 @@
       version: "", need: "Your NVIDIA cards run it - the newest release of the line Backend Engines picks for them, checked against GitHub\u2019s sha256" }, extra || {});
   };
   const llField = function (btn, fault, extra) {
-    return '<div class="tsect">llama.cpp for your graphics cards</div>' + cards + instEngineField("llama.cpp CUDA", llS(extra), "llama", btn, fault || null);
+    return '<div class="tsect">llama.cpp for your graphics cards</div>' + cards + instEngineField("llama.cpp CUDA", llS(extra), "llama", btn, fault || null, llDrop(llS(extra), "cuda"));   // its square and Link, as Backend Engines draws them
   };
   const goBtn = '<button class="go">Install</button>';
   const foot = function (say, btn) {
@@ -81,7 +81,7 @@
   // the bar spans the field: instField lays its rows side by side, so the bar's own row is given the field's width
   const barRow = function (g, label) { return '<div style="flex:1 1 100%;width:100%;min-width:0">' + installProgressHtml(g, label, "x") + '</div>'; };
   const run = instField([instHead("llama.cpp CUDA", ""), barRow({ what: "llama", running: true, pct: 46,
-    step: "Downloading llama-b13559-bin-win-cuda-13.1-x64.zip - 212 of 461 MB", at: Date.now() / 1000 }, "Installing llama.cpp CUDA 13 b13559")]);
+    step: "Downloading llama-b13559-bin-win-cuda-13.1-x64.zip - 212 of 461 MB", at: Date.now() / 1000 }, "Installing llama.cpp CUDA 13 b13559")], llDrop(llS(), "cuda"));
   const propRun = screen(freshSteps(), '<div class="s1need">Before the panel opens</div><div class="tsect">llama.cpp for your graphics cards</div>' + cards + run
     + foot("The panel opens once llama.cpp is installed."), "8 of 8 ready \u00b7 installing llama.cpp", true);
   const done = llField(instPill("verified \u00b7 b13559", INST.ok), null, { installedLine: "cu13", version: "b13559",

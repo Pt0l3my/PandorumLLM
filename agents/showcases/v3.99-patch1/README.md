@@ -1,6 +1,6 @@
 # v3.99 patch1 showcase (items 1-6)
 
-Created as the artifact "v3.99 patch1 showcase" (in the owner's Claude account) on 21 Dec 11:11, redrawn 11:17. Drawn in a scratch
+Created as the artifact "v3.99 patch1 showcase" (in the owner's Claude account) on 21 Dec 11:11, redrawn 11:17 and 11:20. Drawn in a scratch
 v3.99 panel (`s1drive.js` against the panel on 127.0.0.1:50607, `s1show.js` added to its page, `s1page.py` building the
 page with the panel's own CSS, header and nav). The cards are the ones the patch62 showcase drew for the owner's PC; every
 other figure, path and name is an example. Two views:
@@ -9,7 +9,8 @@ other figure, path and name is an example. Two views:
   - today, a fresh install: the start-up screen (`bootcard`, its steps) as it goes, then after launch the Start-up checks
     pop-up (`startNoticeShow`, its short llama.cpp row) and the welcome (`maybeWelcome`) - the owner's screenshot of 10:51;
   - proposed: the same screen, wider, with "Before the panel opens" under the steps - llama.cpp for the cards found (the
-    cards, the CUDA 13 line, its newest release, Install), "Open the panel without it";
+    cards, the CUDA 13 line, its newest release, Install, its drop zone and Link as Backend Engines' - `llDrop`), "Open the
+    panel without it";
   - installing: its bar and Stop across the field (`installProgressHtml` in a row of the field's width);
   - installed: verified, "Everything this install needs is here - opening the panel";
   - a later start with llama.cpp deleted: the field with "not found - llama-server.exe is not in its folder";
