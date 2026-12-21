@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-21 23:39 UTC.
+Updated 2026-12-21 23:45 UTC.
 
 ## Versions
 
@@ -32,10 +32,11 @@ Updated 2026-12-21 23:39 UTC.
 - **Settled (16:46):** the owner chose Higgs TTS 3 himself - no v3.99 fault.
 - **Evaluated:** the session of 21 Dec 17:38 on patch2 - `reports/Session of 21 Dec evening (patch2) - evaluation
   (2026-12-21).md`; its fixes are patch3 items 2-7; Server 3's load is intended (the owner, 23:03).
-- **Open plan:** [plans/v3.99-patch3.md](plans/v3.99-patch3.md) - items 1-9: Fit max tokens on by default; the Resident
+- **Open plan:** [plans/v3.99-patch3.md](plans/v3.99-patch3.md) - items 1-10: Fit max tokens on by default; the Resident
   budget's fault; server warnings without a page; doubled logs; the slow state read (cause found: Python's lock);
   the Checkpoint pool as a menu; small fixes; the viewer's window. All approved, the showcase of 6 and 8 too (the owner, 23:20:
-  "all approved, only add as items"). Item 9 (23:34): each model's average speed as a label; its showcase waits for him.
+  "all approved, only add as items"). Items 9 and 10: each model's average speed as a label; the terminals' row
+  endings as labels, the checkpoint delay among them; their showcase waits for him.
   Not built; waits for his word.
 
 ## patch62 - the public release v3.99 Beta; built 21 Dec 00:29-02:40 - items 1-24, delivered

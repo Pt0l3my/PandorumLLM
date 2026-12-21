@@ -2,7 +2,10 @@ import re, sys
 src=open(sys.argv[1]   # fleet-panel.py
          ,encoding="utf-8").read().replace("\r\n","\n").split("\n")
 def rng(a,b): return "\n".join(src[a-1:b]).replace("\\\\","\\")
-import json
+import json, os
+from termparts import parts
+TB,TN,AB,AN=parts(sys.argv[3])
+PCSS=open(sys.argv[4],encoding="utf-8").read()     # the running panel's own styles
 t=next(n for n,l in enumerate(src,1) if l.startswith("  .tsl { flex:0 0 auto"))
 tag=rng(t,t+45)
 tag=tag[:tag.rindex("}")+1]
@@ -67,7 +70,8 @@ h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:38px 0 4px}
 .mm .r{display:flex;align-items:baseline;white-space:nowrap;padding:6px 10px;color:var(--ok);font-size:13px;width:max-content;min-width:100%}
 .mm .r.on{text-shadow:0 0 8px rgba(63,221,120,.55)}
 .mm .n{font-weight:700}.mt{font-weight:600;margin:20px 0 6px}
-.tsl .dr{font-size:8.5px;opacity:.8;margin-left:2px}
+.tsl .dr{display:inline-flex;align-items:center;height:11px;margin-left:5px;padding:0 4px;border-radius:4px;font-size:8px;line-height:1;letter-spacing:.03em;background:rgba(224,95,216,.16);color:#f08be9;text-shadow:0 0 5px rgba(224,95,216,.5)}
+.tb{border-radius:10px;box-shadow:0 0 12px 2px #000;overflow:hidden;margin-bottom:6px}
 @media (max-width:520px){.win{padding:14px 12px}.box{padding:8px}}
 @media (prefers-reduced-motion:no-preference){.prog>span{transition:width .2s linear}}
 '''
@@ -76,11 +80,17 @@ html='''<title>v3.99 patch3 showcase</title>
 <style>'''+hft+tag+css+'''</style>
 <main>
 <h1>v3.99 patch3 showcase</h1>
-<p class="lead">Three proposed changes, drawn with the panel's own styles. New: speed labels in the model menus. The other two are approved.</p>
+<p class="lead">Drawn with the panel's own styles. New: the model speed label and the labels at the end of terminal rows. The viewer window and the checkpoint menu below are approved.</p>
 
 <h2>Speed labels</h2>
-<p class="lead">Right after the name: average prompt reading, average reply speed, then the drafter used. The checkpoint delay is taken out of the reading speed and shown on its own with 🏁, only on a model that has one. The Basalt figures are from this PC's logs; the GGUF ones are examples.</p>
+<p class="lead">Right after the name: average prompt reading, average reply speed, and the drafter as a small badge inside. The Basalt figures are from this PC's logs; the GGUF ones are examples.</p>
 <div id="speed"></div>
+
+<h2>Row endings as labels</h2>
+<p class="lead">Delays, speeds and the other marks at the end of a row become labels, with the checkpoint delay added. The rows are invented.</p>
+<div class="mt">Proxy terminal, today</div><div class="tb" id="t0"></div>
+<div class="mt">Proxy terminal, proposed</div><div class="tb" id="t1"></div>
+<div class="mt">Audio terminal, today and proposed</div><div class="tb" id="t2"></div>
 
 <h2>Viewer for sessions</h2>
 <p class="lead">Every part of the file is a row with its size. Untick a row to leave it out. Text sizes are measured from the 21 Dec evening session; the picture types' split is an example.</p>
@@ -146,16 +156,18 @@ function cards(){document.getElementById("cards").innerHTML=C.map(function(c,i){
 draw();cards();
 const NM=__NM__;
 function tag(k,v,t){return '<span class="tsl tsl'+k+'"'+(t?' title="'+t+'"':"")+'>'+v+'</span>';}
-const FLAG=String.fromCodePoint(0x1F3C1),ROCKET=String.fromCodePoint(0x1F680);
-function dly(x){return "+"+x.toFixed(3)+"s "+FLAG;}
-function spd(p,d,dr,x){const n=v=>v.toLocaleString("en-GB")+" tok/s";return tag("rt",ROCKET+" "+[p?n(p):"",d?n(d):""].filter(Boolean).join(" / ")+(dr?'<span class="dr">('+dr+')</span>':"")+(x?"&nbsp;&nbsp;"+dly(x):""),"Average of the last prompts and replies on this card: prompt reading"+(d?", then reply speed":"")+(dr?", drafting with "+dr:"")+(x?". Checkpoint delay on every prompt, not counted in the speed":""));}
-const S1=[[NM.a,7226,94,"lookup",["Gemma 4","dense"],1,.080],[NM.b,7166,101,"lookup",["Gemma 4","dense"]],[NM.c,6983,97,"lookup",["Gemma 4","dense"]],[NM.d,0,0,"",["Gemma 4","dense"]]];
-const MENUS=[["Server 1: RTX 5090 - the delay at the end of the row (recommended)",S1,"end"],["Server 1: RTX 5090 - the delay beside the speeds",S1.slice(0,2),"in"],
- ["Server 3: RTX 3090",[[NM.q,5055,171,"dflash2",["Qwen4","MoE","dflash2"],1]],"end"],
- ["A llama.cpp card (examples)",[["Example-27B-Q4_K_M",3120,62,"MTP",["Gemma 4","dense"],1],["Example-decision-4B-Q4_K_M",9400,0,"",["decision","dense"]]],"end"]];
-document.getElementById("speed").innerHTML=MENUS.map(m=>'<div class="mt">'+m[0]+'</div><div class="mm">'+m[1].map(r=>'<div class="r'+(r[5]?" on":"")+'">'+tag("arch",r[4][0])+'<span class="n" style="margin-left:7px">'+r[0]+'</span>'+(r[1]||r[2]?spd(r[1],r[2],r[3],m[2]==="in"?r[6]:0):"")+tag("role","LLM")+r[4].slice(1).map(x=>tag(x==="MoE"?"moe":x==="dense"?"dense":"feat",x)).join("")+(m[2]==="end"&&r[6]?tag("no",dly(r[6]),"Checkpoint pool off: every prompt waits this long for its checkpoint. Not counted in the reading speed."):"")+'</div>').join("")+'</div>').join("");
+const ROCKET=String.fromCodePoint(0x1F680);
+function spd(p,d,dr){const n=v=>v.toLocaleString("en-GB")+" t/s";return tag("rt",ROCKET+"&nbsp;"+[p?n(p):"",d?n(d):""].filter(Boolean).join(", ")+(dr?'<span class="dr">'+dr+'</span>':""),"Average of the last prompts and replies on this card: prompt reading"+(d?", then reply speed":"")+(dr?", drafting with "+dr:""));}
+const MENUS=[["Server 1: RTX 5090",[[NM.a,7226,94,"Lookup",["Gemma 4","dense"],1],[NM.b,7166,101,"Lookup",["Gemma 4","dense"]],[NM.c,6983,97,"Lookup",["Gemma 4","dense"]],[NM.d,0,0,"",["Gemma 4","dense"]]]],
+ ["Server 3: RTX 3090",[[NM.q,5055,171,"DFlash2",["Qwen4","MoE","dflash2"],1]]],
+ ["A llama.cpp card (examples)",[["Example-27B-Q4_K_M",3120,62,"MTP",["Gemma 4","dense"],1],["Example-12B-Q6_K",5480,88,"",["Mistral","dense"]],["Example-decision-4B-Q4_K_M",9400,0,"",["decision","dense"]]]]];
+document.getElementById("speed").innerHTML=MENUS.map(m=>'<div class="mt">'+m[0]+'</div><div class="mm">'+m[1].map(r=>'<div class="r'+(r[5]?" on":"")+'">'+tag("arch",r[4][0])+'<span class="n" style="margin-left:7px">'+r[0]+'</span>'+(r[1]||r[2]?spd(r[1],r[2],r[3]):"")+tag("role","LLM")+r[4].slice(1).map(x=>tag(x==="MoE"?"moe":x==="dense"?"dense":"feat",x)).join("")+'</div>').join("")+'</div>').join("");
 </script>
 '''
-html=html.replace("__NM__",json.dumps(NM))
+SH='const PC=__PC__,TB=__TB__,TN=__TN__,AB=__AB__,AN=__AN__;function term(id,rows){const h=document.getElementById(id).attachShadow({mode:"open"});h.innerHTML="<style>"+PC+".tail{margin:0;max-height:none!important;height:auto!important;min-height:0!important;border:none!important;overflow-x:auto}.tseg{animation:none!important}.tend{vertical-align:1px;white-space:nowrap}.tend:first-child{margin-left:12px}.trec .tend{margin-left:9px}</style>"+rows;}\nconst pre=x=>\'<pre class="tail" id="tail-dashboard">\'+x+"</pre>";term("t0",pre(TB));term("t1",pre(TN));term("t2",pre(\'<div class="tl">\'+AB+\'</div><div class="tl">\'+AN+"</div>"));\n'
+pc=PCSS.replace(":root",":host"); pc=re.sub(r"/\*.*?\*/","",pc,flags=re.S); pc=re.sub(r"\n\s+","\n",pc)
+J=lambda x:json.dumps(x).replace("</","<\\/")
+for k,v in (("PC",pc),("TB",TB),("TN",TN),("AB",AB),("AN",AN)): SH=SH.replace("__%s__"%k,J(v))
+html=html.replace("</script>\n",SH+"</script>\n").replace("__NM__",json.dumps(NM))
 open("index.html","w",encoding="utf-8").write(html)
 print(len(html))
