@@ -57,9 +57,9 @@ from urllib.request import urlopen, Request, build_opener, HTTPRedirectHandler
 from urllib.error import HTTPError, URLError
 
 APP_NAME    = "PandorumLLM"
-APP_VERSION = "v3.98 Beta"
-APP_RELEASE_TAG = "v3.98-beta-patch61"  # the tag this build ships under
-APP_PATCH = 61                               # patch number; 0 = none
+APP_VERSION = "v3.99 Beta"
+APP_RELEASE_TAG = "v3.99-beta"  # the tag this build ships under - the public release (v3.99)
+APP_PATCH = 0                                # patch number; 0 = none
 # SIZES AS THE PAGE SAYS THEM (v3.98 patch12, the owner: "let the server do what it wants but we report accurate binary
 # sizes on our UI (1 MB = 1,048,576)"): 1,024, 1,048,576 and 1,073,741,824 bytes, as Windows Explorer counts them,
 # wherever a size reaches the page - a line the server writes included; the server's own arithmetic (room checks,
@@ -3817,6 +3817,7 @@ DEF_SETTINGS = {
     # Settings switch on. Its own clients are `peers`, five of them, kept by load_config (v3.91 patch2)
     "trustHost": False, "trustHostIp": "",
     "fleetListOn": False,          # the read-only server list at /fleet.json, behind Remote Access (v3.98 patch60, item 9)
+    "testProvidersOffDone": False, # the port-less test providers switched off once, at v3.99's first start
     "githubToken": "", "githubPeerCache": True,   # item 28 remainder (v3.98 patch54)
     "ttsServerPort": "1240", "ttsGpuId": "", "ttsWrapperPort": "7860",
     "asrGpuId": "",                   # Audio Transcription's card: "" the TTS's, a card's id, or "cpu" (v3.98 patch56, item 20)
@@ -3974,7 +3975,6 @@ DEF_SETTINGS = {
     # audio.cpp's own pair for Higgs: narrower than Boson's client 50, and less prone to premature EOC
     "ttsSamplers": {"higgs_audio_tts": {"temperature": "0.8", "top_k": "30"}},
     "ttsAudioSpeed": 100,                     # WSOLA playback speed %, 50-200 step 5, 100 = off (v3.98 patch52, item 34)
-    "ttsAudioSpeedTag": False,                # show signed Audio Speed delta inside terminal realtime bracket (v3.98 patch54)
     "ttsSpeechRate": {},                      # per-TTS forced prosody speed step (v3.98 patch52, item 35)
     # OFF by default (patch21): stepping the samplers colder on each retry was
     # driving the engine toward greedy decoding, and greedy decoding is how the
@@ -4064,6 +4064,9 @@ DEF_SETTINGS = {
     # the button (patch38)
     "ttsActionOut": "on",                         # show the action ActionEval chose
     "ttsTargetOut": "on",                         # show who the target selector chose (p186)
+    "transferSeen": False,                        # the Start-up checks' offer of an older install's settings, taken or declined (v3.99)
+    "transferredFrom": "",                        # the release they came from, once brought over (v3.99)
+    "ttsSpeedOut": "on",                          # the Audio Speed in a spoken line's realtime bracket - the terminals' Options (v3.99)
     "ttsDecisionOut": "on",                       # show a typed decision's other answers (v3.98 patch49, item 4)
     "termHideProv": "",                           # provider ids the Proxy terminal hides
     "termHideDirect": "",                         # server ids whose direct requests it hides (v3.97 patch7)
@@ -4605,7 +4608,22 @@ def create_missing_default_providers(cfg):
                "emoji": DEFAULT_PROVIDER_EMOJI.get(nm, "")}
         if pp not in factory:
             rec["test"] = nm
+            rec["enabled"] = False                # a test provider arrives switched off (v3.99, the owner 20 Dec 23:38)
         un.append(rec)
+    return True
+
+
+def test_providers_off_once(cfg):
+    """THE TEST PROVIDERS OFF, ONCE (v3.99; the owner, 20 Dec 23:38: "make the test providers turned off by default"): at
+    the first start of v3.99, a test provider with no port that is switched on is switched off - with no port it was never
+    served. One given a port keeps its state. Marked done in the settings so a later switch-on stays."""
+    st = cfg.setdefault("settings", {})
+    if st.get("testProvidersOffDone") is True:
+        return False
+    for p in every_provider(cfg):
+        if p.get("test") in TEST_PROVIDERS and not int(p.get("port") or 0) and p.get("enabled") is not False:
+            p["enabled"] = False
+    st["testProvidersOffDone"] = True
     return True
 
 
@@ -4638,6 +4656,8 @@ def seed_default_providers(cfg):
         p["samplerSource"] = "server"             # the shipped side
         p["detectSN"] = False
         p["emoji"] = DEFAULT_PROVIDER_EMOJI.get(nm, "")
+        if p.get("test") in TEST_PROVIDERS:
+            p["enabled"] = False                  # restored as it arrives: switched off (v3.99)
         p["enabled"] = True                       # shipped state is on
     return cfg
 
@@ -4698,6 +4718,10 @@ def load_config():
     cfg.setdefault("launcherDirs", [])
     cfg.setdefault("slots", [])
     st = cfg.setdefault("settings", {})
+    # THE OLD "⏩ TERMINALS" BUTTON'S SETTING (v3.98 patch54) GOES (v3.99): the terminals' Options carry its switch now, on by
+    # default, and no one's old off is carried over (the owner, 20 Dec 23:28)
+    if st.pop("ttsAudioSpeedTag", None) is not None:
+        changed = True
     for k, v in DEF_SETTINGS.items():
         # the Dictionary emptied is the owner's own: its words came back (v3.98 patch26, the review)
         if k not in st or (st[k] == "" and v != "" and k not in ("llamacppPath", "ttsDict")):
@@ -4996,6 +5020,8 @@ def load_config():
     # a shipped default added in an update - the NarrativeEngine pair, for one -
     # arrives on the very next start, unallocated, without a button press
     if create_missing_default_providers(cfg):
+        changed = True
+    if test_providers_off_once(cfg):
         changed = True
     if changed or not os.path.isfile(CONFIG):
         save_config(cfg)
@@ -11487,6 +11513,7 @@ def api_state():
                 "model": slot_model_path(s), "engine": slot_engine(s), "basaltMore": slot_basalt(s).get("more-samplers") == "on",
                 "hasScript": bool(s.get("script")), "providers": [
                     {"diaryGrammar": p.get("diaryGrammar", False), **p, "stats": PROXY.stats.get(p.get("id")),
+                     "railOff": slot_rail_off(s),                 # the grammar rails stand aside on its server, and why (v3.99, item 24)
                      "obsSamplers": PROXY.observed.get(p.get("id")) or {},
                      "srvSamplers": _ls8[str(s.get("id"))],
                      # what DRY's "Set same as --ctx-size on Server" sends, and where it was read (v3.98 patch4)
@@ -11509,6 +11536,7 @@ def api_state():
     _unp54 = tts_unperformed(_pk54)
     return {"version": APP_VER_UI, "build": BUILD_ID, "stack": STACK,
             "versionPartial": PANEL_INSTALLED["partial"],        # fleet-panel.py replaced alone since this release (v3.98 patch36)
+            "panelVerify": PANEL_INSTALLED.get("verify"),        # its own files against its release's manifest, at this start (v3.99, item 21)
             "llamaLimits": {k: llama_limit(k) for k in [x[0] for x in SERVER_PARAMS] + list(_LLAMA_DRAFT_KEYS.values())
                             if llama_limit(k)},                  # the card's only limits (v3.98 patch27)
             "paramDefs": [{"key": k, "label": lab, "kind": kind, "def": dv, "opt": o,
@@ -11596,10 +11624,11 @@ def api_state():
             # reads. Anything that would otherwise invent an explanation for
             # missing data can ask instead. (p128)
             "ready": ready_state(),
-            "startFaults": start_faults_view(),        # PowerShell 7 and the ports, checked at start (v3.97 patch7)
+            "startFaults": start_faults_view(cfg),     # PowerShell 7 and the ports, checked at start (v3.97 patch7); llama.cpp, the transfer (v3.99)
             "rocmFound": rocm_found_view(cfg),         # AMD's ROCm, found - the page asks Yes or No (v3.98 patch32)
             "runtimes": runtimes_view(cfg),            # what the panel and its launches run on (v3.98 patch29)
             "receipts": receipts_view(),               # each install's verdict (v3.98 patch60, item 10)
+            "verify": verify_view(), "verifyJob": dict(VERIFY_JOB),   # each install matched against its release (v3.99, items 1-3)
             "basalt": basalt_view(cfg),                # the second LLM engine: what is here, its packs, its card's table (v3.98 patch43)
             "fleetSeq": fleet_seq_view(),              # a start's sequence: what it waits for, the audio still to start (v3.98 patch59)
             "clockHold": clock_hold_view(),            # each card's held clocks (v3.98 patch51, item 26)
@@ -12154,10 +12183,7 @@ def runtimes_view(cfg=None):
     late = dict(_PS_LATEST)
     late.pop("url", None)
     have, new = ps_ver_key(PS_STATE.get("version")), ps_ver_key(late.get("ver"))
-    try:                                        # llama.cpp's Python: its own field (v3.98 patch59, item 4)
-        llpy = dict(conv_env_state(), hasConv=bool(conv_root(cfg or load_config())[0]))
-    except Exception as ex:
-        llpy = {"state": "absent", "why": log_scrub(str(ex))[:160], "pkgs": [], "ownPython": {}}
+    # llama.cpp's Python is Hub › Converter's alone since v3.99 (item 10): Runtimes reads it no more
     return {"win": os.name == "nt",
             "ps": {"ok": PS_STATE.get("ok"), "version": PS_STATE.get("version") or "", "path": PS_STATE.get("path") or "",
                    "fault": PS_STATE.get("fault") or "", "at": PS_STATE.get("at") or 0, "latest": late,
@@ -12167,8 +12193,7 @@ def runtimes_view(cfg=None):
             "py": {"version": platform.python_version(), "bits": 64 if sys.maxsize > 2 ** 32 else 32,
                    "latest": {k: _PY_LATEST.get(k) for k in ("ver", "err", "id")}, "update": py_update_plan(), "winget": bool(winget_exe()),
                    "path": sys.executable or "", "floor": "3.10", "url": PY_DOWNLOADS,
-                   "minor": "%d.%d" % tuple(sys.version_info[:2]), "lines": py_lines_view(), "updated": py_update_outcome()},
-            "llpy": llpy}
+                   "minor": "%d.%d" % tuple(sys.version_info[:2]), "lines": py_lines_view(), "updated": py_update_outcome()}}
 
 
 def ps_install_worker(anyos=False, want=""):
@@ -12769,13 +12794,258 @@ def api_port_check(body=None):
     return {"ok": True, "startFaults": start_faults_view()}
 
 
-def start_faults_view():
-    """What the notice over the page shows: PowerShell 7's fault (item 9) and the taken ports. Host-only."""
+def start_faults_view(cfg=None):
+    """What the notice over the page shows: PowerShell 7's fault (item 9), the taken ports, the llama.cpp builds the cards
+    found want (v3.99, item 20) and v3.97 Beta's settings to bring over (v3.99, item 19). Host-only."""
     ps = None
     if PS_STATE.get("fault"):
         ps = {"what": PS_NAMES["pwsh"], "fault": PS_STATE["fault"], "path": PS_STATE.get("path") or "",
               "fix": PS_FIX, "url": PS_RELEASES, "at": PS_STATE.get("at") or 0}
-    return {"ps": ps, "ports": list(START_FAULTS["ports"]), "at": START_FAULTS["at"]}
+    cfg = cfg or load_config_cached()
+    try:
+        llama, offer = start_llama_wants(cfg), transfer_offer(cfg)
+    except Exception:
+        llama, offer = [], None
+    return {"ps": ps, "ports": list(START_FAULTS["ports"]), "at": START_FAULTS["at"], "llama": llama, "transfer": offer}
+
+
+# V3.97 BETA'S SETTINGS INTO A FRESH V3.99 INSTALL (v3.99, item 19; the owner, 21 Dec 00:05: "this will be a "fresh install"
+# requirement, but it's a good idea to allow some degree of transition from latest v3.97 beta public release, so v3.99 beta
+# will transfer user settings that are applicable/transferable"). Offered once, in the Start-up checks of an install with no
+# server card yet: "Bring your settings from v3.97 Beta", the folder of an older install found beside this one - or named
+# by the update helper that wrote this one (update-helper.py, item 18) - filled in. The old install is only read: its
+# fleet-config.json - the GPUs, the server cards with their models, parameters and providers, the unallocated providers, the
+# choices. Not carried: the engines (their folders, lines and versions - this install's own, Start-up checks install them),
+# the measurements and caches, the generated launchers (written again from the cards), the logs, and the 7 settings v3.99
+# no longer has. The old install's model folders are used where they are; its Sample Vault and Voice Vault - folders fixed
+# inside an install since v3.98 patch32 - are copied in; its outputs are left where they are, named in the report. A report
+# says what came over and what did not, in the log and in logs/transfer-report.txt. load_config's migrations take the rest.
+TRANSFER_BEFORE = (3, 99)
+TRANSFER_NOTE = "pandorum-transfer.json"             # written by update-helper.py beside a v3.99 it put in a new folder
+TRANSFER_GONE = ("decisionAutoScan", "modelAutoSort", "outputDir", "songBridge_heartmula", "songBridge_minimax_music3",
+                 "ttsCalTemp", "ttsCalTopK")
+TRANSFER_ENGINES = ("llamacppPath", "llamaVersion", "llamaCuda", "llamacppVulkanPath", "llamaVkVersion", "llamacppRocmPath",
+                    "llamaRocmVersion", "llamaRocm", "llamacppSyclPath", "llamaSyclVersion", "ttsAcppDir", "ttsAcppCuda",
+                    "ttsAcppExe", "ttsAcppVersion", "ttsAcppVulkanDir", "ttsAcppVkVersion", "ttsAcppVkBuild", "ttsAcppCpuDir",
+                    "ttsAcppCpuVersion", "ttsAcppCpuBuild", "ttsAcppRocmDir", "ttsAcppRocmVersion", "ttsAcppRocm", "ttsAcppPortable",
+                    "basaltPath", "basaltAdaPath", "basaltAmperePath")
+TRANSFER_MEASURED = ("ttsAutoCalMedian", "ttsAutoCalMedianN", "ttsAutoCalMedianAt", "ttsAutoCalTried", "ttsAutoCalTriedAt",
+                     "ttsDiagLast", "ttsDiagAt")
+TRANSFER_OWN = ("launcherDir", "templateFile", "logDir", "yamlOutDir", "ttsOutDir", "songDir", "songOutDir", "ttsVoiceDir",
+                "songVoiceDir")                   # this install's own folders and launchers - the two vaults copied in
+TRANSFER_VAULTS = ("ttsVoiceDir", "songVoiceDir")
+
+
+def transfer_version(root):
+    """An install's release, read from its fleet-panel.py's APP_VERSION line and never run: (major, minor, its words)."""
+    try:
+        with open(os.path.join(root, PANEL_FILE_NAME), encoding="utf-8", errors="replace") as f:
+            for i, line in enumerate(f):
+                m = re.match(r'^APP_VERSION\s*=\s*"v(\d+)\.(\d+)([^"]*)"', line)
+                if m:
+                    return int(m.group(1)), int(m.group(2)), "v%s.%s%s" % (m.group(1), m.group(2), m.group(3))
+                if i > 400:
+                    break
+    except OSError:
+        pass
+    return None
+
+
+def transfer_finds():
+    """Older installs whose settings this one may bring over: the one the update helper named, then each folder beside this
+    one holding a panel before v3.99 and its fleet-config.json - [(folder, version words)]."""
+    seen, out = set(), []
+    cands = []
+    try:
+        with open(os.path.join(STACK, TRANSFER_NOTE), encoding="utf-8") as f:
+            cands.append(str(json.load(f).get("from") or ""))
+    except (OSError, ValueError):
+        pass
+    parent = os.path.dirname(os.path.abspath(STACK))
+    try:
+        cands += sorted(os.path.join(parent, n) for n in os.listdir(parent))
+    except OSError:
+        pass
+    for d in cands:
+        k = os.path.normcase(os.path.abspath(d)) if d else ""
+        if not k or k in seen or k == os.path.normcase(os.path.abspath(STACK)):
+            continue
+        seen.add(k)
+        v = transfer_version(d) if os.path.isfile(os.path.join(d, "fleet-config.json")) else None
+        if v and v[:2] < TRANSFER_BEFORE:
+            out.append((os.path.abspath(d), v[2]))
+    return out
+
+
+def transfer_offer(cfg):
+    """The Start-up checks' offer: {"from", "version", "others"} - None once taken or declined, once a card exists, or when
+    no older install is found."""
+    st = cfg.get("settings", {}) or {}
+    if st.get("transferSeen") or cfg.get("slots"):
+        return None
+    try:
+        f = transfer_finds()
+    except Exception:
+        return None
+    return {"from": f[0][0], "version": f[0][1], "others": [x[0] for x in f[1:6]]} if f else None
+
+
+def transfer_read(old):
+    """An older install's fleet-config.json, read and never run - its folder checked to be one."""
+    v = transfer_version(old)
+    if not v or v[:2] >= TRANSFER_BEFORE:
+        raise ValueError("%s holds no PandorumLLM before v3.99" % log_scrub(old))
+    with open(os.path.join(old, "fleet-config.json"), encoding="utf-8") as f:
+        o = json.load(f)
+    if not isinstance(o, dict):
+        raise ValueError("its fleet-config.json is not a config")
+    return o, v[2]
+
+
+def transfer_plan(old):
+    """What comes over and what does not, said before anything is written."""
+    o, ver = transfer_read(old)
+    st = o.get("settings") if isinstance(o.get("settings"), dict) else {}
+    keep, drop = {}, {"gone": [], "engines": [], "measured": [], "own": []}
+    for k, v in st.items():
+        why = "gone" if k in TRANSFER_GONE or k not in DEF_SETTINGS else "engines" if k in TRANSFER_ENGINES \
+            else "measured" if k in TRANSFER_MEASURED else "own" if k in TRANSFER_OWN else ""
+        if why:
+            drop[why].append(k)
+        else:
+            keep[k] = v
+    folders = []
+    for k in DIRS_SETTABLE:
+        if k in ("launcherDir",):
+            continue
+        cur = str(st.get(k) or "").strip()
+        if not cur and TTS_FIXED_DIRS.get(k):
+            p = os.path.join(old, *TTS_FIXED_DIRS[k])
+            if os.path.isdir(p) and os.listdir(p):
+                keep[k] = p
+                folders.append(k)
+    vaults = [k for k in TRANSFER_VAULTS if os.path.isdir(str(st.get(k) or "").strip() or os.path.join(old, *TTS_FIXED_DIRS[k]))]
+    slots = [s for s in o.get("slots") or [] if isinstance(s, dict)]
+    return {"from": old, "version": ver, "old": st, "settings": keep, "drop": drop, "folders": folders, "vaults": vaults,
+            "gpus": [g for g in o.get("gpus") or [] if isinstance(g, dict)], "slots": slots,
+            "providers": sum(len(s.get("providers") or []) for s in slots),
+            "unallocated": [p for p in o.get("unallocatedProviders") or [] if isinstance(p, dict)]}
+
+
+def transfer_go(old):
+    """The transfer: the plan's settings, GPUs, cards and providers written into this install's config, its migrations
+    run on them, each card's launcher written again; the vaults copied in. The old install only read. The report."""
+    pl = transfer_plan(old)
+    gen_old = os.path.normcase(os.path.join(os.path.abspath(old), os.path.basename(GEN_LAUNCHER_DIR))) + os.sep
+    with CFG_LOCK:
+        cfg = load_config()
+        if cfg.get("slots"):
+            return {"error": "this install has server cards of its own already - the transfer is for a fresh install"}
+        st = cfg.setdefault("settings", {})
+        st.update(pl["settings"])
+        cfg["gpus"] = pl["gpus"] or cfg.get("gpus") or []
+        slots = []
+        for s in pl["slots"]:
+            s = json.loads(json.dumps(s))
+            sc = str(s.get("script") or "")
+            if sc and os.path.normcase(os.path.abspath(sc)).startswith(gen_old):
+                s.pop("script", None)              # a launcher the old panel generated: written again for this install
+            slots.append(s)
+        cfg["slots"] = slots
+        cfg["unallocatedProviders"] = pl["unallocated"]
+        st["transferSeen"] = True
+        st["transferredFrom"] = pl["version"]
+        save_config(cfg)
+        cfg = load_config()                        # the migrations, on what came over
+        wrote = 0
+        for s in cfg.get("slots") or []:
+            if not s.get("script"):
+                try:
+                    r = regen_slot_script(cfg, s)
+                    wrote += 0 if isinstance(r, dict) and r.get("error") else 1
+                except Exception:
+                    pass
+        save_config(cfg)
+    copied = []
+    for k in pl["vaults"]:
+        src = str(pl["old"].get(k) or "").strip() or os.path.join(old, *TTS_FIXED_DIRS[k])
+        dst = tts_fixed_dir(k)
+        try:
+            if os.path.isdir(src) and not os.path.islink(src) and not (os.path.isdir(dst) and os.listdir(dst)):
+                for r, dirs, fl in os.walk(src):             # its files alone: a link is not followed out of the old folder
+                    dirs[:] = [x for x in dirs if not os.path.islink(os.path.join(r, x))]
+                    for fn in fl:
+                        p = os.path.join(r, fn)
+                        if os.path.islink(p) or not os.path.isfile(p):
+                            continue
+                        q = os.path.join(dst, os.path.relpath(p, src))
+                        os.makedirs(os.path.dirname(q), exist_ok=True)
+                        shutil.copy2(p, q)
+                copied.append(TTS_FIXED_DIRS[k][-1])
+        except OSError as ex:
+            log_error("panel", "the transfer could not copy %s: %s" % (TTS_FIXED_DIRS[k][-1], log_scrub(str(ex))[:120]), level="WARN")
+    rows = ["PandorumLLM %s - settings brought over from %s, %s" % (APP_VER_UI, pl["version"], time.strftime("%Y-%m-%d %H:%M:%S")), "",
+            "Carried: %d settings, %d GPUs, %d server cards with %d providers, %d unallocated providers" % (
+                len(pl["settings"]), len(pl["gpus"]), len(pl["slots"]), pl["providers"], len(pl["unallocated"])),
+            "Launchers written again for this install: %d" % wrote,
+            "Model folders used where they are: %s" % (", ".join(TTS_FIXED_DIRS[k][-1] for k in pl["folders"]) or "none"),
+            "Copied in: %s" % (", ".join(copied) or "nothing"),
+            "Not carried - the engines (installed for this install): %s" % (", ".join(pl["drop"]["engines"]) or "none"),
+            "Not carried - measurements and caches: %s" % (", ".join(pl["drop"]["measured"]) or "none"),
+            "Not carried - this install's own folders and launchers: %s" % (", ".join(pl["drop"]["own"]) or "none"),
+            "Not carried - settings v3.99 no longer has: %s" % (", ".join(pl["drop"]["gone"]) or "none"),
+            "The outputs of %s (its TTS audio and Song Vault) are left in its folder." % pl["version"]]
+    try:
+        with open(os.path.join(log_dir(), "transfer-report.txt"), "w", encoding="utf-8") as f:
+            f.write("\n".join(rows) + "\n")
+    except OSError:
+        pass
+    for r in rows[2:]:
+        panel_log("[transfer] " + log_scrub(r))
+    sse_notify("state")
+    return {"ok": True, "report": rows[2:]}
+
+
+def api_transfer(body):
+    """The Start-up checks' transfer, host only: plan, go (confirmed), dismiss."""
+    b = body or {}
+    act = str(b.get("action") or "plan")
+    if act == "dismiss":
+        with CFG_LOCK:
+            cfg = load_config()
+            cfg.setdefault("settings", {})["transferSeen"] = True
+            save_config(cfg)
+        return {"ok": True}
+    old = str(b.get("from") or "").strip()
+    if not old or not os.path.isdir(old):
+        return {"error": "name the folder of the older PandorumLLM"}
+    try:
+        if act == "plan":
+            pl = transfer_plan(old)
+            return {"ok": True, "version": pl["version"], "settings": len(pl["settings"]), "gpus": len(pl["gpus"]),
+                    "slots": len(pl["slots"]), "providers": pl["providers"], "unallocated": len(pl["unallocated"]),
+                    "folders": [TTS_FIXED_DIRS[k][-1] for k in pl["folders"]], "vaults": [TTS_FIXED_DIRS[k][-1] for k in pl["vaults"]],
+                    "drop": {k: len(v) for k, v in pl["drop"].items()}}
+        if act == "go" and b.get("confirm") is True:
+            return transfer_go(old)
+    except (OSError, ValueError) as ex:
+        return {"error": log_scrub(str(ex))[:200]}
+    return {"error": "the transfer runs once its window is confirmed"}
+
+
+# THE START-UP CHECKS INSTALL LLAMA.CPP FOR THE CARDS FOUND (v3.99, item 20; the owner, 21 Dec 00:05: "llama.cpp for detected
+# GPUs (cuda if nvidia only and vulkan if anything else, both if nvidia and other GPUs)"): the CUDA build when every card is
+# NVIDIA's, Vulkan when none is, both when there are both - only switched-on cards counting, and an integrated GPU beside a
+# discrete card not. Each shown while it is missing, with Backend Engines' own Install.
+def start_llama_wants(cfg):
+    """The llama.cpp builds the cards found want and this install lacks: ["cuda"], ["vulkan"], both, or none."""
+    gs = [g for g in cfg.get("gpus") or [] if g.get("enabled") is not False]
+    if any(not g.get("igpu") for g in gs):
+        gs = [g for g in gs if not g.get("igpu")]
+    nv = any(gpu_vendor(g) == "nvidia" for g in gs)
+    other = any(gpu_vendor(g) != "nvidia" for g in gs)
+    want = (["cuda"] if nv else []) + (["vulkan"] if other else [])
+    return [be for be in want if not os.path.isfile(os.path.join(engine_dir(cfg, "llama", be), "llama-server.exe"))]
 
 
 def run_fleet(extra, say=None):
@@ -12871,11 +13141,12 @@ def api_action(body, mode):
     sid = body.get("slot", "")
     if mode == "launch":
         SLOT_LAUNCH_AT[sid] = time.time()   # the watermark the report answers to (p43)
-        try:                                # its engine changed since the panel installed it: said, the launch goes ahead (v3.98 patch60, item 10)
+        try:                                # what it runs on, matched against its records: a difference said, the start goes on (v3.99, item 2)
             _c60 = load_config_cached()
             _s60 = next((x for x in _c60.get("slots", []) or [] if x.get("id") == sid), None)
             if _s60:
-                receipt_launch_note(_c60, _s60)
+                threading.Thread(target=verify_at_start, args=(_c60, verify_start_keys(_c60, _s60), _s60.get("label") or sid, sid),
+                                 daemon=True).start()
         except Exception:
             pass
     args = ["-Slot", sid] + (["-Force"] if mode == "launch" else ["-Stop"])
@@ -15907,6 +16178,9 @@ def _api_launch_stack(body, run=None):
                 if not _why and _s.get("id") in _tk7:
                     _why = ("port %d is taken by %s - the notice says how to free it or change it"
                             % (_tk7[_s["id"]]["port"], _tk7[_s["id"]]["held"]))
+                if not _why:                              # what it runs on, matched: warn and start (v3.99, item 2)
+                    threading.Thread(target=verify_at_start, args=(_hc, verify_start_keys(_hc, _s), _s.get("label") or _s.get("id"),
+                                                                   _s.get("id")), daemon=True).start()
                 if _why:
                     _s["hold"] = _why
                     _held = True
@@ -18992,8 +19266,6 @@ def api_settings(body):
             st["ttsAudioSpeed"] = max(50, min(200, _sp52))
         except (TypeError, ValueError):
             pass
-    if "ttsAudioSpeedTag" in body:
-        st["ttsAudioSpeedTag"] = bool(body["ttsAudioSpeedTag"])
     if "githubToken" in body:
         st["githubToken"] = str(body.get("githubToken") or "").strip()[:256]
     if "githubPeerCache" in body:
@@ -19032,7 +19304,7 @@ def api_settings(body):
         _why = tts_cpu_refusal(cfg)                # Run on CPU only with the RAM to hold it (v3.91 patch7)
         if _why:
             return {"error": _why}
-    _HANDLED_KEYS = ("onePC", "devMode", "welcomeSeen", "termBlack", "networkMode", "themeName", "themeVars", "termScaleMode", "termFontSize", "termScaleOn", "termScales", "statsMonitoring", "customThemes", "srvEdOpen", "observerOn", "autoRefresh", "trustHost", "trustHostIp", "fleetListOn", "termAnimBox", "termAnimRows", "ttsAudioSpeed", "ttsAudioSpeedTag", "ttsSpeechRate", "githubToken", "githubPeerCache")
+    _HANDLED_KEYS = ("onePC", "devMode", "welcomeSeen", "termBlack", "networkMode", "themeName", "themeVars", "termScaleMode", "termFontSize", "termScaleOn", "termScales", "statsMonitoring", "customThemes", "srvEdOpen", "observerOn", "autoRefresh", "trustHost", "trustHostIp", "fleetListOn", "termAnimBox", "termAnimRows", "ttsAudioSpeed", "ttsSpeechRate", "githubToken", "githubPeerCache")
     _fam47 = str(st.get("ttsAcppFamily") or "")
     for k in DEF_SETTINGS:
         if k not in body or k in _HANDLED_KEYS:
@@ -23119,7 +23391,7 @@ def engine_assets(engine):
 
 def engine_walk(engine, ask=True, force=False):
     """One walk of an engine's release list for every line it offers - or, not asking, the last one; force: asked anew,
-    past its keep (Check Now, v3.98 patch58)."""
+    past its keep (Check for updates, v3.98 patch58; named so in v3.99)."""
     repo = ACPP_REPO if engine == "acpp" else "ggml-org/llama.cpp"
     if not ask:
         return _LINES_LATEST.get(repo) or {}
@@ -23129,7 +23401,8 @@ def engine_walk(engine, ask=True, force=False):
 
 
 # CHECK NOW (v3.98 patch58, item 29; the owner, 18:46: "I think a Check Now button could be useful for any Backend Engine
-# pages, I would place it next to each header title text. E.g. llama.cpp ? [Check Now], same for other subtabs"): a
+# pages, I would place it next to each header title text. E.g. llama.cpp ? [Check Now], same for other subtabs"; named
+# "Check for updates" in v3.99, the owner 20 Dec 21:30: "change "Check Now" to "Check for updates""): a
 # page's own asks made anew, past GH_KEEP_S's hour - llama.cpp: its release walk; audio.cpp: its walk and its latest tag;
 # Basalt: each build's release and llama.cpp's walk, whose CUDA 13 build gives its runtime; Runtimes: PowerShell 7's
 # latest from GitHub and Python's from winget. A failed ask is said where each page says it, as before. Host only
@@ -23138,23 +23411,28 @@ ENGINE_CHECKED = {}
 
 
 def api_engine_check(body=None):
-    """Check Now: {page: llama, acpp, basalt or rt} -> {ok, at}."""
+    """Check for updates: {page: llama, acpp, basalt or rt} -> {ok, at}."""
     page = str((body or {}).get("page") or "")
     if page == "llama":
         engine_walk("llama", force=True)
+        if conv_py_state()["exe"]:
+            pbs_newest(conv_env_xy(), ask=True)    # the converter's own Python's newest build, once it has one (v3.99, item 9)
     elif page == "acpp":
         engine_walk("acpp", force=True)
         acpp_latest_tag(force=True)
     elif page == "basalt":
         for b in BASALT_BUILDS:
             basalt_latest(force=True, b=b)
+            _xy = basalt_py_minor(basalt_lock(None, b), basalt_requires_python(None, b)) if os.path.isfile(basalt_exe(None, b)) else ""
+            if _xy:
+                pbs_newest(_xy, ask=True)          # each build's newest Python of its line (v3.99, item 8)
         engine_walk("llama", force=True)
     elif page == "rt":
         if os.name == "nt":
             ps_latest(force=True)
             py_latest(force=True)
     else:
-        return {"error": "Check Now: llama, acpp, basalt or rt"}
+        return {"error": "Check for updates: llama, acpp, basalt or rt"}
     ENGINE_CHECKED[page] = time.time()
     return {"ok": True, "at": ENGINE_CHECKED[page]}
 
@@ -41432,10 +41710,18 @@ def conv_fetch_worker(lst):
         conv_forget()                                       # judged again against these files
         what = "llama.cpp b%d's converter - %d files, each checked against its git id" % (lst["build"], n)
         hub_log("converter", "%s (%s)" % (what, hub_took(t0)))
+        # ITS PYTHON COMES WITH IT (v3.99, item 9): in this run - its packages as its requirements need, installed, updated
+        # or kept, tested before the swap
+        fw = ""
+        try:
+            HIGGS_INSTALL.update(step="its Python - the packages this converter needs", at=time.time())
+            fw = conv_env_follow()
+        except Exception as ex:
+            fw = "its Python did not follow: %s - Install on Hub › Converter › Python" % str(ex)[:200]
         HIGGS_INSTALL.update(step="its own test, with the converter's Python", at=time.time())
         t = conv_test(load_config())
         HIGGS_INSTALL.update(running=False, done=True, step="", pct=100.0, model=what,
-                             warn="" if t.get("state") in ("ok", "unset") else ("its test: " + str(t.get("say") or ""))[:300])
+                             warn="; ".join(x for x in (fw, "" if t.get("state") in ("ok", "unset") else ("its test: " + str(t.get("say") or ""))[:300]) if x))
     except Exception as e:
         HIGGS_INSTALL.update(running=False, error=hub_failed("converter", said, e), step="")
 
@@ -42015,8 +42301,10 @@ def conv_env_base():
         if xy not in CONV_ENV_PYS:
             return "", "the converter's packages are locked for Python %s to %s" % (
                 conv_env_pyname(CONV_ENV_PYS[0]), conv_env_pyname(CONV_ENV_PYS[-1]))
-        # its CPython of that line, else fetched first (v3.98 patch60, item 8: an older line's is not the base of a newer)
-        return (ps["exe"] if ps["exe"] and ps["xy"] == xy else "standalone:" + xy), conv_env_deep_why(conv_env_dir())
+        # its CPython of that line, else fetched first (v3.98 patch60, item 8: an older line's is not the base of a newer) - and
+        # fetched when a newer build of the line is known (v3.99, item 9)
+        return (ps["exe"] if ps["exe"] and ps["xy"] == xy and not py_newer(pbs_newest(xy), ps["version"]) else "standalone:" + xy), \
+            conv_env_deep_why(conv_env_dir())
     import importlib.util, platform, sysconfig
     exe = sys.executable or ""
     if not exe:
@@ -42087,8 +42375,13 @@ def conv_env_state():
     elif (rec.get("standalone") or from_own) and str(rec.get("xy") or "").isdigit() and int(rec["xy"]) < int(conv_py_minor()):
         out["state"] = "update"
         out["updateWhy"] = "line"          # a newer line the lock has in full (v3.98 patch60, item 8)
+    elif (rec.get("standalone") or from_own) and py_newer(pbs_newest(str(rec.get("xy") or "")), str(ps.get("version") or "")):
+        out["state"] = "update"            # a newer build of its line, as Check for updates last asked (v3.99, item 9)
+        out["updateWhy"] = "pybuild"
+        out["newestBuild"] = pbs_newest(str(rec.get("xy") or ""))
     else:
         out["state"] = "ok"
+    out["past"] = [str(x) for x in rec.get("past") or []]      # taken from PyPI past the panel's lock (v3.99, item 9)
     return out
 
 
@@ -42132,7 +42425,7 @@ def conv_env_install(body, cfg=None):
         HIGGS_INSTALL.update(running=True, cancel=False, step="", pct=0.0, error="", done=False, engine="", model="",
                              warn="", what="convenv", page="converter", parts="", now="", at=time.time())
         _hi_bundle(len(rows))
-    threading.Thread(target=conv_env_worker, args=(base, xy, rows), daemon=True).start()
+    threading.Thread(target=conv_env_worker, args=(base, xy, rows), daemon=True).start()   # its rows follow the requirements there (v3.99)
     return {"ok": True}
 
 
@@ -42227,8 +42520,146 @@ def conv_env_said(what, tail):
     hub_log("converter", "the converter's Python: %s - its last words: %s" % (what, log_tail(tail[-20:])))
 
 
-def conv_env_worker(base, xy, rows):
+# THE CONVERTER'S PACKAGES FOLLOW ITS REQUIREMENTS (v3.99, item 9; the owner 20 Dec 22:07: "as far as I understand the
+# converter tool requires its python package as a dependency, so when the converter tool is installed or updated the same
+# logic should apply to it as basalt and its python"): llama.cpp's own requirements at the converter's commit read; the
+# panel's lock where it meets them - the set tested together; a package the lock does not meet, the newest release inside
+# llama.cpp's range with a wheel for this Python, its sha256 from PyPI's own record, its own needs resolved the same way.
+# What does not resolve keeps the environment in place, and says why.
+CONV_PAST_MAX = 24
+
+
+def _pep508_env_ok(marker, pyver):
+    """A dependency's marker holds on 64-bit Windows and this Python: or-parts, each an and of comparisons - python_version,
+    sys_platform, platform_system, platform_machine, os_name, implementation_name; extra never (an extra is not asked)."""
+    if not str(marker or "").strip():
+        return True
+    if "extra" in marker:
+        return False
+    vals = {"sys_platform": "win32", "platform_system": "Windows", "platform_machine": "AMD64", "os_name": "nt",
+            "implementation_name": "cpython", "platform_python_implementation": "CPython"}
+    for alt in re.split(r"\s+or\s+", marker):
+        ok = True
+        for part in re.split(r"\s+and\s+", alt.strip().strip("()")):
+            m = re.fullmatch(r"\s*\(?\s*([a-z_]+)\s*(==|!=|<=|>=|<|>)\s*['\"]([^'\"]*)['\"]\s*\)?\s*", part)
+            if not m:
+                continue
+            k, op, v = m.groups()
+            if k in ("python_version", "python_full_version"):
+                ok = ok and _conv_cmp(pyver, op, v)
+            elif k in vals:
+                ok = ok and ((vals[k] == v) if op == "==" else (vals[k] != v) if op == "!=" else True)
+        if ok:
+            return True
+    return False
+
+
+def pypi_newest(name, spec, xy):
+    """The newest final release of a package inside spec with a wheel for Python 3.<xy> on 64-bit Windows: (version, its wheel,
+    its requires_dist) from PyPI's own records - None when there is none."""
+    r = json.loads(_hi_get(PYPI_JSON + quote(name) + "/json", hosts=PYPI_HOSTS).read(32 << 20).decode("utf-8"))
+    vers = sorted((v for v in (r.get("releases") or {}) if re.fullmatch(r"\d+(\.\d+)*(\.post\d+)?", v) and conv_spec_ok(v, spec)),
+                  key=_conv_ver, reverse=True)
+    for v in vers[:40]:
+        ws = [{"file": str(u.get("filename") or ""), "url": str(u.get("url") or ""), "sha": str((u.get("digests") or {}).get("sha256") or ""),
+               "size": int(u.get("size") or 0)} for u in r["releases"][v] if str(u.get("filename") or "").endswith(".whl")]
+        w = basalt_lock_wheel({"wheels": [x for x in ws if x["url"].startswith(CONV_ENV_HOST) and re.match(r"^[0-9a-f]{64}$", x["sha"])]}, xy)
+        if w:
+            info = json.loads(_hi_get(PYPI_JSON + quote(name) + "/" + quote(v) + "/json", hosts=PYPI_HOSTS).read(8 << 20).decode("utf-8")).get("info") or {}
+            return v, w, [str(x) for x in info.get("requires_dist") or []]
+    return None
+
+
+def conv_env_rows(root, xy):
+    """The converter's packages for Python 3.<xy>: (rows, the names taken past the lock, why it cannot - "" when it can)."""
+    norm = lambda n: re.sub(r"[-_.]+", "-", str(n or "").lower())
+    rows = [dict(r) for r in conv_env_set(xy)]
+    if not root:
+        return rows, [], ""
+    pyver = conv_env_pyname(xy)
+    by = {norm(r["name"]): r for r in rows}
+    todo = [(norm(n), ",".join(s for s, mk in specs if s and _pep508_env_ok(mk, pyver))) for n, specs in conv_requirements(root).items()
+            if any(_pep508_env_ok(mk, pyver) for _s, mk in specs)]
+    past, seen = [], set()
+    while todo:
+        n, spec = todo.pop(0)
+        if (n, spec) in seen:
+            continue
+        seen.add((n, spec))
+        r = by.get(n)
+        if r and conv_spec_ok(r["version"], spec):
+            continue
+        got = pypi_newest(n, spec, xy)
+        if not got:
+            return rows, past, "llama.cpp's converter asks %s %s - no release inside it has a wheel for Python %s; it waits for the panel's lock" % (
+                n, spec or "", pyver)
+        ver, w, deps = got
+        new = {"name": n, "version": ver, "url": w["url"], "file": w["file"], "sha": w["sha"], "size": w["size"], "requires": "",
+               "installed": 3 * w["size"], "past": True}
+        if r:
+            rows[rows.index(r)] = new
+        else:
+            rows.append(new)
+        by[n] = new
+        past.append(n)
+        if len(past) > CONV_PAST_MAX:
+            return rows, past, "more than %d packages past the panel's lock - it waits for the lock" % CONV_PAST_MAX
+        for dep in deps:
+            m = re.match(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*\(?([^;()]*)\)?\s*(?:;\s*(.*))?$", dep)
+            if m and _pep508_env_ok(m.group(3) or "", pyver):
+                todo.append((norm(m.group(1)), m.group(2).replace(" ", "")))
+    return rows, past, ""
+
+
+def conv_env_follow(cfg=None):
+    """The converter's install or update brings its Python and packages, in its own run (v3.99, item 9): the newest build of
+    its line asked, the packages its requirements need; installed beside the one in place and tested before the swap - or
+    kept, said once, when nothing would change."""
+    root = conv_root(cfg or load_config())[0]
+    xy = conv_env_xy()
+    if os.name == "nt" or conv_py_state()["exe"]:
+        pbs_newest(xy, ask=True)
+    rows, past, why = conv_env_rows(root, xy)
+    if why:
+        hub_log("converter", "the converter's Python is kept as it is - " + why)
+        return why
+    st = conv_env_state()
+    base, bwhy = conv_env_base()
+    if bwhy:
+        return bwhy
+    have = {p[0]: p[2] for p in st.get("pkgs") or []}
+    if st["state"] == "ok" and os.path.isfile(base) and sorted(st.get("past") or []) == sorted(past) \
+            and all(have.get(r["name"]) == r["version"] for r in rows if not r.get("past")):
+        hub_log("converter", "the converter's Python %s and its %d packages are what this converter needs - kept" % (
+            conv_py_state()["version"] or "?", len(rows)))
+        return ""
+    conv_env_build(base, xy, rows, past)
+    return ""
+
+
+def conv_env_worker(base, xy, rows, past=None):
+    """The Python's own Install, Update or Reinstall (its field's button): conv_env_build on the Converter's record."""
     install_bind("converter")
+    try:
+        if past is None:
+            if os.name == "nt" or conv_py_state()["exe"]:
+                pbs_newest(xy, ask=True)         # its own CPython's newest build (off Windows it has none unless fetched)
+            r2, past, why = conv_env_rows(conv_root(load_config())[0], xy)
+            if why:
+                raise RuntimeError(why)
+            rows = r2
+            _own = conv_py_state()["exe"]
+            if _own and base and os.path.normcase(os.path.abspath(base)) == os.path.normcase(os.path.abspath(_own)):
+                base = ""                        # its own CPython fetched again by its Update and Reinstall: both parts carry the Install ID (v3.99, item 4)
+        what, note = conv_env_build(base, xy, rows, past)
+        HIGGS_INSTALL.update(running=False, done=True, step="", pct=100.0, model=what, warn=note)
+    except Exception as e:
+        hub_failed("converter", "the converter's Python's install", e)
+        HIGGS_INSTALL.update(running=False, error=str(e)[:900], step="")    # the test's words whole (the second look)
+
+
+def conv_env_build(base, xy, rows, past=()):
+    """The environment made beside the one in place, tested, swapped in - (what, its test's note); raises when it cannot."""
     d = conv_env_dir()
     stage, old, cache = d + ".staging", d + ".old", d + ".wheels"
     ps = conv_py_state()
@@ -42290,7 +42721,7 @@ def conv_env_worker(base, xy, rows):
             raise RuntimeError("the new environment did not pass its test: " + bad)
         with open(os.path.join(stage, CONV_ENV_REC), "w", encoding="utf-8") as f:
             json.dump({"lock": CONV_ENV_LOCK_ID, "xy": xy, "python": ver, "standalone": True, "at": int(time.time()),
-                       "pkgs": {r["name"]: r["version"] for r in rows}}, f, indent=1, sort_keys=True)
+                       "pkgs": {r["name"]: r["version"] for r in rows}, "past": list(past or ())}, f, indent=1, sort_keys=True)
         _rf60 = receipt_files(stage)                        # (v3.98 patch60, item 10)
         with _CONV_RUN_LOCK:                                # no check or probe running it while it moves
             conv_swap(stage, d, old)
@@ -42299,13 +42730,13 @@ def conv_env_worker(base, xy, rows):
                     "release": CONV_ENV_LOCK_ID, "file": "%d packages" % len(rows)})
         shutil.rmtree(cache, ignore_errors=True)
         conv_forget()                                       # judged again with these packages
-        what = "the converter's Python - Python %s, %d packages, each checked against its sha256" % (ver, len(rows))
+        what = "the converter's Python - Python %s, %d packages%s, each checked against its sha256" % (
+            ver, len(rows), (" (%s from PyPI past the panel's lock)" % ", ".join(past)) if past else "")
         hub_log("converter", "%s (%s)%s" % (what, hub_took(t0), (" - " + note) if note else ""))
-        HIGGS_INSTALL.update(running=False, done=True, step="", pct=100.0, model=what, warn=note)
-    except Exception as e:
+        return what, note
+    except Exception:
         shutil.rmtree(stage, ignore_errors=True)            # the wheels stay: Install again takes up where it stopped
-        hub_failed("converter", "the converter's Python's install", e)
-        HIGGS_INSTALL.update(running=False, error=str(e)[:900], step="")    # the test's words whole (the second look)
+        raise
 
 
 def conv_py_args(py):
@@ -46080,6 +46511,9 @@ def api_converter(body):
     if act == "imAdd":
         return conv_im_add(b, cfg)
     if act == "build":
+        if b.get("go"):                      # what a Build runs on, matched: warn and go on (v3.99, item 2)
+            threading.Thread(target=verify_at_start, args=(cfg, ["converter", "llpy-python", "llpy-env", "llama:" + (pc_backend(cfg) or "cuda"),
+                                                                 "basalt-converter", "basalt-python:cuda", "basalt-env:cuda"], "Converter"), daemon=True).start()
         return conv_build(b, cfg)
     if act == "jobs":                        # the work pages' and History's: every kind (v3.98 patch25; the Tests-alone reading went with Calibration's Test page, v3.98 patch31)
         return conv_jobs(cfg, CONV_HISTORY_SHOWN)
@@ -55723,6 +56157,19 @@ def slot_basalt(s, cfg=None):
     return b if isinstance(b, dict) else {}
 
 
+# THE GRAMMAR RAILS STAND ASIDE ON A BASALT SERVER WITHOUT ITS GBNF GRAMMAR (v3.99, item 24; the owner, 21 Dec 01:24: "it looks like
+# the grammar rail doesn't work with basalt, add a toggle switch for it to Diary provider to turn it off"; 01:25: "if the user has
+# basalt running on a server where diary provider is linked, automatically turn off grammar rail"): Basalt refuses a request
+# that carries a grammar unless its card started it with GBNF grammar on - HTTP 400 "grammar, grammar_schema: start the server
+# with --gbnf-grammar on" - so Diary's rail, and the target rail, are not added on such a server; the switch the user set is
+# kept, and the rail comes back on a llama.cpp server or once the card's GBNF grammar is on
+def slot_rail_off(slot):
+    """Why the panel's grammar rails stand aside on a server - "" when they do not."""
+    if slot and slot_engine(slot) == "basalt" and slot_basalt(slot).get("gbnf-grammar") != "on":
+        return "its server runs Basalt, started without GBNF grammar - Basalt refuses a request with a grammar"
+    return ""
+
+
 def slot_basalt_mut(cfg, s):
     """The same dict, made when the card has none yet - for a write."""
     k = slot_basalt_key(cfg, s)
@@ -56299,91 +56746,60 @@ def basalt_nvcc_read(key, b="cuda"):
     sse_notify("state")
 
 
-# A RELEASE WHOSE PYTHON PINS ARE IN requirements.txt (before 0.8.0; v3.98 patch58, item 26): its pins carry no sha256, so the
-# panel holds each pin's 64-bit Windows wheels for CPython 3.12 to 3.15 and its pure-Python ones with PyPI's sha256 - by the
-# file's own sha256 - and installs them as a uv.lock's (gate-tools/basalt-req-lock.py writes a row from a release's file).
-BASALT_REQ_LOCKS = {
-    # requirements.txt of 0.7.2 and 0.7.3 - upstream's and v0.7.2-ampere.1's alike
-    "d41c0b26bf566bc8f8c5ba18aa4027a1c7ec9f5121dce17554756ed3b77a60c2": (
-        ("numpy", "2.5.3", (
-            ("3c/a1/accf6d4f0c80c5d9ba9735d6b1550e444180599f34dec69ca01360f717ad/numpy-2.5.3-cp312-cp312-win_amd64.whl",
-             "0a59a421a32580a009e8a1751345bf829631b990dc1794b80514ab722b435def", 12567828),
-            ("f3/ec/100f2b1794ede74a9b3d7ec6b9736927f56713414c1dfe19ab6c383494bf/numpy-2.5.3-cp313-cp313-win_amd64.whl",
-             "71cad2b2a7451ab79d8f5e71b453485b6775963d5cf794179144a7463fe6e8ec", 12560965),
-            ("a4/73/d2c08231e4fde7e415501fd02c715d96e98599b2d8384445933944152984/numpy-2.5.3-cp314-cp314-win_amd64.whl",
-             "2c25dfa72943e4336ddb6b0ee4277b47a0c85bede0807530ec68103bf58e2c10", 12698179),
-            ("37/ea/780748fd3985109075514ef8fc64cd25f943e40dde13a6d59141eb268fc8/numpy-2.5.3-cp315-cp315-win_amd64.whl",
-             "e931e4f499e0dc7ef29d269a8e5b35dd722e5d14be07df6240166ea7c6532fae", 12697656),
-        )),
-        ("jinja2", "3.1.6", (
-            ("62/a1/3d680cbfd5f4b8f15abc1d571870c5fc3e594bb582bc3b64ea099db13e56/jinja2-3.1.6-py3-none-any.whl",
-             "85ece4451f492d0c13c5dd7c13a64681a86afae63a5f347908daf103ce6d2f67", 134899),
-        )),
-        ("markupsafe", "3.0.3", (
-            ("aa/5b/bec5aa9bbbb2c946ca2733ef9c4ca91c91b6a24580193e891b5f7dbe8e1e/markupsafe-3.0.3-cp312-cp312-win_amd64.whl",
-             "26a5784ded40c9e318cfc2bdb30fe164bdb8665ded9cd64d500a34fb42067b1c", 15105),
-            ("05/73/c4abe620b841b6b791f2edc248f556900667a5a1cf023a6646967ae98335/markupsafe-3.0.3-cp313-cp313-win_amd64.whl",
-             "9a1abfdc021a164803f4d485104931fb8f8c1efd55bc6b748d2f5774e78b62c5", 15113),
-            ("28/52/182836104b33b444e400b14f797212f720cbc9ed6ba34c800639d154e821/markupsafe-3.0.3-cp314-cp314-win_amd64.whl",
-             "bdc919ead48f234740ad807933cdf545180bfbe9342c2bb451556db2ed958581", 15341),
-        )),
-        ("regex", "2026.9.10", (
-            ("ad/d4/4dcd0a05d3e97ca829165df1c39717f899d1d484dac8a6032439f2cb8d6d/regex-2026.9.10-cp312-cp312-win_amd64.whl",
-             "4db7d00c4afbfbb55b8e17b1e371da11418ea9389b030acec63c1fa4c7ad4b86", 277933),
-            ("cd/fd/5c85fa6cfb8e034080bda5a72fa0a4df2b7777a35eb7e73c2799c2adda7a/regex-2026.9.10-cp313-cp313-win_amd64.whl",
-             "20e8bfb07ad79a282f8b95b56fe67f9750b1b7f775724e4ba1f23cb296115ce4", 277894),
-            ("c1/38/40a93e72703a741235115ed1b1e5f6b869917677b7643005034ce1611d70/regex-2026.9.10-cp314-cp314-win_amd64.whl",
-             "c32818b28bcd153b25b63038348a9fe9b9fbcddb60df43f204c3ab55eeb57f77", 281170),
-            ("5d/64/81cce28754c37037b1fe740b6d7a556d51d97cf935ea4547bfab104f43f7/regex-2026.9.10-cp315-cp315-win_amd64.whl",
-             "58da726d3e766c0b3f5a3997dfaf0275898a1107b8191cdd6b0437fe45fd817d", 281182),
-        )),
-        ("pyyaml", "6.0.3", (
-            ("86/bf/899e81e4cce32febab4fb42bb97dcdf66bc135272882d1987881a4b519e9/pyyaml-6.0.3-cp312-cp312-win_amd64.whl",
-             "5fcd34e47f6e0b794d17de1b4ff496c00986e1c83f7ab2fb8fcfe9616ff7477b", 154003),
-            ("97/c9/39d5b874e8b28845e4ec2202b5da735d0199dbe5b8fb85f91398814a9a46/pyyaml-6.0.3-cp313-cp313-win_amd64.whl",
-             "79005a0d97d5ddabfeeea4cf676af11e647e41d81c9a7722a193022accdb6b7c", 154090),
-            ("23/20/bb6982b26a40bb43951265ba29d4c246ef0ff59c9fdcdf0ed04e0687de4d/pyyaml-6.0.3-cp314-cp314-win_amd64.whl",
-             "4a2e8cebe2ff6ab7d1050ecd59c25d4c8bd7e6f400f5f82b96557ac0abafd0ac", 156429),
-        )),
-        ("tqdm", "4.70.1", (
-            ("a7/03/921a3d3c75785aca9ebfbfcabfbc3a1be12e2ab5265deb026d55a5a3f83e/tqdm-4.70.1-py3-none-any.whl",
-             "c293e525e6fef9c20e8728fd4612df02a0aa31bb5fe91ecd93e123b1b7bffa73", 80199),
-        )),
-        ("pillow", "12.3.0", (
-            ("45/89/da2f7971a317f83d807fdd4065c0af40208e59e692cc43d315a71a0e96d1/pillow-12.3.0-cp312-cp312-win_amd64.whl",
-             "a2b55dd6b2a4c4b7d87ffa56bdb33fdc5fdb9a462173861a7bc097f17d91cb09", 7227137),
-            ("a6/9b/7a58e61d62be561da3a356fe2384d4059a6345fc130e23ef1c36a5b81d24/pillow-12.3.0-cp313-cp313-win_amd64.whl",
-             "1cca606cd25738df4ed873d5ad46bbdb3d83b5cbca291f6b4ff13a4df6b0bbe8", 7239691),
-            ("f1/e0/492879f69d94f91f60fc8cd05ba03650e9520afebb2fb7aa12777d7c7f38/pillow-12.3.0-cp314-cp314-win_amd64.whl",
-             "fdafc9cce40277e0f7a0feabce0ee50dd2fa1800f3b38015e51296b5e814048d", 7237707),
-            ("3e/03/1846c49ba3b1d5550392a4bbd06d6fb4578e1cd91a803198b5c90f5f7d53/pillow-12.3.0-cp315-cp315-win_amd64.whl",
-             "fa4ecea169a355be7a3ade2c783e2ed12f0e40d2c5621cda8b3297faf7fbb9f5", 7237048),
-        )),
-        ("pypdf", "7.0.1", (
-            ("d5/a9/ae11deef21eaac5113f8c3848da1c42423b7abeca0abc349bfec7abf4c4e/pypdf-7.0.1-py3-none-any.whl",
-             "6131b764b046282357037309e7ef2a1b7679d4a5c53eed3db2bfbf7c673ddc2b", 416136),
-        )),
-        ("psutil", "7.2.2", (
-            ("b4/90/e2159492b5426be0c1fef7acba807a03511f97c5f86b3caeda6ad92351a7/psutil-7.2.2-cp37-abi3-win_amd64.whl",
-             "eb7e81434c8d223ec4a219b5fc1c47d0417b12be7ea866e24fb5ad6e84b3d988", 137737),
-        )),
-    ),
-}
+# A RELEASE WHOSE PYTHON PINS ARE IN requirements.txt (before 0.8.0; v3.98 patch58, item 26): its pins carry no sha256. Each
+# pin's 64-bit Windows and pure-Python wheels are read from PyPI's own record of that release - its files and their sha256
+# (v3.99, item 8; the owner 20 Dec 21:56: "the panel should automatically install python when a basalt is installed") - so
+# any release's requirements.txt installs, not only those of a table the panel carried (BASALT_REQ_LOCKS, 0.7.2 and 0.7.3's,
+# gone with v3.99). Read at an install and kept beside the file (pandorum-req-lock.json, by the file's sha256): a state
+# read never asks PyPI.
+BASALT_REQ_CACHE = "pandorum-req-lock.json"
+PYPI_JSON = "https://pypi.org/pypi/"
+PYPI_HOSTS = ("pypi.org",)
 _BASALT_LOCK = {}                              # build -> {"key", "v"}
 
 
-def basalt_req_lock(cfg=None, b="cuda"):
-    """A build's requirements.txt pins as a lock reads (basalt_lock's shape), from BASALT_REQ_LOCKS by the file's sha256 -
-    [] when it has none or the panel holds no row for it. Its CRLF read as LF: the releases are built on Windows, whose
-    checkout writes CRLF, and the rows are the repository's LF file (hotfix1; the owner, 19 Dec 20:57: Basalt-Ampere's
-    Python refused)."""
+def pypi_wheels(name, version):
+    """A release's wheels as PyPI's own record lists them - [{"file", "url", "sha", "size"}], each from its file host with the
+    sha256 PyPI states; its pure-Python and 64-bit Windows ones (v3.99, items 8 and 9)."""
+    r = json.loads(_hi_get(PYPI_JSON + quote(name) + "/" + quote(version) + "/json", hosts=PYPI_HOSTS).read(8 << 20).decode("utf-8"))
+    out = []
+    for u in r.get("urls") or []:
+        fn, url, sha = str(u.get("filename") or ""), str(u.get("url") or ""), str((u.get("digests") or {}).get("sha256") or "")
+        if fn.endswith(".whl") and url.startswith(CONV_ENV_HOST) and re.match(r"^[0-9a-f]{64}$", sha) \
+                and ("-none-any.whl" in fn or "win_amd64" in fn):
+            out.append({"file": fn, "url": url, "sha": sha, "size": int(u.get("size") or 0)})
+    return out
+
+
+def basalt_req_lock(cfg=None, b="cuda", ask=False):
+    """A build's requirements.txt pins as a lock reads (basalt_lock's shape): each pin's wheels from PyPI's record, kept
+    beside the file by its sha256 - read from PyPI only with ask (an install), [] until then. Its CRLF read as LF: the
+    releases are built on Windows, whose checkout writes CRLF (hotfix1; the owner, 19 Dec 20:57)."""
+    d = basalt_dir(cfg, b)
     try:
-        with open(os.path.join(basalt_dir(cfg, b), "requirements.txt"), "rb") as f:
-            rows = BASALT_REQ_LOCKS.get(hashlib.sha256(f.read().replace(b"\r\n", b"\n")).hexdigest())
+        with open(os.path.join(d, "requirements.txt"), "rb") as f:
+            raw = f.read().replace(b"\r\n", b"\n")
     except OSError:
         return []
-    return [{"name": n, "version": v, "wheels": [{"file": p.rsplit("/", 1)[-1], "url": CONV_ENV_HOST + p, "sha": sha, "size": size}
-                                                for p, sha, size in ws]} for n, v, ws in rows or ()]
+    key = hashlib.sha256(raw).hexdigest()
+    try:
+        with open(os.path.join(d, BASALT_REQ_CACHE), encoding="utf-8") as f:
+            kept = json.load(f)
+        if isinstance(kept, dict) and kept.get("sha") == key and isinstance(kept.get("rows"), list):
+            return kept["rows"]
+    except (OSError, ValueError):
+        pass
+    if not ask:
+        return []
+    pins = [m.groups() for m in (re.match(r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*==\s*([0-9][0-9A-Za-z.+!-]*)\s*(?:[;#].*)?$", ln)
+                                 for ln in raw.decode("utf-8", "replace").splitlines()) if m]
+    rows = [{"name": n, "version": v, "wheels": pypi_wheels(n, v)} for n, v in pins]
+    try:
+        with open(os.path.join(d, BASALT_REQ_CACHE), "w", encoding="utf-8") as f:
+            json.dump({"sha": key, "rows": rows}, f, indent=1)
+    except OSError:
+        pass
+    return rows
 
 
 def basalt_lock(cfg=None, b="cuda"):
@@ -56448,14 +56864,62 @@ def basalt_lock_wheel(dep, xy):
     return min(fit, key=rank) if fit else None
 
 
-def basalt_py_minor(lock):
-    """The newest Python 3 minor, from Basalt's 3.12 up, with a wheel of every package uv.lock pins - "314" - or "".
-    Python 3.15 is not one at Basalt 0.8.0: its lock pins markupsafe 3.0.3 and pyyaml 6.0.3, which have no 3.15 wheel."""
+def basalt_requires_python(cfg=None, b="cuda"):
+    """The Pythons a release says it runs on - its uv.lock's requires-python, else its pyproject.toml's (Basalt 0.10.0:
+    ">=3.12, <3.15") - "" when it says none (v3.99, item 8)."""
+    for name, rx in (("uv.lock", r'(?m)^requires-python\s*=\s*"([^"]*)"'), ("pyproject.toml", r'(?m)^requires-python\s*=\s*"([^"]*)"')):
+        try:
+            with open(os.path.join(basalt_dir(cfg, b), name), encoding="utf-8", errors="replace") as f:
+                m = re.search(rx, f.read(1 << 20))
+            if m:
+                return m.group(1).replace(" ", "")
+        except OSError:
+            pass
+    return ""
+
+
+def basalt_py_minor(lock, spec=""):
+    """The newest Python 3 minor, from Basalt's 3.12 up, inside the release's requires-python (spec), with a wheel of every
+    package it pins - "314" - or "". Python 3.15 is not one at Basalt 0.8.0: its lock pins markupsafe 3.0.3 and pyyaml 6.0.3,
+    which have no 3.15 wheel; nor at 0.10.0, whose requires-python stops below it (v3.99, item 8)."""
     seen = [int(m.group(1)) for d in lock for w in d["wheels"] for m in [re.search(r"-cp3(\d+)-", w["file"])] if m]
     for m in range(max(seen or [0]), BASALT_PY_MIN[1] - 1, -1):
+        if spec and not conv_spec_ok("3.%d" % m, spec):
+            continue
         if lock and all(basalt_lock_wheel(d, "3%d" % m) for d in lock):
             return "3%d" % m
     return ""
+
+
+# THE NEWEST BUILD OF A PYTHON LINE (v3.99, items 8 and 9): python-build-standalone's newest release's build of 3.<xy> - asked
+# by an install and by Check for updates, kept for the state reads that light an Update
+_PBS_NEWEST = {}                               # xy -> {"ver", "tag", "at"}
+
+
+def pbs_newest(xy, ask=False):
+    """python-build-standalone's newest build of Python 3.<xy> for 64-bit Windows: its version ("3.14.5"), or "" - asked of
+    GitHub only with ask, else as last asked."""
+    if ask:
+        try:
+            rel = gh_json("https://api.github.com/repos/%s/releases/latest" % PBS_REPO, keep_s=GH_KEEP_S)
+            tag = str(rel.get("tag_name") or "")
+            best = None
+            if re.match(r"^\d{8}$", tag):
+                sums = _hi_get("https://github.com/%s/releases/download/%s/SHA256SUMS" % (PBS_REPO, tag)).read().decode("utf-8", "replace")
+                for ln in sums.splitlines():
+                    p = ln.split()
+                    m = PBS_ASSET_RX.match(p[1]) if len(p) == 2 else None
+                    if m and "3" + m.group(2) == xy and (best is None or int(m.group(3)) > best[1]):
+                        best = (m.group(1), int(m.group(3)))
+            _PBS_NEWEST[xy] = {"ver": best[0] if best else "", "tag": tag, "at": time.time()}
+        except Exception as ex:
+            panel_log("[python] python-build-standalone's newest Python 3.%s was not read - %s" % (xy[1:], log_scrub(str(ex))[:120]))
+    return (_PBS_NEWEST.get(xy) or {}).get("ver", "")
+
+
+def py_newer(a, b):
+    """Is version a newer than b ("3.14.5" > "3.14.2")."""
+    return _conv_ver(a) > _conv_ver(b) if a and b else bool(a and not b)
 
 
 def basalt_py_dir(cfg=None, b="cuda"):
@@ -56657,10 +57121,12 @@ def basalt_install_worker(what="engine", want="", b="cuda"):
             why = basalt_cuda_fetch()
             if why:
                 warn.append("its CUDA 13 runtime is not: " + why)
-            env = basalt_env_state(None, b)
-            if env["ok"] and env["for"] != ver and basalt_env_stale(None, b):
-                warn.append("%s %s names other packages than its Python environment holds - Update %s's Python on "
-                            "Settings > Backend Engines > Runtimes" % (lab, ver, lab))
+            # ITS PYTHON COMES WITH IT (v3.99, item 8): in this run - the newest that works with this release, installed
+            # or kept, said in its log
+            try:
+                basalt_env_install(b, follow=True)
+            except Exception as ex:
+                warn.append("its Python did not follow: %s - Install on Settings > Backend Engines > Runtimes" % str(ex)[:200])
             if warn:
                 HIGGS_INSTALL["warn"] = "%s is in place; " % lab + "; ".join(warn) + "."
             HIGGS_INSTALL.update(done=True, model="%s %s" % (lab, ver), engine=dest)
@@ -56690,6 +57156,11 @@ def basalt_env_stale(cfg=None, b="cuda"):
             return "made from %s, not from Basalt's own Python" % (("Python " + env["python"]) if env["python"] else "another Python")
         if own["version"] and env["python"] != own["version"]:
             return "made with Python %s - Basalt's own is %s" % (env["python"], own["version"])
+        # A NEWER BUILD OF ITS LINE (v3.99, item 8): as Check for updates last asked python-build-standalone
+        nw = (_PBS_NEWEST.get("3" + own["version"].split(".")[1]) or {}).get("ver", "") if own["version"].count(".") >= 2 else ""
+        if py_newer(nw, own["version"]):
+            return "Python %s is the newest that works with %s %s's pins - %s installed" % (
+                nw, BASALT_BUILDS[b]["label"], basalt_version(cfg, b) or "", own["version"])
     return ""
 
 
@@ -56724,25 +57195,42 @@ def basalt_env_check(cfg=None, b="cuda"):
     return ("it holds %s - Basalt's server refuses another version than its pins" % ", ".join(off[:4])) if off else ""
 
 
-def basalt_env_install(b="cuda"):
+def basalt_env_install(b="cuda", follow=False):
     """Basalt's own Python environment (docs/platforms.md: "Python 3.12+ with the requirements in a .venv at the
     archive's top directory, which bin/basalt serve uses when it is there"): made from Basalt's own Python (item 23), its
     packages at the versions Basalt's uv.lock pins - `basalt serve` refuses any other (Basalt 0.8.0) - each wheel the
     lock names, checked against the sha256 it holds and installed from those files alone: no index asked by pip, no
     dependency of its own, nothing built. Made beside the one in place and moved in whole; its record says what was
-    installed and from where."""
+    installed and from where.
+    FOLLOWING ITS BUILD (v3.99, item 8; the owner 20 Dec 21:56: "if I updated basalt ampere in the future the panel should check
+    for the latest python that works with it and update if there is a newer one than what is installed"): the newest Python
+    inside the release's requires-python with a wheel of every pin, python-build-standalone's newest build of it - a newer one
+    than the one here installed and the environment made again from it; other pins, the environment made again; both the
+    same, kept and said (follow: a build's install, which brings it in its own run)."""
     cfg = load_config()
     lab = BASALT_BUILDS[b]["label"]
-    lock = basalt_lock(cfg, b)
+    lock = basalt_lock(cfg, b) or (basalt_req_lock(cfg, b, ask=True) if os.path.isfile(os.path.join(basalt_dir(cfg, b), "requirements.txt"))
+                                   and not os.path.isfile(os.path.join(basalt_dir(cfg, b), "uv.lock")) else [])
+    if lock and not basalt_lock(cfg, b):
+        _BASALT_LOCK.pop(b, None)                 # its requirements.txt's rows, read from PyPI now
     if not lock:
-        raise RuntimeError("%s %s holds no uv.lock, nor a requirements.txt the panel holds the wheels of - update %s first"
+        raise RuntimeError("%s %s holds no uv.lock, nor a requirements.txt whose pins PyPI lists - update %s first"
                            % (lab, basalt_version(cfg, b) or "here", lab))
-    xy = basalt_py_minor(lock)
+    spec = basalt_requires_python(cfg, b)
+    xy = basalt_py_minor(lock, spec)
     if not xy:
-        raise RuntimeError("no Python 3 release has a 64-bit Windows wheel of every package %s pins" % lab)
+        raise RuntimeError("no Python 3 release%s has a 64-bit Windows wheel of every package %s pins" % (
+            (" inside its requires-python " + spec) if spec else "", lab))
     own = basalt_py_state(cfg, b)
-    if not own["exe"] or not own["version"].startswith("3.%s." % xy[1:]):
-        _hi_log("\U0001F40D %s's own Python: 3.%s - the newest with a wheel of every package it pins" % (lab, xy[1:]))
+    newest = pbs_newest(xy, ask=True)
+    if follow and own["exe"] and own["version"].startswith("3.%s." % xy[1:]) and not py_newer(newest, own["version"]) \
+            and not basalt_env_stale(cfg, b) and basalt_env_state(cfg, b)["ok"]:
+        _hi_log("\u2705 %s's Python %s is the newest that works with %s's pins - kept" % (lab, own["version"], basalt_version(cfg, b) or "its"))
+        return
+    # its button's Update and Rebuild fetch the Python too, so both parts carry the Install ID (v3.99, item 4; the owner 20 Dec 21:09)
+    if not follow or not own["exe"] or not own["version"].startswith("3.%s." % xy[1:]) or py_newer(newest, own["version"]):
+        _hi_log("\U0001F40D %s's own Python: %s - the newest with a wheel of every package it pins%s" % (
+            lab, newest or ("3." + xy[1:]), (" (%s installed)" % own["version"]) if own["version"] else ""))
         HIGGS_INSTALL.update(step="fetching Python 3.%s for %s" % (xy[1:], lab), at=time.time())
         basalt_py_fetch(xy, cfg, b)
         own = basalt_py_state(cfg, b)
@@ -56822,7 +57310,7 @@ def basalt_build_view(cfg, b):
                     "pkgs": [{"name": x.get("name"), "pinned": x.get("pinned"), "version": x.get("version")} for x in env["pkgs"]],
                     "stale": (basalt_env_stale(cfg, b) if env["ok"] else ""), "broken": basalt_env_check(cfg, b)},   # reasons (v3.98 patch45)
             "reqs": [list(x) for x in basalt_reqs(cfg, b)],
-            "own": dict(basalt_py_state(cfg, b), minor=(lambda xy: "3." + xy[1:] if xy else "")(basalt_py_minor(basalt_lock(cfg, b)))),   # (item 23)
+            "own": dict(basalt_py_state(cfg, b), minor=(lambda xy: "3." + xy[1:] if xy else "")(basalt_py_minor(basalt_lock(cfg, b), basalt_requires_python(cfg, b)))),   # (item 23; its requires-python, v3.99)
             "cards": [g.get("name") or g.get("id") for g in cfg.get("gpus", []) or [] if gpu_basalt_build(g) == b]}
 
 
@@ -57363,7 +57851,7 @@ def basalt_build_busy(cfg, b, every=False):
 # user, no address: a file is named inside its install's folder, a folder inside the panel's. It reads only the files its
 # receipts list and one listing of each install's folder; it watches nothing, runs on no timer, deletes nothing.
 RECEIPTS_FILE = "install-receipts.json"
-RECEIPTS = {"map": None}
+RECEIPTS = {"map": None, "match": None}   # the receipts, and the verifier's match records (v3.99)
 _RCPT_LOCK = threading.Lock()
 RECEIPT_VIEW = {}                       # key -> its verdict, as the fields and a viewer read it
 RECEIPT_ADDED = (".exe", ".dll", ".pyd")  # what in an install's folder its receipt must name
@@ -57376,8 +57864,9 @@ def receipts_map():
             with open(os.path.join(STACK, RECEIPTS_FILE), encoding="utf-8") as f:
                 m = json.load(f)
             RECEIPTS["map"] = m.get("receipts") if isinstance(m, dict) and isinstance(m.get("receipts"), dict) else {}
+            RECEIPTS["match"] = m.get("matches") if isinstance(m, dict) and isinstance(m.get("matches"), dict) else {}   # (v3.99)
         except (OSError, ValueError):
-            RECEIPTS["map"] = {}
+            RECEIPTS["map"], RECEIPTS["match"] = {}, {}
     return RECEIPTS["map"]
 
 
@@ -57386,7 +57875,7 @@ def receipts_flush():
     p = os.path.join(STACK, RECEIPTS_FILE)
     tmp = p + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"format": 1, "receipts": RECEIPTS["map"] or {}}, f, separators=(",", ":"), sort_keys=True)
+        json.dump({"format": 2, "receipts": RECEIPTS["map"] or {}, "matches": RECEIPTS.get("match") or {}}, f, separators=(",", ":"), sort_keys=True)
     os.replace(tmp, p)
 
 
@@ -57431,21 +57920,34 @@ def receipt_put(key, root, files, source):
         receipt_judge_one(load_config(), key)
     except Exception:
         pass
+    # ITS LAST STAGE, VERIFY (v3.99, items 2 and 21): the installed folder matched against the release it came from - the
+    # staged files it checked are the reference, no second download - a bad unpack or an antivirus quarantine shows here
+    try:
+        HIGGS_INSTALL.update(step="Verify - matching the files against the release", at=time.time())
+        v = verify_put(key, root, files, source)
+        if v:
+            _hi_log(("\u2705 Verify: " if v["state"] == "ok" else "\u26a0 Verify: ") + verify_say(v))
+            if v["state"] == "differs":
+                _record_issue("install", "warning: " + verify_say(v))
+    except Exception as ex:
+        log_error("install", "%s: not verified - %s" % (key, log_scrub(str(ex))[:160]), level="WARN")
 
 
 def receipt_drop(keys):
     """Receipts removed - an Uninstall's."""
     with _RCPT_LOCK:
-        m = receipts_map()
-        if any(k in m for k in keys):
+        m, mm = receipts_map(), verify_records()
+        if any(k in m or k in mm for k in keys):
             for k in keys:
                 m.pop(k, None)
+                mm.pop(k, None)                      # and its match record (v3.99)
             try:
                 receipts_flush()
             except OSError:
                 pass
     for k in keys:
         RECEIPT_VIEW.pop(k, None)
+        VERIFY_VIEW.pop(k, None)
 
 
 def receipt_kinds(cfg):
@@ -57508,8 +58010,8 @@ def receipt_compare(rec, root, skip, full=False, step=None, touched=None):
 
 
 def receipt_judge_one(cfg, key, full=False, step=None, kinds=None):
-    """One install's verdict, kept in RECEIPT_VIEW: ok - installed by the panel, as installed; changed - its files since;
-    none - not installed by the panel. None when it is not here."""
+    """One install's verdict, kept in RECEIPT_VIEW: ok - installed by the panel, as installed (its Install ID, v3.99); changed -
+    its files since; none - no receipt, Install ID N/A. None when it is not here."""
     if key == "python":
         return receipt_python_judge()
     k = (kinds or receipt_kinds(cfg)).get(key)
@@ -57537,7 +58039,8 @@ def receipt_judge_one(cfg, key, full=False, step=None, kinds=None):
                     pass
         v = {"state": "changed" if ch else "ok", "what": label, "from": (rec.get("source") or {}).get("host", ""),
              "release": (rec.get("source") or {}).get("release", ""), "n": len(rec.get("files") or {}),
-             "files": [list(x) for x in ch[:24]], "more": max(0, len(ch) - 24), "full": bool(full)}
+             "files": [list(x) for x in ch[:24]], "more": max(0, len(ch) - 24), "full": bool(full),
+             "id": verify_rid(rec), "at": rec.get("at", 0), "src": (rec.get("source") or {}).get("what", "")}   # its Install ID (v3.99, item 4)
     RECEIPT_VIEW[key] = v
     return v
 
@@ -57550,6 +58053,8 @@ def receipt_python_judge():
     import platform
     now = platform.python_version()
     v = {"state": "none" if not rec else "ok" if rec.get("version") == now else "outside", "what": "the panel's Python " + now}
+    if v["state"] == "ok":
+        v.update(id=verify_rid(rec), at=rec.get("at", 0), src="Python %s, by winget" % now)                # (v3.99, item 4)
     RECEIPT_VIEW["python"] = v
     return v
 
@@ -57569,14 +58074,14 @@ def receipt_python_put():
 def receipt_say(key, v):
     """A verdict's panel.log line."""
     if v["state"] == "ok":
-        return "%s%s: installed by the panel from %s, its %d files as installed" % (
-            v["what"], (" " + v["release"]) if v.get("release") else "", v.get("from") or "its publisher", v.get("n") or 0)
+        return "%s%s: Install ID %s - installed by the panel from %s, its %d files as installed" % (
+            v["what"], (" " + v["release"]) if v.get("release") else "", v.get("id") or "-", v.get("from") or "its publisher", v.get("n") or 0)
     if v["state"] == "changed":
         return "%s: changed since the panel installed it: %s%s" % (v["what"], ", ".join("%s (%s)" % (a, b) for a, b in v["files"][:8]),
                                                                     " and %d more" % (len(v["files"]) - 8 + v.get("more", 0)) if len(v["files"]) > 8 or v.get("more") else "")
     if v["state"] == "outside":
         return "%s: updated outside the panel" % v["what"]
-    return "%s: not installed by the panel" % v["what"]
+    return "%s: Install ID N/A - no install or update through the panel since it gave install IDs" % v["what"]
 
 
 def receipts_check(full=False, step=None, said=True):
@@ -57614,27 +58119,695 @@ def receipts_text(view):
     return "\n".join(rows) + "\n"
 
 
-def receipt_launch_note(cfg, s):
-    """A launch on a changed engine: one Server Terminal line, once per change (item 10)."""
-    eng = slot_engine(s)
-    key = ("basalt:" + (slot_basalt_build(cfg, s) or "cuda")) if eng == "basalt" else ("llama:" + (slot_backend(cfg, s) or "cuda"))
-    v = RECEIPT_VIEW.get(key) or {}
-    if v.get("state") != "changed":
-        return
-    sig = json.dumps(v.get("files") or [])
-    if RECEIPT_SAID.get((s.get("id"), key)) == sig:
-        return
-    RECEIPT_SAID[(s.get("id"), key)] = sig
-    server_note(s.get("id"), "warn", "%s changed since the panel installed it: %s - the launch goes ahead" % (
-        v["what"], ", ".join("%s (%s)" % (a, b) for a, b in (v.get("files") or [])[:6])))
-
-
-RECEIPT_SAID = {}
 
 
 def receipts_view(remote=False):
     """The verdicts as the page reads them - a viewer's, the states alone."""
     return {k: ({"state": v.get("state")} if remote else dict(v)) for k, v in RECEIPT_VIEW.items()}
+
+
+# THE VERIFIER (v3.99, items 1-5 and 21; the owner, 20 Dec 20:57: "add a verifier after all. So that could match and verify
+# genuine engines and pythons that the panel would install"; 21:03: "what I want for the panel to know that the python or
+# engine installed is identical and function just like the one it would download and install" - "verifier will be
+# automatic, every time the panel starts will carry this out. every time an install/update happens, and every time a server
+# or tool start the relevant engine and/or python will be verified"; 21:16: "Warn and start"). An install is verified when
+# every file it holds is byte for byte the file in the release the panel would download for it - the same release, the
+# same asset - that release's download checked against its publisher's SHA-256 (a converter's files against their git blob
+# ids, a wheel against PyPI's), as the panel's own install checks it. No signatures: the files themselves.
+# THE MATCH RECORD, beside the receipts in install-receipts.json: each file's size and digest as the release holds it, the
+# release, when. An install through the panel writes it from the staged release it checked (no second download); an
+# install with none - from before v3.99, or put in by hand - is matched against its release once, downloaded into the work
+# folder's verify folder, checked, unpacked, compared and deleted. Later checks compare with the record and download
+# nothing. What an install writes itself is no difference (a venv's pyvenv.cfg and Scripts, pip's INSTALLER, REQUESTED,
+# RECORD, the panel's pandorum-*.json records, a converter's manifest.json); Python's compiled caches are in no release -
+# set aside, and removed by a full match. Nothing else on an install is changed. No absolute path, no name of this PC or
+# its user goes into a record or a line: a file is named inside its install's folder, a folder inside the panel's.
+VERIFY_VIEW = {}                         # key -> the verdict the page draws
+VERIFY_JOB = {"running": False, "cancel": False, "group": "", "step": "", "pct": 0.0, "n": 0, "of": 0, "at": 0.0,
+              "said": "", "bytes": 0}
+_VERIFY_RUN = threading.Lock()           # one match at a time - Verify All, the start's, an install's
+VERIFY_DIRNAME = "_verify"               # in the log folder, as the installs' downloads are: deleted after each match
+VERIFY_GROUPS = ("llama", "acpp", "basalt", "rt")
+VERIFY_ADDED = (".exe", ".dll", ".pyd")  # what an install may not hold beyond its release
+VERIFY_SELF_RX = re.compile(r"(^|/)\.?pandorum-[^/]*\.json$|(^|/)__pycache__/|\.pyc$", re.I)
+VERIFY_ENV_SELF_RX = re.compile(r"^pyvenv\.cfg$|^(Scripts|bin)/|\.dist-info/(INSTALLER|REQUESTED|RECORD|direct_url\.json)$", re.I)
+VERIFY_STARTED = {"at": 0.0}
+
+
+class VerifyNone(Exception):
+    """No release to match against - its words say why (no published release, the version unread, no asset)."""
+
+
+def verify_self(key, name):
+    """Is a file one the install writes itself - no difference, in no release."""
+    if VERIFY_SELF_RX.search(name):
+        return True
+    if key.startswith(("basalt-env:", "llpy-env")) and VERIFY_ENV_SELF_RX.search(name):
+        return True
+    return key in ("converter", "basalt-converter") and name == "manifest.json"
+
+
+def verify_group(key):
+    """The Backend Engines subtab whose Verify All covers an install."""
+    if key.startswith("llama:") or key in ("converter", "llpy-python", "llpy-env"):
+        return "llama"
+    if key.startswith("acpp:"):
+        return "acpp"
+    if key.startswith("basalt:") or key == "cuda13":
+        return "basalt"
+    return "rt"
+
+
+def verify_records():
+    """The match records, in install-receipts.json beside the receipts: {key: record}."""
+    receipts_map()
+    if RECEIPTS.get("match") is None:
+        RECEIPTS["match"] = {}
+    return RECEIPTS["match"]
+
+
+def verify_files_of(key, files):
+    """A receipt's files as a match record holds them: {name: [size, sha256, modified time]} - the install's own files out."""
+    return {n: [int(v[0]), str(v[2]), int(v[1])] for n, v in (files or {}).items() if not verify_self(key, n)}
+
+
+def verify_rid(rec):
+    """An Install ID: a short code of a receipt - its source and each file's digest (item 4)."""
+    if not rec:
+        return ""
+    h = hashlib.sha256(json.dumps([rec.get("source") or {}, sorted((n, (v or [0, 0, ""])[-1]) for n, v in (rec.get("files") or {}).items()),
+                                   rec.get("version") or ""], sort_keys=True).encode("utf-8"))
+    return h.hexdigest()[:8].upper()
+
+
+def verify_put(key, root, files, source):
+    """An install through the panel: its match record from the staged release it checked - and judged by content now, its
+    last stage (item 21)."""
+    rel = receipt_rel(root)
+    fs = verify_files_of(key, files)
+    if rel is None or not fs:
+        return None
+    src = source or {}
+    rec = {"rel": rel, "release": str(src.get("release") or ""), "what": str(src.get("what") or ""),
+           "host": str(src.get("host") or ""), "repo": str(src.get("repo") or ""),
+           "asset": src.get("file") if isinstance(src.get("file"), list) else [str(src.get("file") or "")],
+           "sha256": src.get("sha256") if isinstance(src.get("sha256"), list) else [str(src.get("sha256") or "")],
+           "hash": "sha256", "at": int(time.time()), "by": "install", "files": fs}
+    with _RCPT_LOCK:
+        verify_records()[key] = rec
+        try:
+            receipts_flush()
+        except OSError:
+            pass
+    return verify_judge(load_config(), key, full=True)
+
+
+def verify_digest(rec, p):
+    """A file's digest as its record holds them - its git blob id for a converter's, else its sha256."""
+    return git_blob_id(p) if rec.get("hash") == "git" else a2f_sha(p)[1]
+
+
+def verify_compare(key, rec, root, skip, full=False, step=None, touched=None, optional=()):
+    """[(name, "content" | "missing" | "added")] - the record's files against the folder, then one listing of the folder
+    for executables and libraries the release does not hold. full: each file by content; else by size and modified time,
+    by content where one differs (a touched date is no change - its new time put in touched). optional: files the release
+    holds that an install may leave out (the panel's Python's optional features)."""
+    out = []
+    for name, v in sorted((rec.get("files") or {}).items()):
+        size, dig, mt = int(v[0]), str(v[1]), int(v[2] if len(v) > 2 else 0)
+        p = os.path.join(root, *name.split("/"))
+        try:
+            st = os.stat(p)
+        except OSError:
+            if name not in optional:
+                out.append((name, "missing"))
+            continue
+        if full or int(st.st_size) != size or int(st.st_mtime) != mt:
+            if int(st.st_size) != size or verify_digest(rec, p) != dig:
+                out.append((name, "content"))
+            elif touched is not None and int(st.st_mtime) != mt:
+                touched[name] = int(st.st_mtime)
+        if step:
+            step()
+    names = set(rec.get("files") or {})
+    for r, dirs, fl in os.walk(root):
+        rel = os.path.relpath(r, root)
+        dirs[:] = [x for x in dirs if x != "__pycache__" and not (rel == "." and x in skip)
+                   and not (key == "python" and rel == "." and x in ("Scripts",))
+                   and not (key == "python" and rel.replace(os.sep, "/") == "Lib" and x == "site-packages")]
+        for fn in fl:
+            k = fn if rel == "." else rel.replace(os.sep, "/") + "/" + fn
+            if fn.lower().endswith(VERIFY_ADDED) and k not in names and not verify_self(key, k):
+                out.append((k, "added"))
+    return out
+
+
+def verify_kinds(cfg):
+    """Every install the verifier matches: receipt_kinds' and the panel's own Python - key -> (label, folder, here, skip)."""
+    out = dict(receipt_kinds(cfg))
+    out["python"] = ("the panel's Python", os.path.dirname(sys.executable or "") if os.name == "nt" else sys.base_prefix,
+                     bool(sys.executable), ())
+    return out
+
+
+def verify_judge(cfg, key, full=False, step=None, kinds=None):
+    """One install's verdict in VERIFY_VIEW: ok - its files the release's; differs - files that differ, are missing or were
+    added; unchecked - no match record yet; unpublished / error - why none could be made. None when it is not here."""
+    k = (kinds or verify_kinds(cfg)).get(key)
+    if not k or not k[2]:
+        VERIFY_VIEW.pop(key, None)
+        return None
+    label, here, _p, skip = k
+    with _RCPT_LOCK:
+        rec = dict(verify_records().get(key) or {})
+    root = os.path.join(STACK, *str(rec.get("rel") or "").split("/")) if rec.get("rel") and rec.get("rel") != "@" else here
+    old = VERIFY_VIEW.get(key) or {}
+    if not rec or os.path.normcase(os.path.abspath(root)) != os.path.normcase(os.path.abspath(here)):
+        v = {"state": old.get("state") if old.get("state") in ("unpublished", "error") else "unchecked", "what": label,
+             "why": old.get("why", "") if old.get("state") in ("unpublished", "error") else "", "group": verify_group(key)}
+        VERIFY_VIEW[key] = v
+        return v
+    moved = {}
+    ch = verify_compare(key, rec, root, skip, full, step, moved, tuple(rec.get("optional") or ()))
+    if moved:
+        with _RCPT_LOCK:
+            fs = (verify_records().get(key) or {}).get("files") or {}
+            for n, t in moved.items():
+                if n in fs:
+                    fs[n] = [fs[n][0], fs[n][1], t]
+            try:
+                receipts_flush()
+            except OSError:
+                pass
+    v = {"state": "differs" if ch else "ok", "what": label, "release": rec.get("release", ""), "asset": rec.get("asset") or [],
+         "sha256": [s for s in rec.get("sha256") or [] if s], "host": rec.get("host", ""), "at": rec.get("at", 0),
+         "n": len(rec.get("files") or {}), "files": [list(x) for x in ch[:24]], "more": max(0, len(ch) - 24),
+         "checked": int(time.time()), "full": bool(full), "group": verify_group(key)}
+    VERIFY_VIEW[key] = v
+    return v
+
+
+def verify_say(v):
+    """A verdict in words, for panel.log, a start's line and Log › Errors."""
+    rel = (" " + v["release"]) if v.get("release") else ""
+    if v["state"] == "ok":
+        return "%s%s: verified - its %d files are the release's" % (v["what"], rel, v.get("n") or 0)
+    if v["state"] == "differs":
+        return "%s differs from its release%s - %s%s" % (v["what"], rel, ", ".join(
+            "%s %s" % (a, {"content": "changed", "missing": "missing", "added": "added"}.get(b, b)) for a, b in (v.get("files") or [])[:6]),
+            " and %d more" % (len(v.get("files") or []) - 6 + v.get("more", 0)) if len(v.get("files") or []) > 6 or v.get("more") else "")
+    if v["state"] == "unpublished":
+        return "%s: not verified - no published release (%s)" % (v["what"], v.get("why") or "")
+    if v["state"] == "error":
+        return "%s: not verified - %s" % (v["what"], v.get("why") or "")
+    return "%s: not verified - not checked yet" % v["what"]
+
+
+# ---- the release an install is matched against, when it has no match record
+def verify_scratch(key):
+    """The verify folder for one match: emptied first."""
+    d = os.path.join(STACK, "logs", VERIFY_DIRNAME, re.sub(r"[^a-z0-9]+", "-", key.lower()))
+    shutil.rmtree(d, ignore_errors=True)
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def verify_tree(root):
+    """{name inside root: [size, sha256]} of a reference folder - receipt_files' walk, its times left out."""
+    return {n: [v[0], v[2]] for n, v in receipt_files(root).items()}
+
+
+def verify_fetch(url, d, name, sha, label, hosts=()):
+    """One file of a release into d, checked against the digest its publisher states - none, none fetched."""
+    if not sha:
+        raise VerifyNone("its publisher states no sha256 for %s" % name)
+    p = os.path.join(d, name)
+    _hi_download(url, p, label, sha, hosts=hosts)
+    VERIFY_JOB["bytes"] += os.path.getsize(p)
+    return p
+
+
+def verify_gh_release(repo, tag):
+    """A GitHub release by its tag - None when it was never published or is no longer."""
+    try:
+        return gh_json("https://api.github.com/repos/%s/releases/tags/%s" % (repo, quote(tag)), keep_s=GH_KEEP_S)
+    except HTTPError as ex:
+        if ex.code == 404:
+            return None
+        raise
+
+
+def verify_ref_engine(cfg, key, d):
+    """llama.cpp's and audio.cpp's builds: the release the settings name for the backend, its archives for the line."""
+    eng, be = key.split(":", 1)
+    st = cfg.get("settings", {}) or {}
+    e = ENGINES[(eng, be)]
+    ver = str(st.get(e.get("ver", "")) or "").strip()
+    if eng == "acpp" and not ver:
+        try:
+            with open(os.path.join(engine_dir(cfg, eng, be), ".pandorum-engine.json"), encoding="utf-8") as f:
+                ver = str(json.load(f).get("tag") or "")
+        except (OSError, ValueError):
+            ver = ""
+    if not ver or not re.match(r"^[bv]?\d+(\.\d+)*$", ver):
+        raise VerifyNone("its version reads %s - a build from source, or one the panel cannot read" % (ver or "nothing"))
+    line = (engine_line(eng, st.get(e["line"]) or "", cfg) if e.get("line") else None) or engine_line(eng, be, cfg)
+    if not line:
+        raise VerifyNone("no line of %s's names its build" % ("llama.cpp" if eng == "llama" else "audio.cpp"))
+    repo = "ggml-org/llama.cpp" if eng == "llama" else ACPP_REPO
+    rel = verify_gh_release(repo, ver)
+    if rel is None:
+        raise VerifyNone("%s %s was never published, or is no longer" % (repo.split("/")[-1], ver))
+    assets = rel.get("assets") or []
+    if eng == "llama":
+        parts = [release_pick(assets, line, "llama-")] + ([release_pick(assets, line, "cudart-")] if be == "cuda" else [])
+    else:
+        parts = [release_pick(assets, line, "audio-", extra=("bin",), avoid=("cudart",))] \
+            + ([release_pick(assets, line, "audio-", extra=("cudart",))] if be == "cuda" else [])
+    if not all(parts):
+        raise VerifyNone("the release %s holds no %s archive" % (ver, line["label"]))
+    ref = os.path.join(d, "ref")
+    for a in parts:
+        z = verify_fetch(a["browser_download_url"], d, a["name"], asset_sha(a), a["name"])
+        _hi_unzip(z, ref, a["name"])
+    return {"release": ver, "host": "github.com", "repo": repo, "asset": [a["name"] for a in parts],
+            "sha256": [asset_sha(a) for a in parts], "ref": ref}
+
+
+def verify_ref_basalt(cfg, key, d):
+    """A Basalt build: the release its BUILD record names (or its files say), the build's Windows archive."""
+    b = key.split(":", 1)[1]
+    try:
+        with open(os.path.join(basalt_dir(cfg, b), BASALT_BUILD_REC), encoding="utf-8") as f:
+            ver = str(json.load(f).get("release") or "")
+    except (OSError, ValueError):
+        ver = str(basalt_version(cfg, b) or "")
+    if not ver:
+        raise VerifyNone("its version cannot be read")
+    repo = BASALT_BUILDS[b]["repo"]
+    rel = verify_gh_release(repo, "v" + ver.lstrip("v"))
+    if rel is None:
+        raise VerifyNone("%s v%s was never published, or is no longer" % (BASALT_BUILDS[b]["label"], ver.lstrip("v")))
+    rx = basalt_asset_rx(b)
+    a = next((x for x in rel.get("assets") or [] if rx.match(str(x.get("name") or ""))), None)
+    if not a:
+        raise VerifyNone("the release v%s holds no Windows archive" % ver.lstrip("v"))
+    ref = os.path.join(d, "ref")
+    _hi_unzip(verify_fetch(a["browser_download_url"], d, a["name"], asset_sha(a), a["name"]), ref, a["name"])
+    _basalt_hoist(ref)
+    return {"release": ver, "host": "github.com", "repo": repo, "asset": [a["name"]], "sha256": [asset_sha(a)], "ref": ref}
+
+
+def verify_ref_cuda(cfg, key, d):
+    """The CUDA 13 runtime: the llama.cpp release and archive its own record names."""
+    try:
+        with open(os.path.join(basalt_dir(cfg), BASALT_CUDA_DIRNAME, BASALT_CUDA_REC), encoding="utf-8") as f:
+            r = json.load(f)
+    except (OSError, ValueError):
+        raise VerifyNone("its record of the archive it came from is missing")
+    tag = "b%s" % str(r.get("build") or "").lstrip("b")
+    rel = verify_gh_release("ggml-org/llama.cpp", tag)
+    a = next((x for x in (rel or {}).get("assets") or [] if x.get("name") == r.get("file")), None)
+    if not a:
+        raise VerifyNone("llama.cpp's release %s no longer holds %s" % (tag, r.get("file") or "its archive"))
+    ref = os.path.join(d, "ref")
+    _hi_unzip(verify_fetch(a["browser_download_url"], d, a["name"], asset_sha(a), a["name"]), ref, a["name"])
+    return {"release": tag, "host": "github.com", "repo": "ggml-org/llama.cpp", "asset": [a["name"]], "sha256": [asset_sha(a)], "ref": ref}
+
+
+def verify_ref_pwsh(cfg, key, d):
+    """PowerShell 7's own copy: the release of its version, its zip for this PC."""
+    own = ps_own_list()
+    if not own:
+        raise VerifyNone("no copy of the panel's own")
+    ver = own[0][0]
+    rel = verify_gh_release(PS_REPO, "v" + ver)
+    if rel is None:
+        raise VerifyNone("PowerShell %s was never published, or is no longer" % ver)
+    a = ps_zip_asset(rel)
+    if a.get("hashes"):
+        a = ps_zip_asset(rel, hashes=_hi_get(a["hashes"]).read(1 << 20).decode("utf-8", "replace"))
+    if a.get("err"):
+        raise VerifyNone(a["err"])
+    ref = os.path.join(d, "ref")
+    _hi_unzip(verify_fetch(a["url"], d, a["name"], a["sha"], a["name"]), ref, a["name"])
+    return {"release": ver, "host": "github.com", "repo": PS_REPO, "asset": [a["name"]], "sha256": [a["sha"]], "ref": ref}
+
+
+def verify_ref_pbs(cfg, key, d):
+    """llama.cpp's and a Basalt build's own Python: python-build-standalone's file its record names."""
+    import tarfile
+    home = verify_kinds(cfg)[key][1]
+    try:
+        with open(os.path.join(home, CONV_PY_REC if key == "llpy-python" else BASALT_PY_REC), encoding="utf-8") as f:
+            r = json.load(f)
+    except (OSError, ValueError):
+        raise VerifyNone("its record of the file it came from is missing")
+    tag, name, sha = str(r.get("tag") or ""), str(r.get("file") or ""), str(r.get("sha") or "")
+    if not re.match(r"^\d{8}$", tag) or not name:
+        raise VerifyNone("its record names no python-build-standalone release")
+    base = "https://github.com/%s/releases/download/%s/" % (PBS_REPO, tag)
+    sums = _hi_get(base + "SHA256SUMS").read().decode("utf-8", "replace")
+    m = re.search(r"(?m)^([0-9a-f]{64})\s+%s\s*$" % re.escape(name), sums)
+    if not m:
+        raise VerifyNone("python-build-standalone %s no longer lists %s" % (tag, name))
+    if sha and m.group(1) != sha.lower():
+        raise VerifyNone("python-build-standalone %s states another sha256 for %s than its record" % (tag, name))
+    tp = verify_fetch(base + quote(name), d, name, m.group(1), name)
+    ref0 = os.path.join(d, "ref0")
+    with tarfile.open(tp, "r:gz") as t:
+        t.extractall(ref0, filter="data")
+    return {"release": tag, "host": "github.com", "repo": PBS_REPO, "asset": [name], "sha256": [m.group(1)],
+            "ref": os.path.join(ref0, "python")}
+
+
+def verify_site(root):
+    """An environment's site-packages: Lib/site-packages on Windows, lib/pythonX.Y/site-packages elsewhere."""
+    w = os.path.join(root, "Lib", "site-packages")
+    if os.path.isdir(w) or os.name == "nt":
+        return w
+    for p in sorted(glob.glob(os.path.join(root, "lib", "python*", "site-packages"))):
+        return p
+    return w
+
+
+def verify_ref_env(cfg, key, d):
+    """An environment: each package's wheel its record names - PyPI's file, against its sha256 - laid out as pip lays it out
+    (its .data's scripts, data and headers where they go), against the environment's files."""
+    import zipfile
+    root = verify_kinds(cfg)[key][1]
+    try:
+        with open(os.path.join(root, CONV_ENV_REC if key == "llpy-env" else BASALT_ENV_REC), encoding="utf-8") as f:
+            r = json.load(f)
+    except (OSError, ValueError):
+        raise VerifyNone("its record of the packages it holds is missing")
+    if key == "llpy-env":
+        have = r.get("pkgs") if isinstance(r.get("pkgs"), dict) else {}
+        rows = [x for x in conv_env_set(str(r.get("xy") or conv_env_xy())) if have.get(x["name"]) == x["version"]]
+        if len(rows) != len(have):
+            raise VerifyNone("its packages are not the panel's lock %s - Update makes them so" % CONV_ENV_LOCK_ID)
+    else:
+        rows = [x for x in r.get("pkgs") or [] if isinstance(x, dict)]
+    if not rows or not all(x.get("url") and x.get("sha") for x in rows):
+        raise VerifyNone("its record names no wheel with its sha256")
+    ref = os.path.join(d, "ref")
+    site = os.path.relpath(verify_site(root), root)
+    for i, x in enumerate(rows, 1):
+        VERIFY_JOB.update(step="%s: %s (%d of %d)" % (key, x.get("name"), i, len(rows)), at=time.time())
+        name = x.get("file") or x["url"].rsplit("/", 1)[-1]
+        w = verify_fetch(x["url"], d, name, x["sha"], name, hosts=("files.pythonhosted.org",))
+        with zipfile.ZipFile(w) as z:
+            for info in z.infolist():
+                n = info.filename.replace("\\", "/")
+                if n.endswith("/") or n.startswith("/") or ".." in n.split("/") or ":" in n.split("/")[0]:
+                    continue                     # a name that would land outside its folder is not unpacked
+                parts = n.split("/")
+                if parts[0].endswith(".data") and len(parts) > 2:
+                    kind, rest = parts[1], "/".join(parts[2:])
+                    dest = {"scripts": "Scripts/" + rest, "data": rest, "headers": "Include/" + rest}.get(kind, site.replace(os.sep, "/") + "/" + rest)
+                else:
+                    dest = site.replace(os.sep, "/") + "/" + n
+                p = os.path.join(ref, *dest.split("/"))
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with z.open(info) as src, open(p, "wb") as out:
+                    shutil.copyfileobj(src, out)
+        os.remove(w)
+    return {"release": str(r.get("basalt") or r.get("lock") or ""), "host": "pypi.org", "repo": "",
+            "asset": ["%d wheels" % len(rows)], "sha256": [], "ref": ref}
+
+
+def verify_ref_conv(cfg, key, d):
+    """A converter: the files of the commit its manifest names, by their git blob ids from GitHub - nothing downloaded."""
+    man = conv_manifest() if key == "converter" else bconv_manifest()
+    if not man or not man.get("commit"):
+        raise VerifyNone("its manifest names no commit")
+    lst = conv_listing(int(man["build"])) if key == "converter" else bconv_listing(str(man.get("version") or ""))
+    if str(lst.get("commit") or "") != str(man["commit"]):
+        raise VerifyNone("its manifest's commit is not the one its release's tag names")
+    return {"release": ("b%s" % man["build"]) if man.get("build") else "v%s" % man.get("version", ""), "host": "github.com",
+            "repo": CONV_REPO if key == "converter" else "basalt", "asset": ["%d files" % len(lst["files"])], "sha256": [],
+            "hash": "git", "files": {f["path"]: [int(f.get("size") or 0), f["sha"]] for f in lst["files"]}}
+
+
+PYORG_API = "https://www.python.org/api/v2/downloads/"
+PYORG_HOSTS = ("www.python.org",)
+PY_MSI_NEED = ("core", "exe", "lib")                     # what every install of it holds; the rest are its options
+
+
+def verify_ref_python(cfg, key, d):
+    """The panel's own Python: the installer python.org publishes for its version, checked against the sha256 python.org
+    states, its packages laid out by the installer's own /layout and each unpacked by Windows' msiexec /a into a scratch
+    folder - an administrative image: nothing installed, nothing registered."""
+    import platform
+    if os.name != "nt":
+        raise VerifyNone("its installer is Windows'")
+    ver = platform.python_version()
+    rel = json.loads(_hi_get(PYORG_API + "release/?name=" + quote("Python " + ver), hosts=PYORG_HOSTS).read(1 << 20).decode("utf-8"))
+    m = re.search(r"/release/(\d+)/", str((rel or [{}])[0].get("resource_uri") or "")) if rel else None
+    if not m:
+        raise VerifyNone("python.org publishes no Python %s" % ver)
+    files = json.loads(_hi_get(PYORG_API + "release_file/?release=" + m.group(1), hosts=PYORG_HOSTS).read(1 << 20).decode("utf-8"))
+    want = "python-%s-amd64.exe" % ver
+    f = next((x for x in files or [] if str(x.get("url") or "").endswith("/" + want)), None)
+    if not f or not _dl_host_ok(str(f.get("url") or ""), PYORG_HOSTS):
+        raise VerifyNone("python.org lists no %s" % want)
+    exe = verify_fetch(f["url"], d, want, str(f.get("sha256_sum") or ""), want, hosts=PYORG_HOSTS)
+    lay, img = os.path.join(d, "layout"), os.path.join(d, "ref")
+    r = subprocess.run([exe, "/layout", lay, "/quiet"], capture_output=True, timeout=1800, **NOWIN)
+    if r.returncode != 0:
+        raise VerifyNone("its installer's /layout ended with %d" % r.returncode)
+    optional = set()
+    for msi in sorted(glob.glob(os.path.join(lay, "*.msi"))):
+        part = os.path.basename(msi)[:-4].lower()
+        if part.endswith("_d") or part.endswith("_pdb") or part in ("launcher", "path", "appendpath", "pip", "freethreaded"):
+            continue
+        before = set(verify_tree(img)) if os.path.isdir(img) else set()
+        subprocess.run(["msiexec", "/a", msi, "/qn", "TARGETDIR=" + img], capture_output=True, timeout=900, **NOWIN)
+        if part not in PY_MSI_NEED:
+            optional |= set(verify_tree(img)) - before
+    for msi in glob.glob(os.path.join(img, "*.msi")):
+        os.remove(msi)                                   # msiexec /a copies the package into its image
+    return {"release": ver, "host": "python.org", "repo": "", "asset": [want], "sha256": [str(f.get("sha256_sum") or "")],
+            "ref": img, "optional": sorted(optional)}
+
+
+def verify_ref(cfg, key, d):
+    """The release an install is matched against, downloaded and checked: {release, host, repo, asset, sha256, files,
+    hash, optional} - VerifyNone when there is none."""
+    if key.startswith(("llama:", "acpp:")):
+        r = verify_ref_engine(cfg, key, d)
+    elif key.startswith("basalt:"):
+        r = verify_ref_basalt(cfg, key, d)
+    elif key == "cuda13":
+        r = verify_ref_cuda(cfg, key, d)
+    elif key == "pwsh":
+        r = verify_ref_pwsh(cfg, key, d)
+    elif key in ("llpy-python",) or key.startswith("basalt-python:"):
+        r = verify_ref_pbs(cfg, key, d)
+    elif key in ("llpy-env",) or key.startswith("basalt-env:"):
+        r = verify_ref_env(cfg, key, d)
+    elif key in ("converter", "basalt-converter"):
+        r = verify_ref_conv(cfg, key, d)
+    elif key == "python":
+        r = verify_ref_python(cfg, key, d)
+    else:
+        raise VerifyNone("the panel installs no such thing")
+    if "files" not in r:
+        r["files"] = {n: v for n, v in verify_tree(r["ref"]).items() if not verify_self(key, n)}
+    return r
+
+
+def verify_caches_drop(root):
+    """Python's compiled caches - in no release - removed; Python writes them again from the matched sources."""
+    for r, dirs, _fl in os.walk(root):
+        if "__pycache__" in dirs:
+            shutil.rmtree(os.path.join(r, "__pycache__"), ignore_errors=True)
+            dirs.remove("__pycache__")
+
+
+def verify_match(cfg, key, kinds=None):
+    """One install matched against its release: the release fetched and checked, the record written from it, the verdict
+    made by content, the downloads and the scratch folder deleted."""
+    kinds = kinds or verify_kinds(cfg)
+    k = kinds.get(key)
+    if not k or not k[2]:
+        return None
+    label, here, _p, skip = k
+    VERIFY_VIEW[key] = dict(VERIFY_VIEW.get(key) or {}, state="busy", what=label, group=verify_group(key))
+    sse_notify("state")
+    d = verify_scratch(key)
+    try:
+        try:
+            r = verify_ref(cfg, key, d)
+        except VerifyNone as ex:
+            VERIFY_VIEW[key] = {"state": "unpublished", "what": label, "why": log_scrub(str(ex))[:200], "group": verify_group(key)}
+            panel_log("[verify] " + verify_say(VERIFY_VIEW[key]))
+            return VERIFY_VIEW[key]
+        except GhLimit as ex:
+            VERIFY_VIEW[key] = {"state": "error", "what": label, "why": gh_said(ex)[:200], "group": verify_group(key)}
+            return VERIFY_VIEW[key]
+        except Exception as ex:
+            VERIFY_VIEW[key] = {"state": "error", "what": label, "why": log_scrub(str(ex))[:200], "group": verify_group(key)}
+            panel_log("[verify] " + verify_say(VERIFY_VIEW[key]))
+            return VERIFY_VIEW[key]
+        if key in ("python", "llpy-python", "llpy-env", "converter", "basalt-converter") or key.startswith(("basalt-python:", "basalt-env:")):
+            verify_caches_drop(here)
+        fs = {}
+        for n, (size, dig) in r["files"].items():
+            p = os.path.join(here, *n.split("/"))
+            try:
+                st = os.stat(p)
+                same = int(st.st_size) == int(size) and verify_digest(r, p) == dig
+            except OSError:
+                same = False
+            fs[n] = [int(size), dig, int(st.st_mtime) if same else 0]
+        rec = {"rel": receipt_rel(here) or "@", "release": r["release"], "what": label, "host": r["host"], "repo": r.get("repo", ""),
+               "asset": r.get("asset") or [], "sha256": r.get("sha256") or [], "hash": r.get("hash", "sha256"), "at": int(time.time()),
+               "by": "match", "files": fs, "optional": r.get("optional") or []}
+        with _RCPT_LOCK:
+            verify_records()[key] = rec
+            try:
+                receipts_flush()
+            except OSError:
+                pass
+        v = verify_judge(cfg, key, full=False, kinds=kinds)
+        panel_log("[verify] " + verify_say(v))
+        if v and v["state"] == "differs":
+            _record_issue("install", "warning: " + verify_say(v))
+        return v
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+        sse_notify("state")
+
+
+def verify_keys(cfg, group=None, kinds=None):
+    """The installs here, of one subtab or all."""
+    kinds = kinds or verify_kinds(cfg)
+    return [k for k, v in kinds.items() if v[2] and (group is None or verify_group(k) == group)]
+
+
+def verify_run(group=None, full=False, said="Verify All"):
+    """A match of every install here - of one subtab, or all at the panel's start: one with a record by its record (full:
+    by content), one with none against its release. One at a time, after any install, on VERIFY_JOB."""
+    if not _VERIFY_RUN.acquire(blocking=False):
+        return
+    try:
+        cfg = load_config()
+        kinds = verify_kinds(cfg)
+        keys = verify_keys(cfg, group, kinds)
+        VERIFY_JOB.update(running=True, cancel=False, group=group or "", step="", pct=0.0, n=0, of=len(keys), at=time.time(),
+                          said=said, bytes=0)
+        sse_notify("state")
+        for i, key in enumerate(keys, 1):
+            while any(r["running"] for r in INSTALLS.values()) and not VERIFY_JOB["cancel"]:
+                time.sleep(2.0)                  # never beside an install
+            if VERIFY_JOB["cancel"]:
+                break
+            VERIFY_JOB.update(n=i, step=kinds[key][0], pct=100.0 * (i - 1) / max(1, len(keys)), at=time.time())
+            sse_notify("state")
+            try:
+                with _RCPT_LOCK:
+                    has = key in verify_records()
+                if has:
+                    v = verify_judge(cfg, key, full=full, kinds=kinds)
+                    if v and v["state"] == "unchecked":
+                        verify_match(cfg, key, kinds)
+                    elif v:
+                        panel_log("[verify] " + verify_say(v))
+                        if v["state"] == "differs":
+                            _record_issue("install", "warning: " + verify_say(v))
+                else:
+                    verify_match(cfg, key, kinds)
+            except Exception as ex:
+                log_error("install", "%s: not verified - %s" % (kinds[key][0], log_scrub(str(ex))[:160]), level="WARN")
+        VERIFY_JOB.update(pct=100.0, step="stopped" if VERIFY_JOB["cancel"] else "done", at=time.time())
+    finally:
+        VERIFY_JOB["running"] = False
+        _VERIFY_RUN.release()
+        shutil.rmtree(os.path.join(STACK, "logs", VERIFY_DIRNAME), ignore_errors=True)
+        sse_notify("state")
+
+
+VERIFY_START_WAIT = 45.0                 # the start's match waits this long: the panel's own start work, and a Launch All, first
+
+
+def verify_start():
+    """At the panel's start, after its own start work: every install against its record, one with none against its
+    release - in the background (item 2)."""
+    VERIFY_STARTED["at"] = time.time()
+
+    def go():
+        time.sleep(VERIFY_START_WAIT)
+        verify_run(said="the start's match")
+    threading.Thread(target=go, daemon=True).start()
+
+
+def verify_start_keys(cfg, s):
+    """What a server's start runs on: its engine, and its Python and environment and runtime where it has them."""
+    eng = slot_engine(s)
+    if eng == "basalt":
+        b = slot_basalt_build(cfg, s) or "cuda"
+        return ["basalt:" + b, "cuda13", "basalt-python:" + b, "basalt-env:" + b, "pwsh"]
+    return ["llama:" + (slot_backend(cfg, s) or "cuda"), "pwsh"]
+
+
+def verify_at_start(cfg, keys, who, sid=None):
+    """A server's or a tool's start (item 2; the owner 21:16: "Warn and start"): what it runs on against its records - by
+    size and time, by content where one differs and where the panel's start has not reached it yet. A difference is said
+    on its card's terminal and in Log › Errors, once for this start; the start goes on. The verdicts: {key: verdict}."""
+    kinds = verify_kinds(cfg)
+    out = {}
+    for key in keys:
+        if key not in kinds or not kinds[key][2]:
+            continue
+        try:
+            first = (VERIFY_VIEW.get(key) or {}).get("checked", 0) < VERIFY_STARTED["at"] or not (VERIFY_VIEW.get(key) or {}).get("full")
+            v = verify_judge(cfg, key, full=first, kinds=kinds)
+        except Exception:
+            continue
+        if not v:
+            continue
+        out[key] = v
+        if v["state"] == "differs":
+            msg = "\u26a0 %s: %s \u00b7 the start goes on" % (who, verify_say(v))
+            if sid:
+                server_note(sid, "warn", msg)
+            panel_log("[verify] " + msg)
+            _record_issue("install", "warning: " + msg)
+    return out
+
+
+def verify_view(remote=False):
+    """The verdicts as the page reads them - a viewer's, the states alone."""
+    return {k: ({"state": v.get("state")} if remote else dict(v)) for k, v in VERIFY_VIEW.items()}
+
+
+def api_verify(body):
+    """Verify All of a subtab (item 3) - host only: what it matches and downloads first (plan), then the run (go), or Stop."""
+    body = body or {}
+    act, group = str(body.get("action") or "plan"), str(body.get("group") or "")
+    if act == "stop":
+        VERIFY_JOB["cancel"] = True
+        return {"ok": True}
+    if group not in VERIFY_GROUPS:
+        return {"error": "Verify All takes llama, acpp, basalt or rt"}
+    cfg = load_config()
+    kinds = verify_kinds(cfg)
+    keys = verify_keys(cfg, group, kinds)
+    if act == "plan":
+        with _RCPT_LOCK:
+            recs = dict(verify_records())
+        fetch = [kinds[k][0] for k in keys if k not in recs and k not in ("converter", "basalt-converter")]
+        return {"ok": True, "group": group, "count": len(keys), "read": [kinds[k][0] for k in keys if k in recs],
+                "fetch": fetch, "running": VERIFY_JOB["running"]}
+    if act != "go" or body.get("confirm") is not True:
+        return {"error": "Verify All runs once its window is confirmed"}
+    if VERIFY_JOB["running"]:
+        return {"error": "a match is running - %s" % (VERIFY_JOB.get("step") or "one at a time")}
+    if not keys:
+        return {"error": "nothing on this subtab is installed"}
+    threading.Thread(target=verify_run, args=(group, True), daemon=True).start()
+    return {"ok": True}
 
 
 # UNINSTALL, ONE DOOR (v3.98 patch58 hotfix1, the owner, 19 Dec 21:05: "uninstall button next to install/update button for
@@ -58737,7 +59910,7 @@ PANEL_FILE_MAX = 16 << 20                  # the panel's own file alone (v3.98 p
 PANEL_TAKES_SAY = ("a PandorumLLM release is a .zip - or fleet-panel.py alone, for a partial update - or a .zip or .7z holding "
                    "either")
 PANEL_PARTIAL_NAME = "panel-partial.json"  # in the log folder: the last lone file installed, for the install check
-PANEL_INSTALLED = {"partial": None}         # what the install check found at start: {"at", "sha"} of a file replaced alone
+PANEL_INSTALLED = {"partial": None, "verify": None}   # what the install check found at start: {"at", "sha"} of a file replaced alone; its verdict
 PANEL_DROP_MAX = 64 << 20                  # a release is a few MiB; a file this large is something else (v3.98 patch26)
 
 
@@ -68121,6 +69294,8 @@ def api_song_server(body):
         _cv23 = conv_hold_why(_cf23, [conv_audio_card(_cf23, "song")])
         if _cv23:                                  # its card a Converter step holds (v3.98 patch23)
             return {"error": _cv23, "convFault": conv_start_fault(_cf23, "song")}
+        threading.Thread(target=verify_at_start, args=(_cf23, ["acpp:" + audio_backend(_cf23, "song"), "pwsh"], "Song Generator"),
+                         daemon=True).start()        # (v3.99, item 2)
         return start_song_server()
     return {"error": "unknown action"}
 
@@ -72127,6 +73302,7 @@ def _api_tts_server(body, _retry=False):
     if _lp7:
         args += ["--load-progress", "1"]
 
+    threading.Thread(target=verify_at_start, args=(cfg, ["acpp:" + be, "pwsh"], "TTS"), daemon=True).start()   # (v3.99, item 2)
     try:
         tts_launch_banner(cfg, args, uuid_ or ("" if cpu else tts_gpu_uuid(cfg)))
     except Exception as _eb:
@@ -75187,6 +76363,15 @@ PROXY_MAX_BODY = 64 * 1024 * 1024   # far beyond any real prompt, but bounded
 DIRECT_PATHS = ("/v1/chat/completions", "/v1/completions", "/completion", "/v1/systemone")
 DIRECT_KEEP = 8 << 20               # the copy of an answer its row is read from, at most
 DIRECT_SAID = 400                   # the reply's text under its row, at most
+PROBE_HEAD = "probe: an empty POST to "   # a probe's answer row opens with it - the page's line class "probe" reads it (v3.99)
+
+
+def direct_probe(req):
+    """ANOTHER PROGRAM'S PROBE (v3.99, item 12): a direct request whose body is empty or an empty JSON object - it carries
+    nothing to run, it asks what the server serves (the owner's LLM Jobrunner on the other PC asks each server as it comes
+    up, 20 Dec). A body with anything in it is never one, whatever its answer."""
+    b = bytes(req or b"").strip()
+    return not b or re.fullmatch(rb"[{]\s*[}]", b) is not None
 
 def slot_gpu_key(slot, gpu_ids):
     """Which card a slot counts as, for the priority gate.
@@ -75306,11 +76491,11 @@ def provider_route(p, slot, up, gpu_ids):
             "forceThink": bool(p.get("forceThink")) and slot_reasoning(slot) != "off",
             "serverReasoning": slot_reasoning(slot),
             "priority": int(p.get("priority", 1)),
-            "grammar": bool(p.get("diaryGrammar")), "gpu": slot_gpu_key(slot, gpu_ids),
+            "grammar": bool(p.get("diaryGrammar")) and not slot_rail_off(slot), "gpu": slot_gpu_key(slot, gpu_ids),   # (v3.99, item 24)
             # the target rail: off unless the reader set it, and never on the panel's
             # own calls - SkyrimNet's selector never reaches those (v3.80 patch34)
             # Meta's alone: a switch left on elsewhere before patch35 is hidden now, so it must not arm
-            "targetRail": bool(p.get("targetRail")) and pid not in PANEL_PROV_IDS and p.get("title") in TARGET_TITLES,
+            "targetRail": bool(p.get("targetRail")) and pid not in PANEL_PROV_IDS and p.get("title") in TARGET_TITLES and not slot_rail_off(slot),
             "overrides": ov,
             # whose the token limit is, for a reply cut at it (v3.98 patch29): the provider's own, or the card's
             "npFrom": (("provider" if str((p.get("samplerOverrides") or {}).get("n_predict") or "").strip() else "card")
@@ -76370,7 +77555,11 @@ class ProxyManager:
         if status >= 400:
             er = got["json"].get("error") if isinstance(got["json"], dict) else None
             msg = (er.get("message") if isinstance(er, dict) else er) or bytes(resp or b"")[:300].decode("utf-8", "replace")
-            below.append("\u26a0 HTTP %d: %s" % (status, " ".join(str(msg).split())[:300]))
+            msg = " ".join(str(msg).split())[:300]
+            # a probe's refusal is its answer, not a fault: no warning mark, so its box keeps the server's edge and its row the
+            # dim ink (v3.99, item 12; the owner 20 Dec 23:10: "the same format as item 13, I want to keep text boxes")
+            below.append(("%s%s - %d %s" % (PROBE_HEAD, path, status, msg)) if direct_probe(req)
+                         else "\u26a0 HTTP %d: %s" % (status, msg))
         elif path == "/v1/systemone" and isinstance(got["json"], dict):
             try:
                 jq = json.loads(bytes(req or b"").decode("utf-8", "replace"))
@@ -77440,6 +78629,9 @@ def api_provider_edit(body):
     if "cache" in body:
         p["cache"] = bool(body["cache"]) if not isinstance(body["cache"], str) \
             else body["cache"].lower() in ("1", "true", "on")
+    if "diaryGrammar" in body and not panel_owned and p.get("title") == "Diary":   # Diary's grammar rail, its own switch (v3.99, item 24)
+        p["diaryGrammar"] = bool(body["diaryGrammar"]) if not isinstance(body["diaryGrammar"], str) \
+            else body["diaryGrammar"].lower() in ("1", "true", "on")
     if "targetRail" in body and not panel_owned:   # the target rail (v3.80 patch34, gotcha 592a)
         p["targetRail"] = bool(body["targetRail"]) if not isinstance(body["targetRail"], str) \
             else body["targetRail"].lower() in ("1", "true", "on")
@@ -77670,6 +78862,8 @@ def reco_plan(cfg, take_all=False):
     provs = [p for p in provs if not any(p is k for k in _kept6)]
     paired = reco_paired(cfg)
     parked = [p for s, p in provider_places(cfg) if s is None]
+    # A SWITCHED-OFF PROVIDER ON NO SERVER stays where it is - off Live Network, placed on none (v3.99)
+    provs = [p for p in provs if not (p.get("enabled") is False and any(p is q for q in parked))]
     away = [p for p in provs if any(p is q for q in parked)] if paired else []
     if not take_all:
         provs = [p for p in provs if not any(p is q for q in away)]
@@ -77968,7 +79162,7 @@ RELAY_AUDIO_KEYS = {
         "ttsThoughtDelayS", "ttsAuditionTarget", "ttsMoodEval", "ttsMoodHistory", "ttsMoodCount", "ttsMoodEvery",
         "ttsMoodPostpone", "ttsPtiTimeout", "ttsPmeTimeout", "ttsPtiBudget", "ttsPmeBudget", "ttsAsrMode",
         "ttsAsrLang", "ttsAsrItn", "ttsAsrHotwords", "ttsDict", "ttsDictIgnore", "ttsClean", "ttsAutoCal", "ttsAutoCalEvery", "ttsCalibThink", "ttsCalibThinkBudget",
-        "ttsFixedTokPerChar", "ttsSamplers", "ttsAudioSpeed", "ttsAudioSpeedTag", "ttsSpeechRate", "ttsCalTermOpen")),
+        "ttsFixedTokPerChar", "ttsSamplers", "ttsAudioSpeed", "ttsSpeechRate", "ttsCalTermOpen")),
     "sg": frozenset(("songFamily", "songModel", "songMix", "songPort", "songGpuId", "songBridgeOn", "songBridgePort",
                      "songBridgeMime", "songBridgeVoice", "songMemSaver")),
     "lips": frozenset(("a2fPort", "a2fGpuId", "a2fCpu", "a2fAuto", "a2fHeld")),
@@ -78231,6 +79425,8 @@ def redact_state(st):
     st.pop("rocmFound", None)                         # the places ROCm was found, by path (v3.98 patch32, the review)
     st.pop("runtimes", None)                          # the host's programs and their paths (v3.98 patch29)
     st["receipts"] = receipts_view(remote=True)       # the states alone (v3.98 patch60, item 10)
+    st["verify"] = verify_view(remote=True)           # (v3.99)
+    st.pop("verifyJob", None)
     _b43 = st.get("basalt")
     if isinstance(_b43, dict):                        # Basalt's folders masked; a pack's file shows, its folders do not (v3.98 patch43)
         # each build's folder and its own Python's path (v3.98 patch58: the builds; the Python's path was left before)
@@ -78949,6 +80145,8 @@ class Handler(BaseHTTPRequestHandler):
             "/api/session-new": api_session_new,                                 # Begin a new session (v3.98 patch42)
             "/api/basalt-status": api_basalt_status, "/api/basalt-install": api_basalt_install,   # Basalt's page (v3.98 patch43)
             "/api/uninstall": api_uninstall,                                     # every engine's, runtime's and Python's (v3.98 patch59, item 18)
+            "/api/verify": api_verify,                                           # Verify All, a subtab's (v3.99, item 3)
+            "/api/transfer": api_transfer,                                       # v3.97 Beta's settings, brought over (v3.99, item 19)
             "/api/launch-plan": api_launch_plan,                                 # what a start will stop, asked once (item 16)
             "/api/basalt-conv": api_basalt_conv,                                                    # Hub > Converter > Basalt (v3.98 patch44)
             "/api/slot-engine": api_slot_engine, "/api/slot-basalt": api_slot_basalt,             # a card's engine and its Basalt settings
@@ -78968,7 +80166,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/acpp-portable": api_acpp_portable,
             "/api/llama-update": api_llama_update,
             "/api/llama-status": api_llama_status,
-            "/api/engine-check": api_engine_check,    # Check Now (v3.98 patch58, item 29) - host only: absent from REMOTE_POST_OK
+            "/api/engine-check": api_engine_check,    # Check for updates (v3.98 patch58, item 29) - host only: absent from REMOTE_POST_OK
             "/api/dir-lock": api_dir_lock,
             "/api/dir-revert": api_dir_revert,
             "/api/dir-info": api_dir_info,
@@ -79650,6 +80848,10 @@ PAGE = """<!doctype html>
   /* the servers with no GPU shown: a cluster with no box, at its line's foot - in line with a GPU's servers beside it
      (v3.98 patch60, item 12; the owner, 20 Dec 13:52: "I see zero reason to show no GPU box in any case") */
   .netclu.netloose { align-self:flex-end; }
+  /* nothing linked yet: the servers' own row, 64 px under the GPUs' (.netband + .netband), centred (v3.99) */
+  .netsrvrow .netcrow { margin-top:0; }
+  /* a provider on a server, switched off: kept there, greyed (v3.99) */
+  .netbox.netoff { opacity:.38; filter:grayscale(1); }
   .netcol { display:flex; flex-direction:column; align-items:center; gap:22px; }
   .netbox { position:relative; background:#12161d; border:none; border-radius:10px;
             padding:8px 12px; width:max-content; min-width:172px; box-sizing:border-box; cursor:grab;
@@ -80263,8 +81465,16 @@ PAGE = """<!doctype html>
                       border-left:3px solid var(--acc);
                       box-shadow:0 1px 0 rgba(255,255,255,.03) inset; }
   #dpane-tts .tsect:first-child, #dpane-song .tsect:first-child, #dpane-lips .tsect:first-child, #setpane-eng .tsect:first-child { margin-top:4px; }
-  /* Check Now beside a Backend Engines page's title (v3.98 patch58, item 29): the button's own type, not the title's */
-  .tsect .engchk { margin:-3px 0 -3px 12px; padding:3px 10px; font-size:11.5px; font-weight:600; letter-spacing:0; text-transform:none; vertical-align:middle; cursor:pointer; }
+  /* Check for updates and Verify All beside a Backend Engines page's title (v3.98 patch58, item 29; v3.99, the owner 20 Dec
+     21:35-21:40): the button's own type, not the title's; its words in the accent; the title a row on ONE text baseline - the
+     title's 13.5 px words and the buttons' 11.5 px words read level only on a shared baseline, centred boxes put the smaller
+     words higher; more room after the title (24 px) than between the buttons (8 px) */
+  .tsect.tsectrow { display:flex; align-items:baseline; flex-wrap:wrap; row-gap:6px; }
+  .tsect.tsectrow .qm { margin-left:6px; }
+  .tsect .engchk { margin:0; padding:3px 7px; font-size:11.5px; font-weight:600; letter-spacing:0; text-transform:none; cursor:pointer; color:var(--acc); }
+  .tsect .engchk:first-of-type { margin-left:24px; }
+  .tsect .engchk + .engchk { margin-left:8px; }
+  .tsect .engchk[disabled] { opacity:.55; cursor:default; }
   .tsect .engchkat { margin-left:8px; font-size:11.5px; font-weight:400; letter-spacing:0; text-transform:none; color:var(--dim); }
 
   /* A title that carries its own explanation. Hovering lifts it and shows the tooltip,
@@ -80284,7 +81494,7 @@ PAGE = """<!doctype html>
   label.ttl:hover .qm, .tsect:hover .qm, .swlab:hover .qm, .qmtip:hover .qm, .dictsubhead:hover .qm,
   button:hover .qm { color:#fff; background:rgba(255,255,255,.18); }
   .qm:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }   /* reached by Tab (v3.98 patch15) */
-  .tsect[title], .qmtip { cursor:help; }
+  .tsect[title], .qmtip, .mandy[title], .mandy[data-tip] { cursor:help; }
   #dpane-lips .swrow .swlab { color:#eef2f7; font-size:12px; font-weight:600; }   /* a switch's words as a title's (v3.97 patch5) */
   /* patch112: the two calibration rows. A class, not per-call inline style, so
      there is ONE copy of the row rules and the height rule below can reach every
@@ -80763,7 +81973,7 @@ PAGE = """<!doctype html>
                  0 0 3px 0 color-mix(in srgb, var(--acc) 55%, transparent); }   /* the vault's selected song (patch18; its box, v3.98 patch55) */
   a.vaultdl { color:inherit; text-decoration:none; min-width:0; padding:2px 8px; font-size:15px; }   /* a viewer's save, worn as the play glyph is (v3.97 patch5) */
   .row > button { white-space:nowrap; }   /* Set folder path / Open folder never wrap to two lines (patch13) */
-  .instrow .mandy[title] { cursor:help; }
+  .instrow .mandy[title], .instrow .mandy[data-tip] { cursor:help; }   /* the harvest moves a title to data-tip (v3.99) */
   .mandybtn { display:inline-block; margin:0; font-size:10px; font-weight:700; letter-spacing:.05em; text-transform:uppercase;
               padding:1px 8px; border-radius:5px; line-height:1.7; border:1px solid var(--acc); color:var(--acc);
               background:rgba(190,242,100,.10); cursor:pointer; }
@@ -82058,7 +83268,9 @@ body.tmaxon #navfly { display:none; }   /* no page-nav over a Full Window termin
 /* a provider reads as on by being LIT, not by a label saying so */
 /* an even grid, not one long row: eighteen providers ran off the right of the
    panel and the last of them sat under the window edge (patch37) */
-#provfilter { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+/* four columns (v3.99; the owner 20 Dec 23:34: "make the providers 4 columns"): the menu as wide as them - auto-fill in a
+   panel as wide as its content gave two, the width "Dialogue Only" gave it */
+#provfilter { display: grid; grid-template-columns: repeat(4, minmax(42px, 1fr));
               gap: 6px; align-items: stretch; }
 .provall { grid-column: 1 / -1; cursor: pointer; font-size: 12px; padding: 5px 9px;
            border: 1px solid var(--line); border-radius: 8px; background: transparent;
@@ -82084,6 +83296,9 @@ body.tmaxon #navfly { display:none; }   /* no page-nav over a Full Window termin
 .pgrp:first-child { margin-top: 0; padding-top: 0; }
 .pgrp:first-child::before { display: none; }
 .topanel .row { gap: 8px; align-items: center; flex-wrap: wrap; }
+/* the Options' switches in rows of five (v3.99; the owner 20 Dec 23:28: "Options into 2 rows instead of one"), fewer where the
+   terminal is narrower - termOptFit picks the most that fit, so no switch is drawn past the menu's edge (23:34) */
+.topanel .row.toptgrid { display: grid; grid-template-columns: repeat(5, max-content); }
 .tmax .tchrome { position: absolute; top: 0; left: 0; right: 0; z-index: 9; padding: 6px 8px; pointer-events: none; }
 .tmax .tchrome .tbar { margin-bottom: 0; }
 .tmax .tbar > * , .tmax .tpanel, .tmax .topanel, .tmax .tppanel { pointer-events: auto; }
@@ -82414,7 +83629,6 @@ body.tmaxidle #navfly { display: none; }
                        background:transparent; border:0; color:var(--txt); cursor:pointer; white-space:nowrap; }
   .logfmtmenu button:hover { background:rgba(181,243,32,.14); color:var(--acc); }
   #dpane-tts .calrow.ttsspdrow { gap:28px; }
-  .tts-spdtag.on { color:var(--acc); border-color:rgba(181,243,32,.55); box-shadow:0 0 8px rgba(181,243,32,.25); }
   /* a character's takes (v3.98 patch42): the columns apart, the page's rows, the chosen one marked */
   .actk2 { width:100%; border-collapse:collapse; font-size:13px; }
   .actk2 th { padding:6px 18px 8px 12px; text-align:left; font-weight:600; color:var(--dim); font-size:11.5px; letter-spacing:.06em;
@@ -82566,7 +83780,7 @@ body.tmaxidle #navfly { display: none; }
         <span class="bgwrap" id="bgwrap"><button class="stop" data-act="bgToggle" title="choose the terminal background">Terminal background color</button><span class="bgpop"><button class="stop bgopt" data-act="bgPick" data-v="0">Midnight</button><button class="stop bgopt" data-act="bgPick" data-v="1">Black</button></span></span>
       </div>
       <div id="tpane-proxy">
-      <div id="twrap-dashboard"><div class="tchrome"><div class="tbar"><div class="hint tail-src" id="dash-src"></div><span style="margin-left:auto"></span><button class="stop provbtn" data-act="termProviders" title="choose which providers this terminal shows - lit is on">Providers</button><button class="stop provbtn" data-act="termServers" title="choose which servers\' direct requests this terminal shows - lit is on. A request the Remote PC sends to a server\'s own port passes through the panel and shows as Direct Server N, with its tokens, speeds and reply; one sent on this PC to 127.0.0.1 and that port goes straight to llama-server and is not seen">Servers</button><button class="stop optbtn" data-act="termOptions" title="show what this terminal puts in, and what it leaves out">Options</button><button class="stop adjbtn" data-act="tmaxAdjust" title="show the font, size and source controls">Adjust</button><span class="tmk" data-hostonly><button class="stop" data-act="termSep" data-kind="dashboard">Separator</button><span class="tmk-pop"><span>A line across this terminal with the date and time, and a reference if you give one - kept in its log.</span><span class="tmk-why"></span><button class="stop" data-act="termMark" data-kind="dashboard" data-what="separators-removed" disabled>Remove Manual Separators</button></span></span><span class="tmk" data-hostonly><button class="stop" data-act="termMark" data-kind="dashboard" data-what="cleared">Clear</button><span class="tmk-pop"><span>This terminal shows nothing from before now, after a restart too - its log files keep every line.</span><button class="stop" data-act="termMark" data-kind="dashboard" data-what="clear-reverted" disabled>Revert Clear</button></span></span><button class="stop" data-act="tailMax" data-kind="dashboard" id="tmaxbtn-dashboard">⛶ Full window</button></div><div class="tppanel"><div class="row" id="provfilter"></div></div><div class="topanel"><div class="row" style="margin-bottom:6px"><span class="hint" style="width:auto">Show in this terminal:</span></div><div class="row"><button class="stop" data-act="termStamps" data-kind="dashboard" title="show or hide the time on every line">Timestamps</button><button class="stop" data-act="termInsTts" title="show the spoken line under the newest dialogue completion">Dialogue Text</button><button class="stop" data-act="termTagOutPti" title="show what the tag injector made of your line">PTI Output</button><button class="stop" data-act="termTagOutPme" title="show what the mood reader made of the scene">PME Output</button><button class="stop" data-act="termThoughts" title="show an NPC's private reasoning on a line above what they said">Thoughts</button><button class="stop" data-act="termActions" title="show the action the action evaluator chose for a character">Actions</button><button class="stop" data-act="termTargets" title="show who the target selector chose to speak next, and to whom - the Meta selector&#39;s pick, and a decision&#39;s speaker and target">Targets</button><button class="stop" data-act="termDecisions" title="show a decision&#39;s other answers under its record - mood, gossip, far, heard, the memory fold and the rest">Decisions</button></div></div><div class="tpanel"><div class="row" style="gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><span class="hint" style="width:auto">Text Scaling:</span><button class="stop" data-act="termScaleMode" data-kind="dashboard" data-mode="auto" id="termscale-auto-dashboard">Auto</button><button class="stop" data-act="termScaleMode" data-kind="dashboard" data-mode="manual" id="termscale-manual-dashboard">Manual</button><button class="stop tscale-btn" data-act="termSizeReset" data-kind="dashboard" id="tscalebtn-dashboard">Default text size</button><button class="stop" data-act="copyRawTail" title="copy this terminal&#39;s feed exactly as the file holds it - for a bug report, before any client-side shaping">Copy raw tail</button></div><div class="row" style="gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><span id="termfs-wrap-dashboard" style="display:none;gap:8px;align-items:center"><span class="hint" style="width:auto">Size</span><select id="termfs-sel-dashboard" data-fskind="dashboard" class="tsel"></select></span><span class="hint" style="width:auto">Font</span><select id="termfont-sel-dashboard" data-fontkind="dashboard" class="tsel tfont"></select><span class="hint" id="termscale-msg-dashboard" style="margin-left:4px"></span></div></div></div><div class="tailbox"><pre class="tail" id="tail-dashboard"></pre></div></div>
+      <div id="twrap-dashboard"><div class="tchrome"><div class="tbar"><div class="hint tail-src" id="dash-src"></div><span style="margin-left:auto"></span><button class="stop provbtn" data-act="termProviders" title="choose which providers this terminal shows - lit is on">Providers</button><button class="stop provbtn" data-act="termServers" title="choose which servers\' direct requests this terminal shows - lit is on. A request the Remote PC sends to a server\'s own port passes through the panel and shows as Direct Server N, with its tokens, speeds and reply; one sent on this PC to 127.0.0.1 and that port goes straight to llama-server and is not seen">Servers</button><button class="stop optbtn" data-act="termOptions" title="show what this terminal puts in, and what it leaves out">Options</button><button class="stop adjbtn" data-act="tmaxAdjust" title="show the font, size and source controls">Adjust</button><span class="tmk" data-hostonly><button class="stop" data-act="termSep" data-kind="dashboard">Separator</button><span class="tmk-pop"><span>A line across this terminal with the date and time, and a reference if you give one - kept in its log.</span><span class="tmk-why"></span><button class="stop" data-act="termMark" data-kind="dashboard" data-what="separators-removed" disabled>Remove Manual Separators</button></span></span><span class="tmk" data-hostonly><button class="stop" data-act="termMark" data-kind="dashboard" data-what="cleared">Clear</button><span class="tmk-pop"><span>This terminal shows nothing from before now, after a restart too - its log files keep every line.</span><button class="stop" data-act="termMark" data-kind="dashboard" data-what="clear-reverted" disabled>Revert Clear</button></span></span><button class="stop" data-act="tailMax" data-kind="dashboard" id="tmaxbtn-dashboard">⛶ Full window</button></div><div class="tppanel"><div class="row" id="provfilter"></div></div><div class="topanel"><div class="row" style="margin-bottom:6px"><span class="hint" style="width:auto">Show in this terminal:</span></div><div class="row toptgrid"><button class="stop" data-act="termStamps" data-kind="dashboard" title="show or hide the time on every line">Timestamps</button><button class="stop" data-act="termInsTts" title="show the spoken line under the newest dialogue completion">Dialogue Text</button><button class="stop" data-act="termAudioSpeed" title="show the Audio Speed in each spoken line&#39;s realtime bracket, e.g. (⚡ 1.87x, ⏩ +25%) - none at 0%">Audio Speed</button><button class="stop" data-act="termTagOutPti" title="show what the tag injector made of your line">PTI Output</button><button class="stop" data-act="termTagOutPme" title="show what the mood reader made of the scene">PME Output</button><button class="stop" data-act="termThoughts" title="show an NPC's private reasoning on a line above what they said">Thoughts</button><button class="stop" data-act="termActions" title="show the action the action evaluator chose for a character">Actions</button><button class="stop" data-act="termTargets" title="show who the target selector chose to speak next, and to whom - the Meta selector&#39;s pick, and a decision&#39;s speaker and target">Targets</button><button class="stop" data-act="termDecisions" title="show a decision&#39;s other answers under its record - mood, gossip, far, heard, the memory fold and the rest">Decisions</button></div></div><div class="tpanel"><div class="row" style="gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><span class="hint" style="width:auto">Text Scaling:</span><button class="stop" data-act="termScaleMode" data-kind="dashboard" data-mode="auto" id="termscale-auto-dashboard">Auto</button><button class="stop" data-act="termScaleMode" data-kind="dashboard" data-mode="manual" id="termscale-manual-dashboard">Manual</button><button class="stop tscale-btn" data-act="termSizeReset" data-kind="dashboard" id="tscalebtn-dashboard">Default text size</button><button class="stop" data-act="copyRawTail" title="copy this terminal&#39;s feed exactly as the file holds it - for a bug report, before any client-side shaping">Copy raw tail</button></div><div class="row" style="gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><span id="termfs-wrap-dashboard" style="display:none;gap:8px;align-items:center"><span class="hint" style="width:auto">Size</span><select id="termfs-sel-dashboard" data-fskind="dashboard" class="tsel"></select></span><span class="hint" style="width:auto">Font</span><select id="termfont-sel-dashboard" data-fontkind="dashboard" class="tsel tfont"></select><span class="hint" id="termscale-msg-dashboard" style="margin-left:4px"></span></div></div></div><div class="tailbox"><pre class="tail" id="tail-dashboard"></pre></div></div>
       </div>
       <div id="tpane-think" style="display:none">
     <div id="twrap-thinking"><div class="tchrome"><div class="tbar"><div class="hint tail-src" id="think-src"></div><span style="margin-left:auto"></span><button class="stop" data-act="termStamps" data-kind="thinking" title="show or hide the time on every line">Timestamps</button><button class="stop adjbtn" data-act="tmaxAdjust" title="show the font, size and source controls">Adjust</button><span class="tmk" data-hostonly><button class="stop" data-act="termSep" data-kind="thinking">Separator</button><span class="tmk-pop"><span>A line across this terminal with the date and time, and a reference if you give one - kept in its log.</span><span class="tmk-why"></span><button class="stop" data-act="termMark" data-kind="thinking" data-what="separators-removed" disabled>Remove Manual Separators</button></span></span><span class="tmk" data-hostonly><button class="stop" data-act="termMark" data-kind="thinking" data-what="cleared">Clear</button><span class="tmk-pop"><span>This terminal shows nothing from before now, after a restart too - its log files keep every line.</span><button class="stop" data-act="termMark" data-kind="thinking" data-what="clear-reverted" disabled>Revert Clear</button></span></span><button class="stop" data-act="tailMax" data-kind="thinking" id="tmaxbtn-thinking">⛶ Full window</button></div><div class="tpanel"><div class="row" style="gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><span class="hint" style="width:auto">Text Scaling:</span><button class="stop" data-act="termScaleMode" data-kind="thinking" data-mode="auto" id="termscale-auto-thinking">Auto</button><button class="stop" data-act="termScaleMode" data-kind="thinking" data-mode="manual" id="termscale-manual-thinking">Manual</button><button class="stop tscale-btn" data-act="termSizeReset" data-kind="thinking" id="tscalebtn-thinking">Default text size</button></div><div class="row" style="gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><span id="termfs-wrap-thinking" style="display:none;gap:8px;align-items:center"><span class="hint" style="width:auto">Size</span><select id="termfs-sel-thinking" data-fskind="thinking" class="tsel"></select></span><span class="hint" style="width:auto">Font</span><select id="termfont-sel-thinking" data-fontkind="thinking" class="tsel tfont"></select><span class="hint" id="termscale-msg-thinking" style="margin-left:4px"></span></div></div></div><div class="tailbox"><pre class="tail" id="tail-thinking"></pre></div></div>
@@ -82575,8 +83789,8 @@ body.tmaxidle #navfly { display: none; }
     <div id="twrap-split">
       <div class="tchrome"><div class="tbar" style="justify-content:flex-end"><button class="stop tmaxonly" data-act="termStamps" data-kind="splitt" title="show or hide the time on every line in the right terminal">Timestamps</button><button class="stop tmaxonly" id="splitins-t-max" data-act="termInsTts" title="show the spoken line under the newest dialogue completion">Dialogue Text</button><button class="stop adjbtn tmaxonly" data-act="tmaxAdjust" data-tc="tchrome-splitt" title="font and size controls for the right terminal">Adjust</button><button class="stop" data-act="tailMax" data-kind="split" id="tmaxbtn-split">⛶ Full window</button></div></div>
       <div class="splitgrid" style="display:flex;gap:10px;align-items:stretch">
-        <div style="flex:1;min-width:0;display:flex;flex-direction:column"><div class="tchrome"><div class="tbar"><select class="tsel" id="splitsel-d" data-act="splitFeed" data-side="d" title="which log this pane shows"></select><div class="hint tail-src" id="split-src-d"></div><span style="margin-left:auto"></span><button class="stop optbtn" id="splitopt-d" data-act="termOptions" title="show what this terminal puts in, and what it leaves out">Options</button><button class="stop adjbtn" data-act="tmaxAdjust" title="show the font and size controls">Adjust</button></div><div class="topanel"><div class="row" style="margin-bottom:6px"><span class="hint" style="width:auto">Show in this terminal:</span></div><div class="row"><button class="stop" data-act="termStamps" data-kind="splitd" title="show or hide the time on every line">Timestamps</button><button class="stop" id="splitins-d" data-act="termInsTts" title="show the spoken line under the newest dialogue completion">Dialogue Text</button><button class="stop" data-act="termTagOutPti" title="show what the tag injector made of your line">PTI Output</button><button class="stop" data-act="termTagOutPme" title="show what the mood reader made of the scene">PME Output</button><button class="stop" data-act="termThoughts" title="show an NPC's private reasoning on a line above what they said">Thoughts</button><button class="stop" data-act="termActions" title="show the action the action evaluator chose for a character">Actions</button><button class="stop" data-act="termTargets" title="show who the target selector chose to speak next, and to whom - the Meta selector&#39;s pick, and a decision&#39;s speaker and target">Targets</button><button class="stop" data-act="termDecisions" title="show a decision&#39;s other answers under its record - mood, gossip, far, heard, the memory fold and the rest">Decisions</button></div></div><div class="tpanel"><div class="row" style="gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><span class="hint" style="width:auto">Text Scaling:</span><button class="stop" data-act="termScaleMode" data-kind="splitd" data-mode="auto" id="termscale-auto-splitd">Auto</button><button class="stop" data-act="termScaleMode" data-kind="splitd" data-mode="manual" id="termscale-manual-splitd">Manual</button><button class="stop tscale-btn" data-act="termSizeReset" data-kind="splitd" id="tscalebtn-splitd">Default text size</button></div><div class="row" style="gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><span id="termfs-wrap-splitd" style="display:none;gap:8px;align-items:center"><span class="hint" style="width:auto">Size</span><select id="termfs-sel-splitd" data-fskind="splitd" class="tsel"></select></span><span class="hint" style="width:auto">Font</span><select id="termfont-sel-splitd" data-fontkind="splitd" class="tsel tfont"></select><span class="hint" id="termscale-msg-splitd" style="margin-left:4px"></span></div></div></div><div class="tailbox" style="flex:1;min-height:0"><pre class="tail tail-cap" id="tail-splitd"></pre></div></div>
-        <div style="flex:1;min-width:0;display:flex;flex-direction:column"><div class="tchrome" id="tchrome-splitt"><div class="tbar"><select class="tsel" id="splitsel-t" data-act="splitFeed" data-side="t" title="which log this pane shows"></select><div class="hint tail-src" id="split-src-t"></div><span style="margin-left:auto"></span><button class="stop optbtn" id="splitopt-t" data-act="termOptions" title="show what this terminal puts in, and what it leaves out">Options</button><button class="stop adjbtn" id="adjbtn-splitt" data-act="tmaxAdjust" title="show the font and size controls">Adjust</button></div><div class="topanel"><div class="row" style="margin-bottom:6px"><span class="hint" style="width:auto">Show in this terminal:</span></div><div class="row"><button class="stop" data-act="termStamps" data-kind="splitt" title="show or hide the time on every line">Timestamps</button><button class="stop" id="splitins-t" data-act="termInsTts" title="show the spoken line under the newest dialogue completion">Dialogue Text</button><button class="stop" data-act="termTagOutPti" title="show what the tag injector made of your line">PTI Output</button><button class="stop" data-act="termTagOutPme" title="show what the mood reader made of the scene">PME Output</button><button class="stop" data-act="termThoughts" title="show an NPC's private reasoning on a line above what they said">Thoughts</button><button class="stop" data-act="termActions" title="show the action the action evaluator chose for a character">Actions</button><button class="stop" data-act="termTargets" title="show who the target selector chose to speak next, and to whom - the Meta selector&#39;s pick, and a decision&#39;s speaker and target">Targets</button><button class="stop" data-act="termDecisions" title="show a decision&#39;s other answers under its record - mood, gossip, far, heard, the memory fold and the rest">Decisions</button></div></div><div class="tpanel"><div class="row" style="gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><span class="hint" style="width:auto">Text Scaling:</span><button class="stop" data-act="termScaleMode" data-kind="splitt" data-mode="auto" id="termscale-auto-splitt">Auto</button><button class="stop" data-act="termScaleMode" data-kind="splitt" data-mode="manual" id="termscale-manual-splitt">Manual</button><button class="stop tscale-btn" data-act="termSizeReset" data-kind="splitt" id="tscalebtn-splitt">Default text size</button></div><div class="row" style="gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><span id="termfs-wrap-splitt" style="display:none;gap:8px;align-items:center"><span class="hint" style="width:auto">Size</span><select id="termfs-sel-splitt" data-fskind="splitt" class="tsel"></select></span><span class="hint" style="width:auto">Font</span><select id="termfont-sel-splitt" data-fontkind="splitt" class="tsel tfont"></select><span class="hint" id="termscale-msg-splitt" style="margin-left:4px"></span></div></div></div><div class="tailbox" style="flex:1;min-height:0"><pre class="tail tail-cap" id="tail-splitt"></pre></div></div>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column"><div class="tchrome"><div class="tbar"><select class="tsel" id="splitsel-d" data-act="splitFeed" data-side="d" title="which log this pane shows"></select><div class="hint tail-src" id="split-src-d"></div><span style="margin-left:auto"></span><button class="stop optbtn" id="splitopt-d" data-act="termOptions" title="show what this terminal puts in, and what it leaves out">Options</button><button class="stop adjbtn" data-act="tmaxAdjust" title="show the font and size controls">Adjust</button></div><div class="topanel"><div class="row" style="margin-bottom:6px"><span class="hint" style="width:auto">Show in this terminal:</span></div><div class="row toptgrid"><button class="stop" data-act="termStamps" data-kind="splitd" title="show or hide the time on every line">Timestamps</button><button class="stop" id="splitins-d" data-act="termInsTts" title="show the spoken line under the newest dialogue completion">Dialogue Text</button><button class="stop" data-act="termAudioSpeed" title="show the Audio Speed in each spoken line&#39;s realtime bracket, e.g. (⚡ 1.87x, ⏩ +25%) - none at 0%">Audio Speed</button><button class="stop" data-act="termTagOutPti" title="show what the tag injector made of your line">PTI Output</button><button class="stop" data-act="termTagOutPme" title="show what the mood reader made of the scene">PME Output</button><button class="stop" data-act="termThoughts" title="show an NPC's private reasoning on a line above what they said">Thoughts</button><button class="stop" data-act="termActions" title="show the action the action evaluator chose for a character">Actions</button><button class="stop" data-act="termTargets" title="show who the target selector chose to speak next, and to whom - the Meta selector&#39;s pick, and a decision&#39;s speaker and target">Targets</button><button class="stop" data-act="termDecisions" title="show a decision&#39;s other answers under its record - mood, gossip, far, heard, the memory fold and the rest">Decisions</button></div></div><div class="tpanel"><div class="row" style="gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><span class="hint" style="width:auto">Text Scaling:</span><button class="stop" data-act="termScaleMode" data-kind="splitd" data-mode="auto" id="termscale-auto-splitd">Auto</button><button class="stop" data-act="termScaleMode" data-kind="splitd" data-mode="manual" id="termscale-manual-splitd">Manual</button><button class="stop tscale-btn" data-act="termSizeReset" data-kind="splitd" id="tscalebtn-splitd">Default text size</button></div><div class="row" style="gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><span id="termfs-wrap-splitd" style="display:none;gap:8px;align-items:center"><span class="hint" style="width:auto">Size</span><select id="termfs-sel-splitd" data-fskind="splitd" class="tsel"></select></span><span class="hint" style="width:auto">Font</span><select id="termfont-sel-splitd" data-fontkind="splitd" class="tsel tfont"></select><span class="hint" id="termscale-msg-splitd" style="margin-left:4px"></span></div></div></div><div class="tailbox" style="flex:1;min-height:0"><pre class="tail tail-cap" id="tail-splitd"></pre></div></div>
+        <div style="flex:1;min-width:0;display:flex;flex-direction:column"><div class="tchrome" id="tchrome-splitt"><div class="tbar"><select class="tsel" id="splitsel-t" data-act="splitFeed" data-side="t" title="which log this pane shows"></select><div class="hint tail-src" id="split-src-t"></div><span style="margin-left:auto"></span><button class="stop optbtn" id="splitopt-t" data-act="termOptions" title="show what this terminal puts in, and what it leaves out">Options</button><button class="stop adjbtn" id="adjbtn-splitt" data-act="tmaxAdjust" title="show the font and size controls">Adjust</button></div><div class="topanel"><div class="row" style="margin-bottom:6px"><span class="hint" style="width:auto">Show in this terminal:</span></div><div class="row toptgrid"><button class="stop" data-act="termStamps" data-kind="splitt" title="show or hide the time on every line">Timestamps</button><button class="stop" id="splitins-t" data-act="termInsTts" title="show the spoken line under the newest dialogue completion">Dialogue Text</button><button class="stop" data-act="termAudioSpeed" title="show the Audio Speed in each spoken line&#39;s realtime bracket, e.g. (⚡ 1.87x, ⏩ +25%) - none at 0%">Audio Speed</button><button class="stop" data-act="termTagOutPti" title="show what the tag injector made of your line">PTI Output</button><button class="stop" data-act="termTagOutPme" title="show what the mood reader made of the scene">PME Output</button><button class="stop" data-act="termThoughts" title="show an NPC's private reasoning on a line above what they said">Thoughts</button><button class="stop" data-act="termActions" title="show the action the action evaluator chose for a character">Actions</button><button class="stop" data-act="termTargets" title="show who the target selector chose to speak next, and to whom - the Meta selector&#39;s pick, and a decision&#39;s speaker and target">Targets</button><button class="stop" data-act="termDecisions" title="show a decision&#39;s other answers under its record - mood, gossip, far, heard, the memory fold and the rest">Decisions</button></div></div><div class="tpanel"><div class="row" style="gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><span class="hint" style="width:auto">Text Scaling:</span><button class="stop" data-act="termScaleMode" data-kind="splitt" data-mode="auto" id="termscale-auto-splitt">Auto</button><button class="stop" data-act="termScaleMode" data-kind="splitt" data-mode="manual" id="termscale-manual-splitt">Manual</button><button class="stop tscale-btn" data-act="termSizeReset" data-kind="splitt" id="tscalebtn-splitt">Default text size</button></div><div class="row" style="gap:8px;margin-bottom:6px;align-items:center;flex-wrap:wrap"><span id="termfs-wrap-splitt" style="display:none;gap:8px;align-items:center"><span class="hint" style="width:auto">Size</span><select id="termfs-sel-splitt" data-fskind="splitt" class="tsel"></select></span><span class="hint" style="width:auto">Font</span><select id="termfont-sel-splitt" data-fontkind="splitt" class="tsel tfont"></select><span class="hint" id="termscale-msg-splitt" style="margin-left:4px"></span></div></div></div><div class="tailbox" style="flex:1;min-height:0"><pre class="tail tail-cap" id="tail-splitt"></pre></div></div>
       </div>
     </div>
       </div>
@@ -83259,9 +84473,13 @@ const PERM_TREE = {
       "Hold clocks on a server card, this PC only: the first time it is switched on for a card, Windows asks (UAC) to register two tasks in Task Scheduler's PandorumLLM folder - hold and release, your own, run with highest privileges whether you are signed in or not, with no password stored, so no window shows - each running NVIDIA's nvidia-smi.exe (System32 or NVIDIA's folder) with fixed arguments: -lgc and -lmc at the card's top clocks, and -rgc and -rmc. The panel starts them with schtasks while a server with it on runs and when the last one stops; the cards it holds are kept in clock-hold.json in the panel's folder. Switching it off leaves the tasks; Task Scheduler removes them",
       "Python's Update: the panel closes, winget - Windows' own installer - installs it from python.org, and the panel starts again; the llama.cpp and audio.cpp servers keep running - the Lip Sync server, which runs on the panel's Python, is stopped by hand first. The panel keeps the package id and the version winget installed at its asking, to tell one updated outside it",
       "Before the panel starts, the launcher checks Python and PowerShell 7 and says what it found; its Install Python starts winget",
-      "Install receipts: install-receipts.json in the panel's folder - written only at the end of an install the panel ran, from the files it checked; at each start the files' sizes and times are compared, and by content before Log > Save. No paths, names or addresses; nothing is sent anywhere",
+      "Install receipts: install-receipts.json in the panel's folder - written only at the end of an install the panel ran, from the files it checked; at each start the files' sizes and times are compared, and by content before Log > Save. No paths, names or addresses; nothing is sent anywhere. A receipt is an install's Install ID",
+      "The verifier: every engine, Python and tool the panel installs matched against the release the panel would install for it, file by file by SHA-256 - its match record beside the receipts in install-receipts.json. After each install from the files it checked, at each start in the background, and when a server, the TTS, the Song Generator or a Build starts (a difference said, the start goes on); Verify All on each Backend Engines page. An install with no record is matched against its release once - downloaded from its publisher into logs\\_verify, checked against its sha256, compared and deleted. Nothing on an install is changed but Python's compiled caches; the panel's own Python is matched against python.org's installer, its packages unpacked by Windows' msiexec /a into a scratch folder - nothing installed, nothing registered",
+      "The Start-up checks: PowerShell 7, the llama.cpp build the cards found want - CUDA for NVIDIA cards, Vulkan for others, both for both, as Backend Engines installs it - and the ports in use",
+      "PandorumLLM's own files matched at each start against its release's manifest.sha256.txt, and after its own update as the update's last stage",
+      "A fresh install's Start-up checks offer an older PandorumLLM's settings: its fleet-config.json read, never run, the old folder never changed; its Sample Vault and Voice Vault copied in",
       "Checking for newer audio.cpp, llama.cpp, Basalt, PowerShell 7 and PandorumLLM releases (asks github.com), and for a newer Python (asks winget). GitHub's answers are kept in github-answers.json in the panel's folder, so a restart reads them; nothing is asked of GitHub's API while its hourly limit for this network is used up - the releases' own pages on github.com are read instead (releases.atom, each release's page and its file list). An optional GitHub token, set on Settings > Backend Engines, is kept in fleet-config.json, never shown on a page or written to a log, and sent to api.github.com alone. On a second PC, the AI PC's panel is asked first for the answers it keeps",
-      "Updating PandorumLLM itself: fetches the release from github.com, checks it against the published sha256, replaces files inside the PandorumLLM folder only, keeps a backup of the previous version in logs, and restarts"]],
+      "Updating PandorumLLM itself: fetches the release from github.com, checks it against the published sha256, replaces files inside the PandorumLLM folder only, keeps a backup of the previous version in logs, matches every file against the release's manifest, and restarts; asked by a panel before v3.99, it writes v3.99 into a new folder beside that one, leaves the old folder as it was, and starts it there"]],
     ["SETTINGS, FILES AND LOGS", [
       "Settings: folders, engines, permissions - model folder, all file & log access",
       "panel-run.json in the panel's folder: this session's process id and port, removed as it exits - the next start waits for a session still closing instead of taking another port",
@@ -83275,9 +84493,11 @@ const PERM_TREE = {
       "Client Settings: what this panel may change on each of its five clients",
       "Shows each client's own pages in a sandbox - a client's page reaches nothing on this PC"]],
     ["WHERE ANYTHING COMES FROM", [
-      "github.com: releases of llama.cpp, audio.cpp, Basalt, PowerShell 7 and PandorumLLM, and the converters' files - llama.cpp's and Basalt's - each against its sha256 or git id",
+      "github.com: releases of llama.cpp, audio.cpp, Basalt, PowerShell 7, python-build-standalone's Pythons and PandorumLLM, and the converters' files - llama.cpp's and Basalt's - each against its sha256 or git id",
       "huggingface.co: models, their cards and lists - each file against the sha256 its publisher states",
-      "PyPI's file host: the Converter's and Basalt's Python packages - the Converter's each against the sha256 PyPI publishes, Basalt's each against the sha256 its uv.lock holds; nothing else of PyPI is asked",
+      "PyPI's file host: the Converter's and Basalt's Python packages - the Converter's each against the sha256 PyPI publishes, Basalt's each against the sha256 its uv.lock holds",
+      "pypi.org: a package's own record - its files and their sha256 - read only when a Basalt release's requirements.txt or llama.cpp's converter names a version the panel's lock does not carry; nothing else of PyPI is asked",
+      "python.org: the installer of the panel's own Python's version, for the verifier alone - checked against the sha256 python.org states",
       "winget, Windows' own installer: Python, from python.org - checked by winget against its package record's sha256",
       "Their files come from those sites' own file hosts too: githubusercontent.com, and Hugging Face's cdn hosts and xethub.hf.co",
       "Your AI PC's panel, on the LAN: a second PC reads the GitHub release answers it keeps, instead of asking GitHub",
@@ -83426,11 +84646,8 @@ function permSettingsHtml() {
         + "Note: the first time PandorumLLM starts, Windows may ask to allow it on networks - allow Private networks "
         + "only. SkyrimNet reaches the provider ports, which follow the Remote IP on Proxy › Proxy Setup - this "
         + "switch is the panel page alone, and the Server list below, when that is on too.")
-    +   '<button id="netmode-on" class="stop" onclick="setNetMode(true)">On</button>'
-    +   '<button id="netmode-off" class="stop" onclick="setNetMode(false)">Off</button>'
-    +   '<span class="hint" id="netmode-state"></span></div>'
+    +   swToggle(false, 'id="netmode-sw" data-act="netModeSw"', "") + '<span class="hint" id="netmode-state"></span></div>'
     + '<div id="netmode-url" class="hint" style="margin-top:8px"></div>'
-    + '<div id="netmode-note" style="margin-top:10px;line-height:1.5;font-weight:600"></div>'
     // THE SERVER LIST (v3.98 patch60, item 9): its own switch, under Remote Access's - a program on another PC reads the
     // servers there, read-only, while both are on
     + '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px">' + qmTip("<b>Server list</b>",
@@ -83439,21 +84656,23 @@ function permSettingsHtml() {
         + "the Remote PC, and what the panel has read of its model - its name, kind, family and size. No folders, command lines, "
         + "keys, logs, names of this PC or its user, or addresses. This PC reads it, and so do the PCs Remote Access lets in while "
         + "it is on. Off by default: then the address answers 404")
-    +   '<button id="fleetlist-on" class="stop" data-hostonly onclick="setFleetList(true)">On</button>'
-    +   '<button id="fleetlist-off" class="stop" data-hostonly onclick="setFleetList(false)">Off</button>'
-    +   '<span class="hint" id="fleetlist-state"></span></div>'
+    +   swToggle(false, 'id="fleetlist-sw" data-act="fleetListSw" data-hostonly', "") + '<span class="hint" id="fleetlist-state"></span></div>'
     + '<div id="fleetlist-url" class="hint" style="margin-top:8px"></div>'
     + '</div>'
     + trustCardHtml();
 }
+// A REMOTE ACCESS SWITCH'S STATE, IN ONE WORD (v3.99; the owner, 20 Dec 22:20: "merge each button pairs into a toggle switch.
+// also no need on or off confirmation text next to it", 22:25: "actually we can add simple On (green) and Off (grey)
+// confirmation text"): the switch set to the state the panel reports - a declined question puts it back - and its word
+function swStatePaint(swId, stId, on) {
+  const sw = document.getElementById(swId), st = document.getElementById(stId);
+  if (sw) sw.checked = !!on;
+  if (st) st.innerHTML = on ? '<span style="color:var(--ok);font-weight:600">On</span>' : '<span style="color:var(--dim);font-weight:600">Off</span>';
+}
 function fleetListPaint(r) {
   const on = !!r.fleetList, lan = r.mode === "lan" && r.lanUrl;
-  const bon = document.getElementById("fleetlist-on"), boff = document.getElementById("fleetlist-off");
-  const st = document.getElementById("fleetlist-state"), url = document.getElementById("fleetlist-url");
-  if (bon) bon.classList.toggle("on", on);
-  if (boff) boff.classList.toggle("on", !on);
-  if (st) st.innerHTML = !on ? "OFF - /fleet.json answers 404" : lan ? '<span style="color:var(--ok)">ON - this PC and the PCs Remote Access lets in read it</span>'
-    : '<span style="color:var(--ok)">ON - this PC reads it; other PCs once Remote Access is on</span>';
+  const url = document.getElementById("fleetlist-url");
+  swStatePaint("fleetlist-sw", "fleetlist-state", on);
   if (url) url.innerHTML = !on ? "" : 'Read at: <b class="hb">' + esc((lan ? r.lanUrl : "http://127.0.0.1:" + (r.port || "") + "/") + "fleet.json") + '</b>';
 }
 async function setFleetList(on) {
@@ -83465,18 +84684,12 @@ async function loadNetInfo() {
   try {
     const r = await post("/api/network-info", {});
     window.__net = r;
-    const bon = document.getElementById("netmode-on"), boff = document.getElementById("netmode-off"), st = document.getElementById("netmode-state"), url = document.getElementById("netmode-url");
+    const url = document.getElementById("netmode-url");
     const on = r.mode === "lan";
-    if (bon) bon.classList.toggle("on", on);
-    if (boff) boff.classList.toggle("on", !on);
-    if (st) st.innerHTML = on
-      ? '<span style="color:var(--ok)">ON - other PCs on your LAN can open the read-only view</span>'
-      : "OFF - only this PC can open the panel";
+    swStatePaint("netmode-sw", "netmode-state", on);
     if (url) url.innerHTML = (r.mode === "lan" && r.lanUrl)
       ? ('Open from another PC at: <b class="hb" style="color:#4da3ff;text-shadow:0 0 7px rgba(77,163,255,.6),0 0 2px rgba(77,163,255,.9)">' + esc(r.lanUrl) + '</b>')
       : "";
-    const note = document.getElementById("netmode-note");
-    if (note) note.innerHTML = on ? "" : '<span style="color:var(--warn)">Remote access is OFF - only this PC can open the panel.</span>';
     trustPaint(r);                                 // this panel as a client (v3.91 patch2)
     fleetListPaint(r);                             // the server list (v3.98 patch60, item 9)
   } catch (e) {}
@@ -90205,36 +91418,63 @@ function convConvField(s) {
 }
 // the Python: the panel's own environment, or a custom one Settings names in its place - its check, its packages against
 // the panel's lock, the converter's own test
+// LLAMA.CPP'S PYTHON, ON HUB › CONVERTER ALONE (v3.99, item 10; the owner 20 Dec 22:07: "there's no point to show llama.cpp
+// python on runtimes page, it's enough to be only on llama.cpp converter page"; 22:12: "the same expandable tree appearance and
+// layout as on runtimes page"): the environment llama.cpp's converter runs in, made from its own Python (v3.98 patch54, item
+// 23) - its line row and its folding package tree as Runtimes draws a Python, Install, Update, Reinstall and Uninstall, its
+// check, its drop zone and its progress. A custom environment (Settings › Folder Settings) is the user's: its packages, read
+// by its check, in the same tree
 function convPyField(s) {
-  const e = s.env || {}, p = s.python || {}, t = s.test || {}, custom = !!s.custom, ro = pageIsRemote();
-  const g0 = installFor("converter"), g = g0.what === "convenv" ? g0 : {}, busy = !!g0.running;
-  const rows = [];
-  let head = instHead("Python", custom ? "Your own environment, set as Converter Python on Settings › Folder Settings - the panel installs"
-    + " nothing into it: a package it lacks is named here with the command that adds it"
-    : "torch, transformers and the converter's other packages, at the versions the panel's lock names, in an environment made from the converter's"
-    + " own Python" + (e.base ? " (" + e.base + ")" : "") + " - python-build-standalone, apart from the panel's - needed for safetensors models. Runtimes shows it too");
-  // THE CONVERTER FIRST (v3.98 patch17, the owner): the panel's own Python is made for llama.cpp's converter and tested
-  // with it - greyed, red, and said, until the converter above is installed
-  const noConv = !custom && !s.has;
-  if (custom) head += " " + instPill("your own environment", INST.dim, p.py || "");
-  else head += " " + convEnvCtl(e, noConv, false) + rcptPill(["llpy-python", "llpy-env"]);      // (v3.98 patch60, item 10)
-  rows.push(head);
-  if (custom || e.state === "ok" || e.state === "update") rows.push(convPyCheckRow(s, p, t, custom));
-  if (noConv) rows.push(convFieldHint('<span style="color:var(--err)">Install the Converter above first - the Python is made for '
-    + 'llama.cpp’s converter and tested with it.</span>'));                                       // (v3.98 patch17)
-  if (e.why && !custom) rows.push(convFieldHint('<span style="color:var(--warn)">' + esc(e.why) + '</span>'));      // in every state (the review)
-  rows.push(convFieldHint(custom
-    ? '<code>' + esc(p.py || "") + '</code>, set as Converter Python on ' + pageLink("Settings › Folder Settings", "goFolders", "") + ' - left blank, the converter runs with the panel&#39;s own, installed here'
-    : 'installs into <code>' + esc(e.dir || "") + '</code>'));
-  rows.push(convPkgsRow(e, p, custom));
-  return '<div id="conv-f-py">' + instField(rows, custom ? null : { field: "convenv", what: "the wheels the panel’s lock names, from PyPI" })   // (v3.98 patch51, item 5)
-    + convFieldEnd(g, "Installing the converter's Python",
+  const e = s.env || {}, p = s.python || {}, t = s.test || {}, custom = !!s.custom;
+  const g0 = installFor("converter"), g = g0.what === "convenv" ? g0 : {};
+  const noConv = !custom && !s.has;                       // the converter first (v3.98 patch17)
+  const extra = [];
+  if (custom || e.state === "ok" || e.state === "update") extra.push(convPyCheckRow(s, p, t, custom));
+  if (noConv) extra.push(convFieldHint('<span style="color:var(--err)">Install the Converter above first - the Python is made for '
+    + 'llama.cpp’s converter and tested with it.</span>'));
+  if (e.why && !custom) extra.push(convFieldHint('<span style="color:var(--warn)">' + esc(e.why) + '</span>'));      // in every state (the review)
+  const end = convFieldEnd(g, "Installing the converter's Python",
     e.state === "absent" ? "Not installed" : e.state === "broken" ? "Not reinstalled - the environment is still broken"
-      : e.state === "update" ? "Not updated - the environment in place serves on" : "Not reinstalled - the environment in place serves on") + '</div>';
+      : e.state === "update" ? "Not updated - the environment in place serves on" : "Not reinstalled - the environment in place serves on");
+  const wrap = function (inner) { return '<div id="conv-f-py">' + inner + end + '</div>'; };
+  if (custom) {
+    const pk = convPkgTree(e, p, true);
+    return wrap(instField([instHead("Python", "Your own environment, set as Converter Python on Settings › Folder Settings - the panel installs"
+        + " nothing into it: a package it lacks is named here with the command that adds it") + " " + instPill("your own environment", INST.dim, p.py || "")]
+      .concat(extra, [convFieldHint('<code>' + esc(p.py || "") + '</code>, set as Converter Python on ' + pageLink("Settings › Folder Settings", "goFolders", "")
+        + ' - left blank, the converter runs with the panel&#39;s own, installed here')], pk.length ? [hftHtml(pk.map(function (r) { return [r[0] - 1, r[1], r[2]]; }))] : []), null));
+  }
+  const own = e.ownPython || {}, tree = {};
+  const xy = String(own.xy || ""), ownId = pyMinorOf(own.version) || (xy ? xy.charAt(0) + "." + xy.slice(1) : "");
+  // MADE FROM ANOTHER PYTHON (v3.98 patch60, item 6): until Update gives it its own, its row is the Python it was made from -
+  // its line, its packages under it - and nothing is said to be "not recorded"
+  const other = e.state === "update" && e.updateWhy === "python", envId = pyMinorOf(e.python), id = other ? envId : (ownId || envId);
+  // made from another Python: its row is that one's; with no Python of its own here (off Windows, the panel's) its environment's
+  const line = other ? { id: envId, label: "Python " + envId, short: "python.org’s",
+                         who: "python.org’s Python " + e.python + " - the environment was made from it before the converter had a Python of its own" }
+    : ownId ? pbsLine(id, "llama.cpp’s converter’s own Python")
+    : { id: envId, label: "Python " + envId, short: "the Python it was made from", who: "the Python its environment was made from - Python " + e.python };
+  const made = e.state === "ok" || e.state === "update";
+  if (made && id) tree[id] = convPkgTree(e, p, false);
+  const eng = Object.assign({}, pyEngine(), { lineDefs: id ? [line] : [], lines: id ? { [id]: other ? e.python : (own.version || "") } : {}, tree: tree,
+    installedLine: made ? pyMinorOf(e.python) : "", version: made ? e.python : "", behind: false, next: "", err: "", use: null, kind: other || own.version ? "64-bit" : "",
+    need: other ? "made from python.org’s Python " + e.python + " until Update gives it its own (Python " + (e.newest || ownId) + ")"
+      : "llama.cpp’s converter runs on it - a Python of its own" + (own.version ? " (" + own.version + ")" : "") + ", apart from the panel’s", dir: e.dir || "",
+    extra: extra,
+    // (v3.98 patch60, items 6, 8 and 17)
+    headTip: "llama.cpp's converter is a Python program: an environment in the panel's folder, made from its own Python beside it - "
+      + "python-build-standalone's CPython, the newest Python line the panel's lock has a full set of packages for (" + (e.newest || id) + " today), from github.com, "
+      + "checked against its release's SHA256SUMS - needed for safetensors models. Update moves it to a newer line once the lock has one - in a folder of its version, "
+      + "beside the one in place until its environment passes its test. Its packages are the panel's lock " + (e.want || "") + ", each wheel from PyPI checked against "
+      + "its sha256." });
+  eng.rcpt = ["llpy-python", "llpy-env"];                    // (v3.98 patch60, item 10)
+  return wrap(instEngineField("Python", eng, "rt", convEnvCtl(e, noConv)
+      + (e.state !== "absent" || own.version ? uninstallBtn("llpy", "", "python", !!g0.running, "delete llama.cpp’s Python - its environment and its own CPython") : ""),
+    null, { field: "convenv", what: "the wheels the panel’s lock names, from PyPI" }));   // (v3.98 patch51, item 5)
 }
-// LLAMA.CPP'S PYTHON'S BUTTON AND STATE (v3.98 patch59, item 4): one for Hub › Converter's field and Runtimes' - rt: the
-// installed pill left to the line's row, which says it there
-function convEnvCtl(e, noConv, rt) {
+// LLAMA.CPP'S PYTHON'S BUTTON AND STATE (v3.98 patch59, item 4): the installed pill left to the line's row, which says it
+// there (v3.99, item 10)
+function convEnvCtl(e, noConv) {
   const ro = pageIsRemote(), g0 = installFor("converter"), busy = !!g0.running, dis = ro || busy || !!e.why || noConv;
   return '<button class="mandybtn" data-act="convEnv"' + (dis ? " disabled" : "") + ' title="' + esc(ro ? "Remote Access is read-only - installs are started on the host's own panel"
       : noConv ? "install llama.cpp's converter first" : e.why || (busy ? convBusyTitle(g0) : "the converter's packages, at the versions the panel's lock names")) + '">'
@@ -90244,10 +91484,10 @@ function convEnvCtl(e, noConv, rt) {
       : e.state === "absent" ? " " + instPill("not installed", INST.dim)
       : e.state === "broken" ? " " + instPill(e.broken === "home" ? "broken - the Python it was made from is gone: reinstall it"
         : "broken - its python is missing: reinstall it", INST.err)
-      : (rt ? "" : " " + instPill("Installed · Python " + e.python + " · " + (e.pkgs || []).length + " packages", e.state === "update" ? INST.warn : INST.ok))
-        + (e.state === "update" ? " " + instPill(e.updateWhy === "python"           // (v3.98 patch60, items 6 and 8)
+      : (e.state === "update" ? " " + instPill(e.updateWhy === "python"           // (v3.98 patch60, items 6 and 8)
             ? "Update available! - made from python.org’s Python " + e.python + "; the converter has its own now (~" + hubGb(e.bytes) + " to download)"
             : e.updateWhy === "line" ? "Update available! - Python " + e.newest + " is the converter’s newest (~" + hubGb(e.bytes) + " to download)"
+            : e.updateWhy === "pybuild" ? "Update available! - Python " + e.newestBuild + " is the newest build of its line - " + e.python + " installed"   // (v3.99, item 9)
             : "Update available! - the panel's packages of " + e.want, INST.warn) : ""));
 }
 // UNINSTALL, ONE BUTTON (v3.98 patch58 hotfix1, the owner: "uninstall button next to install/update button"; v3.98 patch59,
@@ -90299,34 +91539,38 @@ function convPyCheckRow(s, p, t, custom) {
   return '<div style="width:100%">' + h + (p.state && p.state !== "missing" ? '<div style="margin-top:4px"><button class="mandybtn" data-act="convPyCheck"'
     + (CONV.pyBusy || s.checking ? " disabled" : "") + ' title="every package again, then the converter&#39;s own test">Check again</button></div>' : "") + '</div>';
 }
-// the packages, folded: each with the version the panel's lock names and the one in place - llama.cpp's own pin named
-// where the lock goes beyond it
-function convPkgsRow(e, p, custom) {
+// THE CONVERTER'S PACKAGES, A TREE UNDER ITS PYTHON'S LINE (v3.99, item 10): folded as the page opens; each with the version the
+// panel's lock names and the one in place - the check's reading where it has one (torch's 2.11.0+cpu is the lock's 2.11.0),
+// the panel's record before it - one other than the lock in amber, one that does not import red, llama.cpp's own pin named
+// where the lock goes beyond it. A custom environment's: what the converter imports, as its check read them
+function convPkgTree(e, p, custom) {
   const mods = {};
   (p.mods || []).forEach(function (m) { mods[m.name] = m; });
-  // [name, the lock's version, the one in place, other than the lock's]: the check's reading where it has one - torch's
-  // 2.11.0+cpu is the lock's 2.11.0 - the panel's record before it (the review)
   const row = function (n, want, rec) {
     const m = mods[n];
-    if (!m) return [n, want, rec, !!(rec && want && rec !== want)];
-    return [n, want, m.ok ? m.version : "", m.ok && m.want ? !m.fits : false];
+    if (!m) return [n, want, rec, !!(rec && want && rec !== want), {}];
+    return [n, want, m.ok ? m.version : "", m.ok && m.want ? !m.fits : false, m];
   };
   const list = custom ? (p.mods || []).map(function (m) { return row(m.name, m.want || "", ""); })
     : (e.pkgs || []).map(function (x) { return row(x[0], x[1], x[2]); });
-  if (!list.length) return "";
-  const open = !!CONV.lines.pkgs;
+  if (!list.length) return [];
   const off = list.filter(function (x) { return x[3]; }).length;
-  const say = list.length + " - " + (custom ? "the converter&#39;s imports" : off ? off + " other than the lock" : e.state === "absent" ? "the lock&#39;s, for this Python" : "as the lock names them");
-  let h = '<span data-act="convLine" data-id="pkgs" role="button" tabindex="0" aria-expanded="' + open + '" style="cursor:pointer;display:inline-flex;align-items:center;gap:6px">'
-    + '<b>Packages</b>' + foldArrow(!open) + '<span class="hint" style="width:auto">' + say + '</span></span>';
-  if (open) h += '<div class="hubinfo tgrid" style="margin-top:6px">' + list.map(function (x) {
-    const m = mods[x[0]] || {};
-    return '<span class="hint">' + esc(x[0]) + '</span><span>' + (x[1] ? esc(x[1]) : "-") + ' &middot; '
-      + (x[2] ? '<span style="color:' + (x[3] ? "var(--warn)" : "var(--txt)") + '">installed ' + esc(x[2]) + '</span>'
-        : m.ok === false && !m.absent ? '<span style="color:var(--err)" title="' + esc(m.error || "") + '">does not import</span>' : '<span class="hint">not installed</span>')
-      + (m.pin && m.pinOk === false ? ' <span class="hint" title="llama.cpp&#39;s requirements file">- llama.cpp pins ' + esc(m.pin) + '</span>' : "") + '</span>';
-  }).join("") + '</div>';
-  return '<div style="width:100%">' + h + '</div>';
+  const head = [1, pyFoldHead("llpy", custom ? "Your environment’s packages" : "Converter’s packages", list.length, custom
+      ? "What llama.cpp's converter imports, as its check read them in your own environment"
+      : "What llama.cpp's converter imports, at the versions the panel's lock names for Python " + pyMinorOf(e.python) + ": each wheel from PyPI, checked against its sha256"),
+    custom ? instPill("the converter’s imports", INST.dim, "")
+      : instPill("the panel’s lock " + (e.want || ""), (e.state === "update" && e.updateWhy === "lock") || off ? INST.warn : INST.ok, off ? off + " other than the lock" : "")];
+  if (!PY_OPEN.llpy) return [head];
+  return [head].concat(list.map(function (x) {
+    const m = x[4];
+    const past = (e.past || []).indexOf(String(x[0]).toLowerCase().replace(/[_.]+/g, "-")) >= 0;
+    if (past && x[2]) return [2, instPill(x[0], INST.dim, ""), instPill(x[2], INST.ok, "llama.cpp's converter asks a version the panel's lock does not have - "
+        + "the newest inside its range with a wheel for this Python, its sha256 from PyPI's own record") + ' <span class="hint">from PyPI, past the panel’s lock</span>'];   // (v3.99, item 9)
+    return [2, instPill(x[0], INST.dim, ""), (x[2] ? instPill(x[2], x[3] ? INST.warn : INST.ok, x[3] ? "the lock names " + x[1] : "the lock's version")
+        + (x[3] && x[1] ? ' <span class="hint">the lock: ' + esc(x[1]) + '</span>' : "")
+      : m.ok === false && !m.absent ? instPill("does not import", INST.err, m.error || "") : instPill("not installed", INST.dim, x[1] ? "the lock names " + x[1] : ""))
+      + (m.pin && m.pinOk === false ? ' <span class="hint" title="llama.cpp&#39;s requirements file">llama.cpp pins ' + esc(m.pin) + '</span>' : "")];
+  }));
 }
 // a reason a step gives, as the page draws it: the field that fixes it a link (v3.98 patch12)
 function convSay(text) {
@@ -90371,7 +91615,6 @@ async function convEnv() {
   installSet("converter", { running: true, what: "convenv", page: "converter", pct: 0, step: "starting...", error: "", done: false });
   CONV.st = null;
   renderConv();
-  if ($("rtllpy")) paint($("rtllpy"), llPyFieldHtml());       // pressed on Runtimes (v3.98 patch59, item 4)
 }
 
 // THE CONVERTER'S STATUS, A LINE A PART (v3.98 patch8, the owner: "not crowded"): this PC, Options, the Build - each its
@@ -94198,6 +95441,7 @@ function panelUpdBuildHtml() {
     + '<div class="bootrow" data-pu="staged"><span class="bootmark"></span><span class="bootlab"></span><span class="bootnote"></span></div>'
     + '<div class="bootrow" data-pu="closing"><span class="bootmark"></span><span class="bootlab"></span><span class="bootnote"></span></div>'
     + '<div class="bootrow" data-pu="swapping"><span class="bootmark"></span><span class="bootlab"></span><span class="bootnote"></span></div>'
+    + '<div class="bootrow" data-pu="verify"><span class="bootmark"></span><span class="bootlab"></span><span class="bootnote"></span></div>'
     + '<div class="bootrow" data-pu="back"><span class="bootmark"></span><span class="bootlab"></span><span class="bootnote"></span></div>'
     + '<div class="bootrow" data-pu="cleared"><span class="bootmark"></span><span class="bootlab"></span><span class="bootnote"></span></div>'
     + '<div class="bootrow" data-pu="verdict" style="display:none;margin-top:10px;font-size:14px;font-weight:600"><span class="bootmark"></span><span class="bootlab"></span><span class="bootnote"></span></div>'
@@ -94264,8 +95508,8 @@ function panelUpdPaint() {
     else if (!staged) overall = 50;
     else if (!ph) overall = 60;
     else if (ph === "back") overall = 100;
-    else overall = 62 + [ "verified", "panel-closed", "backed-up", "wrote", "started", "cleared" ]
-                          .filter(s => stepsV.indexOf(s) >= 0).length * 6;
+    else overall = 62 + [ "verified", "panel-closed", "backed-up", "wrote", "verified-files", "started", "cleared" ]
+                          .filter(s => stepsV.indexOf(s) >= 0).length * 5;
     // WHERE IT FAILED, IF IT DID. The panel's record names the stage it was
     // in; the helper's verdict names its own. A failed row keeps its label and
     // carries the reason as its note, so the list itself says what happened
@@ -94305,6 +95549,10 @@ function panelUpdPaint() {
            has("wrote") ? (V.wrote !== undefined ? V.wrote + " file(s) written, " + V.kept + " already current" : "written")
                         : (has("backed-up") ? "backed up, writing" : (ph === "back" && V.byVersion ? "the new version is serving" : "")));
     row("swapping", r[0], "Replacing the files", r[1]);
+    // ITS LAST STAGE BEFORE THE RESTART, VERIFY (v3.99, item 21): every file read back from the disk against the manifest
+    r = st("verify", has("verified-files") || (ph === "back" && V.byVersion) ? "ready" : (has("wrote") ? "working" : "waiting"),
+           has("verified-files") ? "every file matches the release" : "");
+    row("verify", r[0], "Verifying the files against the release's manifest", r[1]);
     r = st("back", ph === "back" ? "ready" : (has("started") ? "working" : "waiting"),
            ph === "back" ? ("now " + (V.now || (updInfo && updInfo.tag) || "")) : (has("started") ? "started, waiting for it to answer" : ""));
     row("back", r[0], "Panel answering again", r[1]);
@@ -96048,6 +97296,9 @@ const LINE = {
     // a row the panel had to repair is a fault row: the whole thing in the error
     // ink, its note saying what the reply carried (v3.80 hotfix1)
     rowfault: { has: String.fromCodePoint(0x26A0) + " " },
+    // another program's empty probe on a server's own port, answered as a refusal (v3.99, item 12): the server's words,
+    // dim - its answer, not a fault
+    probe:   { test: function (l) { const t = l.indexOf("probe: an empty POST to /"); return t > 0 && /[\u251C\u2514]/.test(l.slice(0, t)); } },
     // the repeat watch's row (v3.98 patch2): the panel's words around a line a character said before - a "fail" or an
     // "error" in the line it quotes is the character's, not a fault, so it is decided before the error words
     repeat:  { has: String.fromCodePoint(0x1F501) + " " },
@@ -96065,7 +97316,7 @@ const LINE = {
       return l.indexOf(String.fromCodePoint(0x1F4AD)) >= 0
           && l.indexOf(String.fromCharCode(12336)) >= 0; } }
   },
-  order: { dashboard: ["rowfault", "spoken", "action", "target", "repeat", "err"],
+  order: { dashboard: ["rowfault", "spoken", "probe", "action", "target", "repeat", "err"],
            thinking: ["sep", "iohead"], ptipme: ["sep", "iohead", "pscript", "pjob"],
            ttscal: ["sep", "iohead"], tts: ["thoughtDelay"] }
 };
@@ -96915,6 +98166,22 @@ function onOffLabel(name, on) {
   // while "Timestamps: Off", one text node, kept it.
   return esc(name) + ":\u00a0" + (on ? '<span class="blueglow">On</span>' : "Off");
 }
+// THE OPTIONS' SWITCHES INSIDE THEIR MENU (v3.99; the owner 20 Dec 23:34: "make sure nothing overlaps the drop down menu
+// area"): the most columns, up to five, whose grid fits the terminal's width - five in the Proxy Terminal, fewer in a narrow
+// Split View pane or window. When a menu opens and when the window is resized
+function termOptFit(chrome) {
+  const list = chrome ? [chrome] : Array.from(document.querySelectorAll(".tchrome.optopen"));
+  list.forEach(function (c) {
+    const g = c.querySelector(".topanel .toptgrid"), panel = g && g.closest(".topanel");
+    if (!g || !c.classList.contains("optopen") || !c.clientWidth) return;
+    const cs = getComputedStyle(panel), room = c.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+    for (let n = 5; n >= 2; n--) {
+      g.style.gridTemplateColumns = "repeat(" + n + ", max-content)";
+      if (g.scrollWidth <= room) break;
+    }
+  });
+}
+if (typeof window.addEventListener === "function") window.addEventListener("resize", function () { termOptFit(); });
 function syncTermToggleUI() {
   if (document.querySelector(".tchrome.provopen")) paintTermFilter();
   document.querySelectorAll('[data-act="termStamps"]').forEach(b => {
@@ -96950,7 +98217,8 @@ const TAG_OUT_BTNS = [["termTagOutPti", "ttsTagOutputPti", "PTI Output"],
                       ["termThoughts", "ttsThoughtOut", "Thoughts"],
                       ["termActions", "ttsActionOut", "Actions"],
                       ["termTargets", "ttsTargetOut", "Targets"],
-                      ["termDecisions", "ttsDecisionOut", "Decisions"]];      // (v3.98 patch49, item 4)
+                      ["termDecisions", "ttsDecisionOut", "Decisions"],       // (v3.98 patch49, item 4)
+                      ["termAudioSpeed", "ttsSpeedOut", "Audio Speed"]];      // (v3.99)
 function tagOutSetting(act) {
   const t = TAG_OUT_BTNS.filter(x => x[0] === act)[0];
   return t ? t[1] : "";
@@ -97132,7 +98400,9 @@ function ttsSpdDelta(line) {
 }
 function ttsRtBracket(rt, spdDelta) {
   if (!rt) return "";
-  const show = !!(typeof state !== "undefined" && state && state.settings && state.settings.ttsAudioSpeedTag);
+  // the terminals' Options switch, on by default (v3.99; the owner 20 Dec 23:28: "move that button to options drop down menu (on
+  // terminal pages) as "Audio Speed: <on or off>", on by default")
+  const show = String(((typeof state !== "undefined" && state && state.settings) || {}).ttsSpeedOut || "on").toLowerCase() === "on";
   const d = parseInt(spdDelta || 0, 10) || 0;
   if (show && d !== 0) return "  (" + BOLT + " " + rt + "x, ⏩ " + (d > 0 ? "+" : "") + d + "%)";
   return "  (" + BOLT + " " + rt + "x)";
@@ -98318,9 +99588,12 @@ function rtTint(tail, pane) {
          + unsetWrap(m[2], paintFault("warn", pane, "rt", "undeclared", m[2]))
          + esc(m[3]);
   if (c === null) return esc(tail);
+  // the Audio Speed after it - "⏩ +25%" - its figure in the same ink (v3.99; the owner 20 Dec 23:28: "make the text color
+  // highlight color like TTS realtime indicator")
+  const sp = String(m[3]).match(/^(.*?⏩ )([+-][0-9]+%)(.*)$/);
   return esc(m[1])
        + '<span style="color:' + c + '">' + esc(m[2]) + '</span>'
-       + esc(m[3]);
+       + (sp ? esc(sp[1]) + '<span style="color:' + c + '">' + esc(sp[2]) + '</span>' + esc(sp[3]) : esc(m[3]));
 }
 
 // The branch a row hangs off, DRAWN rather than typed: a stretched glyph
@@ -98739,7 +100012,7 @@ function paintTail(which, text, elOv, pane) {
   // field, and the owner called it. The feed renders as the file stands, every row
   // in the same uniform measure - fixTree still corrects the branch glyphs, which
   // is content, not spacing.
-  if (which === "dashboard") text = fixTree(foldDecisions(text));   // a memory decision's support rows fold first (v3.97 patch8)
+  if (which === "dashboard") text = fixTree(foldRepeats(foldDecisions(text)));   // a memory decision's support rows fold first (v3.97 patch8), the same answer again next (v3.99)
   if (!termStampsOn(who)) text = stripStamps(text);
   sizeTailEl(el, text);
   // the same painter as the Thinking Content terminal: separators, stamps and ports
@@ -98957,6 +100230,11 @@ function paintProxy(el, text, who, feed) {
       const _fb = treeLead(line);
       if (_fb.pre) return branchRow(_fb.pre, '<span style="color:var(--err)">' + esc(_fb.rest) + '</span>');
     }
+    // a probe's answer (v3.99, item 12): its branch, its words in the dim ink
+    if (_lc0 === "probe") {
+      const _pb = treeLead(line);
+      if (_pb.pre) return branchRow(_pb.pre, '<span style="color:' + PAINT.dim + '">' + esc(_pb.rest) + '</span>');
+    }
     const _lc = _lc0;
     if (_lc === "spoken") return paintSpoken(line, "dashboard");   // an inserted spoken line
     if (_lc === "repeat") return paintSpoken(line, "dashboard");   // a report row (v3.98 patch2): branch, mark, words
@@ -99067,6 +100345,44 @@ function foldDecisions(text) {
       out.push(r.slice(0, r.indexOf(ZW)) + DEC_FOLD + pid + DEC_FOLD + label);
       if (DEC_FOLD_OPEN.has(pid)) sup.slice().sort((a, b) => supOf(a)[0] - supOf(b)[0]).forEach(s => out.push(s));
     });
+  }
+  return out.join(NL);
+}
+// THE SAME ANSWER AGAIN, FOLDED INTO THE FIRST (v3.99, item 13; the owner 20 Dec 22:34: "I think once is enough to display an
+// error as long as it's not actually happening again"): a record whose rows - a fault's or a probe's answer among them - are
+// the very rows the last record of the same title and port wore is not drawn, and the first's answer row ends
+// "· × 3 · last 18:44:22". Any other answer from that title and port ends the fold; another title neither joins nor ends it;
+// the session's seam ends every fold. The page's alone: the log keeps every line, Copy raw the file's, the payloads each
+function foldRepeats(text) {
+  const NL = String.fromCharCode(10), T = String.fromCharCode(0x251C), L = String.fromCharCode(0x2514);
+  const FAULT = String.fromCodePoint(0x26A0) + " ";
+  const isTree = l => l.indexOf(T) >= 0 || l.indexOf(L) >= 0;
+  const words = function (r) { const g = Math.max(r.indexOf(T), r.indexOf(L)); return r.slice(g + 1); };
+  const lines = String(text).split(NL), out = [];
+  let open = {}, i = 0;
+  while (i < lines.length) {
+    const head = lines[i];
+    i++;
+    if (head.indexOf(SEAM_MARK) === 0) { open = {}; out.push(head); continue; }
+    const at = isTree(head) ? -1 : segPort(head);
+    if (at < 0) { out.push(head); continue; }
+    let j = i;
+    while (j < lines.length && isTree(lines[j])) j++;
+    const rows = lines.slice(i, j);
+    i = j;
+    const sm = head.match(RXTOK.stampHead), key = head.slice(sm ? sm[0].length : 0, at + 6).trim();
+    const ans = rows.findIndex(r => r.indexOf(FAULT) >= 0 || lineClassAt("dashboard", r) === "probe");
+    const said = rows.map(words).join(NL), prev = open[key];
+    if (ans >= 0 && prev && prev.said === said) {
+      prev.n++;
+      const st = sm ? sm[0].replace(/[^0-9:]/g, "") : "";
+      out[prev.at] = prev.row + " · × " + prev.n + (st ? " · last " + st : "");
+      continue;
+    }
+    out.push(head);
+    if (ans >= 0) open[key] = { said: said, n: 1, at: out.length + ans, row: rows[ans] };
+    else delete open[key];
+    rows.forEach(r => out.push(r));
   }
   return out.join(NL);
 }
@@ -99746,7 +101062,7 @@ function tanimText(raw, tail) {
   try {
     let text = foldOpenings(dropPanelProv(raw, "dashboard"));
     text = termInsTtsOn() ? spliceTts(text) : annotateThoughts(dropSpokenRows(text));
-    text = fixTree(foldDecisions(dropDateLines(bundlePlayer(text))));
+    text = fixTree(foldRepeats(foldDecisions(dropDateLines(bundlePlayer(text)))));
     return termStampsOn("dashboard") ? text : stripStamps(text);
   } finally {
     lastTtsTail = live;
@@ -101114,11 +102430,12 @@ function installAnyRunning() {
 }
 function installVisiblePage() {
   // whose bars are on screen: the page being looked at
+  if ($("pl-start") && installFor("llama").running) return "llama";   // the Start-up checks' llama.cpp (v3.99, item 20)
   if (pwshInStart) return "pwsh";                       // PowerShell 7's field, in the Start-up checks (v3.98 patch29)
-  // RUNTIMES (v3.98 patch60, item 6): the install running among its fields - llama.cpp's Python's (the Converter's record),
-  // a Basalt build's Python's - so its bar moves and its end repaints the page; else PowerShell 7's
-  if (onEngine("rt")) return ["converter"].concat(["cuda"].concat(Object.keys(((state && state.basalt) || {}).builds || {})).map(basaltPage))
-    .filter(function (p) { const g = installFor(p); return g.running && (p === "converter" ? g.what === "convenv" : g.what === "basalt" && g.item === "python"); })[0] || "pwsh";
+  // RUNTIMES (v3.98 patch60, item 6): the install running among its fields - a Basalt build's Python's - so its bar moves and
+  // its end repaints the page; else PowerShell 7's (llama.cpp's Python is Hub › Converter's alone since v3.99, item 10)
+  if (onEngine("rt")) return ["cuda"].concat(Object.keys(((state && state.basalt) || {}).builds || {})).map(basaltPage)
+    .filter(function (p) { const g = installFor(p); return g.running && g.what === "basalt" && g.item === "python"; })[0] || "pwsh";
   if (onTts()) return "tts";
   // Settings > Backend Engines (v3.91 patch5); the Converter's fetch that llama.cpp's update started, while it runs (v3.98 patch30)
   if (onEngine("llama")) return llamaFollowRunning() ? "converter" : "llama";
@@ -101517,46 +102834,6 @@ function pyFieldHtml() {
     + (py.updated && py.updated.say ? '<div style="line-height:1.7;margin-top:8px;color:' + (py.updated.ok ? "var(--ok)" : "var(--err)") + '">'
        + (py.updated.ok ? "\u2705 " : "\u274C ") + esc(py.updated.say) + '</div>' : "");
 }
-// LLAMA.CPP'S PYTHON, ON RUNTIMES (v3.98 patch59, item 4; the owner, 16 Dec: "I thought we already had a separate python
-// for the panel, llama.cpp and basalt each. It has to be separate for each"): the environment llama.cpp's converter runs
-// in, made from its own Python (patch54, item 23) - drawn as Basalt's Python is; its button and its state Hub ›
-// Converter's own (convEnvCtl), one install path
-function llPyFieldHtml() {
-  const e = rtData().llpy || {}, own = e.ownPython || {}, pk = e.pkgs || [], tree = {};
-  const g0 = installFor("converter"), g = g0.what === "convenv" ? g0 : {};
-  const xy = String(own.xy || ""), ownId = pyMinorOf(own.version) || (xy ? xy.charAt(0) + "." + xy.slice(1) : "");
-  // MADE FROM ANOTHER PYTHON (v3.98 patch60, item 6): until Update gives it its own, its row is the Python it was made from -
-  // its line, its packages under it - and nothing is said to be "not recorded"
-  const other = e.state === "update" && e.updateWhy === "python", envId = pyMinorOf(e.python), id = other ? envId : ownId;
-  const line = other ? { id: envId, label: "Python " + envId, short: "python.org’s",
-                         who: "python.org’s Python " + e.python + " - the environment was made from it before the converter had a Python of its own" }
-    : pbsLine(id, "llama.cpp’s converter’s own Python");
-  const made = e.state === "ok" || e.state === "update";
-  if (made && id) tree[id] = [[1, pyFoldHead("llpy", "Converter’s packages", pk.length, "What llama.cpp's converter imports, at the versions the panel's lock names for Python " + id
-      + ": each wheel from PyPI, checked against its sha256"), instPill("the panel’s lock " + (e.want || ""), e.state === "update" && e.updateWhy === "lock" ? INST.warn : INST.ok, "")]]
-    .concat(PY_OPEN.llpy ? pk.map(function (r) {
-      const off = !!(r[2] && r[1] && r[2] !== r[1]);
-      return [2, instPill(r[0], INST.dim, ""), r[2] ? instPill(r[2], off ? INST.warn : INST.ok, off ? "the lock names " + r[1] : "the lock's version")
-        + (off ? ' <span class="hint">the lock: ' + esc(r[1]) + '</span>' : "") : instPill("not installed", INST.dim, "the lock names " + r[1])];
-    }) : []);
-  const eng = Object.assign({}, pyEngine(), { engName: "llama.cpp’s Python", lineDefs: id ? [line] : [], lines: id ? { [id]: other ? e.python : (own.version || "") } : {}, tree: tree,
-    installedLine: made ? pyMinorOf(e.python) : "", version: made ? e.python : "", behind: false, next: "", err: "", use: null, kind: other || own.version ? "64-bit" : "",
-    need: other ? "made from python.org’s Python " + e.python + " until Update gives it its own (Python " + (e.newest || ownId) + ")"
-      : "llama.cpp’s converter runs on it - a Python of its own" + (own.version ? " (" + own.version + ")" : "") + ", apart from the panel’s", dir: e.dir || "",
-    // (v3.98 patch60, items 6, 8 and 17)
-    headTip: "llama.cpp's converter (Hub › Converter) is a Python program: an environment in the panel's folder, made from its own Python beside it - "
-      + "python-build-standalone's CPython, the newest Python line the panel's lock has a full set of packages for (" + (e.newest || id) + " today), from github.com, "
-      + "checked against its release's SHA256SUMS. Update moves it to a newer line once the lock has one - in a folder of its version, beside the one in place until "
-      + "its environment passes its test. Its packages are the panel's lock " + (e.want || "") + ", each wheel from PyPI checked against its sha256. Install and "
-      + "Update are Hub › Converter's own - their progress shows on both pages" });
-  // THE INSTALL'S OWN PROGRESS BLOCK (v3.98 patch60, item 6; the owner, 20 Dec 12:02: "there is no progress bar (the usual
-  // update we do) instead it makes labels change"): Hub › Converter's - the bar with Stop, then the done or failed line
-  eng.rcpt = ["llpy-python", "llpy-env"];                    // (v3.98 patch60, item 10)
-  return instEngineField("llama.cpp’s Python", eng, "rt", convEnvCtl(e, !e.hasConv, true)
-      + (e.state !== "absent" || own.version ? uninstallBtn("llpy", "", "python", !!g0.running, "delete llama.cpp’s Python - its environment and its own CPython") : ""), null)
-    + (e.why ? '<div class="hint" style="width:auto;line-height:1.7;margin-top:8px;color:var(--warn)">It cannot be installed here: ' + esc(e.why) + '</div>' : "")
-    + convFieldEnd(g, "Installing llama.cpp’s Python", e.state === "absent" ? "Not installed" : "Not updated - the environment in place serves on");
-}
 // a minor of a version: "3.14.2" -> "3.14"
 function pyMinorOf(v) { return String(v || "").split(".").slice(0, 2).join("."); }
 // a Python of the panel's own making: python-build-standalone's CPython, from github.com (Basalt's, llama.cpp's)
@@ -101586,9 +102863,25 @@ function renderEngRt() {
   paint(pane, '<div class="card set" style="max-width:860px">'
     + tsectTip("Runtimes", "What the panel and its launches run on. PowerShell 7: every server launch runs it - the fleet launcher and each server's own window - "
                + "checked at each start: found, its version answered, a script run the way a launch runs one. The panel's Python: the panel itself runs on it; its updates are "
-               + "winget's - Windows' own installer. llama.cpp's Python and each Basalt's: a Python of their own, apart from the panel's. The latest of each is asked as the page opens.", engCheckHtml("rt"))
-    + '<div data-pwsh>' + pwshFieldHtml() + '</div><div id="rtpy">' + pyFieldHtml() + '</div><div id="rtllpy">' + llPyFieldHtml() + '</div>'
+               + "winget's - Windows' own installer. Each Basalt's: a Python of its own, apart from the panel's (llama.cpp's converter's is on Hub › Converter). The latest of each is asked as the page opens. "
+               + "PandorumLLM itself: its own files matched against its release's manifest at each start. " + VERIFY_WHEN, engCheckHtml("rt"))
+    + '<div id="rtpanel">' + panelVerifyField() + '</div><div data-pwsh>' + pwshFieldHtml() + '</div><div id="rtpy">' + pyFieldHtml() + '</div>'
     + '<div id="rtbpy">' + BASALT_BUILD_IDS.map(basaltPyFieldHtml).join("") + '</div></div>');
+}
+// PANDORUMLLM ITSELF, VERIFIED (v3.99, item 21; the owner 21 Dec 00:05: "verifier will check those upon start up, we should
+// probably also add it to updater as a task"): its own files matched at each start against its release's manifest.sha256.txt,
+// and after each update as the update's last stage
+function panelVerifyField() {
+  const v = (state && state.panelVerify) || {}, ver = (state && state.version) || "";
+  const tip = "PandorumLLM's own files, matched at each start against manifest.sha256.txt - the release's list of each file's SHA-256, "
+    + "inside the archive checked against the published sha256 - and after each update, as its last stage.";
+  const NL2 = String.fromCharCode(10, 10);
+  const pill = v.state === "ok" ? instPill("verified \u00b7 " + ver, INST.ok, tip + NL2 + "This one: all " + (v.checked || 0) + " files match the release.")
+    : v.state === "partial" ? instPill("verified \u00b7 " + ver + " \u00b7 fleet-panel.py updated alone", INST.ok, tip + NL2 + "This one: fleet-panel.py was replaced "
+        + "alone by a partial update on " + (v.at || "?") + " (sha256 " + String(v.sha || "").slice(0, 16) + "…); the other files match the release.")
+    : v.state === "changed" ? instPill("differs from " + ver, INST.warn, tip + NL2 + "This one: " + (v.changed || []).concat((v.missing || []).map(function (m) { return m + " (missing)"; })).join(", "))
+    : instPill(v.state === "none" ? "not verified - no manifest beside it" : v.state === "unreadable" ? "not verified - its manifest cannot be read" : "not verified - not checked yet", INST.warn, tip);
+  return instField([instHead("PandorumLLM", tip) + " " + pill]);
 }
 // INSTALL OR UPDATE (v3.98 patch29): GitHub asked first, so the confirmation names the file and its size; then one
 // confirmation that says each step; then the panel's own downloader and unpacker
@@ -101644,8 +102937,12 @@ function engFolderTip(engine) {
   return "One build per backend, each in its own folder: an NVIDIA card runs CUDA; an AMD card runs ROCm"
     + (engine === "acpp" ? "" : " and an Intel card SYCL") + " once that build is installed, has what it needs and lists the card, Vulkan otherwise"
     + (engine === "acpp" ? ", and Run on CPU the CPU build" : "")
-    + " - the panel picks from the card. Each folder is inside the panel's own; Settings › Folder Settings shows where.";
+    + " - the panel picks from the card. Each folder is inside the panel's own; Settings › Folder Settings shows where. " + VERIFY_WHEN;
 }
+// WHAT VERIFIED MEANS AND WHEN IT RUNS (v3.99, item 5), in each Backend Engines page's title tooltip
+const VERIFY_WHEN = "Verified: each install matched file by file, by SHA-256, against the release the panel would install for it - after each "
+  + "install or update, at each panel start in the background, and when a server or tool that runs it starts; Verify All matches "
+  + "this page's installs now.";
 function ghQuotaCardHtml() {
   if (pageIsRemote()) return "";
   const gh = (state && state.github) || {}, st = (state && state.settings) || {};
@@ -102054,21 +103351,22 @@ function labelFitStart() {
       .observe(document.body, { childList: true, subtree: true });
 }
 try { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", labelFitStart); else labelFitStart(); } catch (e) {}
-// a band's name - and what it is, behind a "?" beside it, when it has a description (v3.98 patch15)
+// a band's name - and what it is in its tooltip, when it has a description (v3.98 patch15; no "?" inside a label since
+// v3.99, item 6 - the owner 20 Dec 21:24: "don't add ? markers inside labels, just provide tooltips")
 function instHead(text, tip) {
-  return '<span class="mandy' + (tip ? ' qmtip' : '') + '"' + (tip ? ' title="' + esc(tip) + '"' : '')
+  return '<span class="mandy"' + (tip ? ' title="' + esc(tip) + '"' : '')
     + ' style="margin-left:0;background:#3d4453;color:#ffffff;border-color:#525b6d;display:inline-block;min-width:92px;text-align:center">' + esc(text)
-    + (tip ? '<span class="qm">?</span>' : '') + '</span>';
+    + '</span>';
 }
 // AUDIO.CPP'S NOTICES ON A MODEL'S FIELD (v3.98 patch30, the owner: "short notification into the model's label field
 // (when it's selected by the user)"; "place the license and note labels into the model's label field"): the field's
 // last rows - what the model speaks and its licence, then what audio.cpp says of its own port: a caveat in the
-// warning colour with its glow, a status dim, each with audio.cpp's sentence behind its "?". The server sends the ones
-// that hold for the file selected (acpp_notes).
+// warning colour with its glow, a status dim, each with audio.cpp's sentence in its tooltip (no "?" inside since v3.99,
+// item 6). The server sends the ones that hold for the file selected (acpp_notes).
 function acppNotePill(n) {
-  return '<span class="mandy qmtip' + (n.warn ? ' warnglow' : '') + '" title="' + esc(n.tip) + '" style="'
+  return '<span class="mandy' + (n.warn ? ' warnglow' : '') + '" title="' + esc(n.tip) + '" style="'
     + (n.warn ? 'border:1px solid rgba(234,179,8,.35)' : 'color:#c9d1dc;background:#1f232a;border:1px solid #2e333c') + '">'
-    + (n.warn ? "\u26A0 " : "") + esc(n.say) + '<span class="qm">?</span></span>';
+    + (n.warn ? "\u26A0 " : "") + esc(n.say) + '</span>';
 }
 function modelLabelRows(langs, licence, cut, notes) {
   const lic = String(licence || "");
@@ -102260,18 +103558,47 @@ function ghLeftSay(sep) {
   return (sep || "") + (g.spent ? "GitHub's " + g.limit + " calls an hour for this network are used up - it answers again at " + at
     : "GitHub: " + g.left + " of " + g.limit + " calls left this hour for this network" + (at ? " - they come back at " + at : ""));
 }
-// WHO INSTALLED IT (v3.98 patch60, item 10): a plain label, no button - installed by the panel, changed since the panel
-// installed it (its files in the "?"), not installed by the panel, or - the panel's own Python - updated outside the panel
-function rcptPill(key) {
-  const R = (state && state.receipts) || {}, rank = { changed: 3, outside: 2, none: 1, ok: 0 };
-  const v = Array.isArray(key) ? key.map(function (k) { return R[k]; }).filter(Boolean).sort(function (a, b) { return (rank[b.state] || 0) - (rank[a.state] || 0); })[0]
-    : key && R[key];
+// VERIFIED, THEN ITS INSTALL ID (v3.99, items 1 and 4; the owner 20 Dec 21:22: "instead of "Installed by the panel" we should
+// use "Install ID: ✅" or "Install ID: N/A""; 21:35: the not verified labels yellow; 21:44: "make Install ID: ✅ green label"):
+// beside an install's name, the verifier's label first. Each explains itself in its tooltip - a hover shows it, a click on
+// the label keeps it (item 6) - what the label means, then this install's own facts. key: one install, or its parts (a
+// Python and its environment), the worst verdict of them drawn
+const VERIFY_TIP = "Verified: every file of this install is byte for byte the release the panel would install for it - that release "
+  + "downloaded from its publisher and checked against the publisher's SHA-256. Matched at every panel start, every install or update, "
+  + "and every start of a server or tool that runs it. Differs: a file changed, missing or added since - the start goes on and says so. "
+  + "Not verified - no published release: the release this install says it is was never published, so there is nothing to match it "
+  + "against. Not verified - not checked yet: it is matched at the panel's next start, or now with Verify All.";
+const RID_TIP = "Install ID: \u2705 - the panel installed or updated this itself and gave it an ID. N/A - installed before the panel "
+  + "gave install IDs, by hand, or by another installer; its next install or update through the panel gives it one. Information only - "
+  + "what counts is Verified.";
+function verifyWhen(t) { return t ? new Date(t * 1000).toLocaleString([], { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : ""; }
+function verifyPill(keys) {
+  const V = (state && state.verify) || {}, rank = { differs: 5, error: 4, unpublished: 3, unchecked: 2, busy: 1, ok: 0 };
+  const v = keys.map(function (k) { return V[k]; }).filter(Boolean).sort(function (a, b) { return (rank[b.state] || 0) - (rank[a.state] || 0); })[0];
   if (!v || !v.state) return "";
-  const files = (v.files || []).map(function (f) { return f[0] + " (" + f[1] + ")"; }).join(", ") + (v.more ? " and " + v.more + " more" : "");
-  return " " + (v.state === "ok" ? instPill("installed by the panel", INST.ok, "its files as the panel installed them" + (v.from ? ", from " + v.from : ""))
-    : v.state === "changed" ? instPill("changed since the panel installed it", INST.warn, files || "its files differ from what the panel installed")
-    : v.state === "outside" ? instPill("updated outside the panel", INST.dim, "not the version winget installed at the panel's asking")
-    : instPill("not installed by the panel", INST.dim, "the panel holds no receipt of installing it - installed by hand, or before v3.98 patch60"));
+  const WORD = { content: "changed", missing: "missing", added: "added" };
+  const one = v.state === "ok" ? "matched " + verifyWhen(v.at) + " against " + (v.release || "its release")
+        + ((v.asset || []).filter(Boolean).length ? " - " + v.asset.filter(Boolean).join(" + ") : "") + (v.host ? ", from " + v.host : "")
+        + ((v.sha256 || []).length ? ", SHA-256 " + v.sha256.map(function (s) { return String(s).slice(0, 16) + "…"; }).join(" + ") : "") + "; " + (v.n || 0) + " files, each byte for byte."
+    : v.state === "differs" ? (v.files || []).map(function (f) { return f[0] + " (" + (WORD[f[1]] || f[1]) + ")"; }).join(", ") + (v.more ? " and " + v.more + " more" : "")
+    : v.state === "unchecked" ? "not matched against its release yet - it is at the panel's next start, or now with Verify All."
+    : v.state === "busy" ? "being matched against its release now." : (v.why || "");
+  const tip = VERIFY_TIP + String.fromCharCode(10, 10) + "This one: " + one;
+  if (v.state === "busy") return " " + instPill("being matched", INST.dim, tip);
+  return " " + instPill(v.state === "ok" ? "verified \u00b7 " + v.release : v.state === "differs" ? "differs from " + (v.release || "its release")
+    : v.state === "unpublished" ? "not verified - no published release" : v.state === "unchecked" ? "not verified - not checked yet" : "not verified",
+    v.state === "ok" ? INST.ok : INST.warn, tip);
+}
+function rcptPill(key) {
+  const keys = Array.isArray(key) ? key : key ? [key] : [];
+  const R = (state && state.receipts) || {};
+  const rs = keys.map(function (k) { return R[k]; }).filter(Boolean);
+  if (!rs.length && !keys.some(function (k) { return ((state && state.verify) || {})[k]; })) return "";
+  const id = rs.length && rs.every(function (r) { return r.id; }) ? rs[0] : null;
+  return verifyPill(keys) + " " + (id ? instPill("Install ID: \u2705", INST.ok, RID_TIP + String.fromCharCode(10, 10) + "This one: " + rs.map(function (r) {
+        return r.id + " - " + (r.src || r.what || "") + (r.from ? ", from " + r.from : "") + (r.at ? ", " + verifyWhen(r.at) : ""); }).join("; "))
+    : instPill("Install ID: N/A", INST.dim, RID_TIP + String.fromCharCode(10, 10) + "This one: " + (rs.length && rs.some(function (r) { return r.state === "outside"; })
+        ? "updated outside the panel since its last install through it." : "not installed or updated through the panel since it gave install IDs - verified all the same, which is what counts.")));
 }
 function instEngineField(name, s, engine, btnHtml, faultPair, drop) {
   const lines = s.lineDefs || [];   // its build's own lines (v3.96 patch2) - the release's (v3.98 patch15)
@@ -102293,6 +103620,7 @@ function instEngineField(name, s, engine, btnHtml, faultPair, drop) {
   const rows = [head].concat(lines.map(ln => tree[ln.id] ? hftHtml([[0, instLineRow(ln, s, engine), ""]].concat(tree[ln.id])) : instLineRow(ln, s, engine)));
   if (s.err) rows.push('<span class="hint" style="color:var(--dim);width:auto;line-height:1.5">' + esc(s.err) + '</span>');
   if (s.retired && s.note) rows.push('<span class="hint" style="color:var(--warn);width:auto;line-height:1.5">' + esc(s.note) + '</span>');   // (v3.98 patch15)
+  (s.extra || []).forEach(function (r) { if (r) rows.push(r); });           // a field's own rows - the converter's Python's check (v3.99, item 10)
   // WHAT IT NEEDS THAT THIS PC LACKS (v3.98 patch16, the owner: "the label will be red and there will be a red note next
   // to the rocm version telling the user what is missing ... http link with blue glowing letters"): the link only where
   // the dependency's publisher states a SHA-256 or SHA-512
@@ -102714,8 +104042,10 @@ function ttsTitle(text, tip) {
        + '<span class="qm">?</span></label>';
 }
 // a section band that explains itself the same way, or a plain band without a tip (v3.97 patch5, Lip Sync first)
-function tsectTip(text, tip, after) {          // after: beside the title, after its "?" (v3.98 patch58: Check Now)
-  return '<div class="tsect"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + esc(text) + (tip ? '<span class="qm">?</span>' : '') + (after || "") + '</div>';
+function tsectTip(text, tip, after) {          // after: beside the title, after its "?" (v3.98 patch58: Check for updates)
+  // with buttons beside it the title is a row on one baseline (v3.99): .tsectrow
+  return '<div class="tsect' + (after ? ' tsectrow' : '') + '"' + (tip ? ' title="' + esc(tip) + '"' : '') + '>' + esc(text)
+    + (tip ? '<span class="qm">?</span>' : '') + (after || "") + '</div>';
 }
 // CHECK NOW (v3.98 patch58, item 29): beside each Backend Engines page's title - its page's asks made anew, past the hour
 // they are kept; greyed while it asks, then "checked HH:MM"; the host's alone
@@ -102724,8 +104054,35 @@ function engCheckHtml(pg) {
   if (pageIsRemote()) return "";
   const at = ENGCHK.at[pg];
   return '<button class="stop engchk" data-act="engCheck" data-id="' + pg + '" data-hostonly' + (ENGCHK.busy[pg] ? " disabled" : "")
-    + ' title="Ask again now - an answer is otherwise kept an hour">' + (ENGCHK.busy[pg] ? "Checking..." : "Check Now") + '</button>'
+    + ' title="Ask the publishers for their newest releases now - an answer is otherwise kept an hour">' + (ENGCHK.busy[pg] ? "Checking..." : "Check for updates") + '</button>'
+    + verifyBtnHtml(pg)
     + (at ? '<span class="engchkat">checked ' + new Date(at * 1000).toTimeString().slice(0, 5) + '</span>' : "");
+}
+// VERIFY ALL (v3.99, item 3; the owner 20 Dec 21:03: "add to each backend engine subtab next to main title"; 21:30: "Change
+// Verify to Verify All"): every install on the subtab matched against its release now - one with a match record read again by
+// content, one with none downloaded once and matched; while it runs, its step and Stop beside it. Host only
+function verifyBtnHtml(pg) {
+  const J = (state && state.verifyJob) || {}, on = !!J.running && (J.group === pg || !J.group);   // the start's match, on every page
+  return '<button class="stop engchk" data-act="verifyAll" data-id="' + pg + '" data-hostonly' + (J.running ? " disabled" : "")
+    + ' title="Match every install on this page against the release the panel would install for it - one with a match record read again by content, '
+    + 'one with none downloaded once from its publisher, checked against its SHA-256, matched and deleted">' + (on ? "Verifying..." : "Verify All") + '</button>'
+    + (on ? '<button class="stop engchk" data-act="verifyStop" data-hostonly title="stop once the install being matched is done">Stop</button>'
+      + '<span class="engchkat">' + esc((J.n || 0) + " of " + (J.of || 0) + (J.step ? " · " + J.step : "")) + '</span>' : "");
+}
+async function verifyAll(pg) {
+  const pl = await post("/api/verify", { action: "plan", group: pg });
+  if (!pl || pl.error || pl.__refused) { uiAlert((pl && pl.error) || "the panel did not answer"); return; }
+  if (!pl.count) { uiAlert("Nothing on this page is installed."); return; }
+  const NL = String.fromCharCode(10);
+  if (!await uiConfirm("Verify All - " + pl.count + " install" + (pl.count === 1 ? "" : "s") + "?" + NL + NL
+      + (pl.read.length ? "Read again, file by file by content, against its match record: " + pl.read.join(", ") + "." + NL + NL : "")
+      + (pl.fetch.length ? "Matched against its release for the first time - downloaded once from its publisher, checked against its SHA-256, "
+         + "compared and deleted: " + pl.fetch.join(", ") + "." + NL + NL : "")
+      + "Nothing on an install is changed but Python's compiled caches.", { okLabel: "Verify All" })) return;
+  const r = await post("/api/verify", { action: "go", confirm: true, group: pg });
+  if (r && r.error) uiAlert(r.error);
+  await load();
+  renderEngine();
 }
 async function engCheck(pg) {
   if (ENGCHK.busy[pg]) return;
@@ -102733,7 +104090,7 @@ async function engCheck(pg) {
   renderEngine();
   try {
     const r = await post("/api/engine-check", { page: pg });
-    if (r && r.error) { cornerNote("engchk", "<b>Check Now.</b> " + esc(r.error)); return; }
+    if (r && r.error) { cornerNote("engchk", "<b>Check for updates.</b> " + esc(r.error)); return; }
     if (r && r.at) ENGCHK.at[pg] = r.at;
     if (pg === "llama") llStatPoll(true);
     else if (pg === "acpp") ttsStatusPoll(true);
@@ -105384,16 +106741,6 @@ function ttsSpeedSlide() {
   if (ok) { ok.disabled = !diff; ok.classList.toggle("tanimdue", diff); }
   if (rs) rs.disabled = v === TANIM_DEF;
 }
-function ttsSpeedTagToggle() {
-  const cur = !!(state && state.settings && state.settings.ttsAudioSpeedTag);
-  const nxt = !cur;
-  if (state && state.settings) state.settings.ttsAudioSpeedTag = nxt;
-  const b = $("tts-speed-tag");
-  if (b) { b.classList.toggle("on", nxt); b.setAttribute("aria-pressed", nxt ? "true" : "false"); }
-  post("/api/settings", { ttsAudioSpeedTag: nxt }).then(function () {
-    try { refreshCurTerm(); } catch (e) {}
-  });
-}
 function ttsSpeedReset() {
   const r = document.querySelector('#tts-speed-ctl input[data-k="ttsAudioSpeed"]');
   if (r) r.value = String(TANIM_DEF);
@@ -105425,7 +106772,6 @@ function ttsSpeedSection(st) {
     + '<select class="txt" id="tts-speech-rate" data-act="ttsSpeechRateSel"'
     + (hasSr ? '' : ' disabled title="' + esc(srTip) + '"')
     + ' style="width:100%;max-width:240px">' + srOptsHtml + '</select>';
-  const tagOn = !!(st && st.ttsAudioSpeedTag);
   const spdCell = ttsTitle("Audio Speed",
         "Pitch-kept time-stretch (WSOLA) applied to every finished line before SkyrimNet, lip sync and kept takes. 0% is off (audio untouched). Calibration and runaway checks read each take before stretching. -50% is half speed, +100% is twice speed.")
     + '<div class="row tanimrow" id="tts-speed-ctl" style="flex-wrap:wrap;gap:10px">'
@@ -105433,8 +106779,6 @@ function ttsSpeedSection(st) {
     + '<span class="row" style="gap:6px">'
     + '<button class="stop" id="tts-speed-ok" data-act="ttsSpeedOk" disabled title="apply this playback speed">OK</button>'
     + '<button class="stop" id="tts-speed-reset" data-act="ttsSpeedReset" title="back to 0%, the default (off) - OK sets it">Reset</button>'
-    + '<button class="stop tts-spdtag' + (tagOn ? " on" : "") + '" id="tts-speed-tag" data-act="ttsSpeedTag" aria-pressed="' + (tagOn ? "true" : "false")
-    + '" title="Shows the signed Audio Speed inside each line’s realtime bracket in the Proxy terminal, e.g. (⚡ 5.18x, ⏩ +10%). Omitted at 0%.">⏩ Terminals</button>'
     + '</span></div>';
   return '<div class="tsect">Speech Speed</div>' + ttsCalRow(srCell, spdCell).replace('class="calrow"', 'class="calrow ttsspdrow"');
 }
@@ -107032,6 +108376,13 @@ function provCard(p, s) {
     // SkyrimNet takes. A grammar binds from the first token, so the rail stands aside
     // while this provider thinks - greyed then, and the hover says why. ONLY WHERE THE SELECTOR
     // CAN GO: Meta, and Decisions, which takes Meta's jobs (patch35; patch54) - the server's list
+    // DIARY'S GRAMMAR RAIL, ITS OWN SWITCH (v3.99, item 24): greyed while its server is Basalt without GBNF grammar - the rail
+    // stands aside there by itself, the switch kept as set
+    + (own || p.title !== "Diary" ? ''
+           : (p.railOff ? '<span style="opacity:.45" title="' + esc("Off on this server by itself: " + p.railOff + ". Switch GBNF grammar on on its card for the rail, or link Diary to a llama.cpp server.") + '">' : '')
+             + swToggle(p.diaryGrammar, 'data-act="provField" data-field="diaryGrammar" data-id="' + p.id + '" title="On: Diary&#39;s requests go out with the diary grammar, so the model answers in the diary format from its first token. Off: they go out as SkyrimNet sent them."'
+                        + (p.railOff ? ' disabled' : ''), "Grammar rail")
+             + (p.railOff ? '</span>' : ''))
     + ((own || ((state && state.targetTitles) || []).indexOf(p.title) < 0) ? ''
            : (((p.thinking || p.forceThink) && !rzOff) ? '<span style="opacity:.45" title="Thinking is on for this provider - the rail stands aside while it is">' : '')
              + swToggle(p.targetRail, 'data-act="provField" data-field="targetRail" data-id="'+p.id+'" title="On: when SkyrimNet asks this provider who speaks next, the request goes out with a grammar built from its own candidates and rules, so the model can only answer with a pick SkyrimNet will take. Off: the request goes out as SkyrimNet sent it."'
@@ -107971,10 +109322,20 @@ function provNetBox(p) {
                 p.panelOwned ? "Proxy" : p.port ? ":" + esc(p.port) : "no port",
                 (f.dbl || (f.took && f.took.length > 1)) ? "#ff5d5d" : f.took ? "#59606e"
                   : entInk(p.title || p.id),
-                (f.dbl ? "fleetdbl" : f.took ? "fleettaken" : "") + (provOriginHtml(p) ? " hasorig" : ""));
+                (f.dbl ? "fleetdbl" : f.took ? "fleettaken" : "") + (provOriginHtml(p) ? " hasorig" : "") + (p.enabled === false ? " netoff" : ""),
+                // ONE ON A SERVER, SWITCHED OFF: kept on it, greyed (v3.99, the owner 20 Dec 23:38: "they show greyed out on live
+                // network (and kept in linked state)")
+                p.enabled === false ? (p.title || p.id) + " is switched off - it stays on " + provHome(p) + ", and serves nothing until it is "
+                  + "switched on (Provider page)" : "");
 }
-function netBox(kind, id, title, sub, right, col, cls) {
+// the server a provider is placed on, by its name; "no server" when it is on none
+function provHome(p) {
+  const s = ((state && state.routing) || []).filter(function (x) { return (x.providers || []).some(function (q) { return q.id === p.id; }); })[0];
+  return s ? (s.label || s.id) : "no server";
+}
+function netBox(kind, id, title, sub, right, col, cls, tip) {
   return '<div class="netbox ' + kind + (cls ? " " + cls : "") + '" data-nb="' + kind + ':' + id + '" data-kind="' + kind + '" data-id="' + esc(id) + '"'
+    + (tip ? ' title="' + esc(tip) + '"' : '')
     + ' draggable="' + (kind === "gpu" ? "false" : "true") + '"'
     + (col ? ' style="--nbc:' + col + ';box-shadow:0 0 0 1px ' + col + '3d, 0 0 14px -3px ' + col + '"' : '')
     + '><div class="nb-t">' + title + '</div>'
@@ -108088,12 +109449,19 @@ function buildNet() {
   // NO "NO GPU" BOX (v3.98 patch60, item 12): a server with no GPU chosen, or whose GPU is hidden or gone, stands in the band
   // after the GPU clusters - no box above it, no line to a GPU; it still takes providers and can be dragged onto a GPU
   const loose = servers.filter(s => !(s.gpuId in gcol));
-  if (loose.length)
+  // NOTHING LINKED YET (v3.99; the owner, 20 Dec 23:08: "have each type of boxes on top of each other aligned to center"):
+  // while no server stands on a shown GPU, the servers are a row of their own under the GPUs' row, centred - the GPUs, the
+  // servers, the providers, one under the other. Once one is linked, a server with no GPU stands beside the clusters (patch60)
+  const apart = loose.length > 0 && loose.length === servers.length;
+  if (loose.length && !apart)
     h += '<div class="netclu netloose"><div class="netcrow">' + loose.map(srvCol).join("") + '</div></div>';
   h += '</div>';
+  if (apart) h += '<div class="netband netsrvrow"><div class="netcrow">' + loose.map(srvCol).join("") + '</div></div>';
   if (!servers.length) h += '<div class="hint" style="text-align:center;margin-top:12px">no servers configured</div>';
 
-  const parked = state.unallocated || [];
+  // A SWITCHED-OFF PROVIDER ON NO SERVER is not drawn (v3.99; the owner, 20 Dec 23:38: "providers that are not connected
+  // and are turned off, don't show on live network page") - the Provider page lists it, with its power button
+  const parked = (state.unallocated || []).filter(function (p) { return p.enabled !== false; });
   h += '<div class="netband netpark" id="netpark" data-drop="none">'
     + parked.map(function(p) {
         return provNetBox(p);
@@ -108989,7 +110357,7 @@ function renderEngBasalt() {
                + "its server is a Python program behind basalt.exe, in an environment of its own, on Settings › Backend Engines › Runtimes. Chosen per server, "
                + "on its card's Engine menu, which offers the build its card runs. What a card's settings offer follows the build's own release: its "
                + "data/flags.toml where it ships one, else the panel's table of Basalt's releases - an update unlocks what it brings. The CUDA 13 runtime is "
-               + "one for all three. The converter is Basalt's own.", engCheckHtml("basalt"))
+               + "one for all three. The converter is Basalt's own. " + VERIFY_WHEN, engCheckHtml("basalt"))
     + basaltBuildFieldHtml("cuda") + basaltBuildFieldHtml("ada") + basaltBuildFieldHtml("ampere")
     + instEngineField("CUDA 13 runtime", Object.assign(basaltCudaField(B), { rcpt: "cuda13" }), "basalt", cBtn, cFault,
         { field: "basaltcuda", link: "https://github.com/ggml-org/llama.cpp/releases" + ((cu.offer || {}).build ? "/tag/" + cu.offer.build : ""),
@@ -110466,9 +111834,8 @@ function trustCardHtml() {
         + "Nothing else: no folders, files, launcher text, providers, YAML, profiles, installs, updates or Exit - and "
         + "a value it writes is refused if it could run as code in a launcher. "
         + "Needs Remote Access On. A new address switches trust off until you switch it on again.")
-    +   '<button id="trust-on" class="stop" data-act="cliTrustOn">On</button>'
-    +   '<button id="trust-off" class="stop" data-act="cliTrustOff">Off</button>'
-    +   '<span class="hint" id="trust-state"></span></div>'
+    +   swToggle(false, 'id="trust-sw" data-act="trustSw"', "") + '<span class="hint" id="trust-state"></span></div>'
+    + '<div id="trust-warn" style="margin-top:8px;line-height:1.5;color:var(--warn)"></div>'
     + '<div class="row" style="margin-top:10px"><span class="hint" style="width:150px">Host address</span>'
     +   '<input class="edit hb" id="trust-ip" onfocus="this.classList.add(&quot;show&quot;)" style="max-width:160px" placeholder="192.168.1.10">'
     +   '<button data-act="cliTrustIp">\U0001F4BE Set address</button><span id="trust-ipstat"></span></div>'
@@ -110480,7 +111847,7 @@ async function trustSet(on) {
   const r0 = window.__net || {};
   if ((r0.trustHost === true) === on) { await loadNetInfo(); return; }
   if (on) {
-    if (!r0.trustHostIp) { uiAlert("Set the host's address first, then switch this on."); return; }
+    if (!r0.trustHostIp) { uiAlert("Set the host's address first, then switch this on."); await loadNetInfo(); return; }   // the switch goes back (v3.99)
     if (!await uiConfirm("Trust the host at " + r0.trustHostIp + "?" + CLI_NL + CLI_NL
         + "Its panel will show this PC's Live Network, Server and Audio pages, and may use what its own Client "
         + "Settings switch on for this PC: Live Network links; the server cards' models, runtime "
@@ -110504,13 +111871,10 @@ async function trustIpSet(v) {
 }
 function trustPaint(r) {
   const on = r.trustHost === true, ip = String(r.trustHostIp || ""), lan = r.mode === "lan";
-  const bon = $("trust-on"), boff = $("trust-off"), st = $("trust-state"), inp = $("trust-ip"), seen = $("trust-seen");
-  if (bon) bon.classList.toggle("on", on);
-  if (boff) boff.classList.toggle("on", !on);
-  if (st) st.innerHTML = on
-    ? '<span style="color:var(--ok)">ON - the host at <span class="hb">' + esc(ip) + '</span> may use what its Client Settings allow</span>'
-      + (lan ? "" : ' <span style="color:var(--warn)">- but Remote Access is Off, so nothing reaches this panel</span>')
-    : "OFF - a host sees this panel's Live Network read-only";
+  const inp = $("trust-ip"), seen = $("trust-seen"), warn = $("trust-warn");
+  swStatePaint("trust-sw", "trust-state", on);
+  // a real warning stays said (v3.99): trusted, and nothing reaches this panel
+  if (warn) warn.innerHTML = on && !lan ? '\u26A0 Trust my host is on, but Remote Access is off - nothing reaches this panel' : "";
   if (inp && document.activeElement !== inp) inp.value = ip;
   // WHICH PANEL ITS HOST RUNS (v3.98 patch45): as the host's last read of this panel said it - the same, green; another,
   // in the warning colour with what to do; and this panel refuses what that host relays until they match
@@ -110530,7 +111894,6 @@ function cliAct(d, el) {
   if (d.act === "cliTab") { CLI.cur[d.where] = Number(d.n); CLI.picked[d.where] = true; cliShow(d.where); return true; }
   if (d.act === "cliSettings") { ugGo("cliset"); return true; }
   if (d.act === "cliSetup") { ugGo("clients"); return true; }
-  if (d.act === "cliTrustOn" || d.act === "cliTrustOff") { trustSet(d.act === "cliTrustOn"); return true; }
   if (d.act === "cliTrustIp") { trustIpSet($("trust-ip") ? $("trust-ip").value.trim() : ""); return true; }
   if (d.act === "cliTrustUse") { if ($("trust-ip")) $("trust-ip").value = d.ip; trustIpSet(d.ip); return true; }
   return false;
@@ -110618,7 +111981,7 @@ function renderProviders(force) {
       // DIARY'S GRAMMAR RAIL beside its name, on the header - ✍️ Diary 🧩 - whenever it is armed.
       // OUTSIDE the name link: inside it, hovering the marker lit the whole link, emoji and name with it;
       // it glows on its own, in white (patch37; patch36 put it on the header)
-      + (e.p.diaryGrammar ? ' <span class="provrail" style="cursor:help' + (e.p.thinking ? ';color:var(--warn)' : '') + '"'
+      + (e.p.diaryGrammar && !e.p.railOff ? ' <span class="provrail" style="cursor:help' + (e.p.thinking ? ';color:var(--warn)' : '') + '"'
           + ' title="grammar rail active (GBNF) - Diary answers in its diary format from the first token'
           + (e.p.thinking ? ', so thinking cannot appear on this provider even while it is on' : '') + '">🧩</span>' : '')
       + '<span class="portchip">' + (e.p.panelOwned ? "Proxy" : e.p.port ? "Port " + esc(e.p.port) : "No port") + '</span>' + alloc
@@ -112076,6 +113439,10 @@ document.addEventListener("change", ev => {
     }).then(function () { renderTts(true); });
     return;
   }
+  // Remote Access's three switches (v3.99): what each did as its On and Off buttons; a declined question repaints it back
+  if (d.act === "netModeSw") { setNetMode(!!ev.target.checked); return; }
+  if (d.act === "fleetListSw") { setFleetList(!!ev.target.checked); return; }
+  if (d.act === "trustSw") { trustSet(!!ev.target.checked); return; }
   if (d.act === "gpuSwitch") {
     const gname = netName("gpu", d.id), on = !!ev.target.checked;
     post("/api/gpu-edit", { id: d.id, enabled: on }).then(r => {
@@ -112305,6 +113672,11 @@ document.addEventListener("click", ev => {
   // the ? element's own title, or the titled parent it decorates.
   const qmEl = ev.target.closest ? ev.target.closest(".qm") : null;
   if (qmEl) { ev.preventDefault(); qmShowTip(qmEl); return; }   // nor a label's switch (v3.98 patch15)
+  // A LABEL'S TOOLTIP, KEPT OPEN BY A CLICK (v3.99, item 6; the owner 20 Dec 21:23: "add hoover over and click tooltip that
+  // explains this label"; 21:24: "make this global"): any label that explains itself - a hover shows its words, a click keeps
+  // them until a click elsewhere, as a "?" does. A label that is itself a control keeps its click
+  const lblEl = ev.target.closest ? ev.target.closest(".mandy[data-tip], .mandy[title]") : null;
+  if (lblEl && !lblEl.closest("[data-act], button, a, label")) { qmShowTip(lblEl); return; }
   const cpy = ev.target.closest ? ev.target.closest("#qm-pop .audcopy") : null;
   if (cpy) { copyCode(cpy); return; }                             // an audio server's address, copied; its tip stays (update 9)
   if (window.__qmPop) qmTipClose();
@@ -112420,7 +113792,6 @@ document.addEventListener("click", ev => {
   }
   if (d.act === "ttsSpeedOk") { ttsSpeedOk(); return; }
   if (d.act === "ttsSpeedReset") { ttsSpeedReset(); return; }
-  if (d.act === "ttsSpeedTag") { ttsSpeedTagToggle(); return; }
   if (d.act === "ghTokSave") {
     const inp = $("gh-tok-inp"), tok = inp ? inp.value.trim() : "";
     if (!tok) return;
@@ -112431,7 +113802,9 @@ document.addEventListener("click", ev => {
     post("/api/settings", { githubToken: "" }).then(load).then(renderEngine);
     return;
   }
-  if (d.act === "engCheck") { engCheck(d.id); return; }      // Check Now (v3.98 patch58, item 29)
+  if (d.act === "engCheck") { engCheck(d.id); return; }      // Check for updates (v3.98 patch58, item 29)
+  if (d.act === "verifyAll") { verifyAll(d.id); return; }    // (v3.99, item 3)
+  if (d.act === "verifyStop") { post("/api/verify", { action: "stop" }); return; }
   if (d.act === "ghPeerCache") {
     post("/api/settings", { githubPeerCache: !!ev.target.checked }).then(load).then(renderEngine);
     return;
@@ -112981,7 +114354,7 @@ document.addEventListener("click", ev => {
   // named literally so the gate's orphan sweep can see both acts are handled; the
   // act -> setting mapping still lives only in TAG_OUT_BTNS
   if (d.act === "termTagOutPti" || d.act === "termTagOutPme" || d.act === "termThoughts"
-      || d.act === "termActions" || d.act === "termTargets" || d.act === "termDecisions") {
+      || d.act === "termActions" || d.act === "termTargets" || d.act === "termDecisions" || d.act === "termAudioSpeed") {
     termToggle(tagOutSetting(d.act), "on", "off");
     return;
   }
@@ -113150,9 +114523,11 @@ document.addEventListener("click", ev => {
   }
   if (d.act === "basaltDismiss") { post("/api/basalt-install", { action: "dismiss", build: d.b || "cuda" }).then(function () { return load(); }).then(renderEngine); return; }
   if (d.act === "pwshRemove") { pwshRemove(); return; }
-  if (d.act === "pyFold") { PY_OPEN[d.id] = !PY_OPEN[d.id]; renderEngRt(); return; }      // (v3.98 patch30)
+  if (d.act === "pyFold") { PY_OPEN[d.id] = !PY_OPEN[d.id]; if (d.id === "llpy") renderConv(); else renderEngRt(); return; }      // (v3.98 patch30; the converter's, v3.99)
   if (d.act === "pythonUpdate") { pythonUpdate(); return; }
   if (d.act === "pwshDismiss") { post("/api/pwsh", { action: "dismiss" }).then(function () { return load(); }).then(pwshPaint); return; }
+  if (d.act === "startTransfer") { startTransfer(); return; }     // (v3.99, item 19)
+  if (d.act === "startTransferNo") { post("/api/transfer", { action: "dismiss" }).then(function () { return load(); }).then(function () { startNoticeShow(state.startFaults, true); }); return; }
   if (d.act === "startCheck") {
     post("/api/port-check", {}).then(function (r) { if (r && r.startFaults) { state.startFaults = r.startFaults; startNoticeShow(r.startFaults, true); } });
     return;
@@ -114111,7 +115486,7 @@ function respPretty(text) {
     const _c1 = el.closest(".tchrome");
     if (_c1) _c1.classList.remove("provopen");   // one menu open at a time
     const c = el.closest(".tchrome");
-    if (c) { c.classList.remove("adjopen"); c.classList.toggle("optopen"); }
+    if (c) { c.classList.remove("adjopen"); c.classList.toggle("optopen"); termOptFit(c); }
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     if (Object.values(tailMaxState).some(x => x)) tmaxWake();
     return;
@@ -115007,7 +116382,7 @@ const PG_TTS = [
     how: "<p>Asks the TTS engine itself to speak slower or faster using its native speed tags or instructions (Higgs TTS 3, DramaBox, BreezeTTS 2, VoxCPM2), saved per TTS. <b>Auto - handled by TTS</b> leaves the line&#39;s own speed tags to Audio Tags. <b>Normal</b> strips speed tags and adds none. Any forced step replaces existing speed tags regardless of Audio Tags.</p><p>Unlike Audio Speed, this changes pacing and prosody inside the model rather than stretching the finished waveform.</p>",
     fleet: "Supported on Higgs TTS 3, DramaBox, BreezeTTS 2 and VoxCPM2. Engines with their own numeric speed control point to TTS Samplers instead." },
   { tts: true, name: "TTS: Audio Speed", flag: "Speech Speed \u203A Audio Speed", range: "-50% to +100% (0% = off)", fields: [],
-    how: "<p>Applies pitch-kept WSOLA time-stretching to every finished WAV file before handing it to SkyrimNet, lip sync and kept takes. Works identically on every TTS engine, even those without native speed controls.</p><p>0% turns it off completely (zero alteration, zero delay); -50% is half speed, +100% twice. Calibration and runaway checks always measure the raw take before stretching. ⏩ Terminals adds the signed setting to each line's realtime bracket, e.g. (⚡ 5.18x, ⏩ +10%).</p>",
+    how: "<p>Applies pitch-kept WSOLA time-stretching to every finished WAV file before handing it to SkyrimNet, lip sync and kept takes. Works identically on every TTS engine, even those without native speed controls.</p><p>0% turns it off completely (zero alteration, zero delay); -50% is half speed, +100% twice. Calibration and runaway checks always measure the raw take before stretching. The terminals' Options › Audio Speed (on by default) adds the signed setting to each line's realtime bracket, e.g. (⚡ 5.18x, ⏩ +10%).</p>",
     fleet: "One global setting across all TTS engines. For native phrasing changes on supported models, prefer Speech Rate or the engine&#39;s own speed chip." },
   { tts: true, name: "TTS: Speed", flag: "speed", range: "float · 1.0 = normal", fields: ["speed"],
     how: "<p>Native playback-rate multiplier understood directly by the TTS model (OmniVoice, CosyVoice3, Reverb). Values above 1.0 speak faster; values below 1.0 speak slower, while preserving natural pitch.</p>" },
@@ -118888,7 +120263,9 @@ function rocmFoundWatch() {
 function startFaultsWatch() {
   const f = (state && state.startFaults) || null;
   if (!f || pageIsRemote() || FRAMED) return;
-  const key = (f.ps ? "ps" + f.ps.at : "") + "|" + (f.ports || []).map(function (r) { return r.port + "/" + r.held; }).join(",");
+  const key = (f.ps ? "ps" + f.ps.at : "") + "|" + (f.ports || []).map(function (r) { return r.port + "/" + r.held; }).join(",")
+    + (f.transfer ? "|t" : "") + ((f.llama || []).length ? "|l" + f.llama.join("+") : "");
+  if ($("pl-start")) startLlamaPaint(f);
   if (key === "|" || key === startSeen) return;
   startSeen = key;
   startNoticeShow(f);
@@ -118953,6 +120330,50 @@ function dupSend(apply) {
     .then(load);
 }
 let pwshInStart = false;        // the Start-up checks show PowerShell 7's field: its install's bar is theirs (v3.98 patch29)
+// THE START-UP CHECKS' LLAMA.CPP (v3.99, item 20): each build the cards want, missing here, with Backend Engines' own Install -
+// its line picker, its download checked against GitHub's sha256 - and its bar while it installs
+function startLlamaHtml(want) {
+  const g = installFor("llama");
+  if (g.running && g.what === "llama") return llamaUpdateRow();
+  const why = { cuda: "your cards are NVIDIA's", vulkan: "your cards are AMD's or Intel's - Vulkan runs them" };
+  return (want || []).map(function (be) {
+    return instField([instHead("llama.cpp " + BACKEND_NAME[be], "The engine every LLM server runs - " + (want.length > 1 ? "this PC has NVIDIA cards and others: both builds" : why[be])
+        + ". From github.com/ggml-org/llama.cpp, checked against the sha256 GitHub states - as Settings › Backend Engines › llama.cpp installs it.")
+      + ' <button class="mandybtn" data-act="llamaPick" data-be="' + be + '" data-hostonly>Install</button> ' + instPill("not installed", INST.dim)]);
+  }).join("");
+}
+function startLlamaPaint(f) {
+  const el = document.querySelector("[data-stllama]");
+  if (el) paint(el, (f.llama || []).length || installFor("llama").running ? startLlamaHtml(f.llama || [])
+    : '<div class="hint" style="width:auto;color:var(--ok)">\u2705 llama.cpp is installed for your cards.</div>');
+}
+// V3.97 BETA'S SETTINGS (v3.99, item 19): the older install found beside this one filled in; Transfer shows what comes over
+// before anything is written; Not now leaves this install as it is, and the offer does not come back
+function startTransferHtml(t) {
+  return '<div class="hint" style="width:auto;line-height:1.7">A fresh v3.99 install. The servers, their models and providers, the GPUs and your choices '
+    + 'come over from your older PandorumLLM - its folder is only read. Its engines do not: this install has its own. Its model folders are used where they are.</div>'
+    + '<div class="row" style="gap:8px;align-items:center;margin-top:8px"><input id="st-transfer-from" style="flex:1;min-width:0" value="' + esc(t.from) + '">'
+    + '<button class="stop" data-act="startTransfer" data-hostonly>Transfer</button><button class="stop" data-act="startTransferNo" data-hostonly>Not now</button></div>'
+    + ((t.others || []).length ? '<div class="hint" style="width:auto;margin-top:4px">Also found: ' + t.others.map(esc).join(", ") + '</div>' : "");
+}
+async function startTransfer() {
+  const from = (($("st-transfer-from") || {}).value || "").trim();
+  const pl = await post("/api/transfer", { action: "plan", from: from });
+  if (!pl || pl.error || pl.__refused) { uiAlert((pl && pl.error) || "the panel did not answer", "Bring your settings"); return; }
+  const NL = String.fromCharCode(10);
+  if (!await uiConfirm("Bring your settings from " + pl.version + "?" + NL + NL + "Comes over: " + pl.settings + " settings, " + pl.gpus + " GPUs, "
+      + pl.slots + " server cards with " + pl.providers + " providers, " + pl.unallocated + " unallocated providers."
+      + (pl.folders.length ? NL + "Used where they are: its " + pl.folders.join(", ") + " folders." : "")
+      + (pl.vaults.length ? NL + "Copied in: its " + pl.vaults.join(", ") + "." : "") + NL + NL
+      + "Not carried: its engines (" + pl.drop.engines + "), measurements and caches (" + pl.drop.measured + "), its own folders and launchers ("
+      + pl.drop.own + "; the launchers are written again), and " + pl.drop.gone + " settings v3.99 no longer has. Its folder is only read.",
+      { okLabel: "Transfer" })) return;
+  const r = await post("/api/transfer", { action: "go", confirm: true, from: from });
+  if (!r || r.error) { uiAlert((r && r.error) || "the panel did not answer", "Bring your settings"); return; }
+  uiAlert(r.report.join(String.fromCharCode(10)), "Your settings came over");
+  await load();
+  startNoticeShow(state.startFaults, true);
+}
 function startNoticeClose() { const ov = $("pl-start"); if (ov) ov.parentNode.removeChild(ov); pwshInStart = false; }
 // A START ON A CARD A CONVERTER RUN USES (v3.98 patch23, item 5): Launch All and the LLM button ask first, a server's own
 // Start is refused with the same answer; a server on a card a Converter step holds brings up this pop-up and nothing
@@ -119066,6 +120487,8 @@ function startNoticeShow(f, force) {
   // its field, with Install (v3.98 patch29): the same drawing as Settings > Backend Engines > Runtimes, repainted as it installs
   if (f && f.ps) h += '<div class="tsect">PowerShell 7</div><div data-pwsh>' + pwshFieldHtml() + '</div>';
   pwshInStart = !!(f && f.ps);
+  if (f && f.transfer) h += '<div class="tsect">Bring your settings from ' + esc(f.transfer.version) + '</div><div data-sttransfer>' + startTransferHtml(f.transfer) + '</div>';
+  if (f && (f.llama || []).length) h += '<div class="tsect">llama.cpp for your cards</div><div data-stllama>' + startLlamaHtml(f.llama) + '</div>';
   if (rows.length) h += '<div class="tsect">' + (rows.length === 1 ? 'A port is taken' : rows.length + ' ports are taken') + '</div>'
     + '<div class="hint" style="width:auto;line-height:1.6;margin-bottom:6px">What uses one cannot start until it is free. The panel stops '
     + 'nothing and changes no port by itself - stop what holds it, or give the panel another port.</div>'
@@ -119083,7 +120506,7 @@ function startNoticeShow(f, force) {
   h += '<div class="row" style="justify-content:flex-end;gap:8px;margin-top:12px">'
     + (rows.length ? '<button class="stop" data-act="startCheck">Check again</button>' : '')
     + '<button class="stop" data-act="startClose">Close</button></div></div>';
-  if (!(f && f.ps) && !rows.length) h = '<div class="card" style="max-width:520px;padding:18px 20px"><div class="sect">Start-up checks</div>'
+  if (!(f && f.ps) && !rows.length && !(f && f.transfer) && !(f && (f.llama || []).length)) h = '<div class="card" style="max-width:520px;padding:18px 20px"><div class="sect">Start-up checks</div>'
     + '<div class="hint" style="width:auto;line-height:1.7;color:var(--ok)">Every port the panel uses is free.</div>'
     + '<div class="row" style="justify-content:flex-end;margin-top:12px"><button class="stop" data-act="startClose">Close</button></div></div>';
   document.body.insertAdjacentHTML("beforeend", '<div id="pl-start" style="position:fixed;inset:0;z-index:9990;background:rgba(4,6,10,.66);'
@@ -120266,9 +121689,10 @@ def main():
                     with ready_step("install"):
                         # says whether the last update landed correctly, and
                         # clears what one may have left behind
-                        panel_verify_install()
+                        PANEL_INSTALLED["verify"] = panel_verify_install()   # its label on Runtimes (v3.99, item 21)
                         panel_update_tidy()
                         receipts_check()             # every install's receipt, by size and time (v3.98 patch60, item 10)
+                        verify_start()               # every install against its release, in the background (v3.99, item 2)
                 except Exception:
                     pass
                 try:
