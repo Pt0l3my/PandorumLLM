@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-21 00:20 UTC.
+Updated 2026-12-21 00:22 UTC.
 
 ## Versions
 
@@ -10,7 +10,7 @@ Updated 2026-12-21 00:20 UTC.
 - **Latest build on this branch:** patch61 - sha256 `d5d5aaa20e38f88eb73d7a0464704515e95b83c6baca18e18725ee702355440a`,
   at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is patch59's (sha256 `58550c93…aebe4`).
 
-## patch62 - items 1-22 approved (to 00:15); item 23 (guides, Permission Tree) and `#release` await approval; not built
+## patch62 - items 1-23 and every view approved (to 00:20); the public release v3.99 Beta; not built - waits for the word to begin
 
 - Patch62 is the public release, v3.99 Beta, built once (the owner, 23:48, 21 Dec 00:05): items 18-22 recorded 00:20 - the
   version and a fresh install, v3.97 Beta's settings carried over, the Start-up checks installing llama.cpp for the GPUs found,
