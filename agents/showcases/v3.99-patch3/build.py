@@ -2,8 +2,12 @@ import re, sys
 src=open(sys.argv[1]   # fleet-panel.py
          ,encoding="utf-8").read().replace("\r\n","\n").split("\n")
 def rng(a,b): return "\n".join(src[a-1:b]).replace("\\\\","\\")
-i=next(n for n,l in enumerate(src,1) if l.startswith("  .selwrap { position:relative"))
-sel=rng(i,i+50)
+import json
+t=next(n for n,l in enumerate(src,1) if l.startswith("  .tsl { flex:0 0 auto"))
+tag=rng(t,t+45)
+tag=tag[:tag.rindex("}")+1]
+# the models' names as the owner's menu has them: a JSON file, argv[2]; without it, neutral ones
+NM=json.load(open(sys.argv[2],encoding="utf-8")) if len(sys.argv)>2 else {"a":"Gemma-4-31B-pack-A","b":"Gemma-4-31B-pack-B","c":"Gemma-4-31B-pack-C","d":"Gemma-4-31B-pack-D","q":"Qwen4-35B-A3B-pack"}
 hft=rng(82967,82986)
 root=rng(*[next(n for n,l in enumerate(src,1) if l.startswith("  :root { --bg:#0d0e10")),]*2) if False else ""
 css=r'''
@@ -58,15 +62,24 @@ h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:38px 0 4px}
 .opt:hover:not(.on){color:#fff;text-shadow:0 0 8px rgba(255,255,255,.55)}
 .opt:focus-visible{outline:2px solid var(--acc)}
 .cur{color:var(--acc);font-weight:600;font-size:13px}
+.mm{background:#0b0c0e;border-radius:10px;box-shadow:0 0 12px 2px #000;padding:8px;overflow-x:auto;margin:0 0 6px}
+.mm .r{display:flex;align-items:baseline;white-space:nowrap;padding:6px 10px;color:var(--ok);font-size:13px;width:max-content;min-width:100%}
+.mm .r.on{text-shadow:0 0 8px rgba(63,221,120,.55)}
+.mm .n{font-weight:700}.mt{font-weight:600;margin:20px 0 6px}
+.tsl .dr{font-size:8.5px;opacity:.8;margin-left:2px}
 @media (max-width:520px){.win{padding:14px 12px}.box{padding:8px}}
 @media (prefers-reduced-motion:no-preference){.prog>span{transition:width .2s linear}}
 '''
 html='''<title>v3.99 patch3 showcase</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<style>'''+hft+css+'''</style>
+<style>'''+hft+tag+css+'''</style>
 <main>
 <h1>v3.99 patch3 showcase</h1>
-<p class="lead">Two proposed changes, drawn with the panel's own styles. Both work: fold, tick and pick.</p>
+<p class="lead">Three proposed changes, drawn with the panel's own styles. New: speed labels in the model menus. The other two are approved.</p>
+
+<h2>Speed labels</h2>
+<p class="lead">In every model menu, right after the name, as the TTS menu has them: average prompt reading, then average reply speed, then the drafter used. The Basalt figures are from this PC's logs; the GGUF ones are examples.</p>
+<div id="speed"></div>
 
 <h2>Viewer for sessions</h2>
 <p class="lead">Every part of the file is a row with its size. Untick a row to leave it out. Text sizes are measured from the 21 Dec evening session; the picture types' split is an example.</p>
@@ -130,7 +143,15 @@ function cards(){document.getElementById("cards").innerHTML=C.map(function(c,i){
  return '<div class="scard"><div class="t">'+c.t+'</div><div class="m">'+c.m+'</div><div class="set"><span title="Page-locked RAM for the points a prompt can resume from. One extra block is kept for the save in progress.">Checkpoint pool</span><span class="cur">'+c.on+' checkpoints</span></div><div class="menu">'
  +c.ns.map(n=>'<button class="opt'+(n===c.on?" on":"")+'" data-card="'+i+'" data-n="'+n+'"><span>'+n+' checkpoints</span>'+(n===c.best?'<span class="mk">best here</span>':"")+(n===c.def?'<span class="df">Basalt</span>':"")+'<span class="r">'+Math.round((n+1)*c.one).toLocaleString("en-GB")+' MiB</span></button>').join("")+'</div></div>';}).join("");}
 draw();cards();
+const NM=__NM__;
+function tag(k,v,t){return '<span class="tsl tsl'+k+'"'+(t?' title="'+t+'"':"")+'>'+v+'</span>';}
+function spd(p,d,dr){const n=x=>x.toLocaleString("en-GB");return tag("rt","\\u{1F680} "+[p?n(p)+" t/s":"",d?n(d)+" t/s":""].filter(Boolean).join(", ")+(dr?'<span class="dr">('+dr+')</span>':""),"Average of the last prompts and replies on this card: prompt reading"+(d?", then reply speed":"")+(dr?", drafting with "+dr:""));}
+const MENUS=[["Server 1: RTX 5090, Basalt",[[NM.a,6516,94,"lookup",["Gemma 4","dense"],1],[NM.b,6987,101,"lookup",["Gemma 4","dense"]],[NM.c,6957,97,"lookup",["Gemma 4","dense"]],[NM.d,0,0,"",["Gemma 4","dense"]]]],
+ ["Server 3: RTX 3090, Basalt",[[NM.q,5055,171,"dflash2",["Qwen4","MoE","dflash2"],1]]],
+ ["A llama.cpp card (examples)",[["Example-27B-Q4_K_M",3120,62,"MTP",["Gemma 4","dense"],1],["Example-12B-Q6_K",5480,88,"",["Mistral","dense"]],["Example-decision-4B-Q4_K_M",9400,0,"",["decision","dense"]]]]];
+document.getElementById("speed").innerHTML=MENUS.map(m=>'<div class="mt">'+m[0]+'</div><div class="mm">'+m[1].map(r=>'<div class="r'+(r[5]?" on":"")+'">'+tag("arch",r[4][0])+'<span class="n" style="margin-left:7px">'+r[0]+'</span>'+(r[1]||r[2]?spd(r[1],r[2],r[3]):"")+tag("role","LLM")+r[4].slice(1).map(x=>tag(x==="MoE"?"moe":x==="dense"?"dense":"feat",x)).join("")+'</div>').join("")+'</div>').join("");
 </script>
 '''
+html=html.replace("__NM__",json.dumps(NM))
 open("index.html","w",encoding="utf-8").write(html)
 print(len(html))
