@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-21 10:55 UTC.
+Updated 2026-12-21 11:12 UTC.
 
 ## Versions
 
@@ -13,11 +13,9 @@ Updated 2026-12-21 10:55 UTC.
 - **Open, for the owner's word:** `gate-tools/basalt-req-lock.py` writes rows of `BASALT_REQ_LOCKS`, which patch62 removed;
   DEVELOPMENT.md still names both (its gate-tools list, and the Basalt code-map entry). The tool ships in the release zip
   too (its gate-tools folder); DEVELOPMENT.md is the repo's alone.
-- **Open, for the owner's word (10:51):** a fresh install's start - the welcome over the Start-up checks, the llama.cpp
-  Install's picker under them, and where the Start-up checks belong (the launcher's window, or a screen of their own before
-  the panel); and whether the fixes go into v3.99 before its release or a patch after. See progress, 10:51.
-- **Latest build on this branch:** v3.99 Beta - sha256 `812331a12cf13ada80f4f5e9db58bc3e628e73dfcae35f7cf0b1d89789d7aca1`,
-  at [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` is built anew for 3.99 (sha256 `4d98fadb…e423`).
+- **Open plan:** [plans/v3.99-patch1.md](plans/v3.99-patch1.md) - items 1-6 (the start-up screen holds the Start-up checks;
+  v3.97's settings by the update), recorded 11:05; showcase created 11:11, waiting for the owner's word, and whether the
+  items go into v3.99 before its release or into a patch after.
 
 ## patch62 - the public release v3.99 Beta; built 21 Dec 00:29-02:40 - items 1-24, delivered
 
