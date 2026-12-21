@@ -63,6 +63,12 @@ script = """<script>
   });
   addEventListener("scroll", function () { if (!pinned) hide(); }, { passive: true });
 }
+// a report part's heading: a click swaps its folded and unfolded drawing
+document.addEventListener("click", function (e) {
+  const b = e.target.closest ? e.target.closest(".s1fh") : null;
+  if (!b) return;
+  b.closest(".s1fold").querySelectorAll(":scope > div").forEach(function (d) { d.hidden = !d.hidden; });
+});
 // a wide drawing fitted to the page's width: drawn at its own width, zoomed down to the space it has
 window.__p62fit = function () {
   // a menu's switches: the most columns, up to five, that fit inside the menu's terminal - never past its edge
@@ -99,6 +105,7 @@ addEventListener("resize", function () { window.__p62fit(); });
 </script>"""
 extra = (":root{color-scheme:dark}\nbody{overflow-x:clip}\n.p62v > *{max-width:1240px}\n.p62v .mandy[data-tip]{cursor:help}\n"
          "#qm-pop{position:absolute;z-index:50;padding:8px 11px;line-height:1.5}\n"
+         "[hidden]{display:none!important}\n"
          "@media (max-width:700px){header,nav{display:none}.wrap{display:block}main{box-sizing:border-box;max-width:100vw;"
          "padding-left:max(12px,env(safe-area-inset-left,0px))!important;padding-right:max(12px,env(safe-area-inset-right,0px))!important}"
          ".card{min-width:0}.s1screen{padding:16px 8px}}\n"

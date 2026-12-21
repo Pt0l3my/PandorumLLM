@@ -11,7 +11,7 @@
     + '.s1screen .bootcard{min-width:0;width:100%;box-sizing:border-box}'
     + '.s1screen .bootcard.s1narrow{max-width:560px}.s1screen .bootcard.s1wide{max-width:860px}'
     + '.s1need{font-weight:600;color:var(--txt);margin:16px 0 4px;padding-top:12px;border-top:1px solid rgba(255,255,255,.06)}'
-    + '.s1rep{font-size:12px;line-height:1.7;color:#dfe6ef;margin:6px 0 2px 22px}.s1rep .d{color:var(--dim)}'
+    + '.s1rep{margin:4px 0 8px 22px}.s1rep .s1fold{margin:2px 0}.s1rep .s1fh{padding:2px 0;color:var(--txt)}'
     + '.s1screen .hint{overflow-wrap:anywhere}'
     + '.s1pair{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}.s1pair>*{min-width:0}'
     + '</style>';
@@ -78,8 +78,10 @@
   const propFresh = screen(freshSteps(), '<div class="s1need">Before the panel opens</div>' + llField(goBtn)
     + foot("The panel opens once llama.cpp is installed.", without),
     "8 of 8 ready \u00b7 1 thing needs you", true);
-  const run = instField([instHead("llama.cpp CUDA", ""), installProgressHtml({ what: "llama", running: true, pct: 46,
-    step: "Downloading llama-b13559-bin-win-cuda-13.1-x64.zip - 212 of 461 MB", at: Date.now() / 1000 }, "Installing llama.cpp CUDA 13 b13559", "x")]);
+  // the bar spans the field: instField lays its rows side by side, so the bar's own row is given the field's width
+  const barRow = function (g, label) { return '<div style="flex:1 1 100%;width:100%;min-width:0">' + installProgressHtml(g, label, "x") + '</div>'; };
+  const run = instField([instHead("llama.cpp CUDA", ""), barRow({ what: "llama", running: true, pct: 46,
+    step: "Downloading llama-b13559-bin-win-cuda-13.1-x64.zip - 212 of 461 MB", at: Date.now() / 1000 }, "Installing llama.cpp CUDA 13 b13559")]);
   const propRun = screen(freshSteps(), '<div class="s1need">Before the panel opens</div><div class="tsect">llama.cpp for your graphics cards</div>' + cards + run
     + foot("The panel opens once llama.cpp is installed."), "8 of 8 ready \u00b7 installing llama.cpp", true);
   const done = llField(instPill("verified \u00b7 b13559", INST.ok), null, { installedLine: "cu13", version: "b13559",
@@ -98,6 +100,11 @@
   state = Object.assign({}, s0, { runtimes: Object.assign({}, (s0 && s0.runtimes) || {}, { win: true,
     ps: { ok: false, own: false, latest: { ver: "7.7.1" }, releases: "https://github.com/PowerShell/PowerShell/releases" } }) });
   const psField = '<div class="tsect">PowerShell 7</div><div>' + pwshFieldHtml() + '</div>';
+  const kIF = window.installFor;
+  window.installFor = function (w) { return w === "pwsh" ? { what: "pwsh", running: true, pct: 63, model: "PowerShell 7.7.1",
+    step: "Downloading PowerShell-7.7.1-win-x64.zip - 68 of 108 MB", at: Date.now() / 1000 } : kIF(w); };
+  const psRunField = '<div class="tsect">PowerShell 7</div><div>' + pwshFieldHtml() + '</div>';
+  window.installFor = kIF;
   state = s0;
   const portPop = (function () {
     startNoticeShow({ ports: [{ port: 1236, what: "Server 1 (Dialogue)", held: "AsusUpdateCheck.exe (PID 6316)",
@@ -116,6 +123,8 @@
   const propPs = screen(psSteps, '<div class="s1need">Before the panel opens</div>' + psField + portSect
     + foot("The panel opens once these are settled.", '<button class="stop">Check again</button><button class="stop" title="The panel opens now; a server cannot start until PowerShell 7 is installed and its port is free">Open the panel without them</button>'),
     "8 of 8 ready \u00b7 2 things need you", true);
+  const propPsRun = screen(psSteps, '<div class="s1need">Before the panel opens</div>' + psRunField + portSect
+    + foot("The panel opens once these are settled.", '<button class="stop">Check again</button>'), "8 of 8 ready \u00b7 installing PowerShell 7", true);
   window.__a1 = css
     + cap("<b>Today, a fresh install</b> - the start-up screen shows its steps and goes; nothing on it needs you")
     + '<div class="s1was">' + todayScreen + '</div>'
@@ -134,21 +143,45 @@
     + propGone
     + cap("<b>PowerShell 7 missing and a port taken</b> - PowerShell 7\u2019s field as Runtimes draws it; the taken port\u2019s card as today\u2019s, on this screen. "
       + "A server\u2019s own start that finds its port taken still opens today\u2019s window - that start\u2019s answer, not the panel\u2019s start")
-    + propPs;
+    + propPs
+    + cap("<b>Installing PowerShell 7</b> - its bar under its field, as on Runtimes; the port waits for you")
+    + propPsRun;
 
   // ---------------------------------------------------------------- item 6: v3.97 Beta's settings, brought by the update
   const todayOffer = startOf({ ps: null, ports: [], llama: [], transfer: { from: "C:\\Tools\\PandorumLLM", version: "v3.97 Beta", others: [] } });
-  const report = '<div class="s1rep">\u2713 <b>Came over:</b> 3 servers with their models, parameters and providers \u00b7 2 providers of your own \u00b7 the GPUs \u00b7 118 settings'
-    + ' - network, terminals, TTS, Song Generator'
-    + '<br>\u2713 <b>Used where they are:</b> its model folders'
-    + '<br>\u2713 <b>Copied in:</b> its Sample Vault and Voice Vault'
-    + '<br><span class="d">\u00b7 <b>Not carried:</b> its engines (this install\u2019s own) \u00b7 its measurements and caches \u00b7 its launchers (written again) \u00b7 its logs'
-    + ' \u00b7 its outputs, which stay in its folder</span>'
-    + '<br><span class="d">\u00b7 <b>Left behind:</b> 7 settings v3.99 no longer has</span></div>';
+  // each part a heading that unfolds - the panel's own tree (hftHtml) under a fold head drawn as pyFoldHead draws one;
+  // the showcase page swaps the folded and unfolded drawing on a click
+  const pill = function (t) { return instPill(t, INST.dim, ""); };
+  const part = function (title, sum, items, open) {
+    const head = function (o) { return '<button class="mandybtn s1fh" aria-expanded="' + o + '">' + (o ? "\u25BE " : "\u25B8 ") + esc(title)
+      + " (" + items.length + ")</button>"; };
+    const said = '<span class="hint" style="width:auto">' + sum + '</span>';
+    return '<div class="s1fold"><div' + (open ? " hidden" : "") + '>' + hftHtml([[0, head(false), said]]) + '</div><div' + (open ? "" : " hidden") + '>'
+      + hftHtml([[0, head(true), said]].concat(items.map(function (x) { return [1, x[0], x[1] ? '<span class="hint" style="width:auto">' + x[1] + '</span>' : ""]; })))
+      + '</div></div>';
+  };
+  const report = '<div class="s1rep">'
+    + part("Came over", "into this install", [[pill("Server 1"), "its model, parameters and 5 providers"], [pill("Server 2"), "its model, parameters and 4 providers"],
+        [pill("Server 3"), "its model, parameters and 3 providers"], [pill("Providers of your own"), "2, with their sampler values"],
+        [pill("GPUs"), "RTX 5090, RTX 3090 \u00d7 2, by their ids"], [pill("Settings"), "118 - network 9 \u00b7 terminals 24 \u00b7 TTS 58 \u00b7 Song Generator 19 \u00b7 other 8"]], true)
+    + part("Used where they are", "its folders, as folders you set", [[pill("Models folder"), "D:\\Models"], [pill("TTS models folder"), "D:\\Models\\TTS"]], false)
+    + part("Copied in", "their files, into this install", [[pill("Sample Vault"), "412 files, 1.8 GB"], [pill("Voice Vault"), "36 files, 210 MB"]], false)
+    + part("Not carried", "and why", [[pill("Its engines"), "llama.cpp, audio.cpp - this install installs its own"],
+        [pill("Measurements and caches"), "the TTS calibration\u2019s figures and diagnostics - measured again"],
+        [pill("Its launchers"), "written again for this install"], [pill("Its logs"), "stay in its folder"],
+        [pill("Its outputs"), "TTS audio and the Song Vault - left in its folder"]], false)
+    + part("Left behind", "settings v3.99 no longer has", ["decisionAutoScan", "modelAutoSort", "outputDir", "songBridge_heartmula",
+        "songBridge_minimax_music3", "ttsCalTemp", "ttsCalTopK"].map(function (k) { return [pill(k), ""]; }), true)
+    + '</div>';
   const upSteps = freshSteps([["ready", "Settings from v3.97 Beta", "brought by the update 2.4s"]]);
   const propUp = screen(upSteps.slice(0, 1), report + '<div class="bootlist" style="margin-top:6px">' + steps(upSteps.slice(1)) + '</div>'
     + '<div class="s1need">Before the panel opens</div>' + llField(goBtn) + foot("The panel opens once llama.cpp is installed.", without),
     "9 of 9 ready \u00b7 1 thing needs you", true);
+  const copyBar = '<div style="margin:2px 0 6px 22px"><div class="hint" style="width:auto;line-height:1.7">Copying its Sample Vault - 1,204 of 3,310 files</div>'
+    + '<div style="height:6px;border-radius:3px;background:rgba(255,255,255,.07);margin-top:6px;overflow:hidden">' + higgsBarHtml({ pct: 36 }) + '</div></div>';
+  const copySteps = [["working", "Settings from v3.97 Beta", "brought by the update"]];
+  const propCopy = screen(copySteps, copyBar + '<div class="bootlist" style="margin-top:6px">'
+    + steps(freshSteps().map(function (r) { return ["waiting", r[1], ""]; })) + '</div>', "0 of 9 ready \u00b7 bringing your settings", true);
   window.__b1 = css
     + cap("<b>Today</b> - after v3.97\u2019s Update puts v3.99 in a new folder, the new panel offers your settings in the Start-up checks pop-up: Transfer, or Not now")
     + '<div class="s1was">' + todayOffer + '</div>'
@@ -156,6 +189,9 @@
       + "the new panel then carries the settings over at its first start, before anything reads its config - a step of its start-up screen, "
       + "its report under it. No question and no offer; the old folder is only read. A v3.99 unzipped by hand starts fresh. "
       + "The new folder has no llama.cpp yet, so the same screen asks for it (item 1)")
+    + cap("<b>While they come over</b> - the step\u2019s bar, its vaults\u2019 files being copied; the other steps wait for it")
+    + propCopy
+    + cap("<b>Done</b> - each part a heading; a click unfolds what it holds (Came over and Left behind shown unfolded)")
     + propUp;
   window.rcptPill = keep.rcptPill;
   state = keep.state;
