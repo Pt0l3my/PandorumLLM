@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-21 23:45 UTC.
+Updated 2026-12-21 23:49 UTC.
 
 ## Versions
 
@@ -36,7 +36,7 @@ Updated 2026-12-21 23:45 UTC.
   budget's fault; server warnings without a page; doubled logs; the slow state read (cause found: Python's lock);
   the Checkpoint pool as a menu; small fixes; the viewer's window. All approved, the showcase of 6 and 8 too (the owner, 23:20:
   "all approved, only add as items"). Items 9 and 10: each model's average speed as a label; the terminals' row
-  endings as labels, the checkpoint delay among them; their showcase waits for him.
+  endings as labels, the checkpoint delay among them; approved with their showcase 23:48.
   Not built; waits for his word.
 
 ## patch62 - the public release v3.99 Beta; built 21 Dec 00:29-02:40 - items 1-24, delivered
