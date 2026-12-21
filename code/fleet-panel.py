@@ -58,8 +58,8 @@ from urllib.error import HTTPError, URLError
 
 APP_NAME    = "PandorumLLM"
 APP_VERSION = "v3.99 Beta"
-APP_RELEASE_TAG = "v3.99-beta"  # the tag this build ships under - the public release (v3.99)
-APP_PATCH = 0                                # patch number; 0 = none
+APP_RELEASE_TAG = "v3.99-beta-patch2"  # the tag this build ships under - a patch of the public release (v3.99)
+APP_PATCH = 2                                # patch number; 0 = none
 # SIZES AS THE PAGE SAYS THEM (v3.98 patch12, the owner: "let the server do what it wants but we report accurate binary
 # sizes on our UI (1 MB = 1,048,576)"): 1,024, 1,048,576 and 1,073,741,824 bytes, as Windows Explorer counts them,
 # wherever a size reaches the page - a line the server writes included; the server's own arithmetic (room checks,
@@ -3864,6 +3864,9 @@ DEF_SETTINGS = {
     # Locked on start, released on stop and on exit. Needs the panel run as
     # administrator; costs idle watts - which is why it is the user's switch.
     "ttsGpuClockHold": "off",
+    # FREE RAM AFTER LOAD (v3.99 patch2, item 3; the owner, 21 Dec 16:39: "add this to TTS Server field as toggle setting, on
+    # by default"): once a TTS start the panel made serves and has warmed up, Windows trims that server's working set.
+    "ttsFreeRam": "on",
     # audio.cpp on the CPU: its "cpu" backend, every GPU hidden from it, one compute thread per
     # physical core. The GPU pin and Clock Hold wait while it is on (v3.91 patch3)
     "ttsAcppCpu": "off",
@@ -4064,7 +4067,6 @@ DEF_SETTINGS = {
     # the button (patch38)
     "ttsActionOut": "on",                         # show the action ActionEval chose
     "ttsTargetOut": "on",                         # show who the target selector chose (p186)
-    "transferredFrom": "",                        # the release they came from, once brought over (v3.99)
     "launchersBuiltFor": "",                      # the version whose first start wrote the cards' own launchers again (v3.99, rebuilt)
     "ttsSpeedOut": "on",                          # the Audio Speed in a spoken line's realtime bracket - the terminals' Options (v3.99)
     "ttsDecisionOut": "on",                       # show a typed decision's other answers (v3.98 patch49, item 4)
@@ -4842,11 +4844,12 @@ def load_config():
     if "modelAutoSort" in st:
         st.pop("modelAutoSort")
         changed = True
-    # one-time (v3.99 rebuilt, item 6): the Start-up checks' offer of an older install's settings is gone - the update brings
-    # them - and the setting that remembered it with it
-    if "transferSeen" in st:
-        st.pop("transferSeen")
-        changed = True
+    # one-time (v3.99 rebuilt, item 6; v3.99 patch2, item 7): the offer of an older install's settings went, then the transfer
+    # itself - every update updates in place - and the settings that remembered them with it
+    for _k7 in ("transferSeen", "transferredFrom"):
+        if _k7 in st:
+            st.pop(_k7)
+            changed = True
     # one-time (v3.97 patch7): patch1's lip-sync folder (a2fDir) was offered for import since patch2; the offer is gone,
     # and the setting with it. Its folder is not touched - it can be dropped or added like any BFA download.
     if "a2fDir" in st:
@@ -9929,7 +9932,6 @@ _KIND_SAY = []
 # Each step declares itself before it starts, so a step that never runs is still
 # visible as waiting rather than simply missing. (p128)
 READY_STEPS = (
-    ("transfer", "Settings from an older PandorumLLM"),  # the update's, before anything reads the config (v3.99 rebuilt, item 6)
     ("config",   "Settings and folders"),
     ("powershell", "PowerShell 7"),                  # every launch runs it (v3.97 patch7)
     ("ports",    "Checking the ports"),              # every port the panel will use, before its listeners open (v3.97 patch7)
@@ -9948,19 +9950,8 @@ def ready_init():
     with _READY_LOCK:
         _READY.clear()
         for key, label in READY_STEPS:
-            if key in READY_LATER:
-                continue
             _READY[key] = {"label": label, "state": "waiting", "note": "",
                            "at": time.time(), "took": 0.0}
-
-
-READY_LATER = ("transfer",)     # declared by the start that runs it, so every other start is done without it
-
-
-def ready_declare(key, label):
-    """A step only some starts run, declared as it begins - the update's transfer (v3.99 rebuilt, item 6)."""
-    with _READY_LOCK:
-        _READY[key] = {"label": label, "state": "waiting", "note": "", "at": time.time(), "took": 0.0}
 
 
 def ready_mark(key, state, note=""):
@@ -10037,13 +10028,11 @@ def ready_state():
 
 
 def boot_view(host):
-    """The start-up screen's answer (v3.99 rebuilt, items 1 and 6): its steps; on this PC's page, once they are done, what this
-    install lacks to run - PowerShell 7, llama.cpp for the cards found, a port taken - and the update's transfer and its report.
-    A remote page gets the steps alone."""
+    """The start-up screen's answer (v3.99 rebuilt, item 1): its steps; on this PC's page, once they are done, what this
+    install lacks to run - PowerShell 7, llama.cpp for the cards found, a port taken. A remote page gets the steps alone."""
     r = ready_state()
     if host:
         r["carried"] = START_CARRIED["on"]
-        r["transfer"] = dict(TRANSFER_STATE) if TRANSFER_STATE.get("state") else None
         if r["done"]:
             try:
                 r["checks"] = start_faults_view()
@@ -12855,224 +12844,6 @@ def start_faults_view(cfg=None):
     return {"ps": ps, "ports": list(START_FAULTS["ports"]), "at": START_FAULTS["at"], "llama": llama, "cards": cards, "gone": gone}
 
 
-# V3.97 BETA'S SETTINGS INTO A FRESH V3.99 INSTALL (v3.99, item 19; the owner, 21 Dec 00:05: "this will be a "fresh install"
-# requirement, but it's a good idea to allow some degree of transition from latest v3.97 beta public release, so v3.99 beta
-# will transfer user settings that are applicable/transferable"). Brought by the update (v3.99 rebuilt, item 6; the owner,
-# 11:01: "this one should be part of the normal panel updater, when the user decides to update the panel"): v3.97's own
-# Update runs v3.99's update-helper.py, which wrote v3.99 into a new folder beside the old one with a note naming it
-# (TRANSFER_NOTE); at its first start, before anything reads its config, this install carried the settings over - a step of
-# the start-up screen, its report under it. SINCE V3.99 REBUILT (the owner, 21 Dec 14:21: "update means the existing one gets
-# updated, it always was this way") the helper updates the install in place and writes no note: this code acts on none and
-# is dormant - to go at the next patch, with the gate's checks of it. No question and no offer; a v3.99 unzipped by hand starts fresh. The old install
-# is only read: its fleet-config.json - the GPUs, the server cards with their models, parameters and providers, the
-# unallocated providers, the choices. Not carried: the engines (their folders, lines and versions - this install's own, the
-# start-up screen installs them), the measurements and caches, the generated launchers (written again from the cards), the
-# logs, and the 7 settings v3.99 no longer has. The old install's model folders are used where they are; its Sample Vault
-# and Voice Vault - folders fixed inside an install since v3.98 patch32 - are copied in; its outputs are left where they are.
-# The report, in parts that fold on the start-up screen, in the log and in logs/transfer-report.txt. load_config's
-# migrations take the rest.
-TRANSFER_BEFORE = (3, 99)
-TRANSFER_NOTE = "pandorum-transfer.json"             # written by update-helper.py beside a v3.99 it put in a new folder
-TRANSFER_GONE = ("decisionAutoScan", "modelAutoSort", "outputDir", "songBridge_heartmula", "songBridge_minimax_music3",
-                 "ttsCalTemp", "ttsCalTopK")
-TRANSFER_ENGINES = ("llamacppPath", "llamaVersion", "llamaCuda", "llamacppVulkanPath", "llamaVkVersion", "llamacppRocmPath",
-                    "llamaRocmVersion", "llamaRocm", "llamacppSyclPath", "llamaSyclVersion", "ttsAcppDir", "ttsAcppCuda",
-                    "ttsAcppExe", "ttsAcppVersion", "ttsAcppVulkanDir", "ttsAcppVkVersion", "ttsAcppVkBuild", "ttsAcppCpuDir",
-                    "ttsAcppCpuVersion", "ttsAcppCpuBuild", "ttsAcppRocmDir", "ttsAcppRocmVersion", "ttsAcppRocm", "ttsAcppPortable",
-                    "basaltPath", "basaltAdaPath", "basaltAmperePath")
-TRANSFER_MEASURED = ("ttsAutoCalMedian", "ttsAutoCalMedianN", "ttsAutoCalMedianAt", "ttsAutoCalTried", "ttsAutoCalTriedAt",
-                     "ttsDiagLast", "ttsDiagAt")
-TRANSFER_OWN = ("launcherDir", "templateFile", "logDir", "yamlOutDir", "ttsOutDir", "songDir", "songOutDir", "ttsVoiceDir",
-                "songVoiceDir")                   # this install's own folders and launchers - the two vaults copied in
-TRANSFER_VAULTS = ("ttsVoiceDir", "songVoiceDir")
-
-
-def transfer_version(root):
-    """An install's release, read from its fleet-panel.py's APP_VERSION line and never run: (major, minor, its words)."""
-    try:
-        with open(os.path.join(root, PANEL_FILE_NAME), encoding="utf-8", errors="replace") as f:
-            for i, line in enumerate(f):
-                m = re.match(r'^APP_VERSION\s*=\s*"v(\d+)\.(\d+)([^"]*)"', line)
-                if m:
-                    return int(m.group(1)), int(m.group(2)), "v%s.%s%s" % (m.group(1), m.group(2), m.group(3))
-                if i > 400:
-                    break
-    except OSError:
-        pass
-    return None
-
-
-TRANSFER_STATE = {"state": "", "version": "", "prog": None, "parts": None, "error": ""}   # this start's, for the start-up screen
-
-
-def transfer_pending():
-    """The update's note beside this install (item 6): the older install it names and its release words - None with no note, a
-    folder that holds no PandorumLLM before v3.99, or server cards here already."""
-    try:
-        with open(os.path.join(STACK, TRANSFER_NOTE), encoding="utf-8") as f:
-            old = str(json.load(f).get("from") or "")
-    except (OSError, ValueError, AttributeError):
-        return None
-    v = transfer_version(old) if old and os.path.isfile(os.path.join(old, "fleet-config.json")) else None
-    if not v or v[:2] >= TRANSFER_BEFORE:
-        return None
-    try:
-        with open(CONFIG, encoding="utf-8") as f:
-            if (json.load(f) or {}).get("slots"):
-                return None
-    except (OSError, ValueError, AttributeError):
-        pass
-    return os.path.abspath(old), v[2]
-
-
-def transfer_read(old):
-    """An older install's fleet-config.json, read and never run - its folder checked to be one."""
-    v = transfer_version(old)
-    if not v or v[:2] >= TRANSFER_BEFORE:
-        raise ValueError("%s holds no PandorumLLM before v3.99" % log_scrub(old))
-    with open(os.path.join(old, "fleet-config.json"), encoding="utf-8") as f:
-        o = json.load(f)
-    if not isinstance(o, dict):
-        raise ValueError("its fleet-config.json is not a config")
-    return o, v[2]
-
-
-def transfer_plan(old):
-    """What comes over and what does not, said before anything is written."""
-    o, ver = transfer_read(old)
-    st = o.get("settings") if isinstance(o.get("settings"), dict) else {}
-    keep, drop = {}, {"gone": [], "engines": [], "measured": [], "own": []}
-    for k, v in st.items():
-        why = "gone" if k in TRANSFER_GONE or k not in DEF_SETTINGS else "engines" if k in TRANSFER_ENGINES \
-            else "measured" if k in TRANSFER_MEASURED else "own" if k in TRANSFER_OWN else ""
-        if why:
-            drop[why].append(k)
-        else:
-            keep[k] = v
-    folders = []
-    for k in DIRS_SETTABLE:
-        if k in ("launcherDir",):
-            continue
-        cur = str(st.get(k) or "").strip()
-        if not cur and TTS_FIXED_DIRS.get(k):
-            p = os.path.join(old, *TTS_FIXED_DIRS[k])
-            if os.path.isdir(p) and os.listdir(p):
-                keep[k] = p
-                folders.append(k)
-    vaults = [k for k in TRANSFER_VAULTS if os.path.isdir(str(st.get(k) or "").strip() or os.path.join(old, *TTS_FIXED_DIRS[k]))]
-    slots = [s for s in o.get("slots") or [] if isinstance(s, dict)]
-    return {"from": old, "version": ver, "old": st, "settings": keep, "drop": drop, "folders": folders, "vaults": vaults,
-            "gpus": [g for g in o.get("gpus") or [] if isinstance(g, dict)], "slots": slots,
-            "providers": sum(len(s.get("providers") or []) for s in slots),
-            "unallocated": [p for p in o.get("unallocatedProviders") or [] if isinstance(p, dict)]}
-
-
-def transfer_go(old, fresh=False):
-    """The transfer: the plan's settings, GPUs, cards and providers written into this install's config, its migrations
-    run on them, each card's launcher written again; the vaults copied in. The old install only read. The report.
-    fresh: the start's own, for an install with no config before it (transfer_pending) - its first load_config seeds the
-    default server cards, which the old install's replace; otherwise an install with cards of its own is refused."""
-    pl = transfer_plan(old)
-    gen_old = os.path.normcase(os.path.join(os.path.abspath(old), os.path.basename(GEN_LAUNCHER_DIR))) + os.sep
-    with CFG_LOCK:
-        cfg = load_config()
-        if cfg.get("slots") and not fresh:
-            return {"error": "this install has server cards of its own already - the transfer is for a fresh install"}
-        st = cfg.setdefault("settings", {})
-        st.update(pl["settings"])
-        cfg["gpus"] = pl["gpus"] or cfg.get("gpus") or []
-        slots = []
-        for s in pl["slots"]:
-            s = json.loads(json.dumps(s))
-            sc = str(s.get("script") or "")
-            if sc and os.path.normcase(os.path.abspath(sc)).startswith(gen_old):
-                s.pop("script", None)              # a launcher the old panel generated: written again for this install
-            slots.append(s)
-        cfg["slots"] = slots
-        cfg["unallocatedProviders"] = pl["unallocated"]
-        st["transferredFrom"] = pl["version"]
-        save_config(cfg)
-        cfg = load_config()                        # the migrations, on what came over
-        wrote = 0
-        for s in cfg.get("slots") or []:
-            if not s.get("script"):
-                try:
-                    r = regen_slot_script(cfg, s)
-                    wrote += 0 if isinstance(r, dict) and r.get("error") else 1
-                except Exception:
-                    pass
-        save_config(cfg)
-    # the vaults' files, counted first so the start-up screen's bar can say how far it is (item 6)
-    todo = []
-    for k in pl["vaults"]:
-        src = str(pl["old"].get(k) or "").strip() or os.path.join(old, *TTS_FIXED_DIRS[k])
-        dst = tts_fixed_dir(k)
-        if not os.path.isdir(src) or os.path.islink(src) or (os.path.isdir(dst) and os.listdir(dst)):
-            continue
-        files = []
-        for r, dirs, fl in os.walk(src):             # its files alone: a link is not followed out of the old folder
-            dirs[:] = [x for x in dirs if not os.path.islink(os.path.join(r, x))]
-            files += [p for p in (os.path.join(r, fn) for fn in fl) if not os.path.islink(p) and os.path.isfile(p)]
-        todo.append((k, src, dst, files))
-    total, n, copied = sum(len(t[3]) for t in todo), 0, []
-    for k, src, dst, files in todo:
-        name, size = TTS_FIXED_DIRS[k][-1], 0
-        try:
-            for p in files:
-                q = os.path.join(dst, os.path.relpath(p, src))
-                os.makedirs(os.path.dirname(q), exist_ok=True)
-                shutil.copy2(p, q)
-                size += os.path.getsize(q)
-                n += 1
-                TRANSFER_STATE["prog"] = {"done": n, "total": total, "what": name}
-            copied.append((name, len(files), size))
-        except OSError as ex:
-            log_error("panel", "the transfer could not copy %s: %s" % (name, log_scrub(str(ex))[:120]), level="WARN")
-    rows = ["PandorumLLM %s - settings brought over from %s, %s" % (APP_VER_UI, pl["version"], time.strftime("%Y-%m-%d %H:%M:%S")), "",
-            "Carried: %d settings, %d GPUs, %d server cards with %d providers, %d unallocated providers" % (
-                len(pl["settings"]), len(pl["gpus"]), len(pl["slots"]), pl["providers"], len(pl["unallocated"])),
-            "Launchers written again for this install: %d" % wrote,
-            "Model folders used where they are: %s" % (", ".join(TTS_FIXED_DIRS[k][-1] for k in pl["folders"]) or "none"),
-            "Copied in: %s" % (", ".join(c[0] for c in copied) or "nothing"),
-            "Not carried - the engines (installed for this install): %s" % (", ".join(pl["drop"]["engines"]) or "none"),
-            "Not carried - measurements and caches: %s" % (", ".join(pl["drop"]["measured"]) or "none"),
-            "Not carried - this install's own folders and launchers: %s" % (", ".join(pl["drop"]["own"]) or "none"),
-            "Not carried - settings v3.99 no longer has: %s" % (", ".join(pl["drop"]["gone"]) or "none"),
-            "The outputs of %s (its TTS audio and Song Vault) are left in its folder." % pl["version"]]
-    try:
-        with open(os.path.join(log_dir(), "transfer-report.txt"), "w", encoding="utf-8") as f:
-            f.write("\n".join(rows) + "\n")
-    except OSError:
-        pass
-    for r in rows[2:]:
-        panel_log("[transfer] " + log_scrub(r))
-    # the report's parts, for the start-up screen: each a heading that unfolds into its entries (item 6, the owner, 11:15)
-    def _names(gs):
-        ns = [str(g.get("name") or "a graphics card") for g in gs]
-        return ", ".join(x + (" \u00d7 %d" % ns.count(x) if ns.count(x) > 1 else "") for x in dict.fromkeys(ns))
-    keys = list(pl["settings"])
-    tts, song = len([k for k in keys if k.startswith("tts")]), len([k for k in keys if k.startswith("song")])
-    parts = {"came": [["Server %d" % (i + 1) if not s.get("label") else str(s.get("label")),
-                       "its model, parameters and %d provider%s" % (len(s.get("providers") or []), "" if len(s.get("providers") or []) == 1 else "s")]
-                      for i, s in enumerate(pl["slots"])]
-                     + ([["Unallocated providers", "%d, with their sampler values" % len(pl["unallocated"])]] if pl["unallocated"] else [])
-                     + ([["GPUs", _names(pl["gpus"]) + ", by their ids"]] if pl["gpus"] else [])
-                     + [["Settings", "%d - TTS %d \u00b7 Song Generator %d \u00b7 other %d" % (len(keys), tts, song, len(keys) - tts - song)]],
-             "used": [[TTS_FIXED_DIRS[k][-1], str(pl["settings"].get(k) or "")] for k in pl["folders"]],
-             "copied": [[c[0], "%d files, %s" % (c[1], _dec_size(c[2]))] for c in copied],
-             "not": ([["Its engines", "this install installs its own"]] if pl["drop"]["engines"] else [])
-                    + ([["Measurements and caches", "the TTS calibration\u2019s figures and diagnostics - measured again"]] if pl["drop"]["measured"] else [])
-                    + [["Its launchers", "written again for this install (%d)" % wrote], ["Its logs", "stay in its folder"],
-                       ["Its outputs", "TTS audio and the Song Vault - left in its folder"]],
-             "gone": [[k, ""] for k in pl["drop"]["gone"]]}
-    try:
-        os.remove(os.path.join(STACK, TRANSFER_NOTE))    # the update's note, carried out: the next start is an ordinary one
-    except OSError:
-        pass
-    sse_notify("state")
-    return {"ok": True, "report": rows[2:], "parts": parts}
-
-
 # THE START-UP CHECKS INSTALL LLAMA.CPP FOR THE CARDS FOUND (v3.99, item 20; the owner, 21 Dec 00:05: "llama.cpp for detected
 # GPUs (cuda if nvidia only and vulkan if anything else, both if nvidia and other GPUs)"): the CUDA build when every card is
 # NVIDIA's, Vulkan when none is, both when there are both - only switched-on cards counting, and an integrated GPU beside a
@@ -13514,6 +13285,29 @@ def tts_warmup(cfg, pid):
         TTSW.log("\u26A0\uFE0F TTS warm-up did not finish: %s - the server serves; its first line may be slower" % str(x)[:240])
     finally:
         TTS_WARM["state"] = "done"
+        tts_free_ram(pid)
+
+
+# FREE RAM AFTER LOAD (v3.99 patch2, item 3). audio.cpp reads a model through a mapping of its whole file
+# (tensor_source.cpp read_binary_blob -> MapViewOfFile) and copies each tensor to the card; BinaryBlob::discard_range then
+# drops those pages on Linux and macOS (madvise) and does nothing on Windows, so a family that never calls
+# release_storage() - Higgs TTS 3, Qwen3-TTS, VoxCPM2 and others (plans/v3.99-patch2.md lists them) - keeps its whole
+# file in RAM beside the copy on the card (4.75 GiB for Higgs TTS 3 at Q8_0, the owner's 21 Dec session). Once a start the
+# panel made has served and warmed up, Windows trims that server's working set: the file's pages go back as available RAM;
+# the server's own come back as it uses them. Not on the CPU, where the model is used from RAM.
+def tts_free_ram(pid):
+    """The trim after a TTS start, and its line in the Audio Terminal - the working set before and after."""
+    st = (load_config_cached().get("settings", {}) or {})
+    if (os.name != "nt" or not pid or TTS_PROC.get("pid") != pid or TTS_PROC.get("adopted")
+            or str(st.get("ttsFreeRam", "on")).lower() != "on" or str(st.get("ttsAcppCpu") or "off").lower() == "on"):
+        return False
+    before = proc_rss_mib(pid)
+    if not proc_trim(pid):
+        TTSW.log("\u26A0\uFE0F RAM after load not freed - Windows did not trim the TTS server's memory")
+        return False
+    after = proc_rss_mib(pid)
+    TTSW.log("\U0001F9F9 RAM freed after load: %.1f GiB \u2192 %.1f GiB held by the TTS server" % (before / 1024.0, after / 1024.0))
+    return True
 
 
 def tts_warmup_start(cfg):
@@ -13680,6 +13474,7 @@ def status_watch_loop():
                     if v is not None:
                         sig[k], seen[k] = v, w
             stack_watch(cfg, seen)
+            ram_seen_sample(cfg)                             # what each server holds of RAM (v3.99 patch2, item 4)
             _cfgd = cfg.get("settings", {})
             if (_cfgd.get("ttsAcppDir") or "").strip():
                 _t = slot_status(tts_server_port(cfg))     # only when TTS is configured
@@ -14252,14 +14047,35 @@ def commit_say():
     c, lim = commit_mib()
     return "committed %.1f of %.1f GiB" % (c / 1024.0, lim / 1024.0) if lim else ""
 
-def _k32_proc(pid):
+def _k32_proc(pid, access=0x1000):
     """kernel32 with OpenProcess and CloseHandle typed - a HANDLE is pointer-sized, and the shared windll's default int
-    return would cut it to 32 bits - and a query handle on the process, or None. The caller closes it. (v3.97)"""
+    return would cut it to 32 bits - and a handle on the process with that access (a query handle by default,
+    PROCESS_QUERY_LIMITED_INFORMATION), or None. The caller closes it. (v3.97)"""
     k32 = ctypes.WinDLL("kernel32", use_last_error=True)
     k32.OpenProcess.restype = ctypes.c_void_p
     k32.OpenProcess.argtypes = [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32]
     k32.CloseHandle.argtypes = [ctypes.c_void_p]
-    return k32, k32.OpenProcess(0x1000, 0, int(pid))      # PROCESS_QUERY_LIMITED_INFORMATION
+    return k32, k32.OpenProcess(access, 0, int(pid))
+
+
+def proc_trim(pid):
+    """Windows takes a process's pages out of RAM (SetProcessWorkingSetSize with -1 and -1): the pages of a file it has
+    mapped go to the standby list - available RAM - and its own come back from the page file as it uses them. True when
+    Windows did. (v3.99 patch2, item 3)"""
+    if os.name != "nt" or not pid:
+        return False
+    try:
+        k32, h = _k32_proc(pid, 0x0100 | 0x1000)          # PROCESS_SET_QUOTA, PROCESS_QUERY_LIMITED_INFORMATION
+        if not h:
+            return False
+        try:
+            k32.SetProcessWorkingSetSize.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_size_t]
+            k32.SetProcessWorkingSetSize.restype = ctypes.c_int
+            return bool(k32.SetProcessWorkingSetSize(h, ctypes.c_size_t(-1).value, ctypes.c_size_t(-1).value))
+        finally:
+            k32.CloseHandle(h)
+    except Exception:
+        return False
 
 
 def proc_rss_mib(pid):
@@ -16083,6 +15899,217 @@ def basalt_ram_short(cfg, s, mem=None):
     return ("it needs ~%.1f GiB of RAM and Windows has %.1f GiB available (%s: %s)%s" % (
         n["need"] / 1024.0, m["avail"] / 1024.0, n["from"], ", ".join("%s %.1f GiB" % (r[0], r[1] / 1024.0) for r in n["rows"]),
         (" - frees the most: " + "; ".join("%s (%.1f GiB)" % (r[2], r[1] / 1024.0) for r in frees)) if frees else ""))
+
+
+# THE REST OF THE FLEET'S RAM (v3.99 patch2, item 4; the owner, 21 Dec). Basalt sizes its page-locked backup copy of the
+# experts from the RAM free at its start, and Launch All starts the Basalt servers first and alone (v3.98 patch59, item 6),
+# so the copy took what the servers after it needed: in the owner's session of 21 Dec 16:03 a 6.75 GiB copy, then llama.cpp
+# and the TTS, song and lip-sync servers, then a request stopped by Basalt's guard at 914 MiB free. What each of those
+# servers holds is read while it serves (its working set, once it has served RAM_SEEN_SETTLE_S, kept at its largest for
+# the model it ran) and kept in the log folder - no path, a model's file name alone - so a Basalt card on auto gets a
+# Resident budget that leaves it for them.
+RAM_SEEN_NAME = "ram-seen.json"
+RAM_SEEN_SETTLE_S = 20.0
+RAM_SEEN_EVERY_S = 30.0
+RAM_SEEN = {"read": False, "v": {}, "at": 0.0, "first": {}}
+RAM_SEEN_LOCK = threading.Lock()
+
+
+def ram_seen_all():
+    """{key: {"model", "mib", "at"}} - a llama.cpp card's "slot:<id>", "tts", "song", "lipsync"."""
+    with RAM_SEEN_LOCK:
+        if not RAM_SEEN["read"]:
+            RAM_SEEN["read"] = True
+            try:
+                with open(os.path.join(log_dir(), RAM_SEEN_NAME), encoding="utf-8") as f:
+                    v = json.load(f)
+                RAM_SEEN["v"] = {k: x for k, x in (v.items() if isinstance(v, dict) else []) if isinstance(x, dict)}
+            except (OSError, ValueError):
+                RAM_SEEN["v"] = {}
+        return dict(RAM_SEEN["v"])
+
+
+def ram_seen_put(key, model, mib):
+    """A server's RAM in a run - at its largest for the model it ran; another model starts its record again."""
+    if mib <= 0:
+        return
+    ram_seen_all()
+    with RAM_SEEN_LOCK:
+        cur = RAM_SEEN["v"].get(key) or {}
+        if cur.get("model") == model:
+            if int(cur.get("mib") or 0) >= mib - 64:
+                return
+            mib = max(int(mib), int(cur.get("mib") or 0))
+        RAM_SEEN["v"][key] = {"model": str(model), "mib": int(mib), "at": int(time.time())}
+        snap = dict(RAM_SEEN["v"])
+    try:
+        p = os.path.join(log_dir(), RAM_SEEN_NAME)
+        with open(p + ".tmp", "w", encoding="utf-8") as f:
+            json.dump(snap, f, indent=1, sort_keys=True)
+        os.replace(p + ".tmp", p)
+    except OSError:
+        pass
+
+
+def ram_seen_running(cfg):
+    """[(key, model, pid)] of the servers that hold RAM beside a Basalt start and are serving now: each llama.cpp card, the
+    TTS server (its recogniser in it), the song server, lip sync."""
+    st, out = cfg.get("settings", {}) or {}, []
+    for s in cfg.get("slots") or []:
+        if slot_engine(s) != "basalt" and SLOT_SERVED_AT.get(s.get("id")) and STACK_SEEN.get(s.get("id")) == "serving":
+            out.append(("slot:%s" % s.get("id"), os.path.basename(str((s.get("params") or {}).get("model") or "")),
+                        tcp_listener_pid(int(s.get("port") or 0))))
+    if TTS_PROC.get("pid") and TTS_PROC.get("said_ready") and TTS_WARM.get("state") == "done":
+        out.append(("tts", os.path.basename(str(st.get("ttsAcppModel") or "")), TTS_PROC["pid"]))
+    if SONG_PROC.get("pid") and SONG_PROC.get("said_ready") == SONG_PROC.get("pid"):
+        out.append(("song", "%s %s" % (st.get("songFamily") or "", os.path.basename(str(st.get("songModel") or st.get("songMix") or ""))),
+                    SONG_PROC["pid"]))
+    if A2F_PROC.get("pid") and A2F_PROC.get("listening"):
+        out.append(("lipsync", "BFA", A2F_PROC["pid"]))
+    return [r for r in out if r[2]]
+
+
+def ram_seen_sample(cfg):
+    """Every RAM_SEEN_EVERY_S, each serving server's working set kept, once it has served RAM_SEEN_SETTLE_S."""
+    now = time.time()
+    if os.name != "nt" or now - RAM_SEEN["at"] < RAM_SEEN_EVERY_S:
+        return
+    RAM_SEEN["at"] = now
+    for key, model, pid in ram_seen_running(cfg):
+        t0 = RAM_SEEN["first"].setdefault((key, pid), now)
+        if now - t0 >= RAM_SEEN_SETTLE_S:
+            ram_seen_put(key, model, proc_rss_mib(pid))
+
+
+def ram_due(cfg, s):
+    """What the servers not serving now hold when they run - [(label, MiB)] - and the llama.cpp cards with no run seen yet: a
+    llama.cpp card with a model (and not off), the TTS, song and lip-sync servers by their last run here, and another Basalt
+    card's parts in RAM (its checkpoints, embedding and the rest - its own copy its own budget's)."""
+    st, seen, due, unknown = cfg.get("settings", {}) or {}, ram_seen_all(), [], []
+    live = {k for k, _m, _p in ram_seen_running(cfg)}
+    for o in cfg.get("slots") or []:
+        if o.get("id") == s.get("id") or o.get("disabled") or o.get("enabled") is False:
+            continue
+        if slot_engine(o) == "basalt":
+            if str(slot_basalt(o, cfg).get("model") or "").strip() and STACK_SEEN.get(o.get("id")) not in ("serving", "loading"):
+                due.append((o.get("label") or o.get("id"), sum(r[1] for r in basalt_ram_need(cfg, o)["rows"]
+                                                                if r[0] not in ("Basalt's load floor", "RAM reserve"))))
+            continue
+        model = os.path.basename(str((o.get("params") or {}).get("model") or ""))
+        key = "slot:%s" % o.get("id")
+        if not model or key in live or STACK_SEEN.get(o.get("id")) in ("serving", "loading"):
+            continue
+        r = seen.get(key) or {}
+        if r.get("model") == model:
+            due.append((o.get("label") or o.get("id"), float(r.get("mib") or 0)))
+        else:
+            unknown.append(o.get("label") or o.get("id"))
+    for key, lab, model in (("tts", "the TTS server", os.path.basename(str(st.get("ttsAcppModel") or ""))),
+                            ("song", "the song server", "%s %s" % (st.get("songFamily") or "", os.path.basename(str(st.get("songModel") or st.get("songMix") or "")))),
+                            ("lipsync", "lip sync", "BFA")):
+        r = seen.get(key) or {}
+        if key not in live and r.get("model") == model:          # an audio server never run here is not counted
+            due.append((lab, float(r.get("mib") or 0)))
+    return due, unknown
+
+
+def basalt_locked_now(cfg, skip=()):
+    """[(label, MiB)] the Basalt servers serving now hold in page-locked RAM - Windows' GPU counters, "shared memory"."""
+    out = []
+    for o in cfg.get("slots") or []:
+        if slot_engine(o) == "basalt" and o.get("id") not in skip and STACK_SEEN.get(o.get("id")) in ("serving", "loading"):
+            pid = tcp_listener_pid(int(o.get("port") or 0))
+            sh = float((proc_gpu_mem(pid) or {}).get("shared") or 0) if pid else 0.0
+            if sh:
+                out.append((o.get("label") or o.get("id"), sh))
+    return out
+
+
+def basalt_own_locked(cfg, s):
+    """This start's page-locked parts but the backup copy, in MiB: its checkpoints, embedding, codebooks, image encoder."""
+    return sum(r[1] for r in basalt_ram_need(cfg, s)["rows"] if r[0] not in ("Basalt's load floor", "RAM reserve", "the rest"))
+
+
+def basalt_auto_budget(cfg, s, mem=None):
+    """Item 4: (GiB to write, what is said) for a card whose Resident budget is auto and whose pack has experts - the RAM
+    available, less what the servers not serving yet hold when they run and this start's own needs, and no more than the
+    room Windows leaves the cards to page-lock (item 5) - or (None, what is said or "")."""
+    b = slot_basalt(s, cfg)
+    if str(b.get("resident-budget-gib") or "").strip():
+        return None, ""
+    pk = basalt_pack(str(b.get("model") or "")) if str(b.get("model") or "").strip() else {}
+    C = basalt_caps(cfg, slot_basalt_build(cfg, s) or "cuda")
+    if not pk.get("moe") or basalt_key_why("resident-budget-gib", C) or basalt_pack_off("resident-budget-gib", pk, C):
+        return None, ""
+    m = _mem_status() if mem is None else mem
+    if not m.get("total"):
+        return None, ""
+    due, unknown = ram_due(cfg, s)
+    if unknown:
+        return None, "Resident budget: Basalt's own auto - no run of %s seen on this PC yet" % ", ".join(unknown[:3])
+    kept = sum(x[1] for x in due)
+    need = basalt_ram_need(cfg, s)["need"]
+    room = m["avail"] - kept - need
+    pin = basalt_pin_cap(m) - sum(x[1] for x in basalt_locked_now(cfg, skip=(s.get("id"),))) - basalt_own_locked(cfg, s)
+    g = max(0.5, math.floor(min(room, pin) / 1024.0 * 2) / 2.0)
+    return g, ("Resident budget %.1f GiB for this fleet (auto): %.1f GiB of RAM available, %.1f GiB kept for %s, %.1f GiB "
+               "for this start's own parts and reserve, %.1f GiB of room to page-lock" % (
+                   g, m["avail"] / 1024.0, kept / 1024.0, ", ".join(x[0] for x in due) or "nothing else", need / 1024.0,
+                   max(0.0, pin) / 1024.0))
+
+
+BASALT_PIN_SHARE = 0.45      # of the RAM: Windows' cap on page-locked RAM is half by default; on the owner's PC (31.7 GiB) starts
+                             # stopped at ~14.8 GiB across the two Basalt servers and served at ~13.9 (20 Dec) - so 90% of it
+
+
+def basalt_pin_cap(m):
+    """What the cards can page-lock together, in MiB - the share of the RAM the starts on this PC were seen to stop past."""
+    return float(m.get("total") or 0) * BASALT_PIN_SHARE
+
+
+def basalt_pin_short(cfg, s, copy_gib=None, mem=None):
+    """Item 5: "" when the Basalt servers' page-locked RAM with this start's fits in what Windows lets the cards page-lock
+    (half the RAM by default, across the cards - Basalt's changelog 0.7.0, "the WDDM host-VMM pin cap"), else what is said:
+    both figures, who holds what, and the settings that lower it, largest first."""
+    m = _mem_status() if mem is None else mem
+    if not m.get("total"):
+        return ""
+    cap = basalt_pin_cap(m)
+    others = basalt_locked_now(cfg, skip=(s.get("id"),))
+    if copy_gib is None:
+        try:
+            copy_gib = basalt_pin_copy(cfg, s) or 0.0        # its last start's copy
+        except Exception:
+            copy_gib = 0.0
+    own = basalt_own_locked(cfg, s) + float(copy_gib) * 1024.0
+    total = sum(x[1] for x in others) + own
+    if total <= cap:
+        return ""
+    rows = [("Resident budget (its backup copy)", float(copy_gib) * 1024.0)] + \
+           [(r[2], r[1]) for r in basalt_ram_need(cfg, s)["rows"] if r[2] and r[0] in ("checkpoints", "image encoder")]
+    rows = sorted([r for r in rows if r[1] > 0], key=lambda r: -r[1])
+    return ("~%.1f GiB page-locked with this start, past the ~%.1f GiB Windows lets the cards page-lock (about half the RAM, "
+            "across the cards): %s - the start can stop with RAM free; lowers it: %s" % (
+                total / 1024.0, cap / 1024.0, ", ".join(["%s %.1f GiB" % (x[0], x[1] / 1024.0) for x in others] + ["this start %.1f GiB" % (own / 1024.0)]),
+                "; ".join("%s (%.1f GiB)" % (r[0], r[1] / 1024.0) for r in rows) or "-"))
+
+
+def basalt_start_said(cfg, s, conf):
+    """A Basalt launch's notes (items 4 and 5): its budget written into conf where the card leaves it on auto, and the
+    page-lock check - [(text, a warning)], each also in the server's terminal; the budget kept on the card for its row."""
+    g, why = basalt_auto_budget(cfg, s)
+    said = []
+    if g:
+        conf["models"][0]["resident-budget-gib"] = g
+        s["basaltAutoBudget"] = g
+    if why:
+        said.append((why, False))
+        stack_event(s.get("id"), why)
+    pw = basalt_pin_short(cfg, s, g)
+    if pw:
+        said.append(("Page-locked RAM: " + pw, True))
+        stack_event(s.get("id"), "\u26A0 %s: page-locked RAM %s" % (s.get("label") or s.get("id"), pw), kind="warn")
+    return said
 
 
 def seq_ram_wait(sid, lab, say):
@@ -20761,7 +20788,7 @@ def launch_prepare(cfg, s):
                 if ps1_args_span(f.read()) is None:
                     server_resolve(s.get("id"), "launcher", "its launcher accepted")
                     return ""
-        r = regen_slot_script(cfg, s)
+        r = regen_slot_script(cfg, s, start=True)
         why = str(r.get("error") or "") if isinstance(r, dict) else ""       # an in-place edit's {"changed": [...]} is no failure
     except (OSError, UnicodeDecodeError, ValueError) as e:
         why = "its launcher could not be read: %s" % e
@@ -21781,7 +21808,7 @@ def slot_flag_values(cfg, s, present="", force=()):
     return out
 
 
-def regen_slot_script(cfg, s, force=()):
+def regen_slot_script(cfg, s, force=(), start=False):
     """Put a slot's parameters into the launcher it runs.
 
     A launcher the panel generated is rewritten whole. ANYTHING ELSE IS EDITED IN PLACE:
@@ -21791,7 +21818,7 @@ def regen_slot_script(cfg, s, force=()):
     ps1-launchers/ beside it.
     """
     if slot_engine(s) == "basalt":                    # Basalt's own launcher and config file, from Basalt's own settings
-        return basalt_regen(cfg, s)
+        return basalt_regen(cfg, s, start)          # start: a launch's, with its fleet's budget (v3.99 patch2, item 4)
     p = s.setdefault("params", {})
     if slot_user_launcher(s):
         try:
@@ -55938,9 +55965,11 @@ BASALT_PARAMS = (
     ("resident-experts", "engine", "sel", ("true",), "by its profile", "Experts and memory", "Resident experts",
      "Keep the experts the card does not hold in page-locked RAM."),
     ("resident-budget-gib", "engine", "int", (0, 4096), "auto", "Experts and memory", "Resident budget (GiB)",
-     "At most this many GiB of experts in RAM, the hottest first. With auto, Basalt sizes its page-locked copy from the RAM "
-     "free at its start. Windows caps the RAM the GPUs page-lock - half the RAM by default, across the cards - so a start can "
-     "stop there with RAM free; a number here caps the copy."),          # (v3.98 patch60, items 4 and 17)
+     "At most this many GiB of experts in RAM, the hottest first. With auto, the panel writes one at each start for the fleet: "
+     "the RAM available, less what the servers not running yet held when they last ran here and this start's own parts, and "
+     "no more than Windows leaves the cards to page-lock - half the RAM by default, across the cards; until each of those "
+     "servers has run here once, Basalt sizes its copy from the RAM free at its start. A number here is used as it is."),
+     # (v3.98 patch60, items 4 and 17; v3.99 patch2, item 4)
     ("ram-reserve-mib", "engine", "int", (0, 4194304), str(BASALT_RAM_RESERVE_MIB), "Experts and memory", "RAM reserve (MiB)",
      "Basalt's RAM guard, 2048 by default. Under this much free RAM a new request waits up to 30 s for RAM to come back; "
      "with free RAM under 1 GiB or half of this - on Windows, under it for 10 s straight - a running request is stopped "
@@ -56029,12 +56058,19 @@ BASALT_ARCH_SINCE = {"mistral5": (0, 9, 0), "museglimmer": (0, 10, 0)}
 # a pack, and exits at its first prompt of more than 16 tokens (the owner's 3090, 20 Dec 18:31: "prefill fp8 requires
 # sm_89 or higher"). Read from each build's own source, never run: Basalt-Ampere v0.7.2-ampere.1 (src/prefill/fp8_gemm.cu,
 # src/models/gemma4/prompt.cpp - Gemma 4's attention through the FP8 kernel whatever the pack holds - the qwen4exp prefill's
-# hc_fp8, src/prefill/moe_mxfp8.cu), Basalt-Ada v0.9.0-ada.1 (moe_mxfp8.cu). (what it is, by the pack's header, why)
+# hc_fp8, src/prefill/moe_mxfp8.cu). (what it is, by the pack's header, why, the last release read to refuse it)
+# EACH ROW UNTIL THE RELEASE IT WAS READ IN (v3.99 patch2, item 1): a row holds for that release and those before it - the
+# build's upstream version, then its fork revision (v0.7.2-ampere.1: (0, 7, 2), 1); a version read with no revision is held
+# to the row at its base. A later release is not refused by it - dunkman/Basalt-Ampere's pull request #7 runs each E4M3
+# product as two FP16 tensor-core products below sm_89 (include/basalt/kernels/fp8_mma.cuh) - and the upstream check reads
+# each new release's prompt kernels and moves a row on where one still refuses.
+# NOT BASALT-ADA (v3.99 patch2, item 2): its moe_mxfp8.cu says "prefill mxfp8 requires sm_120+" only in the #else of
+# BASALT_CUDA_CC >= 89 - a build for cards before RTX 40; the sm_89 build compiles the real path, and its README lists
+# "NVFP4/MXFP8/MMQ prefill" among its native sm_89 kernels (v0.9.0-ada.1 to v0.10.0-ada.2). patch61's row was a misread.
 BASALT_BUILD_REFUSES = {
-    "ampere": (("arch", "gemma4", "Gemma 4 reads its prompts with FP8 kernels, built for RTX 40 and 50 cards - Basalt-Ampere is the RTX 30 build"),
-               ("section", "hc_fp8", "its hc_fp8 section is read in a prompt with FP8 kernels, built for RTX 40 and 50 cards - Basalt-Ampere is the RTX 30 build"),
-               ("mxfp8", "", "its MXFP8 experts are read in a prompt on RTX 50 cards alone - Basalt-Ampere is the RTX 30 build")),
-    "ada": (("mxfp8", "", "its MXFP8 experts are read in a prompt on RTX 50 cards alone - Basalt-Ada is the RTX 40 build"),)}
+    "ampere": (("arch", "gemma4", "Gemma 4 reads its prompts with FP8 kernels, built for RTX 40 and 50 cards - Basalt-Ampere is the RTX 30 build", ((0, 7, 2), 1)),
+               ("section", "hc_fp8", "its hc_fp8 section is read in a prompt with FP8 kernels, built for RTX 40 and 50 cards - Basalt-Ampere is the RTX 30 build", ((0, 7, 2), 1)),
+               ("mxfp8", "", "its MXFP8 experts are read in a prompt with kernels built for RTX 40 and 50 cards - Basalt-Ampere is the RTX 30 build", ((0, 7, 2), 1)))}
 # what a fork's release has before upstream's: (build, the upstream version it is built on) -> BASALT_CAPS names
 BASALT_BUILD_EXTRA = {("ampere", (0, 7, 2)): ("health-loading",)}       # v0.7.2-ampere.1 (Basalt-Ada v0.7.2-ada.6's)
 _BASALT_FLAGS = {}                             # build -> ((path, mtime, size), {section: {name: flag}})
@@ -56136,6 +56172,20 @@ def basalt_opt_why(key, value, C):
     return "%s %s takes %s" % (C["label"], C["version"], ", ".join(str(x) for x in ch))
 
 
+def basalt_row_holds(C, until):
+    """Whether a refusal read in a release holds for this build (item 1): its upstream version before the row's, or the same
+    with a fork revision no later - a version read with no revision is held to the row."""
+    base, rev = tuple(C.get("base") or ()), None
+    m = re.search(r"-[a-z]+\.(\d+)$", str(C.get("version") or "").strip())
+    if m:
+        rev = int(m.group(1))
+    if not base:
+        return False
+    if base != tuple(until[0]):
+        return base < tuple(until[0])
+    return rev is None or rev <= int(until[1])
+
+
 def basalt_pack_why(pk, C):
     """Why this build cannot run a pack - "" when it can: by the pack's version and architecture as its header says, and
     by what the build's prompt path refuses (item 14); "" while the build's version is not read - nothing said on a guess.
@@ -56147,7 +56197,9 @@ def basalt_pack_why(pk, C):
     since = BASALT_ARCH_SINCE.get(str(pk.get("arch") or ""))
     if since and (not C["base"] or C["base"] < since):
         return "%s packs run from Basalt %s" % (pk.get("arch"), _bver(since))
-    for kind, what, why in BASALT_BUILD_REFUSES.get(C.get("build") or "", ()):
+    for kind, what, why, until in BASALT_BUILD_REFUSES.get(C.get("build") or "", ()):
+        if not basalt_row_holds(C, until):
+            continue
         if ((kind == "arch" and pk.get("arch") == what) or (kind == "section" and what in (pk.get("sections") or []))
                 or (kind == "mxfp8" and pk.get("mxfp8"))):
             return why
@@ -56353,7 +56405,7 @@ def basalt_config_path(s, cfg=None):
     return os.path.join(GEN_LAUNCHER_DIR, "%s.%s.json" % (safe, BASALT_BUILDS[slot_basalt_build(cfg, s) or "cuda"]["file"]))
 
 
-def build_basalt_launcher(cfg, s, cfg_path, left=()):
+def build_basalt_launcher(cfg, s, cfg_path, left=(), said=()):
     """Basalt's launcher: `basalt.exe serve --config <the card's config file>` (docs/configuration/index.md), the
     card's GPU the one card it sees, the CUDA 13 runtime on its path. Its port and host are also on the command line,
     where the panel's readers of a launcher look - the command line wins over the file, and they say the same. The build
@@ -56385,12 +56437,15 @@ def build_basalt_launcher(cfg, s, cfg_path, left=()):
           '& "%s" @basaltArgs' % q(basalt_exe(cfg, bld))]
     if left:                                   # what the start left out, said once in its terminal (v3.98 patch61, item 11)
         L[-1:-1] = ['Write-Host "%s left out - %s" -ForegroundColor DarkGray' % (q(lab), q(why)) for lab, why in left]
+    for text, warn in said:                    # the fleet's budget and the page-lock check (v3.99 patch2, items 4 and 5)
+        L.insert(len(L) - 1, 'Write-Host "%s" -ForegroundColor %s' % (q(text), "Yellow" if warn else "DarkGray"))
     return "\n".join(L + ps1_exit_tail()) + "\n"
 
 
-def basalt_regen(cfg, s):
+def basalt_regen(cfg, s, start=False):
     """A Basalt card's launcher and its config file written from the card: the launcher's path, "" with no model
-    chosen yet, or {"error"}."""
+    chosen yet, or {"error"}. start: a launch's - its Resident budget for the fleet when the card leaves it on auto (item 4)
+    and the page-lock check (item 5), each said in its terminal."""
     b = slot_basalt(s, cfg)
     if not str(b.get("model") or "").strip():
         return ""
@@ -56400,13 +56455,19 @@ def basalt_regen(cfg, s):
         return {"error": "cannot create %s (%s)" % (GEN_LAUNCHER_DIR, e)}
     safe = re.sub(r"[^A-Za-z0-9._-]", "_", str(s.get("id") or "slot"))
     dest, cpath = os.path.join(GEN_LAUNCHER_DIR, safe + ".ps1"), basalt_config_path(s, cfg)
-    left = []
+    left, said = [], []
+    conf = basalt_config(cfg, s, left)
+    if start:
+        try:
+            said = basalt_start_said(cfg, s, conf)
+        except Exception as e:
+            log_error("basalt", "the fleet's budget for %s: %s" % (s.get("id"), e))
     try:
         with open(cpath, "w", encoding="utf-8", newline="\n") as f:
-            json.dump(basalt_config(cfg, s, left), f, indent=2)
+            json.dump(conf, f, indent=2)
             f.write("\n")
         with open(dest, "w", encoding="utf-8-sig", newline="\r\n") as f:
-            f.write(build_basalt_launcher(cfg, s, cpath, left))
+            f.write(build_basalt_launcher(cfg, s, cpath, left, said))
     except Exception as e:
         return {"error": "cannot write Basalt's launcher: %s" % e}
     s["script"] = dest
@@ -58239,8 +58300,14 @@ VERIFY_DIRNAME = "_verify"               # in the log folder, as the installs' d
 VERIFY_GROUPS = ("llama", "acpp", "basalt", "rt")
 VERIFY_ADDED = (".exe", ".dll", ".pyd")  # what an install may not hold beyond its release
 VERIFY_SELF_RX = re.compile(r"(^|/)\.?pandorum-[^/]*\.json$|(^|/)__pycache__/|\.pyc$", re.I)
-VERIFY_ENV_SELF_RX = re.compile(r"^pyvenv\.cfg$|^(Scripts|bin)/|\.dist-info/(INSTALLER|REQUESTED|RECORD|direct_url\.json)$", re.I)
+# PIP IS THE ENVIRONMENT'S OWN (v3.99 patch2, item 6): an environment is made with its Python's pip, which no record names -
+# its launchers, pip/_vendor/distlib's t32.exe to w64-arm.exe, were "added" in every environment at every start (the
+# owner's log of 21 Dec 16:03). Its files are the environment's own, as its Scripts are.
+VERIFY_ENV_SELF_RX = re.compile(r"^pyvenv\.cfg$|^(Scripts|bin)/|\.dist-info/(INSTALLER|REQUESTED|RECORD|direct_url\.json)$"
+                                r"|^(Lib/site-packages|lib/python[\d.]+/site-packages)/pip(-[^/]+\.dist-info)?/", re.I)
 VERIFY_STARTED = {"at": 0.0}
+VERIFY_START_AT = {}                     # server id -> when its start was last matched (item 6)
+VERIFY_START_ONCE_S = 60.0
 
 
 class VerifyNone(Exception):
@@ -58483,6 +58550,22 @@ def verify_ref_engine(cfg, key, d):
             "sha256": [asset_sha(a) for a in parts], "ref": ref}
 
 
+def verify_fork_release(repo, ver, sfx):
+    """A fork's release for a version read with no revision (v3.99 patch2, item 6): its basalt.exe says CMake's project
+    version - 0.7.2 - while its release is v0.7.2-ampere.1, and an install from before the panel's record of it is read
+    so; the fork's newest release on that version. The version as given when it has a revision, or when none is found."""
+    if not sfx or "-" in ver:
+        return ver
+    try:
+        rels = gh_json("https://api.github.com/repos/%s/releases?per_page=30" % repo, keep_s=GH_KEEP_S)
+    except Exception:
+        return ver
+    want = "v%s-%s." % (ver, sfx)
+    tags = [str(r.get("tag_name") or "") for r in rels or [] if isinstance(r, dict) and not r.get("draft")]
+    tags = [t for t in tags if t.startswith(want) and t[len(want):].isdigit()]
+    return max(tags, key=lambda t: int(t[len(want):]))[1:] if tags else ver
+
+
 def verify_ref_basalt(cfg, key, d):
     """A Basalt build: the release its BUILD record names (or its files say), the build's Windows archive."""
     b = key.split(":", 1)[1]
@@ -58494,7 +58577,8 @@ def verify_ref_basalt(cfg, key, d):
     if not ver:
         raise VerifyNone("its version cannot be read")
     repo = BASALT_BUILDS[b]["repo"]
-    rel = verify_gh_release(repo, "v" + ver.lstrip("v"))
+    ver = verify_fork_release(repo, ver.lstrip("v"), BASALT_BUILDS[b]["suffix"])
+    rel = verify_gh_release(repo, "v" + ver)
     if rel is None:
         raise VerifyNone("%s v%s was never published, or is no longer" % (BASALT_BUILDS[b]["label"], ver.lstrip("v")))
     rx = basalt_asset_rx(b)
@@ -58665,15 +58749,34 @@ def verify_ref_python(cfg, key, d):
     r = subprocess.run([exe, "/layout", lay, "/quiet"], capture_output=True, timeout=1800, **NOWIN)
     if r.returncode != 0:
         raise VerifyNone("its installer's /layout ended with %d" % r.returncode)
-    optional = set()
+    optional, laid = set(), {}
     for msi in sorted(glob.glob(os.path.join(lay, "*.msi"))):
         part = os.path.basename(msi)[:-4].lower()
         if part.endswith("_d") or part.endswith("_pdb") or part in ("launcher", "path", "appendpath", "pip", "freethreaded"):
             continue
         before = set(verify_tree(img)) if os.path.isdir(img) else set()
-        subprocess.run(["msiexec", "/a", msi, "/qn", "TARGETDIR=" + img], capture_output=True, timeout=900, **NOWIN)
+        rc = subprocess.run(["msiexec", "/a", msi, "/qn", "TARGETDIR=" + img], capture_output=True, timeout=900, **NOWIN).returncode
+        new = set(verify_tree(img)) - before
+        laid[part] = (rc, new)
         if part not in PY_MSI_NEED:
-            optional |= set(verify_tree(img)) - before
+            optional |= new
+    # EACH PACKAGE IT NEEDS, LAID OUT WHERE THE INSTALL HAS IT (v3.99 patch2, item 6): the owner's verdict of 21 Dec named
+    # python.exe, python315.dll and 52 more as "added" - the core and exe packages' files missing from the image. A package
+    # msiexec did not lay out is said with its exit code, and one laid out under a folder of its own is read from there, so
+    # no file is called added for want of its reference.
+    for part in PY_MSI_NEED:
+        rc, new = laid.get(part, (None, set()))
+        if not new:
+            raise VerifyNone("its installer's %s package was not laid out (msiexec %s)" % (
+                part, "ended with %d" % rc if rc is not None else "found no %s.msi" % part))
+    top = next((n for n in verify_tree(img) if n.lower().endswith("/python.exe")), "")
+    if top and not os.path.isfile(os.path.join(img, "python.exe")):
+        sub = os.path.join(img, *top.split("/")[:-1])
+        for n in list(verify_tree(sub)):
+            dst = os.path.join(img, *n.split("/"))
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            os.replace(os.path.join(sub, *n.split("/")), dst)
+        optional = {o[len(top) - len("python.exe"):] if o.startswith(top[:-len("python.exe")]) else o for o in optional}
     for msi in glob.glob(os.path.join(img, "*.msi")):
         os.remove(msi)                                   # msiexec /a copies the package into its image
     return {"release": ver, "host": "python.org", "repo": "", "asset": [want], "sha256": [str(f.get("sha256_sum") or "")],
@@ -58846,6 +58949,13 @@ def verify_at_start(cfg, keys, who, sid=None):
     on its card's terminal and in Log › Errors, once for this start; the start goes on. The verdicts: {key: verdict}."""
     kinds = verify_kinds(cfg)
     out = {}
+    if sid:
+        # ONCE A START (v3.99 patch2, item 6): a Basalt card's Start hands its launch to the start sequence, which launches
+        # it again - each verdict was said twice (the owner's log of 21 Dec 16:06-16:12)
+        now = time.time()
+        if now - VERIFY_START_AT.get(sid, 0.0) < VERIFY_START_ONCE_S:
+            return out
+        VERIFY_START_AT[sid] = now
     for key in keys:
         if key not in kinds or not kinds[key][2]:
             continue
@@ -79241,7 +79351,7 @@ RELAY_AUDIO_KEYS = {
     "tts": frozenset((
         # the server: its TTS and model, its ports, its card, what it runs with
         "ttsAcppFamily", "ttsAcppModel", "ttsAcppModelId", "ttsServerPort", "ttsWrapperPort",
-        "ttsGpuId", "asrGpuId", "ttsAcppCpu", "ttsGpuClockHold", "acppVkSysmem", "acppVkNoIntDot", "ttsChunkChars",
+        "ttsGpuId", "asrGpuId", "ttsAcppCpu", "ttsGpuClockHold", "ttsFreeRam", "acppVkSysmem", "acppVkNoIntDot", "ttsChunkChars",
         "ttsRunawayMode", "ttsRunawayRatio", "ttsAcppBusyMs",
         # the TTS page's other settings: Proxy TTS, SkyrimNet Ping, Audio Tags and their boards, thoughts, the player,
         # PTI and PME (not their prompts), the recogniser, the calibration's settings
@@ -82459,7 +82569,6 @@ PAGE = """<!doctype html>
   /* the start-up screen holding what needs the user (v3.99 rebuilt, item 1): wider, and scrolling inside itself */
   .bootcard.bootwide { width:100%; max-width:min(860px, 94vw); box-sizing:border-box; max-height:92vh; overflow:auto; }
   .bootneed { font-weight:600; color:var(--txt); margin:16px 0 4px; padding-top:12px; border-top:1px solid rgba(255,255,255,.06); }
-  .boottx { margin:2px 0 8px 22px; }
   /* no borders: a box around a two-word label is more furniture than the label
      is worth, and the colour already separates them. (p113) */
   /* the label is its own flex line: at font-size 10px inside a 13px row it
@@ -84547,7 +84656,8 @@ const PERM_TREE = {
       "Lip Sync: its server for the BFA Remote Bridge, and the import of your own BFA download into Models\\\\LipSync - an archive, a folder or files chosen on this PC or dropped on the page, read, never changed; nothing downloaded; with a Remote IP set its port takes the gaming PC's calls",
       "Clear TTS calibration data; revert TTS settings to defaults",
       "TTS Parameters, the first-start fit and the TTS Optimizer: each TTS's rows in tts-parameters.json in the panel's folder, sent to audio.cpp only where its installed spec names them; the Optimizer restarts the TTS server with each side, keeps every run in tts-optimizer in the log folder - takes, settings and its brief, with no path, name or LAN address of this PC - and Ask a model sends that brief to a server of this fleet only, each conversation kept beside its run; Apply Test writes the GPU Clock Hold setting when Test changes it",
-      "Audio Transcription on its own card - the TTS server pins both cards - or on the CPU as a second audio.cpp server of the panel's own, on the TTS server's port + 1, local only, started and stopped with the TTS server"]],
+      "Audio Transcription on its own card - the TTS server pins both cards - or on the CPU as a second audio.cpp server of the panel's own, on the TTS server's port + 1, local only, started and stopped with the TTS server",
+      "Free RAM after Load (on by default): once a TTS server the panel started serves and has warmed up, Windows takes back the RAM it holds of its model's file - that process alone, by its id; the server's own memory comes back as it uses it"]],
     ["HUB", [
       "Hub: reads huggingface.co only when you press Search, open a model or open Calibration's Texts - its lists, ggml-org's collection of decision models, config.json, a safetensors index, the first MiB of a file, the first few MiB of a decision model's GGUF for its keys, the general sets' file lists - and downloads the GGUF you pick or the general set you Get; a card's pictures come through the panel from huggingface.co, one hosted elsewhere is a link",
       "Converter's Build page: reads the model's repo and its quantization repos on huggingface.co for the imatrix files they hold (each by its header) when a model's Build page opens and on Look again - nothing downloads",
@@ -106610,6 +106720,16 @@ function renderTts(force) {
     + '<option value="off"' + (String(st.ttsGpuClockHold || "off") === "on" ? "" : " selected") + '>Off</option>'
     + '<option value="on"' + (String(st.ttsGpuClockHold || "off") === "on" ? " selected" : "") + '>On</option>'
     + '</select></div>'
+    + ttsTitle("Free RAM after Load",
+        "audio.cpp keeps some models' whole file in RAM on Windows beside their copy on the card - Higgs TTS 3, Qwen3-TTS, "
+        + "VoxCPM2 and others. On: once the server serves and has warmed up, Windows takes that memory back. The server's other "
+        + "memory comes back as it is used, so the first line after a start can take a little longer. Not on the CPU, "
+        + "where the model works from RAM.")
+    + '<div class="row" style="flex-wrap:nowrap">'
+    + '<select class="txt" id="tts-ttsFreeRam" onchange="saveTts()"' + cpuOff + '>'
+    + '<option value="off"' + (String(st.ttsFreeRam || "on") === "on" ? "" : " selected") + '>Off</option>'
+    + '<option value="on"' + (String(st.ttsFreeRam || "on") === "on" ? " selected" : "") + '>On</option>'
+    + '</select></div>'
     + ttsVkSwitches(st, vkOff) + '</div>'
     + (onCpu
         ? '<div class="hint" style="margin:-4px 0 12px;line-height:1.7">'
@@ -108080,7 +108200,7 @@ function saveTts() {
   if (ag) body.asrGpuId = menuVal(ag);  // "" while the TTS's card (item 20)
   ["ttsWrapMode", "ttsAnswerPing", "ttsSkipNarration", "ttsPlayerTags", "ttsPlayerName",
    "ttsAsrMode", "ttsAsrLang",
-   "ttsAsrItn", "ttsGpuClockHold", "acppVkSysmem", "acppVkNoIntDot",
+   "ttsAsrItn", "ttsGpuClockHold", "ttsFreeRam", "acppVkSysmem", "acppVkNoIntDot",
    "ttsMoodEval", "ttsMoodHistory", "ttsMoodCount",
    "ttsMoodPostpone", "ttsMoodEvery", "ttsPtiBudget", "ttsPmeBudget", "ttsPtiTimeout", "ttsPmeTimeout",
    "ttsAutoCal", "ttsAutoCalEvery", "ttsFixedTokPerChar",
@@ -110189,7 +110309,8 @@ function basaltCtlHtml(s, d, v, off, pk) {
         }).join("") + gone + '</select>';
   }
   return '<input class="edit pnum" type="' + (d.kind === "text" ? "text" : "number") + '"' + (d.kind === "num" ? ' step="any"' : "")
-    + (d.lim && d.lim.length === 2 ? ' min="' + d.lim[0] + '" max="' + d.lim[1] + '"' : "") + ' value="' + esc(v) + '" placeholder="' + esc(d.def) + '"' + at + '>';
+    + (d.lim && d.lim.length === 2 ? ' min="' + d.lim[0] + '" max="' + d.lim[1] + '"' : "") + ' value="' + esc(v) + '" placeholder="'
+    + esc(d.key === "resident-budget-gib" && s && s.basaltAutoBudget ? "auto: " + s.basaltAutoBudget + " GiB for this fleet at its last start" : d.def) + '"' + at + '>';
 }
 // The option a card with nothing set runs, for the three menus that show it in place of an unset option (v3.98 patch50,
 // item 12): Vision off, the table read from the SSD, the drafter Basalt takes on one card - the pack's dmtp (Basalt 0.8.0
@@ -114603,7 +114724,6 @@ document.addEventListener("click", ev => {
   if (d.act === "startLlama") { startLlamaGo(d.be, d.line); return; }                   // the start-up screen's llama.cpp (v3.99 rebuilt, item 2)
   if (d.act === "bootCarry") { post("/api/boot-carry", {}); bootDone(); return; }      // Open the panel without it (item 1)
   if (d.act === "bootCheck") { post("/api/port-check", {}); return; }                   // PowerShell 7 and the ports, again
-  if (d.act === "bootFold") { BOOT_FOLD[d.id] = !BOOT_FOLD[d.id]; bootPaint(); return; }   // a part of the transfer's report (item 6)
   if (d.act === "startClose") { startNoticeClose(); return; }
   if (d.act === "pwshInstall") { pwshInstall(); return; }                  // PowerShell 7 (v3.98 patch29)
   if (d.act === "pwshCancel") { post("/api/pwsh", { action: "cancel" }); return; }
@@ -116420,7 +116540,7 @@ const PG_BA = [
       how:"<p>Basalt's RAM guard. Under this much free RAM a new request waits up to 30 s for RAM to come back; with free RAM under 1 GiB or half of this - on Windows, under it for 10 s straight - a running request is stopped with an error.</p><p>Basalt never page-locks into the reserve as it loads: its expert cache and its file-read staging leave it free for the rest of the fleet. 0 turns the guard off - on a PC whose RAM the fleet fills, Basalt's page-locked RAM then takes what the TTS, the song server and the other servers need.</p>" },
     { name:"Basalt: experts in memory", flag:"expert-cache / resident-experts / resident-budget-gib", keys:["expert-cache", "resident-experts", "resident-budget-gib"],
       range:"auto by default",
-      how:"<p><b>expert-cache</b>: expert blobs kept in VRAM - auto takes what fits after the weights, the session and the reserve; or a count. <b>resident-experts</b>: keep the experts the card does not hold in page-locked RAM. <b>resident-budget-gib</b>: at most this many GiB of experts in RAM, the hottest first.</p><p>With auto, Basalt sizes its page-locked copy from the RAM free at its start. Windows caps the RAM the GPUs page-lock - half the RAM by default, across the cards - so a start can stop there with RAM free; a number here caps the copy.</p>" },
+      how:"<p><b>expert-cache</b>: expert blobs kept in VRAM - auto takes what fits after the weights, the session and the reserve; or a count. <b>resident-experts</b>: keep the experts the card does not hold in page-locked RAM. <b>resident-budget-gib</b>: at most this many GiB of experts in RAM, the hottest first.</p><p>With auto, the panel writes one at each start for the fleet: the RAM available, less what the servers not running yet held when they last ran here and this start's own parts, and no more than Windows leaves the cards to page-lock - half the RAM by default, across the cards. Until each of those servers has run here once, Basalt sizes its copy from the RAM free at its start. A number here is used as it is.</p>" },
     { name:"Basalt: checkpoint pool", flag:"checkpoint-pool-mib", keys:["checkpoint-pool-mib"], range:"MiB · default 4,096",
       how:"<p>Page-locked RAM the conversation checkpoints of every slot share, held from the start.</p><p>Basalt's prompt cache, given no row: <b>prompt-cache</b> (6 by default) and <b>prompt-cache-root</b> (2048 by default), Basalt's own.</p>" },
     { name:"Basalt: conversation cache", flag:"conversation-cache-mib", keys:["conversation-cache-mib"], range:"MiB · 0 = off (default)",
@@ -119715,7 +119835,6 @@ function bootPaint() {
   if (!steps.length) return;
   let h = "";
   steps.forEach(function (s) {
-    const tx = s.key === "transfer" && r.transfer ? bootTransferHtml(r.transfer) : "";   // the update's transfer, its bar or report (item 6)
     const mark = s.state === "ready" ? "\u2713"
                : s.state === "failed" ? "\u2715"
                : s.state === "working" ? "\u2022" : "\u00b7";
@@ -119723,9 +119842,9 @@ function bootPaint() {
     h += '<div class="bootrow ' + esc(s.state) + '">'
        + '<span class="bootmark">' + mark + "</span>"
        + '<span class="bootlab">' + esc(s.label) + "</span>"
-       + '<span class="bootnote">' + esc(s.note || "") + esc(took) + "</span></div>" + tx;
+       + '<span class="bootnote">' + esc(s.note || "") + esc(took) + "</span></div>";
   });
-  if (list.__bootH !== h) { list.innerHTML = h; list.__bootH = h; }   // a fold head pressed stays under the pointer between asks
+  if (list.__bootH !== h) { list.innerHTML = h; list.__bootH = h; }
   const hint = $("boothint");
   const n = bootHeld ? bootNeedCount(r) : 0;
   if (hint && r) hint.textContent = r.ready + " of " + r.total + " ready" + (n ? " \u00b7 " + n + (n === 1 ? " thing needs" : " things need") + " you" : "");
@@ -119734,11 +119853,11 @@ function bootPaint() {
 // up checks should happen in initial start up, before the panel starts"; "we don't need that other pop up past launch";
 // "initial start up checks are about checking the current install has everything to run, not that they are the latest").
 // Once its steps are done the screen holds what needs the user - PowerShell 7, llama.cpp for the cards found, a port taken -
-// each a field under the steps, its install run there with its bar, its drop zone as Backend Engines' (items 2, 11:19);
-// and the update's transfer, its report folding by part (item 6). It goes by itself once nothing needs the user, or by Open
+// each a field under the steps, its install run there with its bar, its drop zone as Backend Engines' (items 2, 11:19).
+// It goes by itself once nothing needs the user, or by Open
 // the panel without it - for this session; the next start checks again (item 3). The welcome comes after it (item 5).
 let bootHeld = false, bootRd = null, bootAskAt = 0, startLlamaBe = "";
-const startLlamaErr = {}, BOOT_FOLD = {};
+const startLlamaErr = {};
 function bootChecksOf(rd) { return (rd && rd.checks) || {}; }
 function bootNeedCount(rd) {
   const c = bootChecksOf(rd);
@@ -119746,7 +119865,7 @@ function bootNeedCount(rd) {
 }
 function bootNeeds(rd) {
   if (!rd || rd.carried || FRAMED) return false;
-  return bootNeedCount(rd) > 0 || !!(rd.transfer && rd.transfer.state !== "running");
+  return bootNeedCount(rd) > 0;
 }
 function bootHold(rd) {
   bootHeld = true;
@@ -119814,32 +119933,6 @@ async function startLlamaGo(be, line) {
   installSet("llama", { running: true, what: "llama", page: "llama", pct: 0, step: "starting..." });
   bootRepaint();
 }
-// the update's transfer on the start-up screen (item 6): its bar while the vaults copy; then its report, each part a heading
-// that unfolds into its entries in the panel's own tree (the owner, 11:15)
-function bootTransferHtml(t) {
-  if (t.state === "running") {
-    const p = t.prog || {}, pct = p.total ? Math.min(100, 100 * p.done / p.total) : 0;
-    return '<div class="boottx"><div class="hint" style="width:auto;line-height:1.7">' + (p.total ? "Copying its " + esc(p.what) + " - " + p.done + " of "
-      + p.total + " files" : "Reading its settings") + '</div><div style="height:6px;border-radius:3px;background:rgba(255,255,255,.07);margin-top:6px;'
-      + 'overflow:hidden"><div style="height:100%;width:' + pct.toFixed(1) + '%;background:var(--acc);transition:width .3s"></div></div></div>';
-  }
-  if (t.state === "failed") return '<div class="boottx hint" style="width:auto;line-height:1.6;color:#ff5d5d">' + esc(t.error || "the transfer stopped")
-    + ' - this install starts as a fresh one; your older install is as it was.</div>';
-  const P = t.parts || {};
-  const part = function (id, title, sum, items) {
-    if (!items || !items.length) return "";
-    const o = !!BOOT_FOLD[id];
-    const head = '<button class="mandybtn" data-act="bootFold" data-id="' + id + '" aria-expanded="' + o + '">' + (o ? "\u25BE " : "\u25B8 ")
-      + esc(title) + " (" + items.length + ")</button>";
-    return hftHtml([[0, head, '<span class="hint" style="width:auto">' + esc(sum) + '</span>']].concat(o ? items.map(function (x) {
-      return [1, instPill(x[0], INST.dim, ""), x[1] ? '<span class="hint" style="width:auto">' + esc(x[1]) + '</span>' : ""];
-    }) : []));
-  };
-  return '<div class="boottx">' + part("came", "Came over", "into this install", P.came) + part("used", "Used where they are", "its folders, as folders you set", P.used)
-    + part("copied", "Copied in", "their files, into this install", P.copied) + part("not", "Not carried", "and why", P.not)
-    + part("gone", "Left behind", "settings v3.99 no longer has", P.gone) + '</div>';
-}
-
 function bootDone() {
   clearInterval(bootTimer);
   bootTimer = null;
@@ -121795,18 +121888,6 @@ def main():
             # every step declares itself before any of them starts, so one that
             # never runs is visible as waiting rather than simply absent (p128)
             ready_init()
-            _tp6 = transfer_pending()          # the update's note: an older install's settings, before anything reads the config (item 6)
-            if _tp6:
-                ready_declare("transfer", "Settings from " + _tp6[1])
-                TRANSFER_STATE.update(state="running", version=_tp6[1], prog=None, parts=None, error="")
-                try:
-                    with ready_step("transfer", "brought by the update"):
-                        _tr6 = transfer_go(_tp6[0], fresh=True)      # the seeded default cards replaced by the old install's
-                        if _tr6.get("error"):
-                            raise RuntimeError(_tr6["error"])
-                    TRANSFER_STATE.update(state="done", parts=_tr6.get("parts"))
-                except Exception as _te6:
-                    TRANSFER_STATE.update(state="failed", error=log_scrub(str(_te6))[:200])
             try:
                 with ready_step("config"):
                     cfg0 = load_config()   # migrate/seed config + settings

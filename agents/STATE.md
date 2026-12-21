@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-21 16:51 UTC.
+Updated 2026-12-21 17:42 UTC.
 
 ## Versions
 
@@ -14,15 +14,21 @@ Updated 2026-12-21 16:51 UTC.
   owner 14:42: release `3b91dc41…8340a4`, repo `9fce0e83…a483e323`. The owner replaced the release's zip and sha256 and
   moved the tag `v3.99-beta` to `5d8004f` (14:50; tag pushes from this session are refused, HTTP 403); the notes:
   [reports/2026-12-21-v3.99-beta-release-notes.md](reports/2026-12-21-v3.99-beta-release-notes.md) ("Update in place").
-- **Latest build on this branch:** v3.99 Beta, rebuild 2 - sha256 `97da06f8…4fc35096`, at
-  [`code/fleet-panel.py`](../code/fleet-panel.py); its `PandorumLLM.exe` as v3.99's first build (`4d98fadb…e423`).
+- **Latest built:** v3.99 Beta patch2 (`v3.99-p2 Beta`, 21 Dec 16:52-17:40; [plans/v3.99-patch2.md](plans/v3.99-patch2.md),
+  Build) - `fleet-panel.py` alone, for the owner's own install (the owner, 16:50: "now release all this as a single py update
+  just for me"), applied through Update › choose file. sha256 `54ce9f65f7492307d350d2b7c6ee8a7ada6b6a86ef357ec3689eeaa5e3f47a5d`.
+  Not on main, no tag, no public release.
+- **Latest build on this branch:** v3.99 Beta patch2 - sha256 `54ce9f65…e3f47a5d`, at
+  [`code/fleet-panel.py`](../code/fleet-panel.py). Main stays at v3.99 Beta, rebuild 2 (`97da06f8…4fc35096`); its
+  `PandorumLLM.exe` as v3.99's first build (`4d98fadb…e423`).
 - **The owner's rule (14:21):** "update means the existing one gets updated, it always was this way" - an update never puts a
   version in a new folder.
-- **Open plan:** [plans/v3.99-patch2.md](plans/v3.99-patch2.md) - items 1-9 recorded 21 Dec 15:29-16:50: Basalt-Ampere's
-  refusals by version; Basalt-Ada's MXFP8 refusal removed; the TTS server's RAM freed once it serves (a switch, on by
-  default); a Resident budget for Basalt cards on auto; the Basalt servers' page-locked RAM checked against Windows' cap; the
-  verifier's three faults; the update's transfer code removed; two DEVELOPMENT gotchas; docs. Items 3-5's showcase not yet
-  drawn; not built.
+- **Built, not released:** [plans/v3.99-patch2.md](plans/v3.99-patch2.md) - items 1-9: Basalt-Ampere's refusals by release;
+  Basalt-Ada's MXFP8 refusal removed; Free RAM after Load on the TTS Server field (on by default); a Resident budget for
+  Basalt cards on auto; the Basalt servers' page-locked RAM checked against 0.45 of the RAM; the verifier's three faults
+  (the panel's Python's cause not traced - made robust); the update's transfer code removed; gotchas 1371-1374; docs. No
+  showcase (he asked for the update itself). Waits for his next log set: the trim's figures with Higgs, the budget with both
+  Basalt servers, the warning's figures. The upstream check's list now reads the Basalt forks' refusals at each release.
 - **Settled (16:46):** the owner chose Higgs TTS 3 himself - no v3.99 fault.
 - **For the next patch:** in plans/v3.99-patch2.md (items 7-8).
 
