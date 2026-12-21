@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-21 15:30 UTC.
+Updated 2026-12-21 16:44 UTC.
 
 ## Versions
 
@@ -19,7 +19,12 @@ Updated 2026-12-21 15:30 UTC.
 - **The owner's rule (14:21):** "update means the existing one gets updated, it always was this way" - an update never puts a
   version in a new folder.
 - **Open plan:** [plans/v3.99-patch2.md](plans/v3.99-patch2.md) - items 1-2 recorded 21 Dec 15:29 (Basalt-Ampere's refusals
-  by version, for its release carrying pull request #7; Basalt-Ada's MXFP8 refusal removed - patch61's misread); not built.
+  by version, for its release carrying pull request #7; Basalt-Ada's MXFP8 refusal removed - patch61's misread); item 3
+  recorded 16:43 (the TTS server's RAM freed once it serves - a switch, on by default; audio.cpp keeps a family's file in
+  RAM on Windows); item 3's showcase not yet drawn; not built.
+- **Asked, not answered (16:32):** whether the owner chose Higgs TTS 3 himself - today's TTS server ran Higgs with the model
+  id still "drama3", after Drama 3 in every session of 19-20 Dec; if not, a v3.99 fault to trace (the first v3.99
+  session's logs needed).
 - **For the next patch:** remove the dormant transfer code (`transfer_pending`, `transfer_go`, `TRANSFER_STATE`, its start
   step and report, `READY_LATER`/`ready_declare` if nothing else uses them) with its gate checks - explained to the owner
   first; DEVELOPMENT.md's gotcha that a fresh install's first config is not empty (plans/v3.99-patch1.md, Build).
