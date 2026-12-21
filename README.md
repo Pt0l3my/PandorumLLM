@@ -28,8 +28,12 @@ sync. PandorumLLM does the juggling.
   rates if you're running speculative decoding.
 - **Tune samplers per provider.** Read what SkyrimNet is actually sending, override any
   parameter for one provider, and clear it again in a click.
-- **Generate `Providers.yaml`.** Built from your live setup and written where SkyrimNet
-  wants it.
+- **Generate `Providers.yaml`.** Built from your live setup - one file for every PC in the
+  fleet - and written straight into your Mod Organizer modlist, the old one kept as a backup.
+  On a two-PC setup the gaming PC downloads it from the panel's page.
+- **Run BFA's lip sync off the gaming PC.** Better Facial Animations' Audio2Face-3D models
+  run on this PC for the BFA Remote Bridge plugin on the game PC - import your own BFA download
+  (its archive, folder or files) once, and the panel unpacks and labels what it needs.
 - **Follow the guide if you'd rather not think about it.** An eight-step setup flow that
   checks its own work and tells you what's left.
 
@@ -37,11 +41,14 @@ sync. PandorumLLM does the juggling.
 
 ## Requirements
 
-- **Windows** with PowerShell 7 (`pwsh`)
-- **Python 3.9+** — stdlib only, nothing to install
-- **llama.cpp** - the panel installs it: the CUDA build for NVIDIA cards, the Vulkan build for AMD and Intel cards
-- **A GPU** - NVIDIA with `nvidia-smi` on PATH, or AMD or Intel with a current graphics driver (Vulkan; Intel is
-  best effort). The TTS can also run on the CPU
+- **Windows** with PowerShell 7 (`pwsh`) - the panel installs its own copy of the latest release when there is none
+- **Python 3.10+** — stdlib only, nothing to install for the panel itself (Hub › Converter installs its own Python
+  packages, into an environment of its own, when you ask it to)
+- **llama.cpp** - the panel installs it: the CUDA build for NVIDIA cards; ROCm for AMD cards (with AMD's ROCm
+  libraries, installed from AMD) or SYCL for Intel cards, and Vulkan for either otherwise
+- **A GPU** - NVIDIA with `nvidia-smi` on PATH, or AMD or Intel with a current graphics driver (Vulkan, ROCm or SYCL;
+  Intel is best effort). The TTS can also run on the CPU
+- **Microsoft Visual C++ Redistributable (x64)** - every llama.cpp build needs it; the panel says so if it is missing
 - **SkyrimNet**, if you want the reason this exists
 
 ---
@@ -51,7 +58,9 @@ sync. PandorumLLM does the juggling.
 1. Download the latest release zip and extract it — anywhere works; `C:\` is the usual
    spot, giving `C:\PandorumLLM\`.
 2. **Verify it first** (see below).
-3. Run `PandorumLLM.exe`, or `python fleet-panel.py` if you'd rather see the console.
+3. Run `PandorumLLM.exe`, or `python fleet-panel.py` if you'd rather see the console. The exe checks that Python and
+   PowerShell 7 are here first: if one is missing it says so in a window, with a button to install Python (winget) and,
+   once the panel is up, an Install for PowerShell 7 - the panel's own copy of the latest release, in its folder.
 4. Open the panel, set your three folders in **Folder Settings**, and follow the **Main Guide**.
 
 ---
@@ -79,24 +88,35 @@ appear for any unsigned tool from an individual.
 
 What the app does and doesn't do:
 
-- **No telemetry, and nothing about your setup ever leaves the machine.** Two outbound requests exist, both
-  host-only and both plain reads of public pages with nothing about your setup sent: the
-  llama.cpp update check, only when you press it, and the app version check on the header,
-  once per session and cached for six hours. Everything else is local.
+- **No telemetry, and nothing about your setup ever leaves the machine.** It reaches the internet for these alone,
+  host-only and with nothing about your setup sent: the update checks for PandorumLLM, llama.cpp and audio.cpp
+  (github.com, release numbers only); the installs and downloads you start (github.com, huggingface.co), each checked
+  against its published checksum and none fetched without one; the converter's Python packages when you install
+  them on Hub › Converter (files.pythonhosted.org, PyPI's file host, each checked against the sha256 the panel carries);
+  the Hub when you search or open a model (huggingface.co); and the TTS models' sizes when the TTS page shows one whose
+  download list it has not read (huggingface.co, each list once a run). Nothing at start.
 - **It runs PowerShell** — that's the whole job. It launches the `.ps1` files in your
   launcher folder. **A launcher is a script, and running one runs whatever is in it.** There's
   a **Sweep launcher folder** button in Folder Settings that reads every `.ps1` there and
   flags anything that doesn't belong in a file whose only job is to start llama-server.
   A clean sweep means nothing alarming was found — not that a file is safe. Only run
   launchers you wrote or trust.
-- **It only touches folders you point it at.** Path containment is enforced server-side.
+- **It only touches folders you point it at.** Path containment is enforced server-side. Hub › Converter's **Clean**
+  deletes only the large files in its work folder's hf, bf16, imatrix and quality folders, after one confirmation naming
+  the count and the size; never the Models folder, and never a file a stopped job can still Resume with.
+- **Its Hub log keeps nothing of yours.** Hub › Models' and Hub › Converter's own log, and a Converter job's, name the
+  panel's folders by their role, your home folder, user name and PC name by `%USERPROFILE%`, `%USERNAME%` and
+  `%COMPUTERNAME%`, any other path by its last name, and no address's query or login, no search you typed - so it can
+  go with a bug report.
 
 ### Remote access
 
 Off by default. If you turn it on, another PC on the same network can open the panel
-**read-only** — it can watch the terminals and the network graph, but changes nothing. IPs,
+**read-only** — it can watch the terminals and the network graph, browse the Hub (no
+downloads), and play or save the Song and Sample Vaults' files, but changes nothing - the
+gaming PC named as the Remote PC can also download providers.yaml. IPs,
 file paths, model filenames and GPU serial numbers are stripped before they leave the
-machine.
+machine. **User Guide › Network Guide** walks through one-PC, two-PC and host-and-client setups.
 
 **There's no password.** The read-only wall is the boundary. Worth knowing: a viewer can
 read the live terminals, which include generated NPC dialogue. If you share a network with

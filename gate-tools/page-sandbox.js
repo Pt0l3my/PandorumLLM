@@ -19,6 +19,7 @@ function el() {
     addEventListener() {}, removeEventListener() {}, focus() {}, blur() {},
     querySelector: () => null, querySelectorAll: () => [], closest: () => null,
     scrollIntoView() {},
+    getAnimations: () => [],
     getBoundingClientRect: () => ({ top: 0, left: 0, width: 0, height: 0 }) };
 }
 
@@ -46,7 +47,8 @@ function sandbox() {
     getComputedStyle: () => ({ getPropertyValue: () => "" }),
     performance: { now: () => 0 },
     // the three values the panel injects into the page before serving it
-    __TSKINDS__: [], __MOODS__: {}, __PROVMARKS__: [],
+    __TSKINDS__: [], __MOODS__: {}, __PROVMARKS__: [], __HUBSORT__: { default: "createdAt", key: {} }, __SAMPLERCHAIN__: [], __DIRSFIXED__: [], __DIRSSET__: [],
+    __PTSTAGES__: [], __PTPAIRS__: [],     // the Performance Test's stages and pairs (v3.98 patch45)
     addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
   };
   ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx; ctx.top = ctx;

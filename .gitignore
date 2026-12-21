@@ -2,20 +2,28 @@
 fleet-config.json
 model-kinds.json
 tts-model-kinds.json
+basalt-kinds.json
+github-answers.json
 panel-port.txt
 tts-own.json
+model-hashes.json
+publisher-lists.json
 profiles/
 logs/
 models/
 providerYAML/
 generated-launchers/
 ps1-launchers/*.ps1
+Performance Test/
+servers-before-restore.json
+Scene Reactions/
 
 # --- build output -----------------------------------------------------------
 PandorumLLM.exe
 *.o
 *.obj
 __pycache__/
+powershell/
 *.pyc
 
 # --- release archives: these are attached to a Release, not committed --------

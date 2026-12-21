@@ -5,7 +5,7 @@ zip) and work can continue with no ramp-up. It says what the project is, how it 
 how a release is cut, and — most importantly — the traps that have already cost real
 debugging time. **Read §5 before editing anything.**
 
-**Current version:** v3.97 Beta (`v3.97 Beta` in the header).
+**Current version:** v3.99 Beta (`v3.99 Beta` in the header).
 
 ---
 
@@ -19,12 +19,13 @@ on Windows and drives a local **llama.cpp inference fleet**, plus an embedded
 - The **proxy** opens one listener **per provider**, forwards each request to the right
   upstream llama.cpp **server**, and can inspect and rewrite it (thinking toggle, grammar
   injection, per-provider sampler capture and override).
-- SkyrimNet points its provider URLs at the proxy's **provider ports (1251–1272)**; the proxy
+- SkyrimNet points its provider URLs at the proxy's **provider ports (1251–1273)**, and Test1 to Test3 at the ports
+  the user gives them; the proxy
   forwards to the **server ports (1236 / 1237 / 1238)**.
 
 Distributed **source-visible** with a **SHA-256 per release**. No code signing.
 
-**Version string.** `APP_VERSION` ("v3.97 Beta") + `APP_PATCH` (an int, 0 = none) are
+**Version string.** `APP_VERSION` ("v3.99 Beta") + `APP_PATCH` (an int, 0 = none) are
 combined into `APP_VER_UI` — the single source feeding the header, console banner, error
 log, launch log, debug report, `X-App` and the page-cache check. `APP_RELEASE_TAG` holds the
 GitHub tag this build ships under and **must match the tag actually published**, because the
@@ -52,7 +53,8 @@ fleet-panel.py               THE monolith — ~27,700 lines
 force-stop.bat               last resort; kills only processes from its own folder
 launch-llm-fleet.ps1
 launcher-template.ps1        GPU-pinned base template
-launcher-src/                launcher.cpp, app.manifest, app.rc, PandorumLLM.ico
+launcher-src/                launcher.cpp, launcher-win.cpp/.hpp, launcher-core.hpp, app.manifest, app.rc, PandorumLLM.ico
+python-winget.txt            the winget package the launcher's Install names (read at run time)
 ps1-launchers/README.txt
 server-templates/pinned-server.ps1  server template: one card, pinned, no fitting
 templates/single-gpu.ps1     GPU-agnostic template
@@ -63,9 +65,14 @@ templates/single-gpu.ps1     GPU-agnostic template
 draws), `ref-check.js` (what the painters produced), `paint-diff.js` (one painter,
 two builds, a corpus, diffed byte for byte), `term-diff.js` (one whole TERMINAL
 over a real feed - the acceptance differ for painter migrations, and the gate runs
-it: see section 8) and `entity-diff.js` (the entity resolver's answers - ready
+it: see section 8), `entity-diff.js` (the entity resolver's answers - ready
 set and probes - between two builds; the gate runs it with a moved-palette
-control).
+control) and, since v3.98 patch8, `llama-quantize-b12079.json` (llama.cpp
+b12079's own llama-quantize - its usage and dry runs, captured from a build of
+it - that the patch8 section's llama-quantize answers from). Since v3.98 patch58,
+`basalt-req-lock.py`: the developer's writer of `BASALT_REQ_LOCKS`' rows - each pin
+of a Basalt release's requirements.txt with its wheels and PyPI's sha256 - run by
+hand when a release before 0.8.0 is added; the panel never runs it.
 
 **Runtime-created, never shipped and never committed:** `fleet-config.json`,
 `panel-port.txt`, `profiles/`, `logs/`, `models/`, `providerYAML/`, `generated-launchers/`.
@@ -140,13 +147,27 @@ construction, not to `build()`.**
   folder (40 cases per group at most, round-robin across categories);
   `api_diag_backfill` reads older payload logs. A reply is owed only by someone among the
   `candidates` (gotcha 693). Host-only: the remote view does not show the Server page.
+- **The NPC Target Selector read closer (v3.98 patch3, the MO2 agent's speaker-picks note and the review)** — the
+  record keeps each candidate's tags as SkyrimNet writes them after its name (`inputs.tags`, `_td_tags`), whom the
+  last chat line addressed (`inputs.addressed`: read whole, `_td_chat(cut=None)`, before `TDIAG_LINE` cuts it - those
+  it was said to and those someone else's words in it name, its stage directions left out by `_td_said` with the
+  repeat watch's own pattern, names matched as written by `_td_names_in(address=True)`), and the strictness its
+  instructions carry (`strictness`: `_td_strictness` over `TDIAG_STRICTNESS`, the sentence each setting adds; one
+  names it, none or several name nothing; `target_diag_read` reads it again from each version's instructions, as the
+  report does). `target_diag_classify`: a candidate `_td_in_scene` chosen when neither the exchange nor the line
+  addressed it is n14, Against the cues, before every other rule; while no NPC who can answer owes a reply, the NPC
+  who said the last line (`_td_line_by` on the request line) going again is n15, a Judgement call; another NPC joining
+  a line said to the player (n10) or to an NPC who is not a candidate (n12) is a Judgement call. The report names each
+  prompt version's strictness and, when the decisions in scope span several versions, gives each its figures; the
+  card's model line names the strictness in scope. Section 16.1; gotchas 849-854.
 - **Self-timing** — 17 helpers are wrapped by phase (`port-probes`, `model-folder-scan`,
   `launcher-parse`, `address-lookup`, `folder-checks`, …). Any `/api/state` over 500ms writes
   a line naming the slow phase; the debug report ends with a full breakdown and an
   `everything-else` remainder, so a slow call is never unexplained. **Use this before
   guessing at performance.**
 - **Provider enable/disable** — a provider switched off keeps its port shut (the proxy skips
-  it, the yaml writer skips it). This is what lets a second PC serve that provider instead.
+  it) and claims nothing in the fleet (v3.97 patch6), which is what lets another panel serve it instead.
+  providers.yaml still lists it - every provider the panel knows (patch55).
   Power button at the right of each provider card, green on / red off.
 - **Clients (v3.91 patch2)** — up to five other panels by address: `settings.peers`, always
   five `{addr, net, cards}` (`peers_conf()`; a patch1 `peerAddr` moves into Client 1 when the
@@ -163,16 +184,34 @@ construction, not to `build()`.**
   switches decide what `relay_allowed()` passes on; the client's `RELAY_*` sets and
   `relay_body_refused()` decide again. Still no "client mode": a client is a panel with
   Remote Access on - and, to be controlled, Trust my host.
+  Audio control (v3.97 patch7): `PEER_AUDIO` - "audio" and its parts "tts", "sg", "lips" in each `peers` row, a part
+  acting only while "audio" is on (`relay_allowed`'s `on`). The lists: `RELAY_AUDIO_READ` (the three pages' reads,
+  passed always; `/api/tail` by `RELAY_TAIL_KINDS`), `RELAY_AUDIO_GET` (a sound played in the frame), `RELAY_AUDIO_POST`
+  and `RELAY_AUDIO_ACTS` (each part's servers and their actions), `RELAY_AUDIO_KEYS` (each part's settings;
+  `relay_audio_part`, the song bridge's `songBridge_<family>` the Song Generator's). The client checks a settings write
+  again in `relay_audio_refused`: every key a part's, a TTS, model or generator one it lists itself. The page gets the
+  keys in the state (`relayAudioKeys`); Audio is Host | Client (`showAsub`, `curAhsub`, `cliShow("aud")`,
+  framed only for a client whose hello says `audio` - `PEER_AUDIO_FRAME`, `audioOk`). In the frame (`FRAMED.page`
+  "audio", `framed-audio`): `post` cuts a settings write to the parts switched on (`faKeep`, `faPart`), `faGate` makes
+  the rest inert from a MutationObserver (`FA_VIEW`, `FA_NEVER`, `FA_NEVER_CALL`, `faFieldKey`), `apiUrl` prefixes a
+  player's src, and an audition in the relay scope is played where it was clicked. Gotchas 785-787.
 - **Hub (v3.91 patch3)** — a main tab, host only: LLM and Decision Model (the decision
   downloader, `renderDecHub`, moved from Server › Decision Models; its Diagnostics are Server › Host ›
-  JEV Diagnostics and its Guide is the User Guide's since patch5). One door, `/api/hub-llm` with an `action`: `bases`, `search` (`hub_search`: one API
+  JEV Diagnostics and its Guide is the User Guide's since patch5). Retold v3.98 patch5: one page, `renderHub` into
+  `#hubpane` with no sub-tabs, decision models its mode (the bullet "Decision models, the Hub's other mode"). Retold
+  v3.98 patch7: two subtabs again, Models - this page, `#hubpane`, both its modes - and Converter (`#convpane`, the
+  bullet "The Hub's subtabs and the Converter's page"); Hub >
+  Decision Model went with its list (`DECISION_MODELS`), its scan (`decision_scan_run`, the daily `decisionAutoScan`,
+  `decision-models.json`) and its downloader (`api_decision_files`, `api_decision_download`). One door, `/api/hub-llm`
+  with an `action`: `bases`, `search` (`hub_search`: one API
   list per base × kind × tag, `filter=base_model:<kind>:<base>&filter=<tag>`, asked side by side
   and merged), `facts` (`hub_facts`: `config.json`, `model.safetensors.index.json` or a single
   file's header by two ranged reads → head, tie, layers, experts, extras, verdict), `tree`,
   `card` (`md_html` draws the README, `card_html` REBUILDS it from an allowlist - gotcha 699),
   `files` (`hub_files`: a split GGUF is one entry), `head` (`hub_gguf_head`: each part's header,
   `_gguf_buf` with the tensor table, for `output.weight`) and `download` (install page `hub`,
-  every part sha256-checked into `<models>/<repo name>`). Reads are cached 15 minutes in memory
+  every part sha256-checked into `<models>/<repo name>`, then placed by `model_place` - family, then size - since
+  v3.97 patch8, as the card says since v3.98 patch12). Reads are cached 15 minutes in memory
   (`_hub_read`); nothing is written to disk. Pictures: `/api/hub-image?u=` fetches through
   `_hi_get` (the `DL_HOSTS` list, plus `cdn-uploads.huggingface.co` and, from patch4,
   `cdn-avatars.huggingface.co`) and answers only bytes that begin as PNG/JPEG/GIF/WebP/AVIF - or
@@ -243,13 +282,44 @@ construction, not to `build()`.**
   (gotcha 725). `_hub_kind` lets a GGUF repo that names its relation, and an adapter carrying its weights, be rows
   (gotcha 723); `hubBroken` / `hubFoundRows` / `hubFoundCount` leave out a row that is not intact once read,
   counted in `#hub-found-n` (gotcha 724).
+- **Decision models, the Hub's other mode (v3.98 patch5, the owner's request)** — the same door, `/api/hub-llm`, with
+  `mode: "decision"` on `search`, `facts` and `card`; `bases` sends `dec` (tags, kinds, cols). `hub_dec_search`: every
+  decision tag's lists (`HUB_DEC_TAGS`; `HUB_TAG_ASK` gives System One system-one and systemone), `HUB_LINE_MAX` each
+  in the chosen order, and ggml-org's collection (`_hub_dec_collection`: found by `HUB_DEC_ITEM`, the lookup kept a
+  day; a model it names that no list holds is asked for by `_hub_one`, with `HUB_ROW_EXPAND`). A row carries a tag
+  switched on or is in the collection, and passes `hub_lang_ok`; its kind (`_hub_dec_kind`, `HUB_DEC_KINDS`) is judged
+  against every decision model found, whichever tags are on (gotcha 875). A quantization folds into its model when
+  that model is a row, and is a row of its own when it is not - judged by its model's tags (`_hub_tags_of`, now
+  `_hub_lines`' and `hub_tree`'s reader too, `HUB_LINE_ASK` asks at most). Rows add `pub`, `license` (`HUB_LICENSES`),
+  `langs`, `ggml`; `names` holds no quantized relation; both modes sort by `HUB_SORT_KEY`. `hub_dec_facts(repo)`,
+  cached as `("decision", repo)`: the repo's own model GGUFs (`_hub_model_ggufs`: a split by its first part, no
+  projector, no imatrix - `gguf_imatrix_file`, `hub_files`' test too), or its quantizations (`_hub_quant_list`, the
+  one asking of `_hub_quants`' and `hub_card`'s lists too), ggml-org's first, `HUB_DEC_READS` (3) headers at most
+  through `_dec_head` - which now picks by `_hub_model_ggufs`, returns `decision` and `file`, and says `partial` when
+  a header goes on past the part read without the keys (`gguf_head_facts`' `complete`) - until one carries
+  `<arch>.decision.*`: `decision` True; False when every GGUF repo it has is read without them, or it has none - the
+  row leaves the list; None, with `why`, when a header did not read or read in part, or GGUF repos are left past the
+  bound (the review: a later one may carry them). With `type`, `encoder`, `langs`, `images` (a vision projector in
+  that repo), `from`, `file`, `gguf`. `hub_gguf_head` adds `decision`, `decisionType`, `encoder` and `languages`. A
+  decision card adds `llama` (`hub_llama_build`: this PC's backend's build, `pc_backend`, through
+  `llama_local_cached`); a card's `files.dir` is masked for a viewer by `_hub_files_for`, as the files action's is
+  (the review). Columns: `HUB_DEC_COLS`, kept in `settings.hubDecCols`; `HUB_COL_SETS` validates both settings. Page:
+  `HUBD` holds decision mode's chips, sort, name, columns, rows and facts beside `HUBL` (`HUBL.dec` the switch,
+  `hubM()` the mode shown); the shared functions take `M`. `hubPickHtml` puts the box (`hubMode`, `.hubmode`, violet
+  `--lc-sg`) first in `.hubbases`, `.hubdec` dims the bases, and a base box in decision mode only leaves it.
+  `hubBroken` reads `decision === false`; the cells `type`, `encoder`, `size`, `base`, `langs`, `images`, `license`,
+  `gguf` (`hubQuantCell`, `HUB_QK`; a ? when a decision row's facts did not read); `hubDecMetaHtml` under a name
+  (`.hubk-original`, `.hubggml`); `HUB_DEC_NOTE`. The card: `HUBL.card.dec`, `hubDecCheckHtml` with `hubLlamaPill` in
+  place of the tensor check and the deep look, files from the `from` repo first, `hubDecCell` / `hubDecDetail` in the
+  files table. `hubDiskHtml` follows the mode. Name contains re-watches the rows it paints (`hubFactsWatch`).
 - **llama.cpp's errors (v3.96)** — `LLAMA_ERR_HELP`: (pattern, what happened, what to do, advice with numbers);
   `ERR_SAY`'s slot rows spread it ahead of the memory row. `llama_error_help(msg, c)` / `llama_error_said(msg, c)`
   take `c = slot_err_ctx(slot_id, log)` - label, model, kind (`served_kind`, the JEV view's reading too), the sizes
   the launch applied (`jev_server_params`), parallel slots - and note the size refused in `SLOT_SEEN`; `param_fit`
   is the size with a quarter to spare, `LEV_INSTEAD` the LEV words. `scan_slot_errors` passes the help as `say=`
   through `log_error` to `_record_issue`; `_systemone`'s refusal says it in the terminal; the chat path sends a
-  refusal back as it came and calls `note_refusal`, which files only "Loading model" (gotcha 727). State:
+  refusal back as it came and calls `note_refusal`, which files only "Loading model" (gotcha 727; retold v3.98
+  patch4: it files every refusal - the bullet "A refusal in Log > Errors"). State:
   `slotSeen` {n, fit} per card, `levInstead`. Page: `slotBatchNote` (gotcha 726), `slotBatchSet` →
   `saveSlotParams` (`saveSlotParam` is one key of it). `LAUNCH_FAULTS` entries may be callables (`_bind_fault`,
   `port_owner`, `_BIND_SAID`); `slot_refusal` and `GPU_SEEN` (gotcha 728).
@@ -259,6 +329,14 @@ construction, not to `build()`.**
   to 127.0.0.1:<port> with `http.client`, streamed (`read1`), under `mgr.allow`. `launch-llm-fleet.ps1`'s
   `Get-SlotListeners` and `port_owner` see only loopback and wildcard listeners, so a Stop never kills the panel.
   `_forward(rt, body, read)`: `Accept-Encoding` is stripped only when the proxy reads the reply (a chat).
+  Direct requests (v3.97 patch7): a POST to `DIRECT_PATHS` is copied beside what is forwarded (`DIRECT_KEEP`) and
+  `report_direct` writes its row on the record worker (`ProxyManager.later`; gotcha 784): `direct_reply` reads the
+  answer, `slot_for_port` names the server ("Direct Server 2", `DIRECT_MARK`), `report(..., below=)` writes the reply
+  under the row, and `rt["direct"]` keeps it out of the statistics and the JEV mark. Page: `TERM_FILTERS` (Providers,
+  Servers - `directServers`, `directTitle`), `termHidden`, `paintTermFilter` - buttons only since patch8, what each
+  shows in its button's tooltip, the servers three to a row (`#provfilter.srv3`) - the acts `termProviders`,
+  `termServers`, `termAll`, `termPick`, `termDialogueOnly` (patch8: `DIALOGUE_ONLY`, `dialogueOnlySet`,
+  `dialogueOnlyOn`, in the filter All off writes); `termHideDirect`; `dropPanelProv` takes a hidden direct row's own rows with it.
 - **AMD and Intel cards (v3.96 patch2)** — detection: `api_detect_gpus` merges nvidia-smi's rows with
   `gpu_detect_vulkan(dxgi_adapters(), vk_devices())` - DXGI and `vulkan-1.dll` through ctypes, pure parsers
   `dxgi_desc` / `vk_device`, joined by LUID; a card's id is `VK-<deviceUUID>`, its `index` the raw Vulkan index
@@ -275,8 +353,8 @@ construction, not to `build()`.**
   `_tp_pin_handwritten`; gotcha 732), the Creator in `api_creator_save`. Audio: `audio_env` (PATH, pin, the
   `VK_AUDIO_SWITCHES`), server.json's `"backend"` from `audio_backend`; `TTS_PROC` / `SONG_PROC["backend"]`.
   Lines: `VULKAN_LINE`, `CPU_LINE`, `acpp_line_for` (standard or portable, `ttsAcppPortable`), `engine_lines`,
-  `engine_line`; `release_pick` honours a line's `avoid`; `lines_latest(..., lines=)` caches by its lines'
-  signature; `engine_walk`. Verdicts per backend carry `lineDefs`, `dir`, `need` (`engine_need`) and audio.cpp's
+  `engine_line`; `release_pick` honours a line's `avoid`; `lines_latest` caches by its Vulkan and CPU lines'
+  signature, its CUDA lines its own finding (v3.98 patch15); `engine_walk`. Verdicts per backend carry `lineDefs`, `dir`, `need` (`engine_need`) and audio.cpp's
   `build`; `api_llama_status` adds `backends`, `api_tts_status` `engines`; `UPD_GUARD_KEYS`, `acpp_servers_up`;
   `acpp_record` writes an install. Refusals: `slot_engine_refusal` / `engine_refusal` in `slot_refusal`, the TTS
   and song starts, `tts_cpu_refusal`; `goEng` in the answer → `uiRefusal` on the page. `tp_view` refuses a mixed
@@ -285,6 +363,1305 @@ construction, not to `build()`.**
   `launch-llm-fleet.ps1` honours on a whole-fleet run within `$waitBudget`. Page: `BACKEND_NAME`, `ACPP_BUILD`,
   `llField`, `acppEngineHtml` (a field per build), `acppIllegalRow`, `acppStatusLine(e, use)` and `audioUse`,
   `ttsCpuBuildHtml` / `ttsCpuMissing`, `ttsVkSwitches`, `backendTag`, `kvNo` / `kvWhy`, `uiRefusal`.
+- **v3.99 Beta: the verifier and Install ID; the Pythons follow their builds; llama.cpp's Python on the Converter page; no ?
+  in labels; Check for updates; Remote Access's switches; a probe's answer and the same answer folded; Live Network apart;
+  Audio Speed in Options; the menus' grids; test providers off; v3.97's settings; the Start-up checks' llama.cpp; the
+  README and HISTORY.txt**: `VERIFY_VIEW`, `VERIFY_JOB`, `verify_records` (install-receipts.json format 2, "matches"),
+  `verify_put` (from `receipt_put`), `verify_compare`, `verify_judge`, `verify_say`, `verify_ref` and its kinds
+  (`verify_ref_engine`, `_basalt`, `_cuda`, `_pwsh`, `_pbs`, `_env`, `_conv`, `_python`), `verify_match`, `verify_run`,
+  `verify_start`, `verify_start_keys`, `verify_at_start`, `api_verify` (/api/verify), `verify_rid` (the Install ID);
+  `PANEL_INSTALLED["verify"]`, `panelVerifyField`; update-helper's `verify_files`, `beside_install`, `root_version`;
+  `pypi_wheels`, `basalt_req_lock(ask)`, `BASALT_REQ_CACHE`, `basalt_requires_python`, `basalt_py_minor(lock, spec)`,
+  `pbs_newest`, `py_newer`, `basalt_env_install(b, follow)`; `pypi_newest`, `_pep508_env_ok`, `conv_env_rows`,
+  `conv_env_follow`, `conv_env_build`; `convPyField`, `convPkgTree` (`llPyFieldHtml`, `convPkgsRow` gone); `verifyPill`,
+  `rcptPill`, `verifyBtnHtml`, `verifyAll`; `swStatePaint`; `PROBE_HEAD`, `direct_probe`, line class `probe`,
+  `foldRepeats`; `netsrvrow`; `ttsSpeedOut`, `termAudioSpeed`, `termOptFit`, `toptgrid`; `test_providers_off_once`,
+  `provHome`, `netoff`; `transfer_*`, `api_transfer` (/api/transfer), `start_llama_wants`, `startLlamaHtml`,
+  `startTransferHtml`; `slot_rail_off`, the providers' `railOff`, Diary's `diaryGrammar` switch.
+- **patch61: the Basalt map's tensors, kinds and cards; an untied head counted once; File; the Quality check's references;
+  the RP labels where they apply; b13518's keep rules; a start leaves out what its pack does not take; the packs a build
+  cannot run; the Final Check's cards; a Basalt engine's end and its server stopped**: `BASALT_G4_PACK`,
+  `BASALT_G4_PACK_TOP`, `_BCK_TENS`, `bck_tensor_group`, `bck_kind_words`, `basalt_ck_tensors` (door action "tensors");
+  `basalt_conv_forms` / `basalt_conv_estimate`'s `untied`; `bconv_hist_file`, `basalt_conv_file` (door action "file"),
+  history rows' `here`; `BASALT_QREF_REPO`, `BASALT_QREF_FORMAT`, `BASALT_QREF_DIR`, `BASALT_QREF_PUB`,
+  `BASALT_QREF_FAMILY`, `_BQREF_HDR`, `bconv_qref_dir`, `bconv_qref_facts`, `bconv_qref_read`, `bconv_qref_hf`,
+  `bconv_ck_index_sha`, `bconv_qref_match`, `basalt_conv_qrefs`, `basalt_conv_qref_get`, `basalt_conv_qref_add` (door
+  actions qrefs, qref_get, qref_add), `conv_im_upload`'s `for=qref`; `_CONV_KEEP` as (sub, why, archs) with "^" and "="
+  marks, `conv_quant_keep`; `CONV_RP_LINEAR`, `_CONV_RP_INPUT_RX`, `_CONV_RP_INPUT_GGUF`, `_CONV_RP_STREAMS_RX`,
+  `_CONV_RP_DRAFT_RX`, `conv_role_more`, `conv_rp_why`, family rows' `rpWhy`; `BASALT_BUILD_REFUSES`, `basalt_ver_say`,
+  `basalt_card_say`, `basalt_pack_cards`, `basalt_pack_head`'s `mxfp8`, `BASALT_KEY_MODELS`, `basalt_pack_off`,
+  `basalt_config(..., left)`, `build_basalt_launcher(..., left)`, `basaltVerSay` / `basaltPackOff` / `basaltPackRuns`,
+  `basalt_final_cards`; `BASALT_END_RX`, `BASALT_ENGINE_END`, `basalt_end_words`, `basalt_engine_ended` (from
+  `scan_slot_errors`), the report's `engineEnd`, stop `by` "engine". Page: `tipPop(..., wide)`, `convRpLegend`,
+  `BCV_ROWG`, `bcvTens`, `bcvShort`, `BCV_ORD`, `bcvOrd`, `bcvInSet`, `bcvPats`, `bcvShape`, `bcvRpAt`, `bcvRpOf`,
+  `bcvRowLab`, `bcvTop`, `bcvNormCount`, `bcvClickSay`, `bcvTip`; `hubBcFile`; `bcvQRefs`, `bcvQRefHtml`, `bcvQRefGet`,
+  `bcvQRefTakes`, `bcvQRefDropped`, `bcvQRefAdd`, `hubBcQUse`, `hubBcQHf`, `hubBcQAgain`, `hubBcQGet`; `bcvBuildSay`,
+  `.bnsup`, `bcvFinalCards`, `bcvFinalNo`; `basaltVramModel`'s `endRows`. Gone: `_CONV_KEEP_ARCH`, `basaltRowWhy`,
+  `hubBcQRefClear`, the vision start refusal.
+- **patch60: Basalt's end of a load and its one judgment; loaded in from its spawn; the page-lock cap said; the RAM
+  check read again; llama.cpp's Python's bar, its own line, no older lines; the server list; install receipts; a wrapped
+  label's fill; no "no GPU" box; Basalt's Python on the converter; the MXFP8 toggles; a named side file; Basalt's own
+  file check**: `BASALT_LOADED_RX` (the weights line; `BASALT_TOTAL_RX` the loaded-size line), `slot_judged`,
+  `slot_status_of`; `_srv_launch_mark` in the serving line; `BASALT_PIN_SERVED`, `basalt_pin_copy`, `basalt_pin_served`,
+  `basalt_pin_said`; `SEQ_RAM_TRIES`, `SEQ_RAM_WAIT_S`, `seq_ram_wait`; `conv_py_full`, `conv_py_minor`, `conv_py_exe`,
+  `conv_py_homes`, `conv_py_home`, `conv_py_prune`, `CONV_PY_VER_RX`, `PbsNoLine`, `pbs_py_fetch(..., versioned, rkey)`,
+  `updateWhy` "line"; `installVisiblePage` on Runtimes; `FLEET_LIST_*`, `fleet_list_on`, `fleet_list_state`,
+  `fleet_model_facts`, `fleet_list_doc`, `fleet_list_answer`, `Handler._fleet_refused` / `do_HEAD` / `do_PUT` /
+  `do_DELETE` / `do_PATCH`, `fleetListPaint`, `setFleetList`; `RECEIPTS_FILE`, `receipts_map`, `receipts_flush`,
+  `receipt_rel`, `receipt_files`, `receipt_put`, `receipt_drop`, `receipt_kinds`, `receipt_compare`,
+  `receipt_judge_one`, `receipt_python_*`, `receipt_say`, `receipts_check`, `receipts_text`, `receipt_launch_note`,
+  `receipts_view`, `rcptPill`; `LABEL_FIT_*`, `labelFit`, `labelFitDue`, `labelFitStart`; `.netclu.netloose`;
+  `basaltPyBtns`; `bcv_layers`, `bconv_mx_set`, `bconv_mx_mode`, `bconv_mx_layers`, `bcvMxMode`, `bcvMx`,
+  `bcvMxToggles`, `expertsMode`; `BASALT_SHARD_N_RX`, `basalt_ck_renamed`, `basalt_ck_view_make(..., rename)`,
+  `basalt_ck_voff`, `basalt_ck_view_parts`; `BASALT_CK_PROBE`, `basalt_ck_step`, `basalt_ck_check`, `bcvCheckWant`,
+  `bcvCheckHtml`. Gone: `py_installed_lines`, `py_old_lines`, `py_line_uninstall`, `_PY_OLD`, `_PY_RM`, `pyOldHtml`,
+  `.netnogpu`, `BASALT_READY_MARK`.
+- **patch59: Basalt's published layout and each base's defaults; the panel's Python and llama.cpp's Python apart; every
+  Python line; Basalt servers first and alone; Basalt's own RAM reserve; the allocator's RAM rows; the speed tag; a
+  row's own time; a recall's changes; the Watch's model; notices end at serving; Uninstall for every engine**:
+  `BASALT_PUBLISHED`, `basalt_ple_size`, `basalt_conv_steps` / `basalt_conv_need` / `basalt_partials_drop` (the layout's
+  --splice --hc-fp8 and --one-copy runs), `bcvKin`, `bcvStartTip`; `runtimes_view`'s `llpy`, `llPyFieldHtml`,
+  `convEnvCtl` (Hub › Converter's and Runtimes' one button), `pbsLine`, `pyMinorOf`; `py_carried`, `py_latest` (every
+  line until one winget does not carry), `py_lines_view` (no packages), the launcher's key with no top minor;
+  `FLEET_SEQ`, `seq_loading`, `seq_card_llama`, `seq_basalt_due`, `api_launch_plan`, `seq_halted`, `seq_wait`,
+  `seq_basalt_one`, `fleet_seq_run`, `fleet_seq_view`, `basalt_run_log`, `basalt_eng_of`, `basalt_ram_need`,
+  `basalt_ram_short`, -NoBasalt, `seqStopsAsk`, `seqQueued`, `basaltPleWarn`; `BASALT_RAM_RESERVE_MIB` (no
+  `BASALT_PANEL_DEFAULT`); the engine log's RAM parts and `BASALT_ENG_PROBE`; `watch_wait_ms`; `card_set_said`,
+  `slotBasaltFlush`; `UNINSTALL_BACKENDS`, `py_installed_lines`, `py_old_lines`, `uninstall_plan`, `py_line_uninstall`,
+  `engine_uninstall`, `api_uninstall`, `uninstallBtn`, `engUninstall`, `pyOldHtml`.
+- **patch58: Basalt's builds and what each release can do; Basalt's newest models; one imatrix list; a checkpoint's
+  stray safetensors; Check Now; the TTS Server field, sliders and Optimizer; songs as long as their lyrics; Hold clocks
+  without a window**: `BASALT_BUILDS` (cuda, ada, ampere: repo, compute capabilities, the card's key),
+  `gpu_basalt_build` (the driver's compute capability, else `BASALT_GEN_RX` on the name), `slot_basalt_build`,
+  `slot_basalt(s, cfg)` / `slot_basalt_mut` (a card's settings under its build's key; a card that keeps none reads no
+  card), `basalt_dir(cfg, b)` and every install, version, Python and lock function with `b`; `basalt_asset_rx(b)`,
+  `basalt_page(b)`, `stage_swap(..., strict=True)` (a build's folder replaced whole). Capabilities: `BASALT_FLOOR`,
+  `BASALT_CAPS`, `BASALT_KEY_SINCE`, `BASALT_ARCH_SINCE`, `BASALT_BUILD_EXTRA`, `BASALT_REQ_LOCKS` (written by
+  `gate-tools/basalt-req-lock.py`), `basalt_flags_text`, `basalt_caps`, `basalt_key_why`, `basalt_opt_why`,
+  `basalt_pack_why`; the card's `basaltOff`, `basaltOptOff`, `basaltPackWhy`, `basaltCaps`, `basaltVer`. Models:
+  `HUB_BASES` (+ Muse Glimmer 1.5, Mistral 5 Nano, Inkling 2 Mini), `basalt_guide_pack`, `BASALT_DRAFTER_ARCHES` /
+  `BASALT_IN_ENGINE_VISION` / `BASALT_RESERVE_MIB` (museglimmer, mistral5), `BASALT_CONV_BASES` (5-tuples with
+  releases), `BASALT_CK_READERS` (`since`, `llama`), `basalt_mistral_repo`. Imatrix: `convImListHtml(s, k, r, e, bm)`
+  with Basalt's acts (`hubBcIm*`), `basalt_im_shape` (`conv_im_public`'s `moe`), `convImGetAsk` / `convImPickAsk` /
+  `convImDropped(dt, src)`, `BCV.imHf` / `BCV.imGo` (`bconvGo` fetches first). Stray files: `basalt_ck_index`,
+  `basalt_ck_extra` (`BASALT_SIDE_RX`, `BASALT_SIDE_FILES`), `basalt_hub_extra`, the row's `leftOut`, `basalt_ck_view` /
+  `_make(src, view, novision, leave)` / `_drop` (folder `basalt-view`). Check Now: `/api/engine-check` (host only),
+  `engine_walk(..., force)`, `tsectTip(text, tip, after)`, `engCheckHtml`, `engCheck`. TTS: `asrModelRow` in the TTS
+  Server field, `ttsServerWidths`; a TTS Parameters row's save repaints the rows (`ttsParamRows`), `.prsv`;
+  `modalOverlay` keeps a scroll-bar gutter; Drama 3's panel values `codec_window_frames` 16 and `codec_overlap` (the
+  fit's window rung gone); `tts_opt_medians_said`; `TTS_OPT_SPEED` and `tts_opt_vram_order` (the request's "Out of
+  VRAM"). Songs: `SONG_SECONDS_DEFAULT` (480 for MiniMax Music 3 and HeartMuLa), ACE Music held (`song_state`,
+  `songChooserRow`), bridge keys from `SONG_PACKS`, `SONG_PANEL_PROMPTS` for ACE Music. Hold clocks: `clk_tasks_make`
+  registers S4U tasks running `nvidia-smi.exe` directly, `clk_task_old` finds the old ones.
+  Hotfix1: `BASALT_BUILD_REC` / `basalt_build_rec` (the release a build's install put in place, written by the
+  worker), `basalt_version_info` over `_basalt_version_read` (a fork's release where its base is what basalt.exe
+  says), `basaltBehind` by the base first, `basalt_req_lock` reads CRLF as LF, `basalt_build_busy`, `basalt_uninstall`
+  (`BASALT_PY_PARTS`; action `uninstall` on `/api/basalt-install`), `basaltUninstallBtn` / `basaltUninstall`.
+- **patch57: a Basalt server starts first on its card**: a fleet start runs in `fleet_start_order` - every Basalt server
+  first, then the rest, each in the list's order; `launch-llm-fleet.ps1` sorts its slots the same way. `fleet_wait_for`
+  gives a server on a Basalt server's card that server's port to wait for (`after["basalt-card:<id>"]`), and writes why
+  in the slot's `waitWhy`, which the launcher says on its WAIT line; its wait ends when the server it waits for was up
+  and stopped.
+- **patch56: the TTS Optimizer as one window drawn in parts, its conversations and every run's outcome; Drama 3's memory -
+  the commit limit, the codec's graphs, the recogniser on its own card or the CPU; each value once in every menu;
+  sliders, saves and dialogs**: page `OPT_PARTS`/`ttsOptPart`/`ttsOptPaint(which)`, `ttsOptLogSet` (status `logN`),
+  `ttsOptReqHtml`/`ttsOptRespHtml`/`ttsOptPropHtml`, `ttsOptPromptBuild`/`_Soon`/`_NoteHtml`, `ttsOptRows` (the clock row),
+  `ttsParamRows(fam, over, sid, o)` (`ro`, `was`, `items`, `rows`), `ttsParamVals`/`ttsParamInert`, `.opt-pair`,
+  `saveFile`, `menuOpts`/`menuVal`, `gpuMenuOpts`/`gpuAutoBtn`, `asrGpuOpts`, `.punset`, `rngCommit`, `rngGain`/`rngDrag`,
+  `modalOverlay(outside, layer)`/`closeModal(layer)`/`windowOpen`. Server `tts_opt_vocab`, `tts_opt_names`,
+  `tts_opt_outcome`, `tts_opt_tried`, `tts_opt_answer`, `tts_opt_asks`/`_ask_load`/`_ask_save`/`_ask_folder`,
+  `tts_opt_proposed`, `tts_opt_run_newest`, `tts_opt_converse`, `tts_opt_conversation_md`, `tts_opt_zip`,
+  `tts_opt_check`/`_clock_why`/`_clock_now` (`TTS_OPT_CLOCK_KEY`, `_TTS_OPT_CLOCK`), `tts_opt_parse(..., test)`;
+  actions `reply`, `askZip`, `askApplied`; `panel_chat`/`_chat` take a list of turns. Memory `_mem_status`,
+  `commit_mib`/`commit_say`, `tts_measured`/`tts_measure`, `tts_vram_need(fx, layers, rows)` (`TTS_ENCODE_MIB`,
+  `TTS_DECODE_MIB_PER_S`, `TTS_WINDOW_MIB_PER_FRAME`, `TTS_LINE_MAX_S`, `TTS_FIT_WINDOW`, `TTS_WDDM_SHARE`),
+  `tts_host_need`, `tts_param_inert`, `tts_last_words`, `tts_alloc_asked`, `tts_loaded_record`, `EXIT_SAY`, `tts_opt_warm`.
+  Recogniser `asr_place`/`asr_tts_card`/`asr_server_port`, `asr_cpu_config`/`_start`/`_stop` (`ASR_PROC`, port + 1,
+  kind `asrsrv`), setting `asrGpuId`. Gotchas 1316-1321.
+- **patch55: TTS Parameters, the first-start fit and the TTS Optimizer; MakoraTTS and ACE Music; the caching rows and
+  Caching Guide; Basalt 0.9.0 and its Quality check; llama.cpp b13499; the panel's own processes and port; patch54's
+  faults**: `TTS_PARAM_ROWS`, `tts_params_path`/`tts_params_read`/`tts_params_save`, `tts_param_session`/`_option`/`_cast`/
+  `_check`/`_put`, `tts_panel_params`, `tts_drama3_place`, `tts_params_session`, `api_tts_param`; fit `tts_fit_facts`/
+  `_rungs`/`_first`/`_take`/`_down`/`_done`, `tts_params_prestart`; Optimizer `api_tts_opt`, `tts_opt_worker`,
+  `tts_opt_dir`, `tts_opt_scrub`, `tts_opt_prompt`/`_parse`, `/api/tts-opt-file`, `PANEL_JOBS["optim"]`; page
+  `ttsParamRows`, `PG_TTS_RT`, `ttsOpt*`. Higgs `tts_acpp_retry_in`, `acpp_retry_seen`. `pocket_tts_small`,
+  `tts_folder_pack`, `tts_acpp_model_arg`, `TTS_MARKS`; `ace_music`, `songMemSaver`. Download rows `dlFileRow`/
+  `dlGroupHead`/`dlGib`/`dlRowsWire`/`dlBox` (old `.ttsfile` rows and `dlFooter` retired). Rows `pcache` (noCache
+  retired), `cdisk*`, `moefit`; `server_prompt_sharing`; Basalt `BASALT_KEY_SINCE`, `_semver`, conversation cache keys,
+  `session_id`; Caching Guide (`renderCacheGuide`). Converter `PTQ1_0`, `--target-scoring`, `conv_target_dkl_why`,
+  `--dkl-probe`; `HUB_DEC_SOURCES`, `DECISION_SRC_BUILD` 13499, `systemone_rows` choice/number/box/boxes. Processes and
+  port: `panel_own_pids`/`panel_own_path` (`PORT_OWN_EXE` removed), `job_adopt_kept` before the port check,
+  `panel-run.json`, `panel_prev_session`/`panel_prev_wait`/`panel_wait_end`, `PANEL_WAIT_HTML`, `panel_port_reclaim`,
+  `panel_sibling_origin`. `_hub_maker_base`/`hub_known_bases`; `basalt_quality_args`/`basalt_quality_read`; `gh_peer_fetch`
+  by age; `_save_items`; gotchas 1307-1315.
+- **patch54: Hub maker discoverability, Basalt allocator dense-pack fix, TTS speed/layout/thoughts, Providers.yaml
+  base, Logs .7z/.zip & size breakdown, model selector drag-peek, Perf Test live rounds/prompts, llama.cpp standalone
+  Python, Basalt Converter QoL (a-g), and GitHub quota (a-c)**: `_hub_list(author=)` +
+  `_hub_maker_items`/`_hub_is_non_llm` across all 5 Hub search paths (`HUB_MAKERS` 39 -> 43, `HUB_UNMATCHED_BASE`);
+  `basalt_vram()` excludes dense `kvPool` from `Total` and `asked` (`basaltVramModel` adds `KV pool` ceiling, `VRAM
+  reserve`, `Loaded`, KV precision tip); `ttsAudioSpeedTag` + `pctSliderFmt(..., signed)` + `ttsRtBracket` + voiced
+  thoughts `speed_rate` + `TTS_MOOD` anger `💢` + TTS page reorder + Ming 3.0 enum / DramaBox pacing note;
+  `DEFAULT_BASE_YAML` drops `llama-cpp`; `api_logs` `logSize`/`picsSize` + `savezip_write` + `.logfmtmenu`;
+  `bcvFitWidth` + `.selwrap.msel` full title & `mselDragEnd` sideways peek; `PtJob.rounds` + `pt_recent_prompts`;
+  `pbs_py_fetch` + `conv_py_dir`/`conv_py_state`;
+  `bconv_keep_*`/`bconv_hist_*`/`basalt_disk_check`/`_BCONV_HOLD`/`basalt_conv_quality`;
+  `gh_release_fallback`/`gh_cache_export`/`gh_peer_fetch`/`githubToken`.
+- **patch53: Post-patch52 evaluation fixes** (faults 1–9): `tts_samplers()` always applies pack `reads` to SkyrimNet's
+  forwarded values even with `model_specs` installed; retries skip stepping a `prepared` `seed`; deleted duplicate JS
+  chip/group/Speech Rate tables (sent once in `api_state().ttsSampMeta`); replaced grey helper lines with `qmTip` `?`
+  tooltips + per-group `?` + reason inside disabled Speech Rate `<select>`; timed and logged WSOLA `stretch:` beside
+  `prep:` (excluded from `synth`); restored `SEG_REF_OTHER_RX` Unicode marks and `# about 24.5 GiB,` comment (with
+  gate checks skipping comment lines); guide Notes print `(no default)` instead of `= -`; fixed stale gate labels,
+  `GLM-5.3 Flash`, and wrapped gotchas 1289–1299.
+- **patch52: Per-TTS Samplers, Audio Speed (WSOLA), Speech Rate, and TTS Sampler Guide** (items 33–36): 42-chip folded
+  `TTS Samplers` section driven by installed `audio.cpp` `model_specs/<family>.json` (`options.request`), stored per
+  family in `ttsSamplers` (migrating and removing `ttsCalTemp`/`ttsCalTopK`, `CAL_KNOBS`' two sampler rows,
+  `TTS_SAMP_KEYS`, `TTS_SAMP_FIELD`, `CAL_REQUEST_KEYS`), top-level vs `options` routing, prepared-voice start
+  snapshot + `(⟳ restart)` badge, seed increment on retry, `/api/tts-specs` + relay update; shared 50–200% WSOLA
+  `Audio Speed` slider (`pctSliderRngHtml`/`pctSliderSync`) measured before stretching; per-TTS `Speech Rate`
+  (Higgs/DramaBox/BreezeTTS 2/VoxCPM2) inside open `Speech Speed`; third `TTS` subtab in `PG_SUBS` with spec matrix
+  and 26 `PG_TTS` cards (`PG_TTS_REFS` isolation, right-click `pgPeek`). Full gate run verified with PowerShell 7 and
+  Wine.
+- **patch51: Basalt Converter/Models parity, GGUF -> Basalt, Basalt v0.8.0 & standalone Python, Hold clocks, drop
+  squares, archive updater, providers 1298-1300, terminal easing, converter reuse/backoff, work folder, emoji font
+  range** - Items 1-11, 13-14, 16-24, 26-27, 29-32, 37 + item 28 partial (deferred: 33-36 -> patch52; 15, 25, llama
+  converter standalone Python, choices 12/28 -> patch53). `BASALT_GGUF_READERS`, `BASALT_CK_READERS`, `BCONV_TREES`
+  (`data/draft-vocab`), `basalt_conv_args` 3-tuple `(args, src, warn)`, `basalt_conv_estimate`, `basalt_conv_watch`,
+  `conv_ahead_start` multi-folder, `ProcWatch`/`BCONV_STALL_S`, `basalt_g4_vision_why`, text-only hard-linked view,
+  `bconvSimd`/`basalt-math-check.py`, `basalt_lock`/`basalt_lock_wheel`/`basalt_py_minor`/`PBS_REPO` (`.python`),
+  `BHUB` mode in `hubM`, `clk_smi`/`clk_tasks_make`/`clock_hold_loop`/`CLK_FILE`, `BASALT_PARAMS` (`fit-max-tokens`,
+  sampling rows moved to read-only fallback report), `gguf_float`/`f32_tidy`, `servedErrors`, `kvPool`/`freeLoaded`,
+  `maras_evaluations` (1298) / `maras_matchmaking` (1299) / `familiarity_assess` (1300), `instDropHtml`/`instLinkHtml`,
+  `_panel_unwrap` (with 1 MiB manifest cap before `_panel_manifest_of`), `git_files_fetch` reuse + `.staging` kept,
+  `HI_GAP_S`/`HI_SLOW_WAITS`, `GH_KEEP_S` (3600) / `GH_RECHECK_S` (60), `conv_work_clash(work, st)` / `conv_work_busy`,
+  `model_walk_skip` read-only guard, `tsegPhase` `--rise` / `termShapeOf` / `termEase` / `termSettle`, `EmojiMatched`
+  `unicode-range: U+0080-10FFFF;`. Gotchas 1289-1295.
+- **patch50: a long line wraps; the player's lines in the order said; a speed kept past a thought; the phase-in slows
+  to rest; Basalt's CUDA to its version; drafter speeds measured and projected; Basalt's menus; batch taps; the
+  narrator's sample; the TTS probe reads to the end; the LLM button's launches; the helper replaces itself; a card's own
+  engine's runs; a stop's reading** - **Item 1**: `.trec` on a row with a record's port that may not wrap; the rule
+  `.tsegtree > .tl.trec` (gotcha 1267). **Item 2**: `spoken_keep` keeps "Thought voiced" (gotcha 1268). **Item 3**:
+  `TtsWrapper.log` returns its stamp; `player_said_note`, `_PLAYER_LINES`, `player_order_of`, `player_order_read` (on
+  every chat request, read-only), `PLAYER_ORDER_MARK`; page `SAID_ORDER_MARK`, `ttsSaidOrders`, `ttsBursts`' order,
+  `segHeadRow` (gotchas 1269, 1270), `termRowsAt`, `termMoves`, `termMoveFrames`, `termUnmark`. **Item 4**: `tsegPhase`,
+  `TERM_PHASE_MS/TURN/AT`. **Item 5**: `BASALT_WORKFLOW`, `basalt_release_cuda`, `_BASALT_LATEST` `cuda`/`cudaWhy`,
+  `basalt_nvcc_info`/`basalt_nvcc_read`; `basaltEngField`, `basaltCudaField`. **Item 6**: `_SPEECH_STAGE_RX`
+  `\*[^*\n]+\*`, `_SPK_SPOKE` (gotcha 1271). **Item 7**: `_probe_drain`, `PROBE_ANSWER_MAX` (gotcha 1272). **Item 8**:
+  the stack launch sets `SLOT_LAUNCH_AT`; `alloc_record_due` (gotcha 1273). **Item 9**: `update-helper.py` skips the
+  file that runs (gotcha 1274). **Item 10**: pack facts `pleBytes`; `basalt-speeds.json`, `basalt_run_setup`,
+  `basalt_speed_note` (in `watch_reply`), `basalt_drafter_table`, `basalt_guide_table`, `basalt_speed_view`, state
+  `basalt.speeds`; page `basaltOptTags`. **Items 11, 12**: a server card's one-line menu - llama.cpp's and Basalt's -
+  by `.slotgrid .pcell:not(.stack):has(> .pctl > .selwrap)` (`.bsel` and `.bmenu` gone), `SEL_ONE_LINE`/`selOneLine`
+  (its list leftward, `selFitWidth`'s room to the left, the whole name on hover), `.selbtn > .tslname` ellipsis
+  (gotcha 1283); `BASALT_TWIN`. **Item 13**: `NUM_TAP` (both cards' fields), `rngTap`, `tapNext` (below 0 by 1; the box
+  and the slider), `data-tap`, a Basalt row of taps' slider in units. **Item 15**: `payView` (the window by view, and
+  the saved page's), `paySave`, `paySavedPage`, `PAY_SAVE_CSS`, `picParse`'s `s`/`f`; `api_payload_pack`,
+  `PAY_SAVE_MARK`, `PAY_SAVE_PICS`, `/api/payload-pack` in `REMOTE_POST_OK`; `save7z_write` leaves the LAN numbering to
+  an archive with a file to mask; `blobDownload` (gotchas 1278-1280). **Item 16**: `ugPicture`, `ngN`, `ngLegend(items)`,
+  `UG_KEY`, `SAMPLER_CHAIN_JS` (`__SAMPLERCHAIN__`), `ugIntro`'s picture; the Sampler Guide's pill strip and `.pg-chain`
+  gone. **Item 17**: settings `termAnimBox`, `termAnimRows`; `--tspeed-box`/`--tspeed-row`, `termSpeedOf`,
+  `TERM_OPEN_MS`; `termEase`/`termMoves`/`termReshape` take a speed, `termFollow` reads its own; `TANIM_KEYS`,
+  `TANIM_FEED` (the two logs' lines at their moments), `TANIM_DEF`, `tanimText` (paintTail's text steps, the preview's
+  TTS tail in the splice's place for the call), `tanimTick`, `tanimSlide`, `tanimOk`, `tanimReset`; `.tanimrng`'s 16 px
+  thumb, `.tanimghost`, `tanimDue`; `paintProxy` split from `paintTail`, `joinLines`' `feed` (gotchas 1281, 1282, 1285,
+  1286); Instant animation: setting `termAnimInstant`, `tanimInstant`, the root's `tanim-off` (the phase-in 0 s,
+  `termSpeedOf` 0, the scripted motion skipped), `.tanimoff` (gotcha 1287). Asked in the build: `voicedRow` keeps the
+  row's stamp; `segFit`'s room inside the terminal's side padding (gotcha 1284); `segFitRoom` - a fitted box's bottom
+  margin gives back what its scale freed, `termReshape` eases it (gotcha 1288). **Item 14**: `srv_log_engine`,
+  `srv_logs_of` (gotcha 1276); `srv_proc_mem` reads nothing once a Stop is asked (gotcha 1275). A new global's name
+  checked against the file (gotcha 1277). Gate: section "v3.98 Beta patch50", `plantrun50.py`. NOT RUN: Basalt or
+  audio.cpp in play, the owner's browser, Windows' GPU counters, an update.
+- **patch49: a card's window after its server stops; Targets and Decisions; the narrator's sample; a carried SRE line; the
+  hover of thoughts and of the SRE mark; chip text; the eases; the log pages' first read; a stop in flight; the
+  allocator record's process figures; the TTS probe; the samplers once a server; the log cache's lock; the helper's
+  manifest** - **Item 1**: `_SERVED_LAST`, `SLOT_SERVED_AT` (first seen serving, at the panel's start too),
+  `SLOT_DOWN_AT`, `run_served_view(sid, rep)` (llama.cpp's report and `basalt_report` return through it: the process's
+  reading and Basalt's /metrics parts kept while it serves, given back marked `last` once down, with `served` and
+  `down`). Page: `vramView` - after a run, `projRows(pj, true)`, "the last run" / "the last start", the run; the row
+  functions take a tip; `procMemRows` shows a last reading and a settling one. **Item 4**: `target_line(req, said)`
+  always writes (gotcha 1261); `ttsDecisionOut`; `TAG_OUT_BTNS`' Decisions row; `DEC_TARGET_QS`, `termOutMatcher`,
+  `dropPanelProv(text, which)`. **Item 5**: `NARRATOR`, `tts_narrator_learn`, `tts_book_drop_narrator`;
+  `speaker_for_voice_ex`, `tts_pin_speaker`, `tts_speaker_label`, `tts_narration_label` and the book write answer the
+  narrator's sample (gotcha 1262). **Item 6**: `STOP_DONE`, `STOP_HELD`, `STOP_SETTLE_MAX_S`, `slot_stop_in_flight`
+  (gotcha 1260). **Item 7**: `_LOG_READ_LOCK`. **Item 8**: `_ld8`, `_ls8` in `api_state`. **Item 9**:
+  `PROC_MEM_SETTLE_S`, `_PROC_FIRST`, `_PROC_MEM` holds the counters (gotchas 1258, 1259); the allocator record waits
+  for a reading that is not `settling`. **Item 10**: `update-helper.py` names `MANIFEST`. **Item 11**:
+  `TTS_HEALTH_WAIT`, `_ST_ANSWER_WAIT` (set by `tts_server_status`), `_probe_slot`'s answer wait. **Item 12**:
+  `renderRepWatch` and `renderDecDiag` read at once with no data (gotcha 1257). **Item 13**: `TERM_EASE`
+  `cubic-bezier(.5,1,.89,1)`, the grow's CSS, the glide's `k * (2 - k)` (gotcha 1264). **Items 3, 14, 15, 16**: `.refchip`
+  in `@supports (text-box ...)` (gotcha 1265); `.wmsre` and its hover; `.thkt` with `--thk` (gotcha 1263); `sre_done`'s
+  carried mark, the react mark's sentence, `WMARK_RX` up to 96 (gotcha 1266). Gate: section "v3.98 Beta patch49",
+  `plantrun49.py`. NOT RUN: Basalt in play, the owner's browser, Windows' GPU counters.
+- **patch48: the Basalt report in llama.cpp's form; the Sampler Guide by family; Repeat Watch's measures and its report
+  on itself and Fresh Lines; Fresh Lines' version line with fields; what a kept box gains and a box that changes size;
+  brackets on the row's middle; a load in flight; a stage direction's voice; a one-letter line; the SRE mark** -
+  **Basalt report (item 9)**: `BASALT_ENG_PARTS`, `BASALT_ENG_DRAFT_RX`, `BASALT_ENG_PLE_RX`, `BASALT_ENG_PLAN`,
+  `BASALT_ENG_DONE_RX`, `basalt_engine_start(path, t0, pack)` (the block since the launch, its own pack's - gotcha 1245;
+  read again from the block's line as the log grows, kept once done), `basalt_stamp_time` (one stamp reader with
+  `basalt_engine_part`), `BASALT_WEIGHT_PARTS`, `basalt_vram(rep)` (`bvram`); `basalt_report` adds `eng`, `pleBytes`,
+  `pleRam`, `bvram`, `procMem`; `srv_proc_mem(..., asked, by)` measures `proc_tree(pid)` (gotcha 1246) and
+  `proc_gpu_mem` takes a list; `basalt_alloc_record` writes the report's parts (gotcha 1247). Page: `basaltVramModel`
+  rows, `procMemRows(row, r)` shared with llama.cpp's; `.selwrap.bsel`. **Sampler Guide (item 1)**: `PG_FAMS` (keys
+  lowercase, gotcha 1255), `pgFams`, `MAS_MIN` / `MAS_GAP` / `MAS_WIDE`, `masH`, `masW`, `masRow`, `masLay`, `PG_RO`,
+  `pgEvenAll`, `pgEven` (gotcha 1256); CSS `.pg-fam`, `.pg-famh`, `.pg-even`, `.pg-wide`. **Repeat Watch (items 2, 3,
+  5, 12)**: `REWORD_STOP`, `REWORD_SHOW`, `REWORD_STEPS`, `REWORD_MIX`, `_rw_stem`, `reword_words`, `repeat_reword`;
+  `SUBJECT_MAX`, `SUBJECT_IN`, `SUBJECT_SHOW`, `repeat_subject` (gotcha 1252); `FL_RULE_OPEN`, `STARS_SPAN_RX`,
+  `STARS_EXAMPLE_RX`, `repeat_stars`; `repeat_marks`' block `chars`; `repeat_record` adds `rv` (`REPEAT_REC_V`),
+  `reword`, `subject`, `stars` and Fresh Lines' `version`, `line`, `fields`, `tokens`, meta `fl` and `in` from the
+  payload; `_repeat_read` keeps `raw`; `repeat_files_now`, `repeat_write(..., whole)` (gotcha 1254); `REPEAT_NOTE_ORDER`
+  with the run note; `_rw_reworded`, `_rw_fl`, `_rw_left`, `_rw_facts`, `_rw_fl_newest`, `repeat_report_facts`;
+  `_rw_rates` adds `reworded`, `starred`, `held`, `measured`; `_rw_newest` lists reworded and long-held replies. Page:
+  `rpwBar` (one bar for every rate row), `RPW_NOTES`, `rpwTable`, `rpwNP`, `rpwLine`, `rpwMeasures`, `rpwFlFact`;
+  `rpwFlHtml(fl, tok)`; chips; CSS `.rpw-br`, `.rpw-bx`, `.rpw-tw`, `.rpw-t`, `.rpw-hist`, `.rpw-line`. **Fresh Lines'
+  line (item 4)**: `FL_LINE_RX` with fields, `FL_FIELD_RX`, `fl_fields`, `fl_version_key` (gotcha 1253). **Terminals
+  (items 6, 13, 14)**: `termMorphKids`' wrapper rule, `termNew`, `termBrings`, `termPicIn`, `TERM_DEPTH`;
+  `termReshape` after the fit (gotchas 1248-1250), `TERM_PSEUDO`, `TERM_RESHAPE_MS`; `TG_BR`, `TG_MIN`, `TG`,
+  `tgEmoji`, `tgOff`, `termGlyphsFor`, `joinLines(..., glyph)`, `.tg`. **Others**: `slot_start_in_flight` (item 8);
+  `tts_pin_speaker`'s stage direction, `_player_name_from_line(text, who)`, `tts_player_names`, `tts_book_drop_player`
+  (item 7); `speech_place`'s one-letter line (item 10); `sre_done`'s SRE mark with its reading's id, `wmarkVal` (item
+  11). Gate: section "v3.98 Beta patch48", `plantrun48.py`. NOT RUN: Basalt, the owner's browser, Fresh Lines 1.0.10 in
+  play.
+- **patch47: a Start judges its own server alone; the Basalt report's reason, rows and KV; the player's name from every
+  prompt; Scene Reactions per player; a card's settings per model; a restore that can be reverted and every restore held
+  to Accept; the terminals' arrival and glide; performance.log and a repaint of what changed** - **Item 8**: `api_action`
+  pops its own slot's ports from `_ST_CACHE` (config port and launcher's), `api_state` judges a launch only on an answer
+  (not serving/unknown, gotcha 1227); `BASALT_READY_MARK` in `slot_vram_report_text` (gotcha 1228). **Basalt report**:
+  `vramMerge` takes a report's `why` whenever it carries one (gotcha 1229); `basalt_start_lines` `kv` the ceiling, `kvNow`
+  the backed figure; `basaltVramModel` no Total, KV now and its ceiling, rows with tips (gotcha 1230). **Restore**:
+  `RESTORE_BACKUP` servers-before-restore.json (STACK), `restore_backup_read` / `_view` (by mtime and size) / `_write`;
+  `api_restore_servers` writes the copy first and refuses without it; `api_restore_revert` (gotcha 1231) - providers back
+  from the unallocated row as they stand, one on a server now stays there ("stayed"), one gone stays gone ("gone"), one
+  on a server the copy does not hold goes to the row ("moved"); `scriptSha` from the current slot; route
+  `/api/restore-revert` (host only); `state.restoreBackup`. Page: `#srv-revert`, `uiHold(opts)` + `HOLD_S` (the cursor
+  read from every pointermove, Escape cancels, Space/Enter held on Accept counts), `button.holdacc` (gotcha 1238), eleven
+  call sites with their own words, `tagLimAct(act, board)`; `ttsDefaults` fixed (gotcha 1232). **Player**:
+  `PLAYER_PLACEHOLDER_STANDS` / `_SRC` gone, `PLAYER_SENSED`, `_player_sensed(nm, source)`; `note_speaker` reads the
+  marks on every prompt. **Scene Reactions sessions**: `SRE_SESS_DIR` "Scene Reactions", `SRE_SESS_KEYS`, `SRES`,
+  `SRES_ON` (main() alone, gotcha 1241), `sre_sess_*` (dir, path, read, all, new, save, `_take`, boot, sense, `_write`,
+  choose, delete, view), `sre_note(ev, save)`; jobs and events carry `sre`; `sre_overview(stamp, ld, sre)` with carry
+  cards; acts `sessLive` / `sessDelete`. Page: `SROV.sre`, `srxLiveHtml`, the SRE session and Log session menus
+  (`data-tags`, `data-del`, `data-delfn`), `srxOvSre`, `srxSessDelete`; `uiDialog` `titleHtml` / `danger` / `noEnter`;
+  `selSync`'s `.seldel`. **Card sets**: `CARD_OWN`, `CARD_SETS_MAX`, `card_set_key` / `_model` / `_kind` / `_now` /
+  `_keep` / `_recall(inherit)` in `api_slot_params`, `api_slot_basalt` and `api_edit`'s GPU move (gotcha 1244).
+  **Arrival**: `.tsegnew` / `.tnew` (`tsegGrow` by `scale`/`translate`, gotcha 1236; `tsegFade`), `termMorphKids(a, b,
+  depth, mark, rows)` with `termLike` (gotcha 1242), `TERM_NEW`, `termNewMark` (gotcha 1233), `termSync`, `termSame`,
+  `termEase`, `TERM_GLIDE_MS`, `termAtEnd`, `termFollow` (gotcha 1235); vision's own stick gone. **Performance**:
+  `PERF_LOG`, `PERF_SLOW_MS`, `perf_log`, `api_perf`, `_perf_write_at`; the slow state read and `_api_tail_answer`'s
+  timing written there (gotcha 1240); `/api/perf` readable and postable by a remote page. Page: `PERF_WORK` wrappers,
+  longtask observer, frame gaps, `perfWhile`, `perfSend`, `perfStart`. **Repaint**: `joinLines(..., asParts)`,
+  `termNode`, `termMorph` by parts returning the changed boxes, `segFit(host, only)`, `SEG_SHADE` (gotcha 1234). Log >
+  Files' "perf" category. Gate: section "v3.98 Beta patch47" (`_jsd47` for jsdom), `plantrun47.py`. NOT RUN: the
+  owner's browser and Windows animation setting, Scene Reactions in play, Basalt.
+- **patch46: Basalt's page in the engines' layout and its versions from its files; Basalt's converter fetched as
+  llama.cpp's; Scene Reactions by conversation; the Sampler Guide's subtabs; the Performance Test's setup; Hub's windows;
+  the picture window; tree rows joined** - **Versions**: `_pe_layout` (pe_imports' and pe_version's one header read),
+  `pe_version` (VS_VERSIONINFO: a sibling on the next 4-byte boundary; a type-1 block with a value is a string to its
+  block's end - StringFileInfo, type 1 with none, has children), `file_version` (replaces `ps_file_version`:
+  FileVersion, else ProductVersion; llama.cpp's and audio.cpp's builds too - `acpp_file_version` counts its reads),
+  `cudart_version` (the product name's figure, else the fixed version's last word: 13050 is 13.5), `basalt_version_info`
+  (`BUILD.json`, else `basalt_version_ask` on a thread - `basalt.exe --version`, the runtime's folder on PATH, kept in
+  `_BASALT_VER` by exe, mtime, size and runtime folder; 0xC0000135 says no CUDA 13 runtime), `basalt_version`. The
+  `basaltVersion` setting is gone (a one-time pop in load_config; ENGINES' Basalt entry has no "ver"). **Installs**:
+  `basalt_cuda_offer` (llama.cpp's newest CUDA 13 line's cudart archive, with GitHub's sha256, from `engine_walk`),
+  `basalt_cuda_fetch(want)` (writes `BASALT_CUDA_REC`), `basalt_install_worker(what, want)` refuses a version or
+  archive its window did not name, its warnings a list; `api_basalt_install` needs `want` for engine and cuda;
+  `basalt_view` adds versionHow / versionWhy, asset and cuda {version, rec, home, offer}; `RT_PLACES` basaltdir,
+  basaltcuda, cudause; redact masks cuda.home. Page: `BASALT_LINE`, `basaltVerKey` / `basaltBehind`, `basaltEngField` /
+  `basaltCudaField` through `instEngineField`, `basaltEngPick` / `basaltCudaPick` through `cudaLinePick`.
+  **Converter**: `git_listing(get, tag, trees, files, leave, who)` and `git_files_fetch(repo, lst, d, man, said)` -
+  llama.cpp's and Basalt's one listing and one fetch - `_conv_entry(e, path, who)`; `BCONV_DIRNAME` / `_TREES` /
+  `_FILES` / `_LEAVE_RX`, `bconv_dir`, `_bconv_gh`, `bconv_manifest`, `bconv_listing`, `bconv_fetch`,
+  `bconv_fetch_worker`, `bconv_follows` (`basaltConvFollow`, DEF_SETTINGS off); `basalt_converter` is the panel's own
+  copy; `api_basalt_conv` listing / fetch (record `what="bconvget"`). Page: `basaltConvFollowRow`, `bconvField`,
+  `bconvFetch`; UG_ROUTES `eng:basalt`, `conv:basalt`. **Scene Reactions**: `SRE` {busy, conv, convs, queue, out, lines,
+  shown, spoken, ...}, `SRE_CONV_GAP` 180 s (fixed, the owner); `sre_place_key`, `sre_snap_text`, `sre_for`,
+  `sre_conv_end`; `sre_request` returns a note for every dialogue prompt; `sre_done` gives a line by its own `spent`,
+  counts the NPC's turn and queues a job at `(n - 1) % every == 0`; `sre_pump` (one reading at a time);
+  `sre_read(snap, keep, job)` keeps a job's line only while its conversation lasts; `sre_overview` replaces per NPC,
+  "end" carrying why; `sre_said` "" without a line. **Page**: `curPgSub` / `PG_SUBS` / `pgSubOf` / `showPgSub`, PG_BA's
+  "Basalt: model"; `.pg-grid` in columns; `.tst-grid` minmax(500px,560px), `PT_SEARCH`, `ptSel`'s tags and tips,
+  `.tslgfree` / `.tslgbusy`; `PRESS_AT` / `pressedOn`, `modalOverlay`'s `__onOutside`, `uiDialog(outside)`;
+  `pay_record` (renamed from `repeat_pay`) behind `api_proxy_payload`; `VISV.err`, `PIC_KIND_INK` / `picLabels`,
+  `payHeadFields` / `payAtField`, `replyHtml`, `thinkLines`; `branchRow` / `TREE_ROW_RX` in `paintSpoken`, the dashboard
+  rows and `thinkLines`. Gate: section "v3.98 Beta patch46" (the click handler's painters run once in the page's
+  context, gotcha 1224); a run of that section alone needs patch7's GitHub and patch33's prompt stand-ins. NOT RUN:
+  Basalt and its runtime on Windows, GitHub, Scene Reactions in play.
+- **patch45: the memory before a start; out of memory said precisely; GitHub's limit; Performance Test; terminals
+  patched in place** - **Projection** (block before `SLOT_LAUNCH_AT`): `ps1_arg_tokens` (a launcher's `$llamaArgs` as
+  PowerShell hands them), `fit_args` (the flags llama-fit-params' --help lists, `FIT_SKIP`), `fit_print_read`
+  (common_fit_print, b13209: "<device> <model> <context> <compute>" MiB), `slot_parts_measured` (the card's last
+  `PROJ_LOGS` launches, `_log_kept("report")`), `_proj_llama` / `_proj_basalt` on `_proj_worker`'s thread keyed by
+  `_proj_sig`; `_proj_view_llama` / `_proj_view_basalt` -> rows `[key, label, MiB, cls, dest, tip, about]`, `over`
+  (the smaller of projector / drafter whose leaving out alone fits, else ctx); `_proj_free` (gpu_mem_used);
+  `_proj_note` (warn, key "projection", hysteresis `PROJ_HYST_MIB`) / `_proj_unnote`; `slot_projection` -> state
+  `proj` (loading: the view frozen before the start; serving: None); `proj_expected` -> the report's `expect`. The
+  report gains `nCtx`, `nSeq`, `oomDoing/Task/Tokens/Part/Words/Serving` and `oomSay` (`oom_say`, the one wording;
+  `vr_card_total`); `oom_note` on the exit sentence in `scan_slot_errors` (card state, key "oom"; the run notices on
+  ngl / ctx taken down). Basalt: `BASALT_KIND_RULES` 4 (`secBytes`, blocks, embd, experts, expertsUsed),
+  `BASALT_KV_RX` / `KVTOK` / `DRAFT` / `ERR_RX` in `basalt_start_lines`, `basalt_report` `stopWords`,
+  `basalt_note(stop=)` (`BASALT_DRAFT_FAIL`), `BASALT_RESERVE_MIB` (Basalt 0.7.3's docs). Page: `projRows`, `vramView`
+  (the projection over `vramModel`), `PROJ_HITS`, the label's tip `m.tip`. **GitHub**: `GH_FILE` github-answers.json
+  (per install, no manifest), `GhLimit`, `gh_limit_said`, `gh_said`, `gh_json` (kept answers, `gh_trim`,
+  X-RateLimit-*), `gh_view` -> state `github`, page `ghLeftSay`; every api.github.com call goes through `gh_json`;
+  `lines_latest` `_more`. **Viewer**: the Vision feed in a .pls (`tail|vision|k`). **Performance Test** (block before
+  the proxy): `PT_*`, `PT_STAGES` / `PT_PAIRS` (injected `__PTSTAGES__` / `__PTPAIRS__`: the page's and the guide's
+  one list), `pt_cards` (busy: `conv_gpu_servers` + a foreign compute process), `pt_match`, `pt_history` / `pt_keep`,
+  `pt_tools`, `pt_community`, `pt_png`, `PtJob` (stage_plan, server_up / server_down, card_clear, text, ask, point,
+  engine_bench), `pt_src_text`, `api_perftest` / `_pt_door` (`PT_READ_ACTS` remote and relay reads). Page `PTS`,
+  `ptLine` / `ptBars`, `ptLeft` / `ptRight`, `ptstAct`, `renderPtGuide`. **Terminals**: `segKeys` (`SEG_ID_RX`: a
+  record's id, a reference as kind-id, else `segHash` of the head line), `termMorph` + `termMorphKids`, `TAIL_RUN` /
+  `refreshTailOnce` (one in flight, one owed), `/api/tail` `withTts` (`TAIL_WITH_TTS`), `foldOpenings` / `DASH_OPEN`
+  with `ProxyManager.open_line` (`DASH_OPEN_MARK`), `spliceTts` one row a voiced line (`DROP_ROW`). **Quicker reads**:
+  `tail_kept` / `files_sig`, `audio_tail_merge`, `speeds_for_slot` via `_log_kept`, `STATE_PROF_ROUNDS` /
+  `STATE_PROF_GAP_S`. Others: `srvNoteLit` (item 19), `modalOverlay(outside)`, `slot_chosen_model` / `slotModel`,
+  `basalt_env_stale` (a reason) / `basalt_env_check` (pyvenv.cfg's home, each package's dist-info by its normalised
+  name), `acpp_retry_rung` by family, `tts_pack_since` "next", `BUILD_HDR` / `panel_ident` / `panel_differs`,
+  `a2f_remember`, `tts_warmup`, `BASALT_LOGPATH_RX`, `basalt_engine_items` by log. Gate: section "v3.98 Beta patch45";
+  page-sandbox.js gives the two injected lists; GitHub's file in the run's scratch, its count and kept answers empty
+  at every section (`_gh_fresh`). NOT RUN: on a real card, on Basalt, against GitHub.
+- **patch44: LongCat-AudioDiT2, YuE2 RS-FTW 4.6B, Cohere Transcribe 2.0; a caveat by release** - **TTS**:
+  `TTS_PACKS["longcat_audiodit2"]` (as VoxMel: transcript required, `reads` (), no cap, `reseed`; `since` v0.9.9, no
+  `after` - never greyed, the owner's rule for Reverb). **SG**: YuE2's mixes `rsftw_q8_0` / `rsftw_bf16`, each
+  `"single": True` - ONE self-contained file in the publisher's subfolder: `song_mix_files` (the one rule for a mix's
+  files: download, here, offered) gives it none of the pack's `common`, `song_mix_gb` no `common_gb`,
+  `song_model_path` the file itself, `song_acpp_config` no `session_options`; a mix's `since` / `after` are said at the
+  start by `start_song_server` through `tts_pack_since(mix, cfg, ver=<the song build's>)`. The pack's label is "YuE2".
+  **ASR**: `ASR_TOOLS["cohere_asr2"]`, last in `ASR_ORDER`; page `ASR_LANGS` gains `el`, `vi`. **Caveats**: a caveat's
+  `until` (holds on builds before that release, and on one whose version cannot be read) and `since` (from it);
+  `acpp_caveat_holds(c, name, backend, lang, ver)`, `acpp_notes(..., ver)`, `acpp_ver_seen(cfg)` - the TTS build's
+  version read once a moment, `tts_pack_since`'s own read under its name. **Name**: `speaker_for_voice_ex` no longer
+  returns `_spk_last` (the owner: no name carried from another session); `player_name_last` / `playerNameLast` stay for
+  `_audio_cache_load`'s `_mine7` alone - which saved entry is the player's own. **llama.cpp tables** at b13190:
+  `LLAMA_NO_ROLLBACK` + zaya1, raon1, inkling2_loop; `DIFFUSION_ARCHES` + rnd1; `PLE_LAZY_ARCHES` unchanged. Gate: section "v3.98 Beta patch44";
+  `qsec44.py`, `plantrun44.py`. NOT RUN: none of the three models; audio.cpp was read at v0.9.8 and main 196f6ecc.
+  **Basalt, from the 11 Dec session** (stage 1): `basalt_metrics` asks `/metrics?format=prometheus` (Accept text/plain);
+  `basalt_start_lines` (loaded / ram floor); `basalt_report` carries `start`; `basalt_alloc_record` - the driver's half
+  is `_alloc_driver_lines`, one writer with `alloc_log_record`; `slot_model_path(s)` - the one reader of a server's
+  model, both engines. Samplers: `BASALT_SAMPLING`, `BASALT_DIALS`, `BASALT_MORE_DIALS`, `PROXY_BASALT_ONLY` ("rep"),
+  `basalt_dial_field`; `apply_route_shape` by `rt["engine"]`, `basalt_kept_said`; `repeat_record` meta `engine` ->
+  `notApplied`; `_rw_dry`. Log: `BASALT_LOG_RX` + `basalt_note` (Basalt's level marks only - `scan_slot_errors(...,
+  engine)`); `basalt_engine_log/part/items` into Save. `BASALT_WARM`, `basalt_warmup(_start)` from `stack_watch`;
+  fleet ready waits. `BASALT_PANEL_DEFAULT` (ram-reserve-mib 0) in `basalt_config`. `basalt_drafters` (sections + meta
+  keys), `drafterRead`, `BASALT_DRAFTER_ARCHES`. `numCtlHtml` - one number control for both cards; `BASALT_NUM`,
+  `rngCtx` (data-ctx), `nudgeSlider` steps by the slider's step; `slotBasaltLive`. `_BKIND` / `basalt-kinds.json`
+  (`_bkind_map`, `BASALT_KIND_RULES` 2). `PG_BA` + `pgBasaltName`, `pgAll()` - the guide's one list. Engines' needs:
+  `PS_STATE` ok False refuses every start; `llama_env_refusal` (`engine_deps(installed, ask=False)` - nvidia-smi is
+  not run with ask off - and `llama_dll_missing`: ggml-cuda.dll's imports beside it, in System32, on the PATH).
+  `LLAMA_RECOVERED` + sched_reserve's retry and buffered I/O; `_ALLOC_FAIL_RX` + graph_reserve's line. Stage 2 (the
+  showcase's pages): `BASALT_PACK_SAMPLING` -> the card's placeholders; `refusalHtml` / `REFUSAL_PAGES` - the reason
+  under Launch (`.slotwhy`); Runtimes `pyFoldHead`, `pySetRows` whole-fold, `basaltPyFieldHtml`, `basaltInstallHtml`
+  (INSTALLS item); `provBasaltWhy`, `provSampChips(p, s)`, `slot_log_samplers` (Basalt's start line), routing
+  `basaltMore`; Hub `HB_ENG` / `showHbEng`, panes `bhubpane` / `bconvpane`; Models: `basalt_hub_bases/search/files/facts`,
+  `_HubRangeFile` (`basalt_pack_head(path, src)`), `hub_basalt` (api_hub_llm engine "basalt"), `hub_download(kind)`;
+  `BHUB`, `renderBHub` - its acts start "hub" (hubAct's door); Converter: INSTALLS "bconv", `BASALT_CONV_BASES`,
+  `basalt_conv_local/args/run/get/state`, `/api/basalt-conv`, `BCONV`, `renderBConv` (`basalt_converter` looked for
+  tools/convert in Basalt's folder, which its release never carries - corrected in patch46: the panel's own fetched copy);
+  `LOG_CATS` "hub" takes basalt-convert.log; `py_lines_view` sends no "more" (the page counts rows and rest). Gate: sections "v3.98 Beta patch44:
+  Basalt after the owner's test session" (12) and "... the pages of the showcase" (8); the prelude points `_BKIND` at
+  scratch with `_KIND` and `_TKIND`, and patch43's section has a log folder of its own. NOT RUN on Basalt or Windows.
+- **patch43: Basalt, the second LLM engine, stage 1; the player's name past the placeholder** - **Engine**: a slot's
+  `engine` ("basalt" or absent), `slot_engine`; its Basalt settings in `s["basalt"]`, apart from `params`. The branches,
+  and there are no others: `regen_slot_script` (`basalt_regen`), `slot_refusal` (`basalt_refusal`), `api_slot_log`
+  (`basalt_report`), `apply_route_shape` (`basalt_request_fit`, the route's `engine` / `basaltOn`), the slot's state
+  (`slot_engine_state`), page `paramEditor` (`basaltEditor`), `vramModel` (`basaltVramModel`), `allocLine`. **Block**
+  (before `llama_install_worker`): `BASALT_PARAMS` / `basalt_param_defs` / `basalt_param_ok` - Basalt's settings by its
+  own names, each with the config block it goes in; `basalt_config`, `build_basalt_launcher` (`ps1_exit_tail`, shared
+  with `build_param_launcher`), `basalt_config_path`; `basalt_pack_head` / `basalt_pack` / `list_packs` (the header of
+  include/basalt/core/model_format.hpp); `gpu_blackwell` (`BLACKWELL_RX`), `slot_blackwell`, `basalt_engine_why`;
+  `pe_imports`, `basalt_cuda_dir`, `basalt_dll_missing`; `basalt_latest`, `basalt_reqs`, `wheel_fits`, `basalt_wheel`,
+  `basalt_env_base`, `basalt_env_install`, `basalt_env_state` (`pandorum-env.json`), `basalt_cuda_fetch`,
+  `basalt_install_worker` (`INSTALLS["basalt"]`), `basalt_view` (state `basalt`: installed, env, cuda, packs, defs).
+  Doors (host only): `/api/basalt-status`, `/api/basalt-install`, `/api/slot-engine`, `/api/slot-basalt`. `ENGINES`
+  `("basalt", "cuda")`, `basaltPath` in `TTS_FIXED_DIRS` / `DIRS_FIXED`, `basaltVersion`. Page: `engineCellHtml`,
+  `basaltEditor`, `basaltRowHtml`, `basaltCtlHtml`, `slotEngineSet`, `slotBasaltSave`, `renderEngBasalt`, `basaltAsk`,
+  `engpane-basalt`. **Name**: `PLAYER_PLACEHOLDER`, `PLAYER_PLACEHOLDER_STANDS`, `player_unnamed`, `player_marks_read`,
+  `_player_placeholder_seen`, `_spk_ph`. Gate: section "v3.98 Beta patch43"; `qsec43.py` runs the prelude and the
+  section, `plantrun43.py` its negative controls. NOT RUN: Basalt itself - no RTX 50-series card, no Windows; its
+  install, its start and its answers are read from its repository (e93ed1a), stood in for in the gate.
+- **patch42: the page's reads off the log folder; the Vision terminal; the Log page's pictures and a new session; a
+  character's takes; the Build strip; Convert read ahead** - **Reads**: `log_dir_path` reads `load_config_cached` (kept
+  for the loader that gave it, one tuple `_CFG_CACHE["kept"]` read with no lock, the lock never waited for - gotcha 1195), `log_dir` makes the folder once in `LOG_DIR_SEEN_S` (`_LOG_DIR_SEEN`);
+  `log_listing` / `_log_names` / `log_files` - one scandir kept by the folder's own mtime, only of a folder
+  `LOG_LIST_QUIET_S` unchanged, `LOG_LIST_MAX_S` at most, each pattern's answer kept with it; `list_launchers` answers
+  as it was past `LAUNCHERS_TTL` and walks beside the read (`_launchers_again`, `_launchers_walk`, `_LAUNCHERS["busy"]`).
+  **Vision**: `vision_log_path`, `vision_parts`, `vision_block`, `vision_log_write` from `pay_add` (`_pics42`);
+  `"vision"` in `TERM_SCALE_KINDS`, `RUN_LOG_KINDS`, `TERM_MARK_KINDS`, `termStampsOff`, the Log page's groups;
+  `page_vision_pane` makes its pane from the Thinking pane in `page_html`. Page: `SHOW.vision`, `TSUB_KIND`, `MAXGROUP`,
+  `SPLIT_FEEDS`, `TERM_NAME`; `picParse`, `picThumbHtml`, `payPicGone`; `visPrep` / `visPaint` (`VIS_A`, `VIS_N`, `VIS_Z`);
+  inside the click handler, with the payload window's own: `VISV`, `visOpen`, `visRender`, `payPicRefs`,
+  `payPicRowHtml`, `payPicRefHtml`, `payPicFieldHtml`, `PAYV.pic` / `PAYV.picN`; `payPicHtml` and the `payPic` act are gone.
+  **Log**: `api_logs_save` `pictures`; `SESSION_NAMED`, `session_new`, `/api/session-new` (host); page `LOG_BTN_TIPS`,
+  `logBtnHtml`, `logBtnSet`, `logPicsWhy`, `logPicsName`, `logNewSession`. **Takes**: `api_tts_audio_takes` adds `secs`
+  (`wav_secs`), `api_tts_take_open` (`tts_take_path`, `explorer_open`; host); page `AC_TAKE`, `acTakePick`, `acNow`,
+  `.actk2`; `acTakePlay` is gone. **Converter**: `.qmtip > .swlab`; `.cbstrip-w` / `.cbstrip-l`; `convAhead`,
+  `conv_opts()["ahead"]`, `conv_ahead_plan`, `conv_ahead_window`, `conv_ahead`, `conv_ahead_start` from `_cb_convert`,
+  the record's `ahead`. The 8-9 Dec hotfixes are in the tree (the plan's section 0). Items 5 and 6 of the plan
+  (out-of-memory report and projection; GitHub's rate limit) are not built. Gate: section "v3.98 Beta patch42", eight
+  runs and their pins; its negative controls: twelve faults planted one at a time in a copy of the panel, each caught
+  by the section's own check for it and by no other (`plantrun42.py`; `qsec42.py` runs the prelude and the section). The page's new parts were also driven in Chromium on the running panel (the terminal, the large
+  view, the payload row and field, the Log buttons, the takes window, the strip) - not a gate run.
+- **patch41: Qwen4's flags on the cards; the allocator's parts; the parts made apart; Calibration's window** -
+  **Cards**: `SERVER_PARAMS` rows `cpumoe` (one row, two flags: `build_param_launcher` writes `--cpu-moe` or
+  `--n-cpu-moe N` from `ncmoe`; `slot_flag_values` sets both, the other `None`; `parse_launcher_params` reads them
+  back), `ncmoe`, `moecache`, `moeshare`, `lazy` (auto writes nothing), `ncffn`; `ple` beside `vision` in all three;
+  `LLAMA_HELP_GATED`, `PARAM_ALIASES`, `LAUNCH_FLAGS`. Page: `PLE_ARCHES`, `PLE_LAZY_ARCHES`, `xpWhy` (dimmed, reason
+  as tooltip), `xpWarn` (only llama.cpp's refusals, src/llama-moe-cache.cpp), `plePick`. **Allocator**:
+  `_VR_LAZY_RX`, `_VR_SHARD_RX`, `_VR_MOEC_RX`, `_VR_OVR_RX`; report keys `pleMiB`, `pleLazy`, `pleShard`, `mtpHead`,
+  `mtpHeadMiB` (from `_vr_scan` - `gguf_tensor_scan(mtp_from=)`'s `mtpBytes`), `moeCache`, `xpCpu`, `ovCpu`; the lazy
+  table's own mapped buffer is not weights; `spill` kept for what exceeds the settings' own. Page rows in `VRAM_ROWS`
+  and after Total; chip `vdisk`. **Build page**: `CONV_SPLIT`, `CONV_SPLIT_TYPE`, `conv_split_parts`; plan keys
+  `pleOwn`, `mtpOwn` (`conv_plan_norm`); `conv_plan_eval` drops the parts from the tensors when made apart (`noSplit`
+  for a Test) and returns `split`; the job's `split`, steps `split:ple` / `split:mtp` (`_cb_split`), `--no-ple` /
+  `--no-mtp` on the work file's convert, `--ple` to llama-imatrix (`_cb_split_path`), placed with the first output in
+  `_cb_place`. Page: `convSplit`. Part 4 named Plan; `swToggle` for Remove the safetensors; `.cbgo-row` / `button.cbbuild`.
+  **Hub**: `hub_gguf_head`'s `pleBytes` / `mtpBytes`; the quant's `fit` leaves them out, its tooltip says what. **Calibration**:
+  a `qmTip` per column; `calibPoolDialog` (`uiDialog`) in place of the inline fold; `growthAt`. **Guides**: Sampler
+  Guide entries Experts on CPU, MoE cache, Lazy mode, Per-layer embeddings, Dense FFN on CPU; TTS Guide's thoughts and
+  Skip Narration; the Permission Tree's Build page reads; Clean's tip, History's Pin row only for older records.
+  Not checked against a real Qwen4 build: the parts made apart run llama.cpp's converter's own flags (b13041).
+- **patch40: the Build page made simple; llama-quantize's target; Reverb-TTS; thoughts; Skip Narration** -
+  **The Build page**: `convBuildHtml` draws `convPartHtml(n, title, body)` four times - `convQuantHtml` (a select,
+  `convMainSet`; chips HB16, XL, `convVisionChips`, Target: `convTarget`, `convTargetSet`, `CONV_TARGET_TIP`),
+  `convTensHtml` (`convMapHtml(k, r, o)` - no overlay, no read-only map - and `convInspHtml`; notes; `convRaiseNote`
+  over `convImRank` or a Test's rows, `CONV_RAISE_N`; `convRaiseKeep` after Accept keeps a raise with the Test that
+  ranked it), `convImListHtml` (Found's `.hublist`/`.hubfit`/`.hubgrid`, groups `.cbimgrp`, `convImAdded`, acts
+  `convImUse`, `convImHf`, `convImGet`; Compute one's `convImcHtml` under it when chosen; the `ctest` line with the
+  Test's form or card), `convResultHtml(s, k, r, F)` with `convFieldState` (block, first, pv, name) - then the Build
+  button (`button.go`), `convAfterHtml(k)` (`CONVB.then` = {k, id}: set by `convBuildStart`, a Restart, `convShowRun`;
+  cleared when another model is drawn) and `convStripHtml(k)` (`.cbbar.cbstrip`, sticky, `higgsBarHtml`). The plan:
+  one main type (`convPlanOf` keeps the first), `target` {by, v}; no pins, --pure or --leave-output-tensor from the page.
+  `convFinalHtml(j)` draws `.bootrow` rows, on the page and the History card. `convGpuAct` is what was left of
+  `convQsAct`. **The server**: `conv_qtypes` reads `target`; `conv_plan_norm` keeps `conv_target_norm`; `conv_out_name`
+  takes the target (T4.85BPW, T20GiB); `conv_plan_eval` gives an output `target`, `tsize`, `tbpw`, `targetWhy`;
+  `_cb_job` refuses `targetWhy`; `_cb_dry_target` (one dry run, the plan's own rules, `conv_target_args` with
+  `_cb_target_state`); `_cb_quant` passes them; `_cb_check_out`'s file type is `conv_target_ftype` for a target;
+  `conv_made_plan_lines` says it. **Removed**: `conv_plan_save`/`_list`/`_delete`, `conv_plans_dir`, `conv_plan_file`,
+  `CONV_RECIPES`, `conv_check`, `conv_check_key`, `_conv_check_run`, `CONV_IM_MIX`, every `conv_qs_*` and `_CONV_Q*`,
+  `conv_net_busy`, `_cb_downloads`, `api_creator_add`'s model; the settings `convImAuto` and `convTensH` (with its
+  `convTensV14` mark - taken out of a kept config once, `load_config`); page `convSecHtml`, `convMainsHtml`, `convPresetsHtml`,
+  `convPlansHtml`, `convNamesHtml`, `convShowHtml`, `convListHtml`, `convCheck*`, `convPlanStep`, `convImHtml`,
+  `convImAuto`, `convImSecHtml`, `convImStatsHtml`, `convCandHtml`, `convCandAccept`, `convOvOf`, `convBar*`,
+  `convImTestOn`, `CONVQ`, `convQs*`, `convLauncher`; `CONVB.fold`/`imm`/`names`/`det`, `CONVP.show`/`mode`/`undo`/
+  `redo`/`more`/`imAuto`/`ov`/`saved*`. `convNoImSay` (patch20) is said in 4's Selections now, in the warning colour,
+  where the Build bar said it. Guide: the Converter Guide's Build tab rewritten.
+  **llama.cpp** (checked at b13033): `SPEC_DFLASH_FAMILY`, `spec_type_flag(kind, build)` with `SPEC_DFLASH_ONE_BUILD`, the build handed
+  to `draft_launch_args` by the card's `build_param_launcher` and `slot_flag_values` (it reads no config itself);
+  `launcher_eos_grammar`, `EOS_GRAMMAR_MIN_BUILD`, `EOS_GRAMMAR_SAY` in `validate_launcher`, `launcher_window_fault`,
+  `api_validate_launcher` and `LAUNCH_FAULTS`; `MODEL_ARCH_NAMES` and `AUDIO_ARCHES`. **TTS**: `TTS_PACKS["reverb"]`.
+  **Skip Narration**: `ttsSkipNarration`, `speech_narrated(pid, at, n)`. **Thoughts**: `PLAYER_THOUGHT_VOICES`,
+  `thought_key`, `THOUGHT_ONLY`, `thought_only_note`, `thought_only_of`, `TTS_THOUGHT_REF_BY_NAME`; the audio cache file
+  `{"spoken", "thought"}`; `tts_sample_path_for(name, thought)`; `_SN_ASKED`, `aq_sn_asked`; `segThoughtOnly`,
+  `.tsegthought`. **Logs**: `_srv_launch_mark` keys `_latest_srv_log`; `run_log_files`, `run_log_pair`,
+  `speech_log_of`; the tts tail's `asked`. **Scene Reactions**: `running` in its answers, `srxRunning`, `SRX.gen`.
+  Gotchas 1184-1188.
+- **patch39: the Converter's one Build page; the Final Check; Quality removed** -
+  **The page**: `CONVK_VIEWS` is eval and plan (`CONV_VIEW_NOW` maps build, quality and quants to plan); `convBuildHtml`
+  draws a run's card, then `convSecHtml(n, title, say, body, opt)` five times - `convMainsHtml` with `convNamesHtml`
+  (1 Output > File names), `convPresetsHtml` with `convVisionRow`, `convImSecHtml` (`CONVB.imm[k]`: one, compare,
+  none; `convImAuto` under the setting `convImAuto`; `convImTestOn`), `convShowHtml(s, k, r)` with `convCheckBtn`,
+  `convCheckHtml` and the inspector `convInspHtml` (`CONVP.pend`, `convPend`, `convAccept`, `CONV_BPW` for what a type
+  adds, `.cbtypes` / `button.cbty`), and `convQuantsHtml` - and the bar: `convBarState` (block, warn, first, pv),
+  `convBarHtml`, `convBarDetails`, `convBarStatic`; Build: `CONVB.go[k]`, `convBuildOn` (names, then an HF imatrix,
+  each its own fetch), `convBuildStart` (`runAsk` with `okLabel`). `CONVB.fold` is kept (`convKeepOf`' `fold`), and
+  `imm`, `imAuto` with each model. `convOpenSec(n)`; `convWhen`, `CONVT_WORD`, `convRpText` for History and the map.
+  **The server**: `_cb_steps` - per output `dry:i` and `quant:i`, then `final`, then `drop`; `_cb_steps_now(job)` gives
+  an older record its Final Check at Resume; `_cb_final` over `_cb_check_out(cfg, job, o)` (rows: Tensors, Types, File
+  type, Imatrix, Complete, then `_cb_place`'s Placed); a job output's `final` (`{"ok", "rows"}`) in `conv_job_public`;
+  `_cb_drop` waits for a passed output. Page: `convFinalHtml(j, ro)` on the card. **Removed**: `_cb_load`, `_cb_verify`,
+  `_cb_q8`, `conv_bench_*`, every `_cq_*` and `conv_q_*` but what the Calibration test shares (`_cq_ppl`,
+  `_cq_base_run`, `_cq_kl_run`, `conv_kld_*`, `conv_q_vocab`, `conv_q_sig`, `CONV_Q_CTX`, `CONV_Q_TRIES`,
+  `CONV_Q_HEAD`), `conv_test_*`, `conv_turn_args`, `conv_eval_marked`; page `CONVQL*`, `convQl*`, `convPlanHtml`,
+  `convOutputsHtml`, `convPickBarHtml`, `convStartHtml`, `convTabWait`, `convRpMark`, `convMarksAgain`. A record of
+  type "quality" is left out of `conv_jobs` and refused by Resume and Restart; `CONV_CLEAN_KINDS` keeps "quality" for
+  the files older runs left. The guides: `CONV_GUIDES` start, eval, plan ("Build"), stop. The file's opening note
+  rewritten. Gotchas 1179-1183.
+- **patch38: the session viewer; the Log page's sessions ticked** -
+  **The viewer's page** is `viewer_html()`: `page_html()` - what the door serves - with `VIEWER_CSP` in its head, the
+  icon as a data: URI, and `window.__PLS_VIEWER` (`VIEWER_FLAG`) set before the script. In the script, `VIEWER` is
+  read first; with it `fetch`, `EventSource`, `WebSocket`, `XMLHttpRequest` and `sendBeacon` are replaced, `vwFetch`
+  hands every request to `vwAnswer`, and the page starts by `vwBoot` (the bar, four buttons in the page's own nav, the
+  drop place) instead of `bootShow` / `load`. `vwState` is the state a copy has: a remote view's, no server, the
+  loaded file's display options, cast and providers' marks. A write is refused (`VW_REFUSED`) but `/api/settings`,
+  kept in `VW.settings`. **A session's file** (`.pls`, `_Pls`, `viewer_session`): `PLS_MAGIC`, blocks, a JSON header,
+  its length in `PLS_TAIL` bytes. A block is JSON under gzip or a picture as it is; `_Pls.fold` stores a text of
+  `PLS_FOLD_MIN` characters or more as runs of pieces (`PLS_KEY`), a piece a line with its ending, each once. Its
+  blocks: `tail|<kind>|<page>` (`viewer_feed`: the whole log in pages of `TERM_ENTRIES`, the last full; a dashboard
+  page carries its own spoken lines, `viewer_spoken`), `recs|<n>` (the payload log's records, cleaned, by id in the
+  header's `recs`), `diag`, `rep|<model>`, `reprow|<key>`, `repview|<key>`, `sre` - what `api_diag`, `api_repeats`,
+  `repeat_view` and `sre_overview` answer for that one session - and `pic|<leaf>`. The header's `state`: `term*`
+  settings (`VIEWER_SETTING_RX`), the cast its terminals show, `viewer_routing`. The page reads it with `vwOpen`,
+  `vwRaw`, `vwUnfold` (`DecompressionStream`), a record by `vwRecord`, a picture by `vwPicSrc` (a slice of the file
+  as a blob URL). The pager: `VW.at`, `vwStep`, `vwSeek` (the header's `where`: each page's record ids). Narrow:
+  the stylesheet's one `@media`, which sets `--vw-narrow`; `segFit` reads it and shrinks nothing there. **The Log page**: `logSessHtml` (the
+  list; `window.__logTicks`), `logSave(view)`, `logViewerWin` / `logViewerHtml` (`LOGVW`); `api_logs` gives each
+  session `key`, `until`, `hours` (`session_hours`), `bytes`, `pics`, `viewer` (`viewer_estimate`). **Save**:
+  `api_logs_save` takes `sessions` (`save_sessions`) and `viewer` (`viewer_pack`); `save7z_write` takes
+  (name, path or bytes) as it is; `session_pictures`. Gotchas 1171-1178.
+- **patch37: Scene Reactions' pages, wording and roll-out A; Fresh Lines' version line; BFA's field and Nexus check** -
+  **The journal** (`SRE_JOURNAL`, `sre_note`, `sre_overview`): `<session>_scene.jsonl`, a line a reading (`k: read`)
+  and one for each thing that becomes of its lines (`given`, `scene`, `hint`), written where each is already decided
+  (`sre_read`, `sre_done`, `sre_request`, `sre_hint_done`); the Overview folds them (`/api/scene-react` act
+  `overview`). **The wording**: `SRE_STEPS` holds four parts a step - name, the reader's sentence, the speaker's as
+  it was, the stronger one - and `sreWording` chooses (`sre_block_text`). **Roll-out A** (`sre_hint`, `SRE_HINT`,
+  `sreRoll`, `sreRollEvery`, `sreHint`): in `_systemone`, before the request is passed on, a `speaker` question whose
+  criteria list a stirred person still waiting ("<name> speaks to ...", `SRE_SPEAKS_RX`) takes the hint at the end of
+  its instructions - once a reading, when that reading's turn has come (`SRE["roll"]`); the answer is relayed as it
+  comes and told to the journal. B is drawn in Settings and not selectable. **Fresh Lines** (`FL_LINE_RX`,
+  `fl_strip`, `fl_seen`, `fl_spoke`, `fl_state`, `FL`): the version line out of the last user message in `_proxy`,
+  before `sre_request`; the record's `fl` says where it stood and `repeat_view` shows it there (`view.flLine`); the
+  state travels with `api_repeats` (`fl`) and `rpwFlHtml` / `rpwFlDim` say it. **BFA on Nexus Mods**
+  (`nexus_archive_id`, `nexus_rank`, `nexus_mod_files`, `nexus_verdict`, `bfa_have`, `bfa_field`, `bfa_check_job`,
+  `BFA_CHECK`): one POST to `NEXUS_URL`, redirects refused (`_NexusNoRedirect`), on `/api/a2f-server` action
+  `bfacheck` alone - the host's, not among a client's relayed actions; a set's record keeps `archives`. The page:
+  `lipsBfaFieldHtml`, `lipsBfaWin` (the import's box lives in the window). Gotchas 1163-1170.
+- **patch36: the panel's processes end with it; the logs' size; pictures; the small items** -
+  **Job Objects** (`_WinJobs`, `job_api`, `JOBS`): what the panel starts as its own is assigned, right after its
+  `Popen`, to a job set to end its processes when its last handle closes (`job_take`): `ps_run(hold=True)` for
+  `run_fleet` - so the launcher windows and llama-servers it starts are in the job with it - the TTS server and its
+  log's reader, the song server, the lip-sync worker, the Converter's tools. The panel is NOT in the job, nor the
+  update helper, nor anything opened for the user. Leaving with the servers kept (`full_exit(..., False)`: the Python
+  update, a second instance; the update's `_bow_out`): `job_release` lifts the limit and writes `panel-kept.json`
+  (pid and start time) in the log folder; the next start's `job_adopt_kept` puts each one still alive into a new
+  empty job. **The payload log** (`pay_append`, `pay_seal`, `pay_open`, `pay_size`, `pay_part`, `pay_seal_old`):
+  `<session>_payloads.jsonl` is the open part; its whole lines move as they stand into `.jsonl.xz`, an xz stream a
+  block, indexed by `.jsonl.xzi`. One content: every reader opens it with `pay_open` and the offsets it always used.
+  **Pictures** (`pics_take`, `pic_kind`, `pic_store`, `pic_path`, `PIC_REF`): out of a record before `PAYLOAD_CLIP`,
+  into `<session>_pictures/<kind>-<sha16>.<type>`; `/api/picture`; `payPicHtml`; settings `picOn_<kind>`,
+  `picKeep_<kind>`. **The TTS log's reader** (`ACPP_LOG_THIN_SRC`, `acpp_log_thin_start`, `ttsLogFull`).
+  `log_size_now`. **Loops** (`loop_cuts`): the record's `loop`. **The updater's lone file** (`panel_file_facts`,
+  `_panel_take_file`, `PANEL_PARTIAL_NAME`, `PANEL_INSTALLED` - the install check's finding, `state.versionPartial`). **Decisions** (`conv_decision_archs`, `conv_decision_verdict`,
+  `slot_decision_model`, `prov_decision_miss`). **The player's voice** (`tts_player_voice` names, `tts_is_player`
+  tags). Gotchas 1152-1162.
+- **patch35: the eleven updates of 30 Nov to 1 Dec taken in, and the faults of 4 Dec (the owner's logs)** -
+  **The hand-over** (`TtsWrapper._run_inner`'s `_hand`): SkyrimNet's request is released as the line's report block
+  opens - the audio written, its turn in the queue come - and the report, `tts_save_named`, `takes_note`,
+  `take_remember` follow it; `tts_arrival_note` takes the block lock (`TTSW.blk`) for its one line, so the next
+  line's arrival is written after this line's report. **The takes**: `takes_scan(out)` reads the folder once
+  (`os.scandir`), `tts_takes_for` and the Cached Voices list read from it; the prune runs on one worker
+  (`takes_prune_later`) from its own list (`_TAKE_IDX`: every character's takes oldest first from one read of the
+  folder, fed by `takes_note`, read again after `TAKES_RESCAN_S` or when a file to remove is gone - one held open is
+  left for the next reading). A fault after the hand-over is logged as the report's, never as a line that failed.
+  **A record is one write**: `_DASH_LOCK` (re-entrant)
+  is held by every writer of a dashboard log, and by `Proxy.report` from the record's row to its last row (thought,
+  text rows, action, target); PTI's and PME's callers hold it over the record and the answer under it. **A PC that
+  slept**: `wake_beat` (`wake_loop`, a thread of its own, each second) and `waking()` (whoever asks first) read a beat `WAKE_GAP_S`
+  late as a sleep; for `WAKE_GRACE_S` `stack_watch` says "not answering yet" once a server and leaves `STACK_SEEN` as
+  it was, and `api_state` judges no launch from a log older than the wake. **A launch's own log**: `START_ASKED`
+  (a card's Start, the LLM button's, Launch All) - a log last written before it judges nothing. **Notices**:
+  `cornerNote` / `cornerNotesOn` (the `cornerNotices` setting), the page's fault and a server's error both; the Server
+  Terminal's dot (`srvTermAutoOpen`), never its opening; `ring` and the streak counters removed. `_ASKER_RX`: a
+  `got exception` with a 4xx or 501 is the asker's. **Providers**: `PLUGIN_PROVIDERS` (plugin, title, port, thinking)
+  is the one list - `PROVIDER_PLUGIN` and the seeds are made from it; `plugin_ports_move` once (`plugPortsV1`,
+  `PLUGIN_PORTS_WAS`, `PLUGIN_PORT_GONE`); `yaml_compose` writes SkyrimNet's fields and keeps a held `api_style`,
+  `yaml_api_style` gives `PROV_DECIDE` (Decisions) systemone; `YAML_UNKEEP_ONCE` drops update 4's systemone for
+  Sever-Decisions once (`sevDecChatV1`). **Terminals**: `watch_marked` writes a row's marks before its references and
+  `refTake` / `WMARK_RX` read old rows; `term_tail_entries` / `term_entry_starts` (`TERM_ENTRIES`); `loop_find` /
+  `loop_cut` (`LOOP_KEEP`, `LOOP_SPAN`) in `row_line`, a thought's text and a job's answer. **Live Network**:
+  `buildNet` draws a cluster a GPU (`.netclu`, `.netcrow`, `.netnogpu`), `netProvCols` packs whole groups into columns
+  of `NET_COL_MAX`, `netAudBox` / `audPorts` / `audPop` the audio servers and their ports' tip (`tipPop`, the address
+  tip's too). **Hub**: `hub_dec_search` asks each tag's list with the name (`search=`); the Converter's `dec` jobs
+  (`HUB_DEC_TAGS`). **TTS**: `POCKET_LANGS` / `tts_file_lang` and the `pocket_tts.language` load option;
+  `PLAYER_SAMPLES` at the sample gate. **Log**: `session_save_files(ld, session)`, `save7z_is_text`. Gotchas
+  1142-1151.
+- **The panel's own providers, as one category (v3.98 patch34, the owner)** - `PANEL_PROVIDERS` holds each one's
+  `emoji`, `color`, `long` name and - where its page wears another name - `feature`; the config record's emoji is the
+  list's (`ensure_panel_providers`, a config from before patch34 holds the lozenge and is mended), the route's too
+  (`provider_route`), and the state carries the list as `panelProviders`. The page knows no provider of the panel's by
+  name: `panelOwn(id or title)`, `dashColor` (its colour), `provMark` (its emoji), `panelProvMatcher` (its switch,
+  the list's `setting`). The lozenge (`PANDORUM_MARK`) is the sign of a line the panel made that is no provider's.
+  `.pown`, `PTI_PME_PAD` and the icon drawn by `provMark` are gone. **Player Tags & Mood**: `ssub-ptm`,
+  `pane-ptm`/`ptmpane`, `renderPlayerTags` (drawn from `ptmSig`, never under a field that has the focus),
+  `ptmPtiCard`, `ptmPmeCard` - the TTS page's two section functions moved, their fields' ids and saves kept
+  (`saveTts` reads a field wherever it stands; `saveTtsMode` redraws both pages); `#tts-taggrid` stands there.
+  **The PandorumLLM terminal**: the key `ptipme` and the file `<session>_ptipme.log` keep their name; `panel_chat`
+  writes its job's record (`panel_job_name`: the lozenge, the job's emoji and title), `panel_script_line(script,
+  text, ref)` one line per thing a script did (`PANEL_SCRIPTS`: `repeat`, `react`; written in `report()` beside the
+  row's own mark, `sre_said` the reaction's words). The page reads a lozenge-led line once (`panelLine`), classes it
+  in `LINE` (`pscript`, `pjob`), boxes a script's line alone (`segGroups`) and paints it in `paintOne` (`scriptInk`).
+  **On, and no running server**: `panel_prov_ready(pid, cfg, rt, start)` - what was last said of each is kept
+  (`_PROV_IDLE`), a change into "unwired" or "down <port>" is one `log_error` warning under the feature's name; asked
+  at a use (PTI, PME, `sre_request`), at a settings save that names the switch, and at the panel's start for
+  "unwired" alone. Gotchas 1137-1141.
+- **A Repeat Watch record shown in its request (v3.98 patch34, the owner)** - `repeat_view(key, ld)`, asked through
+  `/api/repeats` with `view` (no door of its own): the record from the watch's log, the request from the session's
+  payload log (`repeat_pay`, a line known by its opening), read again by `repeat_watch` for the turn's message. One
+  text - system, the history under each message's role (`REPEAT_VIEW_ROLE`), the final instructions - with offsets:
+  `turns` (the message's lines, and the runs of words it shares with the reply - `repeat_shared`, difflib over
+  words, `REPEAT_VIEW_RUN`), `block` (Fresh Lines', by `REPEAT_FL_HEADS`, ended by its closing line or the next
+  heading; each `- ` or `> ` line tied to the newest turn of the speaker's that holds it), `react` (the payload
+  record's `sre` text), `reply`. The page: `rpwViewOpen`, `rpwViewPaint` (drawn once per record), `rpwViewHi`,
+  `rpwViewOutline`, `RPW.view`. **The reader is Scene Reactions', said once**: `reqPlain`, `reqHi(s, cuts)` - a cut a
+  piece, or a band of whole lines with pieces inside - `reqBandCss`, `reqGoto`; `srxHi` and the old `srxGoto` are
+  made from them.
+- **Scene Reactions (v3.98 patch33, the owner's design of 28 and 29 Nov)** - the one feature that adds text to a
+  request SkyrimNet wrote; an exception to "the proxy is only a proxy", off until switched on. SRE is the third record
+  of `PANEL_PROVIDERS` (switch `sceneReact`). The proxy's one call, after `apply_route_shape`: `sre_request(d, rt,
+  speaker)` - `prompt_kind` (said once, Repeat Watch's too) must say "dialogue"; `sre_snapshot` takes the scene before
+  anything is written; `sre_place` counts the insertion point in the system messages and the last message (never the
+  chat history) and writes the block only when it is found once; a reading that is due starts `sre_read` in a thread
+  (`_chat(extra=)` with `sre_schema`, `sre_answer`). State `SRE` under `_SRE_LOCK`: `lines` per `sre_key`, `shown`,
+  `names` (the last reading's people - `sre_other_scene`). The reply's end: `fin["sre"]` to `sre_done` in
+  `ProxyManager.report` (the line spent, the row's mark `react` of `WATCH_MARKS`), `pay_add(sre=)` (the record's
+  `sre`). Settings through `sre_cfg` alone; `SRE_STEPS` are sentences. The page's door `/api/scene-react`
+  (`api_scene_react`: state, view, save, anchor, check, read, try, poll - host only, no config lock; `sre_dialogues`,
+  `sre_clean`, `sre_view`, `sre_check`, `sre_reply`, `sre_test_start`). Page `SRX`, `renderSceneReact`, `srxPaint`,
+  `srxHi`, `srxSelected`, `srxAct`; `moodSlider(.., o)` takes a save and named steps. Gotchas 1131 to 1135.
+- **A runtime's address behind its file's name (v3.98 patch33, the owner)** - `pathBtn`, `pathPop`, `pathName`;
+  `pyEngine` / `pwshEngine` give `use` and `home`, `instEngineField` draws them; `/api/rt-open` (`api_rt_open`,
+  `rt_place`, `RT_PLACES`) takes a place's name; `explorer_open` is Explorer's one helper (the Calibration Test's Open
+  its folder too). Gotcha 1136.
+- **The panel's own folders and the user's roots (v3.98 patch32, the owner)** - `DIRS_FIXED`, `DIRS_SETTABLE`,
+  `tts_fix_dirs` (forces the fixed, records `dirDropped`), `dirs_dropped`, `dirs_dropped_say`, `engine_was`, `engine_dir`
+  without the config, `path_clean`, `DIR_ADOPTED_P79` (two); page `__DIRSFIXED__` / `__DIRSSET__`, `dirFieldAttrs`,
+  `pathRowBtns`' fixed branch. Scans: `model_walk` (to the end, `(st_dev, st_ino)` guard), `model_is_audio`,
+  `models_why` and `_models_cache["why"]`, `dir_under`, `own_dir`, `list_launchers` by `model_walk`; removed
+  `model_scan_skip`, `files_by_name`'s skip. ROCm: `ROCM_FIND`, `_rocm_reg`, `_rocm_env_reg`, `rocm_candidates`,
+  `rocm_find_start`, `rocm_found_view`, `api_rocm_find` (host only), page `rocmFoundWatch`, act `rocmLook`. Gotchas
+  1120 to 1122.
+- **The launchers (v3.98 patch32, the owner)** - `OUTDATED_FLAGS` / `OUTDATED_SRC`, `launcher_mend`, `ps1_parse_errors`
+  (`ps_run(env=)`), `launcher_refusals`, `launcher_take`, `launch_prepare` (both starts), `ps1_archive_first`,
+  `slot_user_launcher`, `scriptSha` and `LAUNCHER_EDITED_SAY`, `launchers_migrate` (`launchersV32`), the doors
+  `api_slot_launcher` (`user`, `edited`), `_save` (a user's file only), `_load` (points the card, takes it),
+  `_default`; `PARAM_ALIASES` every card flag's names; `server_note(edits=)`, the tail's `edits`; state `userLauncher`;
+  `launch-llm-fleet.ps1` `Resolve-Launcher` never archives a default. Page: the Server Editor's `userL` / `lk`, the
+  picker's `__default__`, `srvRevertHtml` / `srvRevertPaint` (act `slotLaunchDefault`), `srvTermEdits`. Removed:
+  `params.custom`, `prevCustom`'s copy role, `scriptSrc`, `outputDir`. Gotchas 1123 to 1125.
+- **The Server Terminal's rule; the 24 Nov session (v3.98 patch32, the owner)** - `server_note(ring=)`, `WATCH_STREAK`,
+  `watch_streak`, `_WATCH["bad"]`, page `srvTermAutoOpen` on `ring`, `srvTermDot`; `ready_mark`'s clock,
+  `ARRIVAL_SEQ` per request (`submit(seq=)`, `engine_release(seq)`; removed `ARRIVAL`, `arrival_of`,
+  `process_request`), `apply_auto_names` by place, `STATE_PROF_CALLS`, `tts_narration_label`, `SAVE7Z_LAN_RX`'s
+  lookbehind. Gotchas 1126 to 1128.
+- **The review's fixes (v3.98 patch32)** - `redact_state` pops `rocmFound`, `dirDropped`, `rocmDeclined`; `_ps1_live`
+  (comments blanked, offsets kept) under `_ps1_line_of`, `_ps1_flag_value`, `ps1_args_span` (`$args_` too),
+  `ps1_set_flag`, `ps1_set_path`, `parse_launcher_params`; `launcher_build`, `_help_has`, `launcher_mend(text, helptxt)`
+  and `launcher_refusals(..., helptxt)` by the build the launcher runs; `launcher_take` pops what the file does not hold;
+  `launch_prepare` never raises, a launcher with no array runs as written; module `NGRAM_FLAGS` / `NGRAM_KEYS` for both
+  writers; Load within the launcher folders; `list_tts_models` by `tts_codec_of`; `list_launchers` by path, launchers
+  alone, kept `LAUNCHERS_TTL` (`launchers_dropped`, `ps1_port_of`); `PATH_CHECK_S` and `/api/path-check` in
+  `NO_CFG_LOCK`; Revert's "nothing was saved"; the speech place released when `submit` raises; `sysmem` rings;
+  `slot_owns_script` by `normcase`; `ps1_archive_first` by path; `ROCM_FIND["asked"]`. Gotchas 1129, 1130.
+- **The Converter's pages merged (v3.98 patch31, the owner)** - `CONVK_VIEWS` (eval, plan, quants), `CONV_VIEW_NOW` and
+  `convViewNow` (a view kept under an old name), the kept state's `v: 2`; `convBuildHtml` is Plan & Build (`.convpb`,
+  `.convpb-plan`, `.convpb-build`; a job's card in the Build's place); the Calibration test's one door: `convTestOf(k)`,
+  `convTestFrom`, `calibTestSrc`, `calibTestHtml(s, k, e)`, `calibTestSet`, `calibToTest`, server `calib_test_pc`,
+  `calib_test_sources` (the model's own + `sources`), `_calib_test_door` (a file named outranks `src`); the candidates'
+  one list: `convCandOf`, `convCandTest`, `convCandPicks`, `convCandHtml(k, x|null)`, `convCandAccept`,
+  `conv_plan_adds(test=)`; Quants: `convQuantsHtml` over `CONVQ` (the list, the ticks) and `CONVQL` (the measures),
+  `convQlTicked`, `convQlCard`, `convQsReadBtn`, `convQlMeasHtml`, `convQsTableHtml`; what a Build is made with:
+  `conv_made_with`'s `presets` and `plan`, `conv_made_plan_lines`, `CONV_MADE_BY`, page `convMadePlan`. Removed:
+  `convQualityHtml`, `calibDoor`, the Raise precision window (`calibRaise*`, `#pl-raise`), Calibration's Test view and
+  its own runs list (`conv_jobs`' `kind`). The guides: `CONV_GUIDES` five tabs, route `conv:test`. Gotchas 1102 to 1106.
+  (patch39: Plan & Build and Quants are one Build page, Quality is gone - that patch's entry.)
+- **Columns, the ready-state, the log categories, sliding names, attention, the selectors (v3.98 patch31, the owner)** -
+  CSS `--tcol`, `.trow`, `.tgrid` (`.tstack`), the 8 px rule; `CONV_READY_FILE`, `conv_ready_read`, `conv_ready_write`,
+  `_conv_jkey`, page `convSteps`, `convWaitLine`, `convTabWait`; `LOG_CATS`, `log_cat` (the page draws `cats`);
+  `selSlideStep`, `selSlideStart`, `selSlideStop`, `SEL_SLIDE_MS`, `data-tipms`; `ATTN_RULES`, `ATTN_DEFAULT`,
+  `ATTN_SRC`, `DECISION_SHARE`, `model_attention`, a record's `attn` and `decShare`, page `attnLabel`, `attnWord`,
+  `attnTip`, `attnPill`, `decAttnSay`; `tool_files(tool, base)`, the selectors' `lost(val)`. Gotchas 1107 to 1111.
+- **The Proxy terminal's lines and marks; the hold; the state's keepers; packed logs; Python's update (v3.98 patch31,
+  the owner)** - `_speech_words`, `speech_place` (by words; `player=`), `speech_pieces`, `words_mark`,
+  `reply_rows_display`, `spoken_rows`, page `spliceTts` by word ranges, `voicedRow`; `WATCH_MARKS`, `watch_mark`,
+  `watch_marked`, `watch_keeps_nothing`, page `refTake(line, term, marks)`; `aq_line_wait`'s third value and
+  `AQ_RULE_SAY`; `_by_file`, `_launch_params`, `_latest_srv_log`'s keeper, `_log_kept`, `tts_vram_probe(ttl=)`,
+  `GPU_MEM_TTL`; `save7z_lan`, `SAVE7Z_LAN_RX`; `py_update_script` without a pause, `py_update_start`,
+  `py_update_cmdline`, `py_update_outcome`. Gotchas 1112 to 1115.
+- **The launcher, a new exe (v3.98 patch31)** - `WINGET_PWSH`, `URL_APPINSTALLER`, `URL_WINGET`, `WINGET_LOGS`,
+  `Facts.wingetRan` and `wingetLogs`, `Btn.row`, `WingetPressed`, `PickPython`'s 64-bit rule, `OnPath` over PATH alone,
+  `RegText`'s expansion, `App.dpi` and `WM_DPICHANGED`, the manifest's `dpiAwareness`; three stand-in PCs more
+  (nineteen). Gotchas 1116, 1117.
+- **The review's fixes (v3.98 patch31)** - `spliceTts` by each line's own reference; `speech_heard_cuts`,
+  `speech_pieces(raw, edges)`; `model_attention`'s `counted`; `_calib_test_door(read=)`; page `calibHotHtml`, act
+  `calibHotList`, `CALIB.thot`; `convSteps` without "packages"; `conv_plan_adds`' cap by a Test; `conv_ready_read`'s `v`
+  and shape; `watch_reply`'s wording with no limit sent; `watch_keeps_nothing` and an absent `--cache-ram`; the
+  launcher's `App.to`. Gotchas 1118, 1119.
+- **Compare only; the candidates; what a Build is made with; a run's Start window (v3.98 patch30, the owner)** -
+  `calib_test`'s `compare`, `_ct_end`'s early return, `calib_test_cmp_on` (act `testCmpOn`), page `calibCmpBtn`, acts
+  `calibTestCmp` / `calibCmpOn`; `conv_raise_rows`, `conv_plan_adds` (act `planAdds`), `conv_im_stats` by a Test's
+  entry, page `convOvOf`, `convCandOf`, `convCandHtml`, `CONV_OV_NAME`, `CONV_OV_SAY`, acts `convCand*`,
+  `convImTensors`; `conv_made_with`, `conv_made_lines`, `CONV_MADE_NAMED`, `job["made"]`, page `convMadeIm`,
+  `convMadeOut`, `convMadeUnder`, `convMadeCard`, `convTypeChip`, `calibPickSay`; page `runAsk`, `uiDialog`'s `glow`,
+  the gate's `_RUNASK30`. Gotchas 1089 to 1092.
+- **audio.cpp's notices, VoxMel, the Voice Isolator (v3.98 patch30, the owner)** - a pack's or a tool's `"status"` and
+  `"caveats"` (`say`, `tip`, `quant`, `backend`, `backend_not`, `lang_not`, `when`), `ACPP_STATUS`, `acpp_caveat_holds`,
+  `acpp_notes`, `tts_lang_told`, page `acppNotePill`, `modelLabelRows`, `acppNotesGuide`; pack `voxmel_tts`;
+  `CLEAN_ISO_TOOL`, `CLEAN_TOOLS`, `CLEAN_STEP_TOOL`, `CLEAN_STEP_SINCE`, `clean_since`, `clean_files`. The caveats are
+  reviewed against each audio.cpp release's notes (Project doc "audio.cpp caveats - the panel's models"). Gotchas 1093,
+  1094.
+- **The Converter's follow on llama.cpp's page; the Permission Tree's data and layout; the set's fold; the audio
+  servers' memory; a spoken line makes a session used (v3.98 patch30)** - `conv_fetch(follow=)`, page `llamaFollowRec`,
+  `llamaFollowRunning`, `llamaFollowNow`; `PERM_TREE`, `PERM_COL`, `permTreeLayout`, `permTreeHtml(width)`,
+  `permTreeFit`; `py_lines_view`'s `rest`, page `pyPkgRow`, `PY_OPEN`, act `pyFold`; `proc_mem_rows`;
+  `AUDIO_SPOKEN_MARK`, `AUDIO_LOG_RX`, `audio_log_spoke`; page `convTestsAgain` at an imatrix's download and Add.
+  Gotchas 1087, 1088, 1095, 1096.
+- **The review's fixes (v3.98 patch30)** - `winget_exe`, `WINGET_IN_SCRIPT`, `py_update_script`'s `winget`,
+  `api_python`'s refusal while `A2F_PROC` runs; `ps_install_worker`'s `want`; `ps_own_tidy`'s own names;
+  `conv_im_stats_file`; `CLEAN_STEP_NAMES`; the follow's `convCancel`. Gotchas 1097 to 1099. The second build:
+  `clean_files` from the lists held, `song_tool_files`. Gotchas 1100, 1101.
+- **The launcher's checks and its window; PowerShell 7 installed by the panel; Runtimes (v3.98 patch29, the owner)** -
+  `launcher-src/launcher-core.hpp` holds the rules and the layout with no Windows in it: `Facts` (what the PC said) →
+  `Judge` → `Report` (four `Row`s, `need`, `canStart`, `run`) → `MakeLayout(rep, dpi, Meas)` → `Layout` (boxes, texts,
+  buttons, each inside its parent); `PickPython` (PEP 514 entries first, then PATH; `InWindowsApps`), `WingetId`,
+  `FileNeeded`, `Scrub`, `AsText`. `launcher-win.cpp`: `ReadPc` (registry and files, nothing run), `ShowChecks` (real
+  owner-drawn buttons, `Recheck` on activation, a scroll bar on a short screen), `StartPanel`; `Paint` / `PaintButton`
+  are also the off-screen build's. The gate: `gate-tools/launcher-check.cpp` + `launcher-standins.hpp` (thirteen
+  stand-in PCs, four scales), `launcher-selftest.cpp` (under Wine), `launcher-bmp.py`, `LAUNCHER_IMPORTS`. The panel's
+  own PowerShell 7 lives in `<stack>\powershell\<version>` (`PS_OWN`; per install, never shipped): `PS_REPO`,
+  `ps_zip_pick` (the newest finished release that carries the zip), `ps_zip_asset`, `ps_latest`, `ps_own_list`,
+  `ps_is_own`, `ps_path_fix` (the newest own copy first on the panel's own PATH), `ps_own_drop` (renamed, then deleted),
+  `ps_own_tidy`, `ps_install_worker`, `api_pwsh` (check, again, install, remove), `runtimes_view` (state `runtimes`,
+  host only), `PY_DOWNLOADS`; the page: `pwshFieldHtml` (one drawing for the Start-up checks and Runtimes,
+  `[data-pwsh]`), `pwshPaint`, `pwshInstall`, `pwshRemove`, `rtAutoCheck` (the latest versions, asked as the page opens;
+  `latest_due`), `pwshInStart`, `renderEngRt`, `pyFieldHtml`. Python's update: `py_winget_id` (python-winget.txt),
+  `py_latest` (winget show --versions), `py_update_plan`, `py_update_script` (waits for the panel's process, runs
+  winget, starts the exe), `api_python`, page `pythonUpdate`. The window's look is the page's: `C_ACC`, `C_STRIP`,
+  `C_LINK`, `BtnColor`, `BtnGlow`, `Mix`, `PaintButton`'s glow (`Blur`). Gotchas 1068 to 1083.
+- **Runtimes as the engines are drawn; Python's lines; Python 3.15's set (v3.98 patch29, the owner)** - page
+  `pwshEngine`, `pwshBtn`, `pwshFieldHtml`, `pyLines`, `pyLine`, `pySetRows`, `pyEngine`, `pyBtn`, `pyFieldHtml` through
+  `instEngineField` (`s.engName`, `s.behind`, `s.kind`, `s.next`, `s.tree` on `hftHtml`) and `cudaLinePick`
+  (`o.goLabel`); server `py_line_minors`, `py_latest` (winget asked for each line, `_PY_LINES`), `py_lines_view`,
+  `py_update_plan`'s `minor`, `CONV_ENV_TOP`; the lock's rows for "315" (`w/p52/lock315_res3.15.txt`,
+  `gate-tools/conv-env-lock.in`). Gotchas 1085, 1086.
+- **The sessions kept count the used ones (v3.98 patch29, the owner)** - `SESSION_USED_RX`, `session_used`,
+  `session_past`, in `session_prune`: a start that served no request and started no server is counted apart. Gotcha
+  1084.
+- **The payload window's kept size; a separator's name, Revert Clear, Remove Manual Separators; a respelt line as the
+  reply wrote it; the proxy's reports; a server's memory as Windows counts it; the Calibration Guide (v3.98 patch29)** -
+  `payBoxKept` / `payBoxKeep` / `payBoxSize` / `payBoxDown` / `payBoxUp`, `inCorner`, `PAY_BOX_KEY`; `TERM_MARK_WHATS`,
+  `TERM_REF_MAX`, `term_ref_clean`, `term_mark_scan`, `term_file_marks`, `term_marks`, `term_marks_shown`,
+  `api_term_mark`, page `termSep`, `termMarksPaint`, `.tmk`; `_speech_runs`, `speech_as`, `SPEECH_AS_MAX`, the spoken
+  line's `as:` mark, page `AS_RX`, `respellRow`, `RESPELL_*` on both sides; `watch_note`, `watch_limit`, `watch_reply`,
+  `watch_log_line`, `watch_cancel`, `watch_tts`, `srv_slot_ctx`, `WATCH_*`; `tcp_listener_pid`, `proc_gpu_mem`,
+  `proc_mem_judge`, `srv_proc_mem`, `srv_mem_words`, `PROC_MEM_TOL_MIB`, page rows `held` / `shared` / `sysmem`;
+  `CALIB_GUIDES`, `renderCalibGuide`, `showCalibGuide`, `ugTable`. Gotchas 1063 to 1067.
+- **The payload window 16:9; Save this session; the audio.cpp temp folder; ZONOS's encoder on the card; Drop and Cut; LS
+  on Terminate; a respelt line placed; fleet.log in order; TCP_NODELAY; every audio.cpp build stacked; a terminal's
+  Separator and Clear (v3.98 patch28, the owner; the Project doc `claude/v3.98 patch28 plan.md`)**.
+  - Save this session: `session_save_files` (this session's stamp and the proxy's, another session's file written since
+    `PANEL_START`, the unstamped files but `LOOSE_LOG_GLOBS`, `SAVE7Z_SKIP` and `verify-*.wav`), `save7z_clean`
+    (`_save7z_scrub`: a .json's and each .jsonl line's strings through `log_scrub`, other text by `SAVE7Z_CHUNK`),
+    `save7z_write` (one LZMA2 stream, `SAVE7Z_DICT`; `_7z_header`, `_7z_num`, `_7z_bits`, `_lzma2_prop`),
+    `api_logs_save` (`SAVE7Z`, `_SAVE7Z_LOCK`; packed by a thread into a `tempfile.mkstemp` file), `save7z_take`, GET
+    `/api/logs-save-file` (host only, sent once and removed); page `logSave`, `logSaveWords`, `logSavePaint`.
+    `tts_identity_path()` is the session's.
+  - The temp folder: `ACPP_TEMP`, `acpp_temp()`; `audio_env` sets `TMP` and `TEMP`; `TTSW.dir()` under it;
+    `_audio_cache_load` drops a reference under the old `%TEMP%\pandorum-tts`; `stage_swap(stage, dest, keep)` keeps
+    `temp` through an audio.cpp install.
+  - ZONOS: a pack's `optsSince` ((option, value, release), read in `tts_acpp_config`); the packs' `need`. The state
+    profile (`_STATE_PROF`) arms only while a slot is serving.
+  - The thought rules: `ttsThoughtDrop`, `ttsThoughtCut` (`RELAY_AUDIO_KEYS`), `aq_rule`, `_aq_ready_after`,
+    `AQ_CUT_LEFT_S`, `AQ_CUT_FADE_S`, `_aq_stop(it, why, fade)` (aq-stop's `fade`), Drop and Cut in `_aq_run`; page the
+    two rows in the Thought Audio field, `saveTts`, `aqStop(q, fade)`.
+  - The page: `payFit` 16:9; `frameOnce` (the Audio panes' and the server cards' ResizeObservers); `terminateAll`'s
+    `hadLips`; `acppStatusLine` a row a build (`acpp_engine_verdict`'s `runtime`), `instPill(text, colour, tip, cls)`,
+    `--warnglow`, `.mandy.warnglow`.
+  - The ledger: `_speech_parts`, `_speech_words` (sentences and runs of two and three), `_chunk_words`, an entry's
+    `words`; `speech_place`'s near match (four words or more, the same count, one in four differing); `speech_consume`
+    takes the matched sentence's span.
+  - fleet.log: `ps_run(..., on_line)` and `_ps_stream` (read with replacement; a process the read leaves is killed; late
+    only while it runs); `run_fleet(extra, say)` around `_run_fleet`; the TTS start's `segment_open` and start line
+    before its first seconds' watch.
+  - After the review (`k12_p28review.py`): `LOG_KEPT_RX` (the JEV and repeat records, no session's); `log_sessions`
+    merges a folder and its stamp; `session_prune`'s loose loop skips a stamped name; `_save7z_blocks` (by
+    `SAVE7Z_CHUNK`, at a line's end), `_save7z_text` and `SAVE7Z_FEED_RX` (a content file cleaned as a feed);
+    `term_cleared_in` (a Clear anywhere in a file, read once then by what was added); an item's `auto` (set by
+    `aq_thought`, cleared by a click that takes it) and `aq_rule` only with `ttsThoughtAudio` on; `_near_word` and
+    `speech_place(text, near)`; `ProxyManager.session` is `SESSION_STAMP`; `stage_swap`'s `_back`.
+  - `a2f_sockopts` (TCP_NODELAY, then keepalive).
+  - The terminals' marks: `TERM_MARK_KINDS`, `TERM_MARK_RX`, `TERM_MARK_OF`, `TERM_SEP_WORDS`, `term_mark_cut`,
+    `term_mark_line`, `term_marks`, `api_term_mark` (`/api/term-mark`, host only); `_tail_read`'s generic tail, the
+    Proxy terminal's deep TTS read and the Audio merge; page `termMark`, `runSeam`.
+- **BFA 7.0.0's models and every layout of a name; protocol version 3; the Dictionary's bin and undo, the Hotwords at
+  its foot; LS in the Launch cluster; Checkpoint spacing, llama.cpp's own limits, the Sampler Guide's entries (v3.98
+  patch27, the owner; the Project doc `claude/v3.98 patch27 plan.md`)**.
+  - Layouts: `A2F_MODELS[name]["layouts"]` (`_a2f_thin120`, `_a2f_block`; each `label`, `tag`, `ov`, `in`, `out`, and
+    `count`, from the shapes, where a line's state is carried), `a2f_layout(io_, name)` (the first that fits, else every
+    layout named and "not served"), `a2f_layout_file(path, name)` (`_A2F_LAYOUT`, by size and time) - read by
+    `a2f_labels_of`, `a2f_file_view` (its label and fit as the file is now), `A2fCore.ensure` (no known layout: not
+    allowed, kept in `refused`) and `a2f_selftest` (its layout's sizes and label). The roles' list is [name, role, MiB,
+    Audio2Emotion]. The time on the wire: `bfar_read(..., took)`, `A2fServer.note_wire`, `a2f_window()`, the report's
+    line.
+  - Version 3 ("BFA Remote Bridge 1.7 - agreement (protocol version 3)"): `BFAR_VERSION` 3, `BFAR_E_STATE`,
+    `A2F_HELD_MAX`; `bfar_hello_ok(..., ver)` and `bfar_hello_ok_read(..., ver)` (the held byte), `bfar_run(..., held)`
+    and `bfar_run_read(..., held)` (stream and mode); `A2fServer.held` (`a2fHeld`, `a2f_held_on`, the worker's `held`),
+    `held_by` (the `past_X`/`next_X` pairs), `held_in` (the refusals, error 8 and the count), `held_keep` (the state
+    kept, least recently used freed past the cap); a connection's `streams`, `starts`, `gone`, freed by a HELLO that
+    drops their model; `view()`'s held lines; the page's Keep line state (`lipsHeldOn`, "lipsHeld") and each
+    connection's line state.
+  - The row lists: `BINGRID` (`dict`, `hot`), `binGridRows`, `binGridHtml`, `binGridTyped`, `binGridSave`, `binGridDel`,
+    `binGridUndo` (a binned row's `BIN_SEQ` id; none while a save's `busy`), `binGridLeave` (from `showTab` and
+    `showAsub`); `BIN_SVG`, `UNDO_SVG`; `FA_NEVER_GRID` (the framed page's Hotwords inert); `ttsHotSect` (the fold
+    `Hotwords` in `ttsFold`, `.dictsubhead`), `asr_tools_state`'s `hotMax`. `TTSDICT` keeps the suggestions alone.
+  - Launch: `#launchLsBtn`, `syncLipsButton`, `launchLips`, `lbPaint` (SG's, TTS's and LS's light); `.lcluster .lrow`'s
+    `--lshade`, the gear `::after` at 28px behind the word, the gathered cloud `::before` while running.
+  - The card: `ckstep` ("Checkpoint spacing"), `LLAMA_HELP_GATED`, `llama_help_cached`, `slot_flags_lacking` (a slot's
+    `lacks`), `PARAM_ALIASES` (read back, and renamed in `ps1_set_flag`); `LLAMA_LIMITS`, `LLAMA_I32`, `llama_limit`,
+    `llama_refuses`, `param_flag`, `llama_flag_key`, `llama_stoi`, `launcher_limit_faults` (Validate and Save,
+    `$llamaArgs` alone), `api_slot_params`' refusal, the state's `llamaLimits`; page `llamaLim`, `llamaFix` (the number
+    box steps within llama.cpp's limits, the slider within the card's), `LLAMA_NO_ROLLBACK`, `LLAMA_SWA_IN_CODE` and
+    `ckNone`, `pgRefSpan` (every row's reference). `slot_flag_values` removes a flag emptied on the card.
+- **The TTS choosers and Audio Transcription's Disabled; a release dropped on the updater; the Converter with llama.cpp;
+  the Dictionary and its suggestions; the TTS page's folds and the Audio pages' columns; History's finished runs; Update
+  available (v3.98 patch26, the owner)**.
+  - Choosers: the TTS row's `songSelHead("Text-to-speech")`. Disabled: `ASR_OFF` ("off" in `ttsAsrFamily`), read by
+    `asr_family` and by `asr_chosen` - the one reader, none while it is set, the path kept; "/api/asr-family" writes it;
+    the page's `asrFamRow` (first choice), `asrInstallField` (its pill, Download greyed), `asrOptions`, and
+    `tts_install_refusal`'s words.
+  - The updater: `_panel_stage_new` and `_panel_stage_of` (in the Log folder - the tidy's), `_panel_stage_drop` (a
+    staging folder given up: replaced, dismissed, refused), `_panel_archive_check(zf, chosen)` (the download's and a
+    dropped file's: `PANEL_UNZIP_MAX` and a 1 MiB manifest read from the directory first; a chosen file's refusal no
+    update error), `PANEL_DROP_MAX`, `panel_upload` ("/api/panel-upload", the host's), `panel_take` (testzip, the
+    manifest naming fleet-panel.py and update-helper.py, each file hashed against it in pieces, the tag; any read error
+    a refusal; the record's `file`), api_panel_update "stage" and "take". Page: `panelUpdGhSay`, the zone `pudrop` and
+    `pu-file`, `panelUpdDropped`, `panelUpdTake`, `panelUpdPick` (the picker's `choose: ""`, no folder button),
+    `pu-apply` for a chosen file; `verClick` opens the window in every state.
+  - The Converter with llama.cpp: `llamaConvFollow`, `conv_follows(cfg, be)`, `conv_follow()` (the Converter's fetch on
+    its record), `llama_install_worker`'s call once the build is in place, `api_engine_assets`' `also`; page
+    `llamaConvFollowRow`, the window's `o.also`.
+  - The Dictionary: `ttsDict` (Word|Spoken as|Heard as a line), `TTS_DICT_MAX`, `tts_dict_parse`, `tts_dict_text`,
+    `tts_dict_forms` (a word, its possessive and plural - never a Heard as), `_tts_dict_rule` (one alternation and its
+    lookup: one pass), `_tts_dict_rules` (compiled once a setting), `_tts_dict_swap` (outside `<|...|>`, `[...]`,
+    `(...)`), `tts_dict_heard` (in `tts_ref_text` as a transcript is learned), `tts_dict_say` (in `_tts_acpp_once`, the
+    line and the reference text - the cap and the runaway judgment read the line as written). Page: `TTSDICT`,
+    `ttsDictRows`, `ttsDictSect`, `ttsDictSave`. Suggestions: `TTS_SND`, `TTS_SND_LIKE`, `tts_snd`, `tts_dict_ignored`
+    (`ttsDictIgnore`), `tts_dict_suggest` (each stretch's sound once, `_TTS_SND_C`; the answer kept in `_TTS_SUG_C`
+    until the transcripts, the Dictionary or the ignored change), `api_tts_dict` ("/api/tts-dict", relayed, off
+    CFG_LOCK); page `ttsDictSugHtml`, `ttsDictSugAsk` (a fetch, not a write), `ttsDictSugAdd`. `ttsAsrHotwords`,
+    `ttsDict` and `ttsDictIgnore` relay with the TTS's settings, their line breaks allowed (`RELAY_LINE_KEYS`); an
+    emptied Dictionary stays empty, and `api_tts_defaults` keeps it.
+  - Folds: `ttsFold` (a band's name and 1 or 0), `TTS_FOLD_OPEN`, `tsectFolds(card, key, open)` - each band's section
+    into a `.tfold` once the card is drawn, folded where `key` names a page - `tsectFoldSet` (a folded section's first
+    warning on its band), the act "tsectFold"; the column's spacing rules reach `.set > .tfold > ...`.
+  - Columns: `AUDIO_COL_W`, `AUDIO_COL_GAP`, `audioSplitFit(pane, force)` (the width alone refits; `.audiocols`, a card
+    a column), `audioColStarts(h, n)` (the split, the tallest column lowest), `audioSections` (Song Generator and Lip
+    Sync), a `ResizeObserver` on each Audio pane.
+  - History: `convHistHtml` keeps the runs whose state is done. Update available: `tts_file_update(pack, path)` (the
+    list last read), `tts_model_verdict`'s `update`, `api_tts_files`' `update`; the field's pill and the window's
+    "update available".
+- **A decision model in Recommended Setup; the Converter kept, each model's latest run and History; whose provider a box
+  is; Clean a tree; the Server Terminal a button; audio.cpp v0.9.5's voices, the Voice Sample Cleaner and Drama 3's V2;
+  the Full Build's holds; audio.cpp's device list (v3.98 patch25, the owner)**.
+  - Decisions: `PROV_DECIDE`, `reco_decision(s)` (`model_facts`' `decisionModel`); `reco_plan`'s `dec` and `general` -
+    the writers placed among the general servers, parked in Unallocated with none, each said.
+  - Kept: `CONV_KEEP_FILE` (converter-state.json in the work folder), `CONV_KEEP_MAX`, `conv_kept` (its state and the
+    sources on this PC that are gone), `conv_keep` (`_CONV_KEEP_LOCK`: the page's fields as sent, `models` merged by
+    key, `drop` removed, through its .tmp); api_converter "kept" and "keep". Page: `CONVK` (`ms`, `top`: what the tab
+    last read or wrote), `CONVK_VIEWS`, `convKeySrc`, `convShaped`, `convKeepOf`/`Apply`/`Read`/`Tick`/`Write`/`Base` -
+    read once at the first load, nothing written before, written a second after the last change with the models changed,
+    asked again after a failure, none on a viewer's page - `convGoneHtml`; `convPlanNew`, `convImcNew`, `convQlNew`,
+    `calibDoorNew`, the shapes a kept entry is laid over; Quality's `genDef`, its settings kept where they differ from
+    it.
+  - Runs: `CONV_JOBS_SHOWN` (the 40 that Resume), `CONV_HISTORY_SHOWN` (100), `conv_jobs(cfg, shown, kind)` - the newest
+    `shown`, past them each model's newest non-dismissed run of each kind (`latest`), `old` past the 40 - with
+    `_conv_run_key` and `_conv_run_of` (`_CONV_RUNS`, read once a record's stat); kind "ctest" for the Calibration page
+    (`calib_test_jobs` is gone); `REMOTE_CONV_ACTS` ("jobs" - the one Converter act a viewer sends, masked by
+    `conv_job_redact`); `conv_job_load(cfg, jid, pure)` - a viewer's read and the runs past the newest put back nothing
+    an interrupted run left. Page: `convHistPane`, `convHistHtml(J, more, tests)`, `convHistRow` (`CONVH_KIND`,
+    `CONVH_END`, `CONVH_MARK`), `convJobHtml(j, running, ro, hist)` and `calibTestResult(j, ro, hist)` - History's read
+    only, its boxes `data-hist` - `convOldSay`.
+  - Provider boxes: `PROVIDER_PLUGIN` (by port), `prov_origin(p)` in the routing rows; page `PROV_ORIGIN`,
+    `provOriginHtml`.
+  - Clean: `conv_clean_folders(rel, kind)` (each row's `folders`); page `hftHtml(R)` - Hub > Models' tree rows, one
+    renderer - `convCleanTree`, `convCleanOn`, `convCleanMarks`, the act "convCleanNode", `CONVC.nodes`.
+  - The Server Terminal: `SRVT.shown`, `srvTermSet`, `srvTermAutoOpen` (`SRVT.known`; `SRVT.boot`, the panel's start
+    from /api/tail's servers answer, `PANEL_START`), the button `srvterm-btn`; `pre.tail.srvtermbox`'s eight lines.
+  - audio.cpp v0.9.5: the packs `audio8_tts` and `m5_tts` (`lang`, held by `after`, `reseed`); `_tts_acpp_once`'s
+    `language`. `tts_file_here(path, listed, floor)`, `tts_obsolete(pack, path)` and a pack's `obsolete` (sizes),
+    `tts_picks_of`, `tts_pick_held` (the file the TTS server runs); `tts_model_verdict`'s `obsolete`. Page: the Obsolete
+    pill, the dialog's "obsolete".
+  - The Voice Sample Cleaner: `CLEAN_TOOL`, `CLEAN_STEPS`, `CLEAN_CHOICES`, `CLEAN_SINCE`, `audio_tool(fam)`,
+    `clean_dir`, `clean_steps`, `clean_why`, `clean_loaded`, `clean_state`; `tts_acpp_config`'s `clean-se`/`clean-sr`
+    models (task `s2s`); `tts_sample_clean` and `acpp_task_audio(r, who)` (one reader of a task's audio, the song
+    server's too); `_tts_sample_adopt` - `own` (the vault's copy as its source), `changed` (a local clip's sha neither
+    the record's `sha` nor its `made`), `want` (loaded, serving - `TTS_PROC["ready_at"]` - and not failed since the
+    server's start), `again` (the cleaning alone), `CLEAN_PLAIN_DIR` (a cleaned copy's plain one) - `_ADOPT_LOCKS`,
+    `_CLEAN_FAILED` (by `TTS_PROC["t0"]`), `_vault_index_get(d, vt, key)` and `_vault_index_set(d, vt, sha, clean,
+    made)` ({sha, made, clean}), `_vault_ledger_take` (the cleaning alone changed); the start ladder's "clean" rung,
+    `_ACPP_NO_CLEAN` and `acpp_no_clean` (before "asr"); settings `cleanModelsDir`, `ttsClean`. Page: `cleanState`,
+    `CLEAN_OPTS`, `cleanField`, `cleanInstallAsk`, `toolInstallAsk` (Audio Transcription's too), `songSelHead(text,
+    tip)`; `api_song_tool_list` names the cleaner's files by their `step`.
+  - The holds: `conv_hold_kind`, `conv_holds(names, plain, ruled, ruled_set)`, `conv_holds_run(...)` - three dry runs
+    and the acceptance; `_conv_output`'s `own` and `held`, XL in one pass on the one plain mix; the Build's outputs keep
+    `own`, `_cb_dry` settles `rules` and `held`; `calib_raise_pins` by `conv_holds`; `_ct_quant` the same for Measure
+    the raise. Page: `CONV_BY.hold`, `.chold`.
+  - The device list: `acpp_device_rows(stdout)` for `devices_listed` and `build_check`.
+- **The Calibration test's results: How different readable, Raise precision and Measure the raise, the verdict with its
+  error, the better imatrix chosen, each provider measured as sent, Test at another type, Pack its files (v3.98 patch24,
+  the owner)**.
+  - How different: `calib_im_similarity`'s rows carry `names`, each box's tensor; `calib_im_values(path, only)` reads the
+    entries asked; `calib_gguf_head`'s tensors their `type`. `CALIB_HOT` (100), `calib_diff_boxes(diff)` (a record from
+    before named by row and layer), `calib_fig`, `_calib_top`, `calib_tensor_details(job, names, cells)` - each imatrix
+    read once for them all, each quant's header once - and `_calib_tensor_one` -> figure, rank of, tokens, experts, each
+    one's top column and share, `without`, test quants' `types`, `qgone`, `gone` (an older record's box said);
+    `calib_test_tensor` (action "testTensor", one box or `hot`: every box at 100 or more) - the one act
+    `REMOTE_CALIB_ACTS` lets a viewer send
+    "/api/calib". Page: `calibFig`, `CALIB_HOT`, `CALIB.tpin` (the pinned box, kept through redraws), `tdet`/`tdetAsk`,
+    `calibTensorHtml`/`Body`/`Ask`, `calibTestRepaint` (every place a Test's card is drawn), Escape.
+  - The verdict: `CALIB_KL_CHUNKS` (256) is a held-out text's size - `_ct_base` passes it as `--chunks`, so every chunk is
+    read; `conv_klstats_parse` reads `meanU` and `sameU`; `_CONV_KLROW_RX` and `conv_kl_chunks(lines)` - each chunk's own
+    KL and Same top p from the running means, from the tool's last lines, and `q`, the step each is printed to;
+    `_cq_kl_run(..., per)` keeps them as the stats' `per`; `CALIB_PAIR_BLOCKS` (16), `calib_paired(a, b, higher, q)` ->
+    `{d, se, n, a, b, none, fine, rse}` - its error from blocks of chunks, a chunk counted past its rounding;
+    `calib_test_pairs(t, i, k)`; the public `kl` without `per`, and `pair`. Page: `calibTestVals`/`Avg`/`AvgU`, `calibPm`,
+    `calibVerdictSay`, `calibChunksSay`, `calibPairSay`.
+  - As sent: `_calib_record_parts(rec)` (one parse for `calib_record_lines` and the held-out text), `_calib_cap` -> (text,
+    parts kept),
+    `calib_sent_text(cfg, name, sess, keep_t)`; Compose's `outs` - each provider's newest session with requests - its
+    manifest's `sessionsBy` and holdout `sessions`, `how` ("sent" or "gone") and `requests`, the control from
+    `calibGeneralText` when the text has no general part; `calib_test_held` judges each provider's session against what
+    each compared text was made from for it, and its measure items carry `share` and `how`. Page: `calibHoldSay`.
+  - The choice: `calib_test_pick(t, i, k)` (it replaces `calib_test_best`) - over the providers' texts by `share`, the
+    control not counted, with `fine` and `close`; `_ct_end` keeps `t.pick` and `calib_picks_path` (test/picks.json, by `calib_src_key`, under
+    `_CALIB_PICKS`); `calib_test_pick_for(cfg, src)`, `conv_plan_eval`'s `testPick`; Carry on reads the same rule. Page:
+    `CONVP.imTest` - `convPlanPost` takes a Test's choice once - `convPickAgain(src)` as its Test ends, `calibPickHtml`.
+  - Pack: `CALIB_PACK_BIG`, `_CALIB_PACKING`, `calib_7zip()` (7-Zip's registry key, then Program Files), `calib_pack_base`,
+    `calib_pack_here`, `calib_pack_list` (each text by its path in `calib\`), `_calib_masked`, `_calib_file_sha`,
+    `calib_test_pack` (action "testPack") - `_calib_pack_run` on a thread of its own, `_calib_pack_said` (the Converter's
+    record drawn again, its end told to the host's page: the event "calib-pack") - `_explorer_select`,
+    `calib_test_pack_open` ("testPackOpen"); the public `pack` and `packing`. Page: `calibTestTools` - a Test's own
+    buttons once it has ended - `CALIB.tpack`, `calibPackDone`.
+  - Test at another type: `calib_test_again` ("testAgain"); the form's `was`, its type left to choose.
+  - Raise precision: `CALIB_RAISE_TYPES`, `_ct_record(cfg, jid, fn)` (a record changed once its run has ended) and
+    `_ct_publish(job)` (the Converter's record of the last run drawn again), `calib_test_raise_view` ("testRaiseView",
+    against the page's Plan; a pick only where `can`),
+    `calib_test_raise` ("testRaise", `t.raise`: `{tensor: {to, was}}`); Carry on's plan with the raise. Page:
+    `calibRaisedOn`, `CALIB.tcard`, `CALIB.rp`, `calibRaiseOpen`/`Show`/`Close`/`Accept`, `CALIB_RAISE_SAY`; `convPlanSet`
+    on another model's Plan.
+  - Measure the raise: `_ct_job_new` (a Test's record with no front steps, one for both), `calib_raise_run`
+    ("testRaiseRun", the raise `t.raise` keeps) - its job's `t.raiseOf` and `t.moved`, the raised entry's `picks` and
+    `rules` - `_CONV_COUNTED` and `calib_raise_pins(work, ty, picks)`: the later tensors of a pick's kind pinned at the
+    test quant's types - which `_ct_quant` writes as raise-rules.txt (`conv_compile`'s exact names); `_ct_raise_end` keeps
+    `t.raised` (`kl`, `klA`, `pair`, `over`, `moved`) with the Test; `_cb_restart_body`'s "craise", `_cb_restart_take`
+    compares `rules`; the public `raiseOf` and `raised`. Page: `calibRaisedSay`/`Text`/`Row`; `convJobFor` passes over a
+    done raise - its results are its Test's card's.
+- **The Converter's cards, its hardware and time, Restart, a fleet Start on a held card, the hover tip (v3.98 patch23,
+  the owner)**.
+  - Cards: `convGpus` "all" (the default; "" read as "all"), "cpu", or ids. `conv_cards(cfg)`, its one reading (it
+    replaces `conv_gpu_ids`; `conv_gpu_env` takes the ids it is given) -> `{mode, chosen, use, busy, skip, warn}`: "all"
+    is one build's cards (CUDA's where an NVIDIA card is here), a card the last detection (`GPU_SEEN`) did not find is in
+    `skip` with its reason, `busy` is every enabled card's servers from `conv_gpu_servers` - `_conv_slot_on` (a server
+    pinned to no card is on every card of its build) and `_conv_audio_on` (the lip-sync server's card; the TTS or song
+    server pinned to none on CUDA on `cuda_first`, CUDA's device 0 by nvcuda.dll's own order). `conv_cards_say(cfg, cs)`
+    the place in a line. `_cb_cards(cfg, job, st)`, in `_cb_step` before the step runs, for `_CB_CARD_STEPS` (no `qsw`:
+    a sweep's build is llama-quantize's): the step's `cards`/`on` - every chosen card busy, its `warn` with the RAM against
+    the model - the job's `cardsNow` (cleared as the step ends), `q`'s and `imc`'s cards and labels; Quality's test of
+    one card keeps its card. Start's checks read `conv_cards(cfg)["use"]`.
+  - Hardware: `cuda_specs()` (nvcuda.dll: multiprocessors, compute capability, clock; read once), `nv_links()`
+    (nvidia-smi PCIe link and clock, 5 s), `hw_win_facts(letters)` (PowerShell CIM: RAM speed, CPU clock, each drive's
+    kind; cached), `conv_hw_facts(cfg, paths)`, `conv_model_dims(tensors)`, `hw_place`, `hw_item_time`, `conv_eta` and
+    the `HW_*` figures; `conv_eta` -> (seconds, each step's, why not, each step's basis); `conv_hardware(cfg, b)`
+    (action "hardware") -> facts, cards, choices `{value, label, ids, secs, per, basis, why, busy, place, chosen}` - the
+    CPU, each card here, Every card and, two or more ticked, the cards chosen (its value their ids). Where the model sits
+    is `hw_place`'s estimate by free memory; llama-fit-params decides as the step starts. The previews' `work`:
+    `calib_test_work(...)`, `_cb_im_work(job)`.
+  - Time: `_cb_eta_steps(cfg, job, work)` keeps each step's `eta` at Start; `_cb_prog` -> `_cb_pace(pct, now)`: the
+    step's time left from its first figure (`p0`; a percent below the last, `pLast`, starts it again), the run's with
+    the steps to come's `eta` (`_CB_QUICK` not counted) - the record's `eta`/`etaRun`, cleared as the run ends;
+    `higgsStepText` says them.
+  - Restart: `_cb_req(job, b)` keeps each Start's request (not its action, go, confirm, restart or held);
+    `_cb_restart_body(job)` reads it, or a Build's or a Test's record from before; `_cb_restart_take(cfg, job, old)`
+    picks up a Test's imatrix (same text - its `sig` - chunks and source) and test quant (same imatrix and type), a
+    Build's Compute one imatrix (same text, its bytes, and work file, its `sig`; `imFrom`), outputs placed whole and the
+    projector placed with them - each named where it is, nothing moved. `conv_work_by(..., also)` takes the restarted
+    record's own work file; `_cb_part_in_way(cfg, path, what, who, restart)` lets its unfinished files be, removed first.
+    `conv_build_restart` (action "buildRestart"): the preview with `parts`, then `_cb_discard(old)` (Discard's rule,
+    shared with `conv_build_dismiss`; `_cb_part_files` the one list, `_cb_parts` its paths), the new run, the old card put
+    away. `conv_job_public`'s `restart`; `_cq_stopped(cfg, job, restart)`.
+  - A fleet Start: `conv_hold()` (the running step's `cardsNow`), `conv_run_public`, `conv_hold_why(cfg, ids)`,
+    `_slot_cards` (`_conv_slot_on`'s cards), `conv_audio_card`, `conv_start_fault(cfg, what, sid)` -> `{run, rows, held,
+    free, what}`, `/api/launch-check` (Launch All and the LLM button). Held in `_api_launch_stack` (every slot with a
+    launcher, none already up), `api_action`'s launch (`convFault` in its answer), `_api_tts_server`, `api_song_server`
+    and `api_a2f_server` (the adapter `a2f_card` starts it on).
+  - Page: `CONVHW`, `convGpusOn`, `convCardChips` (one GPUs row for Options and Hardware, each chip's server or reason),
+    `convHwField/Ask/Fill/Inner/Steps` (each step group's basis behind a "?"), `convHwRun`/`convHwMoved`, asked every
+    5 s while a field or the Converter's page shows and again as the choice changes; `convStartCheck(what)` before Launch
+    All and the LLM button, a server's own Start answered by its refusal (`uiRefusal`); `convFaultShow/Close`, the
+    pop-up's end drawn free; the acts `convFaultClose/Run/Free` (Free reads the held ones again, or starts a server's own
+    Start); `convShowRun` (Quality's Run line opened), `convRunScroll`, `convLandPaint` from `convHwFill` - the card
+    brought to the middle by the page's own paints until the user scrolls or clicks (`CONVLAND`), `CONVLIT`/`convLit`
+    (its light drawn through redraws), `convjob-<id>`; `convRestart(id)` (the files removed first named).
+  - Tips: `tipMove`, `tipHostOf`, `uiTipNow`, `uiTipPlace`, the handlers `uiTipMove/Over/Out/Scroll`; `paintVersion`,
+    `paintChrome` and `paintProfiles` compare with `__last`.
+- **The Calibration test, the comparison alone; Compute one on the work file; the menus' groups (v3.98 patch22, the
+  owner)**.
+  - `calib_test(cfg, b)` takes the file, exactly two entries - `text` or `imatrix`, A and B, not the same - and the
+    type; `CALIB_FTYPES` is BF16 and F16, so a Q8_0 is no source. `calib_test_held(cfg, ents, texts)` sets what it is
+    measured on: a text entry's own composed text first, then Texts' composed ones newest first (the sources' `texts`,
+    read once), passing one whose held-out session is in a text entry's `sessions`; held-out files of two chunks at
+    least, a provider's one at least - the general control alone is no held-out session. `t.held`, the view's and the
+    public view's `held` say it; Start sends the previewed `held`, and another one now is refused. `t.ref` is the
+    source, `t.chunkLen` `CONV_IM_CTX`; a reference, a Q8_0, a chunk length or a measure sent is not read.
+    `calib_test_quants`, `_ct_from`, `_ct_q8` and the `tq8` step are gone; `_cb_job(test)` keeps the download - `drop`
+    is a Build's alone. `_ct_old(job)` - `q8`, a Q8_0 `sourceType`, entries other than two of text or imatrix, a
+    `chunkLen` other than 512, a measure not under `holdout/`, a step not in `_CB_STEPS`, or a `drop` - is the one rule
+    for a Test the panel no longer makes: Resume refuses it, `conv_clean_held` holds none of its files.
+  - Compute one: `conv_imc_ok` reads no `from`; `_cb_im_compute` runs on the work file; `_cb_q8(cfg, job, st, out, need,
+    what)` is Quality's reference's alone; `_cb_scratch` still removes the `q8/` an older Build left.
+  - Page: `calibTestBody` sends the file, the entries and the type; `calibTestHtml` draws From, A and B, Type, and
+    Measured on as a line (`pv.held`, `pv.measure`); `calibTestResult` names the composed text. `convTestsAgain()`
+    asks the Calibration door too, and runs when a text is made or deleted; the Texts' Test button reads the menus again,
+    and a text entry stays when the file changes. `selSync` draws a `.selgrp` heading for each `<optgroup>` -
+    `selApplyQuery` hides them on a search, `selSyncAll` counts `.selopt` alone - and on a `selwide` menu sets the
+    chosen name as the bar's `data-tip`, hidden as its menu opens and never shown over it (the tip's timer: `.selwrap.on
+    > .selbtn`).
+- **Build's two tabs and the Calibration test (v3.98 patch21, the owner)** - one Test, two doors.
+  - `_cb_job(cfg, b, test)`: test makes a job of type `ctest` with the front steps alone (download, config, convert,
+    check - no outputs, imatrix or projector; no Models Folder needed). `conv_job_id(cfg, base, mark)` is the one id
+    maker (Build, `q` Quality, `t` Test). A safetensors source's work file already in `bf16\` is refused unless
+    `conv_work_by(cfg, src, wpath, builds)` finds, in the raw records, a ctest of that source (`conv_same_src`) - for a
+    Test, a Build's too - whose `work.path` is that file and `work.sig` (`_cb_check` keeps the `conv_q_sig` of the file
+    it read) its size and time now; then config and convert (and the download, unless a projector needs files it
+    removed) are marked done with `by` and say "by the Calibration test <id>" or "by the Build <id>"; `_cb_preview` says
+    a done step's own words and counts no disk, RAM or config write for it; `_conv_build_run` logs such a run as
+    started.
+  - `_cb_check` dry-runs a Test's work file at Q8_0 and sets `t.sourceSig` from the file it read; `_ct_moved` says
+    nothing moved before that; `_cb_moved` asks no Models Folder of a ctest, and Resume applies it to a Test as well as `_ct_moved`.
+  - `calib_test(cfg, b)`: `_calib_test_door` - `b.src` the Converter's model (`_cb_job(test)`, `calib_test_front` for
+    the work file's facts and vocabulary from the tensors, `calib_test_imatrices` - Plan's `conv_im_files` matched
+    against the work rows), or a GGUF on this PC (`calib_test_sources`). The Converter's job is the front job with `t`,
+    `q`, its steps the front's then the Test's - no `drop`: a Test keeps the download (v3.98 patch22); its preview the front's
+    `_cb_preview` steps, drives and writes first. `t.door` "conv"; a text's imatrix in `imatrix\computed\<id>\`;
+    `_ct_end` writes every imatrix's result to `test\results.json`; `_ct_imx` notes where its imatrix came from
+    (`conv_im_note`, as the Build's). `conv_im_files` lists the computed imatrices after the fetched and added ones,
+    newest first. `api_calib` answers a `_ConvStop`'s `partOf`.
+  - `calib_test_ref(t)` says what a Test measured against - "q8" for a patch21 record that asked a Q8_0, "work" since
+    v3.98 patch22 - in the result and `calib_test_public` (with `door`). `calib_test_jobs` lists the newest `CALIB_TEST_SHOWN` Test
+    records under the fetch lock, `more` counting the rest; `calib_test_best`/`calib_test_carry` (action `testCarry`)
+    name the lower imatrix for Carry on, the page restoring the Test's plan.
+  - Page: `CONVB.tab[k]` (Full Build or Calibration test), `convJobFor(s, ty)`, `convBuildHtml` draws the tab chips
+    (`convBuildTab`), the job card `convJobHtml` with `calibTestResult` under a Test's and Carry on (`convCarry`) on a
+    done one; Start's word for both. `convPlanWait(s, k, outs)` - the Plan's work tensors read first, for the Full Build
+    and the Calibration test; `convTestsAgain()` asks every door again at a run's end and after Discard or Dismiss; a
+    door's refusal has Ask again (`calibTestAgain`) and its Build's Discard; Start is enabled, and confirms, only on a
+    preview of what it sends (`D.tpvSig`), as the Full Build's. The Test form is one: `calibDoor(id)` - `CALIB`, or `CONVB.t[k]` for the
+    Converter's model - and `calibTestSrc/Body/Pv/Html(D)`, `calibEntryOpts(D, i, S)`, `calibTestSet/Entry(id,
+    ...)`; `calibTestHistory`, `calibTestRow`, `calibTestAvg` on the
+    Calibration door, `CALIB.topen` the rows opened.
+- **Compose's free name (v3.98 patch21, the owner)** - `calib_offer_name(cfg, name)` (`CALIB_NAME_MAX`, a 1-3 digit
+  `-N` counted on), asked by the preview with the name typed and again at Make; `calib_same_text(cfg, data)` - the
+  same-size top-level texts by their bytes - when the name was taken; `_CALIB_MAKE` holds one Make at a time from the
+  second offer through the manifest. The page shows `pv.taken` beside the Name field, `CALIB.made` is `{say, same}`, and
+  `CALIB.making` keeps Make from being asked twice.
+- **Hub > Calibration (v3.98 patch20, the owner; the design: the Project doc "Calibration Data - design proposal
+  (2026-11-14)")** - one module after the Converter's calibration texts. Settings `CALIB_DEFAULTS` (`calibHarvest` off,
+  `calibReplies`, `calibThink`, `calibPoolMax`, `calibSize`, `calibShares`, `calibGeneral`, `calibGeneralText`), read
+  by `calib_setting`, saved by `calib_set` under `CFG_LOCK`. Files in `calib_dir(cfg)` (the work folder's `calib\`):
+  `pools\<calib_safe(title)>.jsonl` (a line `{"t","k","s","m"}` - text, kind s/p/r/t, session stamp, model) and
+  `pools\pools.json` (what was read by file, each pool's sessions' requests and tokens, replies, template versions);
+  `<text>.txt` with its manifest `manifests\<text>.json` (`calib_manifest_path` - not beside the texts, where Quality
+  reads its schemas); `holdout\<text>\<provider>.txt`; `general\<owner>\<repo>\`. Each written whole by
+  `calib_write` (a `.tmp` named with `_SAVE_SEQ`, `replace_patient`). `conv_calib_ok` takes `general/o/r/f.txt` and
+  `holdout/t/f.txt` too; Compute one keeps that name (`conv_imc_ok`), the Build hands the text by its bare name.
+  - Harvest: `pay_add` calls `calib_hear(rec)` after `pay_write` - one `queue.put`, a wake, while the harvest runs.
+    `calib_run` (thread `calib-harvest`): `calib_catch_up` at its start and at each wake - every `*_payloads.jsonl` read
+    on from its offset in pools.json, a block at a time, each record's end kept as the offset, so a record is taken once
+    across restarts - with `load_config_cached()` as it is then; a work folder changed meanwhile is saved and the new one
+    read; pools.json after 30 quiet seconds and at its stop; switched on again as it stops, `calib_go` again. `calib_record_lines` reads
+    a record's messages (images out, a cut one skipped and counted), `calib_take` keeps each line not in the pool by
+    `calib_key` (digits, case and spaces aside), `calib_trim` past the cap, `_calib_tpl`/`_calib_tpl_judge` the template:
+    the first request's lines in 80% of a session's requests, judged as the session ends; a version is the core its
+    sessions share (a session keeping under `CALIB_TPL_KEEP` of it starts one). `calib_start` in `_background_init`.
+  - Compose: `calib_servers` (routing, the model's MoE from its header), `calib_alloc` (shares, `least` held, each kept to
+    its pool - a pool fixed at what it holds releases the held ones to share again - largest remainders), `_calib_runs`
+    (runs of about a chunk, spread over the pool, each key once in the text), `calib_compose(cfg, b, write)`. A prompt's
+    change, Stale and Drop need two template versions.
+  - Texts: `calib_texts` (Compute one's `groups` too), `calib_general_list` (`/api/datasets/<repo>/tree/<rev>`, kept by
+    `pub_list_keep` as `calib:<repo>@<rev>`), `calib_general_get`/`calib_general_worker` (the `calib` install record),
+    `calib_routing_changed`, `calib_text_delete`.
+  - Test, the Converter's job type `ctest`: `calib_test_sources`, `calib_test` (preview, or go), steps `timx tdiff tqnt
+    tbase tkl tend` in `_CB_STEPS` (`_ct_*`) - its llama-imatrix the Build's `_cb_imatrix_run`, its base and KL
+    pass Quality's `_cq_base_run` and `_cq_kl_run`, a text's chunks the whole text in 512 tokens each, each base removed
+    after its last entry; `calib_im_values` (a legacy file by `conv_im_legacy(path, values=True)`) /
+    `calib_im_similarity`/`calib_coverage`, `calib_test_result` (`test\results.json`), `calib_test_public`,
+    `calib_test_jobs`; `_ct_moved` for Resume; Clean's kind `test`, and `conv_clean_held` holds a stopped Test's files.
+    `api_calib` is the door (`/api/calib`, in `NO_CFG_LOCK`, absent from `REMOTE_POST_OK`).
+  - Page: `CALIB`, `renderCalib`, `calibHarvestHtml`, `calibComposeHtml`, `calibTextsHtml`, `calibTestHtml`,
+    `calibAct` - a stopped Test's card with Resume (`convResume`, the Converter's), Discard and Dismiss; the Test's record
+    read again when the Converter's run changes; `showHbSub("calib")`, `#hbsub-calib`/`#calibpane` `data-hostonly`;
+    `convImcHtml` groups `f.groups`, its chunks the chosen text's own until typed (v3.98 patch21; `f.level`,
+    `calib_level_for`, only for its warning), `convImcLinks` beside it.
+- **Plan > imatrix's search (v3.98 patch20)** - `_conv_im_search(repo, ttl)`: the own repo, `conv_named_for` repos from a
+  `search=<name>` list (newest first, `CONV_IMF_NAMED`), every linked repo (`CONV_IMF_LINKED`, paged); a repo is asked
+  (`hub_info(r, ttl)`) only when its list names a candidate (`_conv_im_cand`); `CONV_IMF_MAX` read, the rest counted
+  (`more`). `_hub_list` and `hub_info` take `ttl`; `imFind` with `again` asks anew. Page: `convImFind(s, again)`,
+  `CONV_IMF_KEEP`, Look again (`convImAgain`).
+- **Build with no imatrix (v3.98 patch20)** - `_cb_preview` inserts a `noim` row before the first output (`warn`);
+  page `convNoImSay(s, k)` adds Plan's findings; the card's header says "no imatrix - static quants".
+- **Every log named by its session (v3.98 patch19 a folder per session; patch28 one folder again, the owner)** -
+  `SESSION_T` is the start, `SESSION_STAMP` (`20261114-101409`) its stamp: every session log's writer names its file
+  `<SESSION_STAMP>_<name>` in `log_dir()`, and `main()` puts the stamp in `SESSION_ENV` (`PANDORUM_SESSION_STAMP`) for
+  the fleet launcher. What is kept across sessions carries no stamp (pid files, `tts-*.json`, `tts-timing.csv`,
+  `song-server.json`, `audiocpp-server.json`, `update.log`, `update-result.json`, `voice-samples`, `PORTERROR.log`).
+  patch19's folders (`SESSION_NAME_RX`, `SESSION_GLOB`) stay where they are and are read as sessions: `log_sessions(ld)`
+  lists stamps (`STAMPED_RX`) and folders together, newest first - `key`, `name`, `folder`, `paths`, `label`. Readers
+  that look back use `log_files(pattern)` - the log folder and every old session folder, by file name - `_srv_logs`
+  among them (`srv_<id>_*.log` and `<stamp>_srv_<id>_*.log`). `log_named` takes a page's `"<file>"` or
+  `"<session>/<file>"`; `log_rel` makes one; `LOG_KEPT_RX`'s records are no session's, listed with "~". `session_prune`
+  (in `_background_init`) keeps `session_keep` (`logKeepSessions`, "30"; "0" every one) sessions, never this one's or
+  the proxy's, never a server's newest log or the folder holding it, and deletes the loose logs of before patch19
+  (`LOOSE_LOG_GLOBS`, unstamped names) once that many are kept. `api_logs(want)` lists the sessions with their labels
+  and one session's files ("~" the unstamped ones); page `renderLog(s)`, `logCat` (its prefixes read past the stamp).
+  The fleet script: `$stamp` from `PANDORUM_SESSION_STAMP` (run on its own, its own start's) names its servers' logs in
+  `$logDir`, beside the pid files; `Get-SlotWindows` matches a server's log with or without a stamp, in the log folder
+  or an old session folder. The updater reads `PANDORUM_LOG_DIR`, which the panel sets to `log_dir()` before it starts
+  it.
+- **Recommended setup asks first (v3.98 patch19, a user's report)** - `reco_plan(cfg, take_all)` works the placement out
+  on a config read for it (v3.97's rules) and returns its lines, `unplaced`, `paired` (`reco_paired`: a Remote IP, a
+  trusted host or a client) and `sig` - what it was worked out from; `api_recommend` "preview" returns it, "apply" works
+  it out again and saves only when `sig` is unchanged (else the new preview, `changed`). Paired and not `all`: the
+  providers in Unallocated stay. Page: `RECO`, `recoOpen`, `recoApply`, `recoPaint` (the window), `recoClose`.
+- **Untagged RP models (v3.98 patch19, the owner)** - `HUB_UNTAGGED`, an entry of the bases answer's tag list (on);
+  `hub_kin_keep(found, items, makers, tags, take, rels)` is the one keep rule - Models' `hub_search` takes it with the
+  default relations, `conv_hf_search` with every relation, then asks each kept model's `base_model:quantized:<repo>`
+  list for its BF16 GGUFs (`HUB_LINE_ASK` at most). Page: `hubMakersBtn` beside both tag rows, `hubViaSay`/`hubViaHtml`
+  for both pages' rows; `HUB_ALSO`, `hubAlsoRow` and `hubAlso` are gone.
+- **The Hub's sorts (v3.98 patch19, the owner)** - `HUB_SORT_DEFAULT` ("createdAt") the searches' default, injected with
+  `HUB_SORT_KEY` as `__HUBSORT__` (`HUB_SORT` on the page) for HUBL, HUBD and CONV; `hubSortRows(M)` re-orders on a
+  sort change; `HUB_SORT_NAMES` is Models' and the Converter's one list of sorts.
+- **The model file check (v3.98 patch18, plan section 9)** - `model_file_check(path, tick, stop)`: a. `gguf_parts_read`
+  reads the header whole; b. each part at least its tensors' end (`conv_tbytes`); c. `conv_gguf_parts(path, named=True)`
+  every part here; d. `MC_WORK_EXTS` beside a part; e. `_mc_zero` every `MC_STEP` (8 MiB) of tensor data, `_mc_run`
+  (gallop and halve) to a run's exact ends, `_mc_judge` by shape - under `MC_RUN_MIN` nothing; a padded vocabulary's
+  last rows (`MC_VOCAB`) nothing; to the end of the data, starting or ending inside a row (`_mc_on_row`, `_mc_tol` for a
+  tensor's own zero bytes at its edge), or across tensors not covered whole - refused; whole rows or whole tensors -
+  warn. A file `mc_pub` knows as its publisher's has no zero finding. Queue: `MC`, `mc_want` (force for Check again),
+  `mc_worker` (one at a time; a file changed while read is read again; stopped by `MC["cancel"]`, nothing kept),
+  `mc_keep`/`mc_result` by `mc_sig` (parts' size, time, file id, work files) in `model-hashes.json` under `~check`;
+  `hashes_read`/`hashes_edit` are the store's one lock, and `dup_scan` writes through it keeping the `~` keys.
+  Triggers: `mc_chosen` (api_slot_params; a check of a file no card names stops), `mc_start` (panel start),
+  `mc_sweep` (status_watch_loop), `mc_ensure` (a Start and Launch All wait, outside the config lock). Said:
+  `mc_say` - a refusal by `stack_event` (fleet.log, servers.log, the error log), a warning by `server_note`, both
+  keyed `check:<field>`; a pass resolves, else one grey line. Refusal: `mc_refusal` last in `slot_refusal`; the state
+  carries `refusal` (`slot_refusal_said`; a viewer's through `mask_free_paths`) and `check` (`mc_card`) per slot and
+  `modelChecks` (`mc_view`). Page: `mcBarHtml`/`mcBarInner` under each select, `mcPaint` from `stateRepull` and
+  `renderSlots`, `ctlApply` greys Launch with `s.refusal` behind a "?" and Check again (`model-check`), `mcButtons`
+  greys LLM and Launch All while checks run (LLM also when every server is held). **Verify models**: `MV`,
+  `api_models_verify` (start, status, cancel, repo - host-only), `mv_models`, `mv_one`, `mv_sha` (the duplicate check's
+  hash when its signature holds), `mv_candidates` (a `_hub_list` search by the name's model, each repo's own list,
+  `mv_repo_files`), `mc_pub_put`/`mc_pub_keep` (`~pub`, keyed by the first part's size and file id, so a move keeps it;
+  `hub_download_worker` keeps each pick's); a differing file on a card is a `verify:<field>` warning. Page: `mvOpen`,
+  `mvPaint`.
+- **The Server Terminal and fleet.log (v3.98 patch18, plan sections 11, 12 and 14)** - `stack_event(server, text, kind,
+  key, field, short)` writes fleet.log (`FLEET_LOG`, `FLEET_LINES`, `FLEET_N`) and the server's own story by one call:
+  "tts" `TTSW.log`, "song" `song_log`, "lipsync" `a2f_log`, an LLM server's id `server_note`. `server_note(sid, kind,
+  text, key, field, short, src, label)` - servers.log, `SERVER_NOTES` (a repeat counted), the error log once for an
+  error; `server_resolve`; `server_state_sync` for the state's own conditions (`STATE_KEYS`); `notice_field` maps words
+  to a card field and its few words (`NOTICE_FIELDS`). `stack_watch` in `status_watch_loop` says serving, stopped and
+  exited. `proxy_note` writes the proxy's own failures to its dashboard log through `dash_rows`, the one writer of a
+  plain row there. Page: `stackFetch` (the fleet terminal), `srvTermFetch`/`srvTermPaint`/`srvNotesPaint`, the error
+  window `srvErrCheck` (OK acknowledges, `/api/server-ack`), `listKeepApply` keeps the terminal's height (`data-fixh`).
+- **A Stop that does what it says (v3.98 patch18, a user's report on v3.97)** - the fleet script keeps each window's
+  process id at its spawn (`Start-Process ... -PassThru`, `Set-SlotWindowPid`, `srv_<id>.pid` in the logs folder with
+  its start time); `-Stop` runs `Stop-SlotTree` (`Get-SlotWindowPid` - a pwsh that started when it did - then
+  `taskkill /PID /T /F`), `Wait-PortFree`, `Stop-SlotPort` (its refusals said by `Get-StopWhy`), `Stop-SlotWindow`, then
+  says each listener still on the port ("STILL"); the swap, the clear and a spawn end the old window's tree first.
+  `Get-TcpListeners` reads netstat when WMI answers nothing (a listener by its 0.0.0.0:0 or [::]:0 foreign address, never
+  the localised state word); `Get-SlotListeners` keeps a server's own (loopback or every address). The panel's own
+  readers - `port_owner`, `_kill_port_owner`, `port_holders` (TCP) - run that one function, read from the script by
+  `fleet_ps_fn`. The panel: `fleet_stop_faults` reads the STILL lines by port, `fleet_stop_said` raises a
+  `stop` notice on the card (or clears it) for a card's Stop and for Terminate; `stopFailed` lets the card's Stop go.
+- **Also (v3.98 patch18)**: `llama_version_of` reads `LLAMA_VER_RX` then `LLAMA_VER_OLD_RX` (gotcha 973); the fleet
+  script's `Get-SlotWindows` / `Stop-SlotWindow` / `Show-SlotWindow` find a slot's window by the log path its command
+  line writes (Stop, Terminate and the card's Terminal, `api_show_terminal`); `acpp_build_says` asks a build `--version`
+  only when its `--help` lists it; `tts_pack_held` greys a pack whose `after` release is not installed; `asr_family`,
+  `asr_hotwords_parse`, `asr_request_hotwords` (Phonon-2); `hub_makers_parse`, `hub_kin_keep` (Hub through a parent or
+  a maker - patch19's name); `_hub_gb(n, dec)` / `hubGb` say GiB, MiB and KiB; `pub_list` / `pub_list_keep` (`publisher-lists.json`);
+  `api_debug_save`, `port_behaviour`; `conv_dry_parse` reads `_CONV_FBN_RX` and every pattern anywhere in a line.
+- **In-game song settings (v3.98 patch17, the owner)** - `songGameSect` on the Song Generator page: the bridge's
+  switches (moved from `songBridgeLine`, which keeps the endpoint), the voice switch, the Voice Method
+  (`songVoiceMethod`: "vc" | "ref"; `song_voice_method(cfg, fam)` - "ref" when chosen or while `song_vc_why` says no
+  converter can sing; a converter downloaded or chosen sets it to "vc"), Panel song control (`songPanelControl`;
+  `songInstrRows` - `songInstrLute`/`Drum`/`Flute`, independent weights, `song_instr_draw` by `secrets.randbelow`), the
+  prompts (`songPromptBoxes` - the served generator's, else the selected one's -, `SONG_PANEL_PROMPTS` per generator,
+  `songPrompts` the owner's with `hist_<which>` for Undo, `SONG_PROMPT_UNDO` deep, `api_song_prompt` set/undo/builtin,
+  `song_panel_state` into the state's `songPanel`) and their tags (`songPromptTags`/`songPromptTag`, `songPromptSpans`:
+  a tag list item by item, YuE2's words and MiniMax's prose the board's longest tag first; `SONG_NEG_TAGS`;
+  `song_neg_clean` keeps the drawn instrument out of the negative). `song_bridge_serve`: SkyrimNet's whole style line logged;
+  `song_panel_prompts(f, cfg, fam, sample)` fills `{instrument}`, `{others}` (`SONG_INSTRUMENTS`), `{vocal}`
+  (`song_sn_vocal`, else the sample's voicetype) and `{mood}` (`song_sn_mood`: SkyrimNet's line less `SONG_SN_FIXED`,
+  the vocal and `_SONG_INSTR_RX`) and `song_panel_fill` tidies a tag list; every weight 0 - SkyrimNet's stands. A switch
+  is kept as a switch (gotcha 963).
+- **Audio Transcription (v3.98 patch17, the owner)** - `ASR_TOOLS` (`sense_asr`, `canary_asr`, `parakeet_tdt`,
+  `qwen3_asr`, `crisperwhisper`: repo, listdir, picks, dir, stem, langs, langKeys, itn, opts, licence, note),
+  `ASR_ORDER`; `asrModelsDir` (Models\Transcription, `TTS_FIXED_DIRS`), `asr_tool_root`, `asr_tool_of` (by folder, else
+  by name), `asr_chosen` - the one reader of `ttsAcppAsrModel` -, `asr_request_options`, `asr_files`, `asr_tools_state`
+  (the state's `asr`: names, never paths), `asr_clean` (`_RT_TAGS`, `_RT_QWEN`); `tts_acpp_config` co-hosts the chosen
+  one as id "asr"; `acpp_retry_rung` drops any `"task": "asr"` entry, `acpp_no_asr` for that build and family alone
+  (the state's `asr.dropped`, said on the page); `TTS_PROC["asr"]` the one loaded. Downloads:
+  `api_asr_install` / `asr_install_worker` through `tool_fetch` (the song packages' and tools' fetch, one now),
+  `api_asr_select`, `api_song_tool_list` for a recogniser too; `asr_adopt_copies` moves an earlier SenseVoice into its
+  folder at start - renamed, or copied, checked and put in place whole before the setting names it (gotcha 970). A TTS
+  install fetches none (gotcha 964); the state's lists are the cache's alone (`song_tool_picks(..., fetch=False)`). Page: `asrInstallField`, `asrInstallAsk`, `asrOptions`,
+  `ttsAsrRow`'s selector, language and numbers per recogniser; the timing band "recogniser".
+- **Duplicate models (v3.98 patch17, the owner)** - `dup_scan` at start (after `models_watch_start`): `dup_roots`
+  (`DUP_ROOTS`), `dup_candidates` (`DUP_EXT`, `DUP_MIN`, one per file on disk), `dup_hash` (kept in `DUP["file"]`,
+  model-hashes.json, by path, size, time and file id; per-install, never in a manifest), `dup_in_use` (settings, song
+  packages and tools, TTS codecs; `_dup_strings` reads the config value by value - each card, each JSON setting, the
+  rest - and `dup_launchers` every launcher the panel lists, the cards' own, their scripts) / `dup_use_of` /
+  `dup_uses` (a name alone keeps every copy of that name), `dup_part_of`; `DUP`, `dups_view` (the state's `dups`, the
+  host's alone - `redact_state`, with `dupIgnore`), `api_dups` ("apply": `dupIgnore`, then `dup_apply_worker` on a
+  thread - use checked again, each copy and the kept one read whole again, `recycle_path` - the shell's delete with undo
+  and `FOF_WANTNUKEWARNING`; "later"). Page: `dupWatch` (and the Apply's result), `dupShow`, `dupSend` (gotchas 965,
+  969).
+- **Also (v3.98 patch17)**: `qmShowTip` hides a hover tip and `uiTipShow` shows none of the clicked tip's words (gotcha
+  966); `TTS_SETTLED`, the packs' `wip` and `ttsLabels`' wip label are gone; Hub › Converter's Python waits for
+  `conv_root` - `conv_env_install` refuses, `convPyField` greys and says so (gotcha 968).
+- **ROCm and SYCL (v3.98 patch16, the owner: "the panel will show rocm just like cuda or vulkan")** - lines:
+  `ROCM_BUILD_RX` (llama.cpp `-bin-win-rocm-<ver>-x64.zip`, audio.cpp `-bin-windows-x64-rocm<ver>-test.zip`),
+  `rocm_versions`, `rocm_line_def(engine, v)` (id "rocm", `rocm` the version), `rocm_lines`, `SYCL_LINE`; the walk
+  stores `rocm` (the newest release carrying a ROCm build, at its newest ROCm). Folders: `ENGINES` ("llama", "rocm" |
+  "sycl"; "acpp", "rocm"), `llamacppRocmPath`, `llamacppSyclPath`, `ttsAcppRocmDir`, `rocmDir` (AMD's ROCm, the user's -
+  blank until set); `llamaRocm` and `ttsAcppRocm` record the ROCm a build was made for. Dependencies: `engine_deps(cfg,
+  engine, backend, line, installed, ask)` - `na` for a backend no card here is for (`backend_cards`), else `ok` or `say`
+  with `link`/`linkText` where the publisher states a checksum (`ROCM_LINK`, `INTEL_DRIVER_LINK`): `VCRT_DLLS` in
+  `SYSTEM32` for llama.cpp, `nvidia_cuda_version` against the line's CUDA major, `vk_loader_version` (1.2 or newer, read
+  again after ten minutes), `rocm_installed_version` against the line's ROCm (its major, at least its minor) and
+  `pe_imports` of ggml-hip.dll (its import and delay-load tables through a mapping, kept by the file's time and size;
+  None when unreadable) against the DLLs of the ROCm Folder's bin folders (`rocm_dll_dirs`, `dll_names`, kept a minute
+  by `_dep_walk`), the SYCL build's `llama_list_devices`. The verdicts carry `lineDeps` (what each line's download
+  needs), `deps` (the line an update takes) and `hereDeps` (the build here, asked on its own - a note, never the button;
+  gotcha 960); `api_engine_assets` each line's; `api_llama_install`, `api_higgs_install` and the TTS page's install
+  refuse before fetching, the last taking the newest line this PC can run (`cuda_line_runs`). Which card runs which:
+  `gpu_backend(g, cfg, engine)` - `ALT_BACKEND`, `alt_ready`, `card_device` (whole names first, each device once, the
+  detection's cards alone; gotcha 961), `backend_devices` (`llama_list_devices`, `acpp_list_devices`, both read by
+  `devices_listed` - SYCL's Level Zero index from its start-up table), asked by `backend_refresh` once per build and
+  again at a detection and before a launch, for the launched cards' builds alone; a run that does not finish keeps the
+  last answer (gotchas 957, 962). `backend_env` (ROCm's DLL folders on PATH, `ZES_ENABLE_SYSMAN=1` for SYCL); `PIN_VARS`
+  rocm/sycl, `PIN_VALUE_RX`, `_gpu_pin_value(cfg, id, engine)`, `pins_join` (a SYCL pool one selector - the servers' and
+  Hub › Converter's, whose `conv_gpu_env` takes `backend_env` too); `backend_ps1_lines` and `ps1_backend_env` (a
+  launcher's build's own lines, tagged, moved with it); `acpp_backend_word` ("hip"); `fleet_wait_for` holds SYCL as a
+  budgetless Vulkan card; `CONV_TEST_DEV` ROCm0/SYCL0; `gpu_diag_lines` names each build's devices and readiness;
+  `tp_view` allows ROCm and SYCL (tensor parallelism holds flash attention on itself, `TP_FORCED`),
+  `llama_split_modes(cfg, backend)`. The check before switch: `stage_path` and `stage_dir` (`<folder>.pandorum-new`),
+  `build_check` (`DEV_PREFIX`, `WIN_START_FAULTS`, `BUILD_FAIL_RX` for the build's own words, the --version read by
+  `llama_version_of`), `stage_move` (each replaced file set aside, put back on a failure), `stage_swap` (audio.cpp's
+  folder whole), `archive_kept`; the install record's `link` (gotcha 956). Page: `llField` per backend (four),
+  `acppEngineHtml` (four), `depNote`, `depsBlocked`, `a.deplink`, `.cudadep`, `cudaLinePick`'s `deps` and first choice,
+  `installErrorHtml`'s link, the state's `acppBackend` read by `audioUse`, Folder Settings' rows. `log_roots` names
+  every build's folder (gotcha 958); `redact_state` masks the running file's path.
+- **CUDA lines from the release (v3.98 patch15, the owner: "whichever version the user intends to install/update, then
+  the panel will automatically show the supported cuda toolkit versions only")** - `CUDA_BUILD_RX` (per engine: a build
+  zip and its runtime zip, Windows x64), `cuda_versions(engine, assets)` (the versions with both, by `cuda_ver_key`),
+  `cuda_line_def(v)` (a line worded from its version: 13.x RTX 20-series and newer, driver 580 or newer; 12.x Maxwell,
+  Pascal and Volta, below 12.8 not for RTX 50-series), `cuda_lines(engine)` (the last walk's `cuda`), `cuda_line(engine,
+  id)` (itself while built, else the newest of its CUDA major newer than it; "" the newest; None with none),
+  `cuda_retired(engine, installed)` (`retired`, `successor`, `note`; nothing while the walk holds no lines),
+  `walk_err(got, backend)` (the walk's `err`, or for CUDA its `none`), `cuda_no_line(engine, asked, err)` (why no line
+  stands, in the label's words). `lines_latest` stores `cuda`: each toolkit's newest complete build anywhere in the
+  walk, kept by `walk_entry` (tag, release, asset, the release's assets) - a file whose `state` is not "uploaded" is not
+  there, and a toolkit ends when a newer one of its major is built in a newer release or the last `LINE_GRACE` (3)
+  releases with CUDA builds lack it (gotcha 952); `none` names a list read with no CUDA build; a walk that could not
+  reach GitHub, with no good answer under it, lives `WALK_FAIL_TTL` (60 s) - a rate limit (`limited`) the quarter hour.
+  `release_with_build`, the second walk, is gone: the installs take the walk's entry for their line (`_hit15`, `_hit70`)
+  and pick the build and its runtime from that release (gotcha 955); the TTS page's install keeps a working engine no
+  line stands for (`_kept15`). `engine_lines` is `cuda_lines` and Vulkan, and for audio.cpp its CPU build.
+  `llama_engine_verdict` and `acpp_engine_verdict` walk first, installed or not (gotcha 949), and add `cuda_retired`;
+  state `retired` for both engines when no newer line of its major is left. `api_engine_assets` answers `lineDefs` for
+  the backend asked, `err`, and `cuda_retired` for an installed build. Page: `instEngineField` (the retired pill and its
+  note), `instLineRow` (`heir`: the successor's Update available!), `acppVerdict` (`retired`), `cudaLinePick` (`stand`:
+  the installed line while built, else its successor; `ask`: none to stand, nothing preselected; `newest`: the engines'
+  callers preselect their newest line, the song tools their first file - gotcha 953; no lines, the reason); the two
+  callers take the lines from `/api/engine-assets` (`fr`). `ttsStatTick` and `llStatTick` ask only while their pane is
+  on screen (`offsetParent`).
 - **Four more TTS (v3.96 patch3)** — `TTS_PACKS` gains `index_tts2` (IndexTTS-2.5), `qwen3_tts` (Base 1.7B and
   0.6B), `miotts` and `voxcpm2`, each read from audio.cpp's `model_specs/<family>.json`; `dots_tts` gains SOAR. Pack
   keys: `more` - a family's other folders (`tts_pack_sources`, `tts_repo_files` lists them all, best quant then the
@@ -296,18 +1673,1000 @@ construction, not to `build()`.**
   `_TTS_INSTR`; `_tts_acpp_once` writes each - `instructions` (gotcha 737), the text's `(style)` prefix, the request's
   `options`. Start: `tts_pack_refusal` in `_api_tts_server`. Page: `ttsAsrModeOf`, the held select in `ttsAsrRow`,
   `codecOf` in `ttsFamPaint`, the guide's extra download lines.
+- **Four more TTS, and audio.cpp v0.9.2 (v3.97 patch7)** — `kitten_tts2`, `cosyvoice3`, `moss_tts_nano` and
+  `fish_drama3`. Pack keys: `since` - the first release carrying the family (`tts_pack_since`: the state's `off`,
+  greyed in `ttsEngOpts`, and `tts_pack_refusal`); `cache` - the prepared-voice options and the release each needs,
+  sent at `TTS_CACHE_SLOTS` (`acpp_at_least`, gotcha 777); `untranscribed` - the options sent without a transcript, or
+  None (gotcha 780); a source's own `repo` (gotcha 778); `pick` - the file the dialog recommends where the best-ranked
+  quant is not it; `labels` - a file's label in the dialog; `pinram` - Drama 3's pinned experts, sent "true" only while
+  the PC's free RAM holds the chosen file. `tts_arch_pack` matches an exact architecture first (gotcha 779). The speech
+  request sends `max_tokens` alone. `--load-progress 1` from v0.9.2: `tts_load_progress` reads the server log since
+  `TTS_PROC["log_at"]` for the TTS page (`sv.load`) and says each quarter in the Audio Terminal. patch8: the state's
+  `ttsPacks` and the song packs sorted by label, case ignored; `since` in the state for the greyed row's short label;
+  `selFitWidth` sizes an open `ttsengsel` menu to its widest row, up to the window's edge.
+- **Two more TTS, a song generator and a second Voice Converter (v3.98 patch14)** - `xtts_v2` and `ming3_tts`. Pack
+  keys: `beside` - the files a model needs beside it, from its own folder of the repository (`tts_repo_files` gives each
+  entry its `with`, `tts_size_range` counts them, the install fetches them into the model's folder; gotcha 939);
+  `parts` - an architecture that is the pack's part, not the pack (`tts_part_pack`, read first in `tts_arch_pack` and
+  `tts_model_family`; `tts_codec_of` and `tts_part_word` name it in the scan); `transcript: "none"` (`tts_ref_text_for`
+  answers "" for it); `reads` - the sampler names a family takes in the sliders' sense, filtered in `tts_samplers`
+  (gotcha 940). `ACPP_UNKNOWN_OPT_RX` reads a model's name of up to five words (gotcha 938). Songs: `yue2` is a
+  directory package; a directory package names its mix's session options (`mix_options`, gotcha 943); the Model
+  selector's save is `songModelBody` - a mix by its disk entry's kind - and a variant the save names is kept when the
+  generator changes with it. Ming's `refmax` (a transcript only with a sample that short, `wav_secs`) and `reseed` (a
+  retry another seed); `transcript: "none"` turns the recogniser off (`tts_asr_mode`). Vevo2's request: `use_pitch_shift`
+  false and `audio_chunk_duration_sec` `VEVO2_CHUNK_SEC` (gotcha 945).
+  `SONG_TOOLS["vevo2"]`, task `svc`; a converter carries `vc`; `song_vc_choice` (the setting `songVcTool`),
+  `song_vc_why`, `song_vc_body(..., tool)`; `SONG_PROC["vc"]` is the converter the server loaded (gotcha 942). Page:
+  `songToolRoles`, one selector a role, an option `fam|file`; each converter's block named for it.
 - **The v3.97 sweep** — one lookup per thing that was written several times: `_srv_logs` / `_latest_srv_log` (a
   server's logs, its id escaped; gotcha 742), `_k32_proc` (a process handle), `_tts_files_key` (a pack's listing),
   `_hi_fetch_listed` (one file of a TTS download - the models and the codec). The emoji picker's shipped marks are
   `PROV_MARKS`, injected from `DEFAULT_PROVIDER_EMOJI` as `__PROVMARKS__`, as `__TSKINDS__` is.
+- **Lip sync for BFA (v3.97 patch1, its import since patch2, its log since patch3)** — Better Facial Animations' Audio2Face-3D models run here for the BFA Remote
+  Bridge, an SKSE plugin on the gaming PC built apart from this repo. The protocol is BFAR v1, and v2 since patch8 (`bfar_*`, `BfarReader`,
+  `BfarClient`; `BFAR_E_CLOSE` - after 1, 2, 5 and 6 the stream is closed). The runtime is the user's own ONNX Runtime
+  1.24.4 through ctypes (`ORT_SLOTS`, counted from `onnxruntime_c_api.h` at v1.24.4; `OrtRuntime`; `ort_load`; gotcha
+  743). The worker is `a2f_worker`, run as `fleet-panel.py --a2f-worker`: its settings come on the first line of stdin
+  and its commands after (`stop`, `net`, `test`); its events go out as JSON lines; the end of stdin ends it. Inside it,
+  `A2fCore` keeps one session per file and override set, warmed up on zeros, with a lock per session, and `A2fServer`
+  runs `listen` and `conn` (gotcha 746). What the server says (patch3): a connection is a record in `conns`; its calls
+  are stretches of speech (`note_run`, `flush`, `flush_idle` from the worker's tick, `A2F_GAP`), each said as one line,
+  a warning past `A2F_SLOW_MS`, an error with `a2f_hint`'s reading of DXGI and memory codes; refusals through
+  `refusal` (`A2F_ERR_SAID`); each end through `end`, with why; no idle limit, `a2f_sockopts`' keepalive instead (gotcha 752), and TCP_NODELAY (patch28).
+  The figures every `A2F_REPORT` seconds add the slowest call and the failures (`window`). One `a2f_role` for the
+  import and the server. For the BFA Remote Bridge 1.1 (patch4): `A2fCore.ensure` answers a model already loaded
+  without the load lock (gotcha 755); log lines carry the client string's 120 characters; the bridge's status check
+  is `A2F_PROC["check"]`, shown under the last HELLO; the start line gives the time in UTC; a slow call and a model
+  left out are said in the bridge's terms - it answers BFA without the server, and the game's own lip sync plays.
+  patch5: the slow-call line is the bridge agent's wording (it waits up to its Timeout, 1000 ms by default; past it
+  BFA drops the line); `lipsBridgeName` reads the bridge's version off the client string and `lipsBridgeVerHtml`
+  (`#lipsbridgever`, refreshed by `lipsTick`) names the bridge last heard - from an open connection, the last HELLO or
+  a status check. patch7, for bridge 1.2.0 (protocol version 1; the Project doc `claude/BFA Remote Bridge 1.2 -
+  agreement.md`): the texts say each call waits a fixed 1000 ms on the bridge; the different-file detail names the
+  sets held (`a2f_set_of`); HELLO_OK's server string ends ", ORT <version>"; `lipsBfaVer` reads the client string's
+  "BFA x.y.z.w" and `lipsBridgeVerHtml` says when no set is that version; `A2F_SIZED` (gotcha 781); `a2f_one_line`
+  (gotcha 782). The bridge this side was built against is BFA Remote Bridge v1.1.1 (tag, 359639b; v1.1.0 is
+  4c47301; the `feat/bridge-1.1` branch and f56a6e2 no longer exist). The page is in the TTS page's form:
+  `tsectTip(text, tip)` bands, `ttsTitle` titles, the switches' words white (`#dpane-lips .swrow .swlab`), the prose in
+  the tooltips, the warnings in view.
+  patch8, protocol version 2 with bridge 1.3.0 (the Project doc `claude/Patch8 plan.md`; the bridge's PROTOCOL.md):
+  `BFAR_VERSION` 2, `BFAR_VERSIONS`; `bfar_read(sock, conn_ver)` returns (type, payload, version), the connection's
+  version is its first frame's (`rec["ver"]`) and every answer and error goes out in it (`bfar_v`; gotcha 800).
+  NOTICE: `A2fServer.notice`, events `notice` and `noticeclear` (a RUN answered from that bridge), `A2F_PROC["notice"]`,
+  `a2f_status`'s `notice`, `lipsNoticeHtml` inside `lipsBridgeLineHtml` (gotcha 799). FIND and FOUND: `find_listen`
+  (UDP on every address, only with a Remote IP), `find_loop`, `bfar_find_read`, `BFAR_FOUND_EVERY`; the worker's
+  settings and `net` carry `remote`, its `listening` event `find` (`A2F_PROC["find"]`). The port check's `lipsudp` use
+  (`_bind_ok(..., udp)`, `port_holders(pairs, udp)`; Windows' reserved ranges are read for TCP only). The HELLO line
+  and the page name the version (`lipsBridgeVerHtml`). A RUN's model is a base name and a tensor's name at most 255
+  bytes, as every name - else error 1 (bridge 1.3.0's own tests). `find_loop` lives through any one datagram (gotcha
+  808). Bridge 1.3.0's own tests (`tools/test_reference_server.py`) pass against `A2fServer` behind the reference
+  server's command line, and the panel's `BfarClient` against its reference server (`w/p23/t`, not shipped).
+  The agreement is the Project doc `claude/BFA Remote Bridge 1.1 - agreement.md`. `A2F_MODELS` holds BFA's roles, each with every layout BFA has
+  shipped under its name (patch27): their overrides, and the tensors BFA sends and reads; `a2f_fits` checks a model's
+  tensors against one, `a2f_layout` finds the one a file has - the import's check and label (gotchas 745, 1041).
+  Only BFA's own files run: of the copies across the imported sets, `A2fCore.ensure` serves the one with the bridge's
+  size and SHA-256 (gotcha 748). Panel side:
+  - Process: `A2F_PROC`, `start_a2f_server`, `stop_a2f_server`, `a2f_reader`, `a2f_event`, `a2f_sync`, `a2f_selftest`,
+    `api_a2f_server`, and `api_a2f_status`, which the page polls every 2 s while it is shown.
+  - Card: `a2f_card` and `a2f_dml_pick` (gotcha 744); Run on CPU is `a2fCpu` (`a2f_sel` says which was chosen).
+    Network: `a2f_net` with `lan_allow`, the provider ports' rule, now one function.
+  - The import (patch2): `api_a2f_import` (start, stage, staged, cancel, dismiss, remove) and `a2f_upload`, a
+    raw-body route before the JSON cap. `a2f_source` opens a folder, an archive (`arc_open`: `Sz7Arc`, `ZipArc`;
+    gotcha 747) or one file; `a2f_what` names each file; `a2f_version` reads FOMOD's info.xml, MO2's meta.ini
+    (`a2f_meta_up`) or the name; `a2f_import_job` extracts the recognised files into `.incoming` with their SHA-256,
+    reads each model (`onnx_io`, gotcha 750; `a2f_labels_of`), and `a2f_place` puts each set's files in place with its
+    record, `lipsync-set.json`. One import at a time: `A2F_IMPORT`, running until its job folder and the upload it
+    read are removed (retold v3.98 patch4, gotcha 873). From the Remote PC (patch7): `/api/a2f-upload` and
+    `REMOTE_A2F_ACTS` (stage, staged, cancel, dismiss) for the viewer `remote_pc_asks` admits; its upload only into an
+    upload folder it made (`_A2F_STAGE_FROM`), and what it sent imported with `remote` set: `a2f_dll_check` keeps a
+    runtime DLL only when `a2f_dll_signers` (`Get-AuthenticodeSignature`, one PowerShell for all) finds it Valid and
+    `a2f_dll_refusal` its signer's O=Microsoft Corporation - else it is left out, `unsigned` in the report (gotcha 783).
+    The viewer's `state.a2f` is `a2f_remote_view`: the import and the sets, masked. Its page is `renderLips`'s remote
+    branch: the drop box, Add mod (`#lips-file`, `lipsAddMod`, one sender `lipsSend`), Cancel and Dismiss (`data-rpcok`,
+    hidden from any other viewer), the sets without Remove; `#asub-lips` shows on `body.remotepc` alone.
+  - Files: `a2fModelsDir`, Models\LipSync, padlocked - a set per version (`a2f_library`, `a2f_set_view`,
+    `a2f_file_view`), the server's runtime the newest set's; `a2fLoad`, the last HELLO's ready copies with their
+    SHA-256, loaded at the next start. patch1's `a2fDir` and `a2fUse` are dropped as a config loads (its offer left in
+    patch7; the folder is not touched). The selector, `A2F_CATALOG` and Hub > Lip Sync Model left in patch2.
+  - Log: `<stamp>_lipsync.log` through `stamped_log` (the song log's writer, now shared), merged into the Audio Terminal
+    as L, in `--lc-ls`; its last 40 lines in `A2F_ACTIVITY` for the page (patch3). The worker's stderr is a pipe of its
+    own, read by `a2f_err_reader` through `a2f_err_text` (gotcha 751); its events are `log`, `warn` (the lip-sync log
+    alone) and `error` (Log > Errors too).
+  - Page: `renderLips` - the import (`lipsImportHtml`, `lipsReportHtml` - since patch7 one notice, a line per source:
+    transferred (the report's `sent`) and scanned, what it added, from each set file's and left-out's `src` and the
+    set's `licNew`; the picker's button Add manually; the drop, `lipsDropInit` / `lipsDropped`,
+    filtered by `lipsTakes` from the state's `takes`, gotcha 749; the picker's `_pickThen`), the sets (`lipsLibHtml`,
+    `lipsSetHtml`, `lipsFileHtml`), then the server - its open connections in `lipsModelsHtml`, then Activity,
+    `lipsActivityHtml`, both refreshed by `lipsTick` from `api_a2f_status` (patch3).
+  Proven against the real ONNX Runtime 1.24.4 (Linux, CPU) with stand-in models of BFA's names and shapes: results bit
+  for bit a local run's, a V3 chain of 12, concurrency, the worker killed mid-request (`w/p14/proof`); the import from
+  real 7-Zip and zip archives, a 4.3.1 and a 4.3.2 bridge each served their own V3 (`w/p15/proof`); the server's lines
+  and the stderr reader on ONNX Runtime's own UTF-16 output (`w/p16/proof`; not shipped). Not
+  proven: Windows, DirectML, BFA's real files, and the bridge itself. The bridge's side of things is the Project doc
+  `claude/BFA lip sync - PandorumLLM side.md`.
 - **Providers (v3.96)** — BioForge 1270 (the BioForge mod's `Bioforge` entry), PE-Letters 1271 (the Political
   Engine's `Political_letters`), Rel-Judge 1272 (SkyrimNet-Relationships' `Snrom_judgement`; Relationships 1268
   carries its `snrom_background`), in `DEFAULT_PROVIDERS_BY_EXPECTED_PORT[1238]` and the default config,
   unallocated. The names are the panel's, the entries SkyrimNet's. One table of marks, `DEFAULT_PROVIDER_EMOJI`
   (gotcha 729); colours in `PROV_COL`; the picker's `emos` offers every shipped mark.
+- **One placement per provider (v3.97 patch6, the owner's rule)** — SkyrimNet holds a provider by its providers.yaml
+  name, `prov_yaml_id(p)` = `<Title>-<port>-PandorumLLM`, once. Between a host and a client connected both ways - on the
+  host's Client Panels and answering (`FLEET_FRESH`, 20 s, the tab's Active), and trusting it (Trust my host) - a
+  provider placed on a server and switched on in one panel (`fleet_mine`; `prov_in_yaml` leaves out PTI, PME, port 0
+  and Test1-3) is placed in no other. The client's hello, for its trusted host alone (scope `relay`), carries `placed`
+  and its `remoteIp`; `fleet_clients` reads them off `PEERS` with why a client is out of the group; `fleet_group` is
+  who holds what, as this panel knows it; `_peer_read` sends `fleet_tell(n)` in the `FLEET_HDR` header to a client
+  whose last hello trusted this host, and the client keeps it in `HOST_FLEET` (`fleet_take`, every value checked, a
+  read in another scope ignored). `_peer_sig` ends with `placed`, and a change of it sends a `state` event. The state
+  carries `fleet_view`: `ids`, `claims` (grey here), `doubles` (red here), `blockers`, `onClients`, and whether the
+  file generated, written or downloaded is current (`gen`, `written`, `fetched`). `fleet_refused` refuses
+  `api_provider_move` onto a server and `api_provider_edit` switching one on; `api_recommend` leaves such providers
+  where they are and says so. Page: `fleetOf(pid)`; `provNetBox` greys (`fleettaken`, a link mark and where) or reds
+  (`fleetdbl`, "also on"); the drop on a server is refused on the page too. Gotcha 761.
+- **The fleet providers.yaml (v3.97 patch6)** — `fleet_entries(cfg)`: every provider the host knows, placed or not,
+  at its `panelIp` - at a client's address (`peers` addr, its IP) where that client has it placed - and each one a
+  client placed that the host does not know; names unchanged. Blockers: no `panelIp`; this panel a client; a
+  registered client not connected, not trusting, or too old to say what it placed; a provider placed twice. Warnings:
+  a port not live here; not placed yet; a client whose Remote PC is not the PC SkyrimNet calls from (`remoteIp`, else
+  `panelIp`). `yaml_compose(base, rows)` is the one composer - Generate, Write and the Remote PC's download - taking the
+  PandorumLLM entries out of the base (`PANDO_BLOCK_RX`) and keeping its line endings. `fleet_sig(rows)` is the
+  file's fingerprint (names and addresses); `yamlFleetSig`, `yamlWrittenSig`, `yamlFetchedSig` record what each was
+  built from (in `HELPER_FLAG_KEYS`; Reset steps clears them), and `yaml_file_sig` reads a file's back, cached by
+  mtime and size. `yaml_base_refused(name, content)` is the one rule for a base: SkyrimNet's Providers.yaml by name,
+  a top-level `providers:` key - for the host's Add (`api_yaml_load`) and the Remote PC's. `api_yaml_mo2`, the drop-in
+  zip no page called, is gone. Gotcha 765.
+- **Find Providers.yaml and Write (v3.97 patch6, the owner's rules)** — only
+  `<modlist>\overwrite\SKSE\Plugins\SkyrimNet\config\Providers.yaml` (`YAML_TAIL`). A modlist is a folder holding
+  `ModOrganizer.ini` (`MO2_INI`); `mo2_overwrite(inst)` follows its [Settings] `overwrite_directory` (`%BASE_DIR%`,
+  `@ByteArray(...)`, `base_directory`). `mo2_instances(start)` walks up first; else it searches down - never into a
+  modlist, no links or junctions, no system folders, `YAML_FIND_DEPTH` 6, `YAML_FIND_DIRS`, `YAML_FIND_SECS` 20,
+  `YAML_FIND_MAX` 40 - and says when it stopped short. `api_yaml_find` is in `NO_CFG_LOCK` and saves `yamlTarget`,
+  `yamlTargetInst`, `yamlTargetName` under `CFG_LOCK`; none of them is in `DEF_SETTINGS`, so `/api/settings` cannot
+  aim Write anywhere; `redact_state` masks all three. `api_yaml_write` checks the place again (`yaml_target_refused`),
+  builds on the file itself, copies it to `Providers.yaml.<YYYYmmdd-HHMMSS>.bak` beside it, then replaces it through a
+  temporary file - its byte-order mark kept - and writes nothing when nothing would change. Page: `yamlFind` (the
+  folder picker with `_pickLab`'s words), `yamlChoose` for several, `yamlWrite` with a confirmation. Gotcha 764.
+- **The Remote PC's providers.yaml (v3.97 patch6, the owner's decisions)** — `/api/yaml-fleet` is the one yaml door in
+  `REMOTE_POST_OK`; `api_yaml_fleet` answers the host and a viewer whose address is the Remote IP (`remote_pc_asks`;
+  `do_POST` now sets `_REQ_SCOPE.ip`), builds on the Providers.yaml the page sends or on the host's base, writes no
+  file, and records `yamlFetchedSig`. `/api/state` tells a viewer `viewerRemotePc`; `remotePcPage()` and the body
+  class `remotepc` show it Proxy > SkyrimNet YAML (`#dsub-yaml` lost `data-hostonly`), drawn as `yamlRemoteCard` -
+  Add and Download, the file kept in the page alone (`YREM`), saved as a Blob. One drop box for both cards:
+  `yamlDropHtml(where)`, `yamlTake(file, where)` (by name first), the document's drag handlers on `#dpane-yaml`.
+  Gotcha 763.
+- **The guides (v3.97 patch6)** — the Main Guide's steps keep one text each, `bullets(st)` (`stepBullets(i)`): the
+  box's tip, the "how:" line and the description a click shows (`helperPick`, `#helper-desc` between the grid and
+  the log) are drawn from it - `tip` and `HELPER_DESC` are gone. A box's own `Go there` (`.ggo`) is the jump the box
+  made. Step 5 is done by providers on Active clients too (`fleet.onClients`); step 6 is current when the file
+  generated, written or downloaded is; step 7 is `written` on one PC, `fetched` on two, and the tick by hand stays.
+  `UG_SUBS` gains `yaml` third: `renderYamlGuide` (`ugGo("yamlguide")`, linked from the card's "?", steps 6-7 and
+  the Network Guide). The card's paragraph went into `yamlTips()`. The Network Guide delivers the file by setup and
+  says what trust now carries; the Permission Tree, Trust my host and Client Panels say so too.
+- **The guides' own way first (v3.97 patch8, the owner's rule)** — a step is the panel's installer or Download; the
+  by-hand way is `guideFold(id, title, body)` at the step's foot, closed until opened, `GUIDE_FOLD_OPEN` keeping it over
+  the redraw (act `guideFold`). The TTS Guide's models fold names each repository the packs download from, with the
+  TTS it is for (`repoFor`: "Every TTS here but ..." for one most of them use, else each TTS and, for one of several
+  sources, its folder) and the codec's folder for a pack with `codec`; a viewer's says the rest is on the AI PC's page.
+  It builds no command since patch8 hotfix2 - `tts_fetch_cmd`, `tts_by_hand` and state `ttsPacks[].byHand` are gone; a
+  by-hand download is the user's own, from the repository's page. The engine's fold
+  names the releases page and each backend's folder: the panel keeps no archive's SHA-256 between Installs. The Main
+  Guide's first bullet names the Hub (route `hub`; Hub › LLM and `hubllm` until v3.98 patch5) and `modelsDir`; the SG
+  Guide reads `state.song.modelsDir`,
+  `outDir` and `acppMin` (gotcha 801).
+- **One download tree (v3.97 patch8, the owner's rule)** — `model_home(facts)`: (family, size), (family, "Drafts"),
+  ("Decision", family, size), () where it stays, None for a projector, which goes where its folder's models go;
+  `folder_word` (a "/" is "-"). `model_sort_plan(cfg, only)` (`_gguf_groups`, `_sort_dest` - gotcha 803 - and
+  `_pack_moves` for the TTS and Song Generator packages' `was` folders), `model_sort_apply` (pre-checked, a model whole
+  or not at all, emptied folders removed but never a root, `repoint` of the caller's config and the one on disk under
+  `CFG_LOCK`, `SORT_PATH_KEYS`), `model_place(folder)` at the end of the Hub's downloads - and the Decision Model
+  page's until v3.98 patch5 - which land in the repo folder first (`hub_dir`, `decision_dir` until v3.98 patch5).
+  "Already here": `model_on_disk` over
+  `files_by_name` (`_BYNAME`, three levels, `model_scan_skip`), a projector by SHA-256. Packs: `dir` is the family and
+  variant (`os.path.join`; gotcha 802), `was` the patches-before folder, read by `tts_pack_sources`, `tts_codec_path`
+  and `song_pack_root` until the Sort moves it. `tts_models_root(cfg)`: the TTS Download writes to the TTS Models
+  Folder as set. `modelAutoSort` is dropped as a config loads. The review's fixes: an old folder holding the new one
+  (gotcha 806), a move a rename (807), a download just checked replacing the same file at its place (`fresh`, 812),
+  only the folders the moves emptied removed (811), each TTS's remembered model in `ttsPerFam` re-pointed (810).
+- **A run's days in the terminals (v3.98, the owner's report)** — `RUN_LOG_KINDS`, `this_runs_log(path)` (this run's
+  stamp or the proxy's), `log_anchor(path)` (the file's last write; an earlier run's never later than `PANEL_START`),
+  `log_dates(lines, anchor)`, `dated_lines(lines, dates)` (never between a record and its rows), `dated_tail(lines, n)`,
+  `date_line(d)` = `SEAM_MARK + "date YYYY-MM-DD"` (`DATE_LINE_RX`). The dashboard tail and the spoken-line tail
+  carry them; the Audio terminal's merge sorts by (session, date, clock, order) and shows none. The page: `dayOrd`,
+  `tailClock(lines)` in `ttsSpokenLines`, `spliceTts` and `bundlePlayer`; a date line is no run seam to `seamAt` or
+  `dashSeam`; `dropDateLines` before painting and in Copy raw (gotcha 815).
+- **SkyrimNet's cancels (v3.98, the owner's p8 session)** — `_forward` opens a chat's call through
+  `build_opener(_WatchHandler(self.connection))`; `_WatchedConn.getresponse` waits on llama.cpp's socket and
+  SkyrimNet's, and on SkyrimNet's close (`_client_gone`: readable, nothing to read, nothing consumed) closes upstream and
+  raises `_ClientGone` - also before sending, for a call that waited at the GPU gate. A close mid-reply closes upstream
+  at once. `report(..., cancel={stage, s})`: the row ends "cancelled by SkyrimNet" before its id, the payload carries
+  `cancel` (the viewer says CANCELLED), no unvoiced-lines note, no statistics fold (gotchas 816, 823).
+- **Only this PC's pages read the servers (v3.98, the owner's call)** — `build_param_launcher` writes
+  `--cors-origins localhost` when `llama_help(cfg, be)` lists it (gotcha 817); `LAUNCH_FLAGS` names it. The panel and the
+  proxy reach llama-server from Python, where CORS does not apply.
+- **No call to huggingface.co at start (v3.98, the owner's call)** — the start job's listing of every TTS pack (p113)
+  and its "TTS voice packs" step are gone; the download chooser (`/api/tts-files`) reads a pack's listing, and the size
+  label appears once it has been read. Since v3.98 patch11 (the owner: the sizes "at all times") the TTS page asks for
+  the listings of the packs it shows without one (`/api/tts-sizes`, `tts_sizes_ask`): host only, in the background,
+  each pack once a run - still nothing at start.
+- **The TTS audio queue (v3.98 patch1, the owner's design)** — `_AQ` (`items`, `pend`, `last`, `ver`) under `_AQ_CV`,
+  one clock `_aq_now` (monotonic; a row's `at` is the wall clock's, shown only), one rule pass `_aq_run`, which the
+  waiters, the doors and the 0.2 s loop `_aq_loop` all run. A `line` goes making, waiting, sending (released, being
+  handed over), then game or failed; a `thought` waits in `pend[pid]`, then due, making, ready, playing, and played,
+  skipped, stopped or failed; a click's `replay` goes queued, playing and on. The TTS door asks the speech ledger once
+  (`_pl = speech_place(raw)` in `_run_inner`) and hands that answer to the mood arm, the queue and `say_line` (`place`,
+  and `order` - the terminal's `#n`). `aq_line_open` (a line of another reply, or the player's, ends the reply before;
+  the player's skips a thought not started), `aq_line_wait(eid, secs)` (released once nothing the panel plays is ahead
+  of it, at most `AQ_CAP_S` - what is ahead then stops - and started at the release: the game's model `g0 = max(now +
+  th_start_lat(), game end + AQ_GAP_S)`, `g1 = g0 + secs`; while it is sending it blocks what comes after it and
+  `_aq_game_end` holds it to no sooner than if it went that moment), `aq_line_done` (the hand-over moves the model with
+  it; a closed reply whose every sentence was asked for - `speech_reply_voiced` - ends; guarded, so nothing it raises
+  keeps SkyrimNet's request waiting). A closed reply also ends when the door has been quiet `AQ_IDLE_S` since its last
+  line, or after `AQ_ORPHAN_S`; a later line of it puts its thought back behind it (`thought WAIT`). `aq_thought(pid,
+  who, text)` from `thought_lines` (skipped when the player answered the reply first); `_aq_make` makes it once its
+  reply has no more lines; `_aq_fits` skips one that would hold the next line past the cap; `_aq_play` sends `aq-play`
+  (a click's to its page alone, `only_uid`) and keeps the pages it went to (`sse_audio(..., uids=)`, `it["pages"]`);
+  `aq_played(key, refused, uid)` takes a page's report (`/api/tts-played {q, uid, refused}`) from those pages alone, and
+  the sound has ended when each has said so; `aq_click` is a click (`/api/tts-queue-play` with its `kind`: a thought - a
+  thought alone - with no audio is made through `api_tts_thought`; one the queue holds for its reply is taken by the
+  click and plays next on that page, and the same page's second click is told so - `_aq_dup`, `_aq_held`,
+  `aq_thought_queued`; the panel's own audio waits in the order it joined, `_aq_insert`); `api_tts_queue(scope)` is the
+  list (`/api/tts-queue`, a viewer's read, its text masked). The mood arm reads a placed line's tags from the reply as
+  it streamed (`speech_raw`, `mood_tags`, `MOOD_TAKEN` per record) - a line the ledger could not place reads its
+  speaker's newest reply (`speech_latest`) on the same count, and nothing is waited for; the completion's entry is for a
+  line no reply in the ledger holds. The calibration terminal says every DUE, PLAY, SKIP, STOP, FAIL, WAIT, CLICK and
+  HELD. Page: `aqAudio` (`#aqplayer`, put back by `aqMount` after a redraw), `aqPlay` (an audition gives way), `aqStop`,
+  `aqYield` (and a queued line gives way to an audition - one playback panel-wide, patch32), `aqClick(el, aid, who,
+  text, kind)` (a framed page plays what has audio where it is, and its field says the client's queue plays on the
+  client's page), `aqMark`, `aqWaitMark`, `aqNoteMark` and `aqBadgeTick` (the red pulse and the countdown on the row
+  that was clicked - `src` - or a note when it will not play), `ttsQueueSect`, `aqPaint` (one request at a time, through
+  the page's own fetch; marks pruned), `aqListHtml` (a play button only where there is something to play), `renderAq` (a
+  viewer's Audio > TTS Queue, `asub-aq`); events `aq`, `aq-play`, `aq-stop`. `/api/tts-thought` is gone: a click on a
+  thought is a click on the queue. Section 14.9 has the evidence; gotchas 824-840.
+- **The repeat watch (v3.98 patch2, from the MO2 agent's proposal)** — `repeat_find(req, said, who, thoughts)` reads
+  the request: SkyrimNet files the speaker's lines and thoughts as assistant messages before its last user message
+  (the final instructions), and with them the events about the speaker; an assistant message after the final
+  instructions is the panel's own opener. `_repeat_event(text, who)` tells an event from a turn: a mod's `Name Name:`
+  head, or the speaker's whole name outside the asterisks of their own narration in a message with no word in the
+  first person (`_REPEAT_I_RX`); a thought is always a turn, and several lines alone are no event (gotcha 846). The
+  reply's line and its thought are each set against the speaker's last `REPEAT_TURNS` turns of that kind, newest
+  first, as lowercased words with the voice tags, special tokens and ACTION line taken out as the speech ledger takes
+  them (`_SPEECH_TAG_RX`), `REPEAT_MAX_WORDS` of each (`_repeat_words`, `_repeat_turn`, `_repeat_text` for a message
+  given as parts); a turn under `REPEAT_MIN_WORDS` is passed over. `_repeat_score`: one holding the other whole at
+  word boundaries is word for word; else `SequenceMatcher(autojunk=False)`'s ratio from `REPEAT_SAME`, behind its two
+  cheap bounds; else a run of `REPEAT_RUN` words copied whole (`find_longest_match`). `since`: "nothing" when nothing
+  follows the speaker's last turn, "unsaid" when nothing after it is said to the speaker - an event about them is
+  something, not something said (`_REPEAT_TO_RX`, on any line of a message: SkyrimNet 0.29's `Name (to Speaker):` and
+  `[Game Master prompts Speaker to speak ...]`, gotcha 847). `repeat_row` names the speaker (`row_safe`,
+  `row_fault`), what came again, from how far back, how close, and why; it quotes nothing. `report()` builds it before
+  the record's rows are written (`_rep_rows`) for a kept, uncancelled `SPEECH_TITLES` reply - thoughts only while
+  `ttsThoughtOut` shows them - and writes it first under the record, in the record's own write. The page: the
+  dashboard's `repeat` line class, decided before the error words and painted by `paintSpoken` as a report row.
+  Section 16; gotchas 841-848. (Retold v3.98 patch4: `repeat_watch` reads a reply once, thoughts always, for the row
+  and the record; `repeat_find` keeps its contract on it, and the row ends on `ref_mark("rep", ...)` - the next
+  bullet.)
+- **The repeat watch's record and Server > Host > Repeat Watch (v3.98 patch4, the owner's request of 2 Nov)** —
+  `_repeat_read(req, who)` reads a request once (its body, messages, the final instructions by index and as text,
+  where the history starts, the speaker's assistant messages and their turns); `repeat_watch(req, said, who)` gives
+  `(found, since, read)`, thoughts always read, each repeat with the index of the turn it repeated and `since` "first"
+  when the request holds no turn of the speaker's; `repeat_find` and `repeat_row` are made from it as before
+  (`_repeat_how`: the words for how close, said once). `report()` writes `repeat_record` for every kept, uncancelled
+  `SPEECH_TITLES` reply into `<session>_repeats.jsonl`, the session named by `SESSION_STAMP` as its payload log is
+  (gotcha 865) - `repeat_write`, the folder's first write pruning to `REPEAT_KEEP` by stamp with
+  `prune_keep_newest(..., by_name=True)`, as JEV Diagnostics' `target_diag_prune` does - and notifies `repeats` to the
+  host's pages; the row keeps its rule - thoughts while the terminal shows them - and carries `ref_mark("rep",
+  "<session>.<pid>")`. A record: session, id, time and model from the payload (`pay_get`), provider, server, speaker,
+  the reply's words (`REPEAT_TEXT`), `line` and `thought` (rank, figure, turns back, `how`, the turn itself), `since`,
+  `history` (messages, the speaker's turns, events filed under them, others' messages), `final` (length, headings as
+  written - `_REPEAT_HEAD_RX`, `REPEAT_HEADS`), the samplers the shaped request carried, and `marks` (`repeat_marks`,
+  the MO2 agent's markers, an addition the record is whole without: the prompt kind by the `## Task` line - whose
+  thought by the sentence each kind's final instructions carry - Fresh Lines' block and notes by their openings on
+  lines not starting `- ` or `> `, SkyrimNet's five parts, the history by form - one per message, read past its
+  location change - and `events`, counted the agent's way). Reading: `repeat_files`, `repeat_log_read` (cached by size
+  and mtime, without the words - `said_p`, a preview, stands in), `repeat_log_full` (the words of given ids, from the
+  file), `backfill_due` (the earlier sessions with no record yet that the prune would keep - shared with JEV
+  Diagnostics' backfill, gotcha 867). `api_repeats` (scope by `_td_pick`; per model the tabs, per provider the rates -
+  `_rw_rates` - the splits by since, DRY as sent, Fresh Lines and the prompt kind - `_rw_splits`, `_rw_dry` - the
+  repeats newest first, `_rw_newest`, `REPEAT_ROWS` of them and the one `open` names, given whole - `_rw_view` - and
+  `sinceNames`, `REPEAT_SINCE`'s words for what came since, which the page shows as the report does),
+  `api_repeats_report` (`repeat_report`, `REPEAT_CASES` with their words; `_td_report_names` names both reports' scope
+  and file), `api_repeats_backfill` (earlier sessions' payload logs, one backfill at a time under `_REP_FILL_LOCK`;
+  the speaker by `request_speaker`, which `note_speaker` now reads through and which learns nothing). The three are in
+  `NO_CFG_LOCK`: they read logs and write none of the config (gotcha 867). The page: `ssub-rep`, `pane-rep`/`reppane`,
+  data-hostonly; `RPW`, `rpwLoad` through `logPageLoad` (JEV Diagnostics' loader, shared; `rpwLoaded` takes the model
+  the answer was cut by, gotcha 870), `paneInUse`, `scopeTop`/`scopeMode`/ `scopeSet` with `SCOPE_VIEWS` (JEV
+  Diagnostics' scope bar, shared), `reportStrip`/`reportAct` (its report strip, shared), `rpwCard`, `rpwRate`,
+  `rpwRow`, `rpwDetail`, `rpwAct`; `rpwRef` opens a record from the terminal's chip (`refChip` kind `rep`, none on the
+  remote view or a framed page); the `repeats` event calls `rpwLive`; Logs files `_repeats.jsonl` and
+  `_repeat-report_*.md` under Repeat Watch. Section 16.3; gotchas 860-863.
+- **DRY's values (v3.98 patch2)** — `PROXY_MINUS_ONE` (`dry_last_n`: the whole context; `n_sigma`: off) take -1 in
+  `api_provider_sampler`, every other negative refused as before; inf and nan, which parse as floats, are refused as
+  not numbers. `PROXY_INT_FIELDS` (`top_k`, `dry_allowed`, `dry_last_n`) are stored with `str(int())` and sent with
+  `int(float())` by `apply_route_shape`. The launcher's DRY block (`SAMP_DEFS`) starts at penalty last-n -1. No
+  sequence-breakers field: the proposal's own settings leave it blank, and llama.cpp's defaults stand until a session
+  shows DRY fighting the format (section 16). (Retold v3.98 patch4: llama.cpp refuses a negative window since PR
+  #26524, so `PROXY_MINUS_ONE` is `n_sigma` alone, and the launcher's DRY block writes the template's own context
+  size - the next bullet; gotcha 855.)
+- **DRY's switch and its window (v3.98 patch4, the owner's requests of 2 Nov)** — a provider's `dryOff` (the DRY
+  popup's switch; `dry_on` in `api_provider_sampler`) makes `_route_overrides` drop `DRY_KEYS`, the four values kept
+  in `samplerOverrides`: the panel sends none of them, and as with blank fields SkyrimNet's own DRY passes as it came
+  (gotcha 868). Its `dryCtx` ("Set same as --ctx-size on Server"; `dry_ctx`) drops the typed window, and
+  `provider_route` carries it with the slot's `script`, so `apply_route_shape` sends `server_ctx_size(script, slotId)`
+  as `dry_penalty_last_n`: the launcher's `--ctx-size` when it sets one above 0 (`slot_launch_ctx`, read as the card
+  reads it back, `parse_launcher_params`, and cached against the file's mtime and size under `_PS1_REASON_LOCK`), else
+  the `llama_context: n_ctx` the server's latest log reports (`jev_server_params`), and no window while neither is
+  known. It is asked per request, so a changed `--ctx-size` or a provider moved to another server takes effect on the
+  next one; the server's log is read at most once per `SRV_CTX_TTL` (`_SRV_CTX`, gotcha 869). `/api/state` gives each
+  provider's `dryCtxSize` and `dryCtxFrom` ("launcher", "server"). `dry_last_n` takes 0 and up, its refusal naming the
+  toggle; `load_config` turns a saved -1 into `dryCtx`, once; Revert and Reset all clear both flags.
+  `provider_places(cfg)` and `every_provider(cfg)` walk the providers, slotted and unallocated, for every function
+  that walked them itself. The page: `provDryEdit` - the switch in its head (`dryui-on`; off draws the rows back,
+  `.dryui.off`), the window's row showing the server's size and taking no typing while the toggle (`dryui-ctx`) is on,
+  the typed value kept in `data-own` and shown again when it is off; it posts only what changed. It is placed on the
+  page under its chip (`position:absolute`, the chip's rect plus the scroll), inside the window's right edge, above
+  the chip when there is no room below. On Server Side the DRY chip reads "dry off" while the switch is off; `.dryui
+  .pref:hover` halves the flag links' glow in this popup only. The Launcher Creator: `SAMP_DEFS`' DRY window is
+  `def:null, ctx:true`, and `crBuildSamplers(..., ctxSize)` writes the template's own `--ctx-size` (a size above 0)
+  for a window not typed - a -1 kept from an older template too - its line ending in `CR_CTX_MARK` and that size.
+  `crSampVals` reads a block's values back for `crRebuildRegion` and `tplPick`, leaving out a marked window whose
+  value is still the size it was written from (`crArgFromCtx`), so it is written again from the size; `crCtxFollow`
+  rebuilds such a block when the template's text is left after an edit that changed the size (`crCtxSize`, the one
+  reading of it), and a window edited by hand is the user's. With no size the block says, in a comment, that
+  llama.cpp's default window, 64 tokens, applies (gotcha 871). The Sampler Guide's DRY penalty last-n and Repeat
+  last-n cards: 0 is off, N the last N tokens, the whole context the context size as a number. Section 16.2; gotchas
+  855-858.
+- **An open floor read by its line (v3.98 patch4)** — while no NPC who can answer owes a reply, `target_diag_classify`
+  files the NPC the last chat line names taking the floor as n16, Followed the cues, and any other NPC as n2, now a
+  Judgement call; the last line's own speaker going again stays n15. `_td_named_last(r, name)` reads the name as n14
+  does: the record's `inputs.addressed` (patch3 on, read on the whole line), or, in an older record, its request line
+  - `_td_line_by`'s target and `_td_said`'s words through `_td_names_in(address=True)`, the line's own speaker never
+  named by it - so a name past `TDIAG_LINE` in an old record is unseen and its pick stays n2. Section 16.2; gotcha
+  859.
+- **A refusal in Log > Errors (v3.98 patch4)** — `note_refusal` files every refusal but "Loading model" (its own WARN
+  line, as before) with `log_error("proxy <provider>", "llama.cpp on :<port> answered <code>: <llama.cpp's words>")`,
+  once per message by `log_error`'s count, advice only from `llama_error_help` (`("", "")` otherwise, so no `ERR_SAY`
+  row of the proxy's own allowlist refusals answers for it). `apply_route_shape` keeps what the panel set, field by
+  field, in `rt["_panelSet"]` - (value, "") from the provider's sampler settings, (value, "Set same as --ctx-size on
+  Server") for the window - and a field llama.cpp's words name is added: "the panel set <field> to <value>, from
+  <provider>'s <where>". A refusal is filed once, by whichever reads it first, per server: `REFUSED_WORDS` keeps
+  llama.cpp's words for the refusals the proxy filed, and `scan_slot_errors` passes over an error line of that
+  server's log carrying them; `SLOT_ERR_SEEN` keeps the error lines the scan filed, and the proxy files no refusal one
+  of them carries - each the newest `REFUSED_KEEP` of one server's (`refused_book`), emptied by `api_errors_clear`.
+  Gotchas 864, 866.
+- **Hub › Converter's settings (v3.98 patch7)** — `convWorkDir` (`TTS_FIXED_DIRS`: `Converter` under the panel's
+  folder, `TTS_LOCKED_DIRS`' padlock, the folder viewer's `convwork`), `convPython` (a file row: `SET_FILE_EXTS` hands
+  the picker `.exe`; `CONV_PY_RX` takes a Python's own interpreter by its name) and `convSrcDir` (optional, no padlock).
+  `api_settings` keeps the work folder and the Models Folder apart whichever of them moves (`conv_work_clash`: neither
+  inside the other - every model list reads the Models Folder, and the Sort button moves files into it) and logs every
+  change of the three. `redact_state` masks them for a viewer.
+- **Hub › Converter's converter (v3.98 patch7, D1 and D2)** — `conv_root(cfg)`: the llama.cpp Source Folder when set
+  (only it - a folder without the converter runs nothing) else `conv_dir()`, `llama.cpp-convert` under the panel's
+  folder, once its `manifest.json` is there. `conv_listing(build)`: GitHub's `git/ref/tags/b<N>` (an annotated tag
+  followed through `git/tags`), `git/trees/<commit>`, and `git/trees/<sha>?recursive=1` for `CONV_TREES` - five calls,
+  six for an annotated tag, kept `CONV_TTL`; `_conv_entry` takes plain files (`CONV_MODES`) under plain paths
+  (`CONV_PATH_RX`) and refuses a link, a submodule or anything else; `CONV_LEAVE_RX` leaves gguf-py's scripts, tests and
+  examples. 141 files, 2.0 MB at b12079. `conv_fetch` (one confirmation, the build re-read; install record `converter`;
+  its check and its start one step under `_CONV_FETCH_LOCK`) and `conv_fetch_worker`: each file from
+  `raw.githubusercontent.com/<repo>/<commit>/<path>` through `_hi_download(..., blob=)`, into
+  `llama.cpp-convert.staging`, swapped in whole by `conv_swap` under `_CONV_SWAP_LOCK` - the converter in place moved to
+  `.old` and put back on any failure after that, a swap a failure left half-done undone first; a converter left only in
+  `.old` is put back by `conv_mend`, which `conv_root` runs - with `manifest.json` (build, commit, each file's git id
+  and sha256); its steps go to the panel's log (`_hi_log`). The bootstrap `CONV_BOOT` is handed to the Converter Python
+  (`conv_python_path`) with `-c` by `conv_run`: `-I`, a fresh empty folder (`tempfile` - one that cannot be made is an
+  answer, not an exception), `HF_HUB_OFFLINE`/`TRANSFORMERS_OFFLINE`, `NOWIN`, the converter's folder put on `sys.path`
+  by the bootstrap, its answer one JSON line after `CONV_MARK`. Its acts: `check` (`CONV_MODS` imported, versions or
+  errors - `conv_python_check`, against `conv_requirements(root)`: the converter's requirements file and its `-r`
+  includes inside `requirements/`, gguf-py's pyproject `dependencies`, gguf itself skipped, python_version markers read
+  by `_conv_marker_ok`, specifiers by `conv_spec_ok`; its states unset, missing - the python.exe is not there -
+  unchecked, failed, packages - one or more did not import - and ok; since v3.98 patch12 measured against the
+  panel's lock, llama.cpp's pins named where the lock goes beyond them, the pip command a custom
+  environment's alone), `models` (the
+  converter's own `--print-supported-models` through `runpy` - `conv_test`: architectures listed, modules that did not
+  import) and `probe` (`conv_probe`: `ModelBase.load_hparams` on a folder holding config.json alone, text_config merged
+  over the root and the full-attention layers' `per_layer_config` read as gemma.py reads them; the converter's "Failed
+  to load model config" kept as `autoconfig`). The Python's check and the test are kept by `_conv_py_key` (the
+  python.exe's size and time, the converter's commit), run one at a time (`_CONV_RUN_LOCK`); `conv_status` reads only
+  what is kept, and says `checking` while Check again runs: `conv_python_start` runs the check and the test on a thread
+  of their own, since in a Python not yet warm the two import torch twice, which can outlast the page's `POST_WAIT_MS`;
+  a thread that ends without an answer leaves a failed check or test (`_conv_py_failed`), never an unchecked one the
+  page would start again. `conv_forget` drops every judgment that stands on the Python or the converter - the check, the
+  test, the probes, the evaluations - after a fetch and before Check again, as a package can change under the same
+  python.exe - and counts itself in `_CONV["gen"]`, from this run's start (a page open across a restart sees a count of
+  its own), which the status names: a probe or an evaluation begun before the last conv_forget is not kept. `conv_probe`
+  runs only on a Python already checked, and names the state that stops it (`conv_probe_say`); Evaluate asks it with
+  `wait=False`: it runs on a thread and answers running, a reading is kept, a failure is handed back once (`probeFail`)
+  and then asked afresh; `_conv_probe_run` makes its folder inside its `try`, so a full temp drive is a failed probe,
+  never one running for good. `llama_local_commit` reads the commit `--version` names beside the build
+  (`_LLAMA_COMMIT`), for a source folder's checkout (`conv_git_commit`: .git's HEAD, the branch it names, packed-refs, a
+  worktree's own HEAD and its `commondir` - no git run). Gotchas 881, 882.
+- **Hub › Converter's Evaluate (v3.98 patch7)** — `conv_evaluate(src, cfg, probe, light)`: `conv_src_ok` (a repo id with
+  its kind and, for a GGUF, its file; or a folder or GGUF on this PC inside `conv_pc_roots` - the Models Folder and the
+  work folder, by realpath), kept in `_CONV_EVAL` (Hugging Face `HUB_TTL`; this PC by its files' sizes and times; either
+  by the Converter Python's `_conv_py_key` and whether the read was light) once every read completed and no conv_forget
+  came between - a read that did not is said, and Evaluate pressed reads again. A Gemma 4 is kept with its config.json's
+  bytes before its probe is in: an ask while the probe runs judges a copy with the probe's answer, reads nothing, and
+  keeps the read's time, so the copy expires as the read does. `_conv_src_read`: Hugging Face through the Hub's own
+  readers - `hub_info`, `_hub_read` for config.json and tokenizer_config.json, `hub_st_tensors` (hub_deep's shard
+  headers, now one function, kept under `("st", repo)`) - or this PC (`_conv_st_header`); with no index, the shards are
+  the files the converter reads, `st_part_names` - every `model*.safetensors`, sorted. A GGUF's parts, on Hugging Face
+  or this PC, go through one reader, `gguf_parts_read` (4, 16, then 64 MB of a part; `_hub_prefix` reads by range,
+  `_file_prefix` from the file; `kv_only`, the first part's pairs alone), which `hub_gguf_head` reads through too.
+  `_gguf_buf(buf, tensors, arrays)` hands a short numeric array's values to `arrays` (`_GGUF_ARR`), so a GGUF's
+  `sliding_window_pattern` is read. `conv_describe`: identity (`hub_arch`, `arch_family` over `model_lineage` or
+  `hub_lineage`, the licence), shape (from the text config the converter merges over the root - `conv_text_cfg`:
+  text_config, or the block `load_hparams` renames to it, InternVL's llm_config among them, which `_hub_cfg` reads too -
+  the text tensors, towers apart; active parameters from the experts' share; KV heads per layer kind from k rows ÷
+  k_norm width), the layer kinds (`conv_layer_kinds`: layer_types, where `attention` is a full layer; a GGUF's
+  sliding_window_pattern or full_attention_interval; a sliding_window_pattern number), integrity (the 2-D weights' dtype
+  gives `--outtype`; shards against the weight_map and `total_size`, and with no index the weights outside
+  `model*.safetensors`; config.json, tokenizer_config.json, the tokenizer and a chat template), the head (a stored
+  lm_head pins output.weight, else token_embd - `^...$=bf16`, `re.escape`d; the head check where the flag says tied and
+  a head is stored: the sampled rows, `_head_rows_compare` - by range in `_hub_head_compare` - and on this PC every byte
+  once the rows are the same, `conv_head_compare_local`), HB16's cost per `CONV_HB16_TYPES` (`GGML_TYPE_BPW`; the head's
+  mix type Q8_0 in a Q8_0 output or on a row 256 does not divide, else Q6_K - in a tied model per_layer_token_embd's
+  too, as llama-quantize gives both token tables the head's rule) and D13's copy cost, readiness (`conv_text_models` and
+  `conv_class` read the converter's maps and `register` decorators with `ast`; the architecture the converter routes to,
+  `conv_text_arch` - `conv_text_cfg`'s `architectures[0]` but for the classes `get_model_architecture` keeps at the
+  root, `conv_route_top`; the tokenizer file the class's own `set_vocab` reads first, `conv_vocab_file` - Gemma 4's
+  tokenizer.json; `conv_arch_names` gguf-py's MODEL_ARCH_NAMES for a GGUF; `auto_map`; `quantization_config`, and
+  whether the converter reads it as FP8 - `conv_quant_fp8`: fp8, compressed-tensors' one float-quantized group of 8-bit
+  floats, ModelOpt's FP8; Gemma 4's `conv_g4_where`), every tensor through `conv_role` (family, RP labels - [stability]
+  on the first `n // 8` layers, llama-quantize's own integer boundary - and `conv_quant_keep` -
+  `tensor_allows_quantization`'s rules at b12079 for a GGUF name; by what each name is for a safetensors one), the
+  families, and what it takes (`CONV_DL_FILES` beside the weights, the work file at the output type, twice the largest
+  tensor of RAM, `conv_resources`). `conv_g4_judge` sets the probe against the weights' full-attention geometry, and
+  where the probe has no reading it says what stops it (`conv_probe_say`) and leaves the verdict unknown; `conv_verdict`
+  gives each reason ok, note or bad, and the worst is the verdict - a gated repo has that reason alone, FP8 weights are
+  a note as the converter dequantizes them, weights quantized any other way - NVFP4 among them - are bad, and a reason
+  the tensors give stands only once they are read. `CONV_RP_BASIS` and `CONV_RP_NOTE` are the legend. Gotcha 883.
+- **Hub › Converter's sources and door (v3.98 patch7)** — `conv_hf_search`: `CONV_NAME_RX`, the kinds, the bases
+  (`hub_bases` - a base on asks for its architecture's tags with `HUB_LINE_MAX`, and `_hub_fits` keeps a model its size
+  fits), `_hub_list(..., search=)`, `HUB_ROW_EXPAND` with siblings; a safetensors row has weights (a bare adapter -
+  adapter_config.json and no config.json - is none), a BF16 GGUF row is each first part `conv_bf16_files` finds by name,
+  settled by its header. `gguf_imatrix_file`, every reader's one test, takes an imatrix named after the precision it was
+  computed at - BF16, F16 or F32, at which no file is made with one - for the imatrix it is, so neither the Hub's file
+  list nor the Converter's sources offer one as a model. `conv_row_facts`: twelve rows at a time, each
+  `conv_evaluate(probe=False, light=True)` - `_conv_src_read`'s light read takes a safetensors repo's names from its
+  index alone and a GGUF's pairs from its first part (`kv_only`), `conv_describe` a repo's parameters and dtypes from
+  Hugging Face's own count, and a Gemma 4 row not probed is judged by where its config holds the two values.
+  `conv_local_sources`: the Models Folder and the work folder through `model_walk` - the one walk the model list
+  (`_models_sig` and both its passes), `files_by_name` and `list_tts_models` share now; the list's count passes over the
+  audio folders as its reading does - with `safetensors_dir`, `list_tts_models`' test, and every first-part GGUF whose
+  header's `general.file_type` is 32. `conv_card`: a source on this PC as the card draws it (README.md through `md_html`
+  and `card_html`, the repo its config's `_name_or_path` names). `api_converter`, `/api/converter`: status, listing,
+  fetch (its confirmation asked after dismiss, which destroys nothing), cancel, dismiss, python, search, facts, local,
+  evaluate, card - on no remote or relay list, and in `NO_CFG_LOCK`.
+- **The Hub's subtabs and the Converter's page (v3.98 patch7)** — `#hub-top`: `showHbSub` and `curHbSub` (Models |
+  Converter, the Converter `data-hostonly` - retold v3.98 patch9: a viewer's too, the host's Build read only, hidden in
+  a host's frame alone (D7); a main tab returns to the subtab left open; leaving a subtab clears its
+  finished note, as leaving a page does - `installLeave`), `renderHubTab` where the Hub was repainted from outside
+  (`renderCurrent`, an install's end, a dismiss, the model tree's answer, which either subtab's card draws),
+  `hubBasesLoad` the bases' one read for either subtab, which after an error waits for Read again (`hubBasesAgain`); UG
+  route `conv`; `installVisiblePage` names `converter`; `INSTALL_DOOR.converter`;
+  `installProgressHtml(g, label, stopAct)`. `#convpane`: `renderConv` paints `#conv-stat` (`convStatHtml`: the
+  converter, its fetch - `convFetch` asks the listing under `uiLoading`, then one `uiConfirm` - its install record, and
+  when a fetch ends (`fetchWas`), or Settings changes the Converter's rows (`convCfgSig`), the status is read again and
+  `convJudgeAgain` drops every evaluation and row verdict - an answer still on its way dropped by `CONV.gen` - and asks
+  the source in view, and a converter card's, at once; the Python and the converter's test, `convPython` on Check again,
+  and by itself once for each Python and conv_forget count (`CONV.autoGen`), `convStatus` asking every 1.5 s while the
+  status says `checking` and the evaluations again when it ends; a status that did not come has Read again,
+  `convStatAgain`; this PC), `#conv-pick` (`convPickHtml`: Hugging Face or This PC, the name, the kinds
+  and bases as `convChip`s - a bases read that failed with Read again (`hubBasesAgain`) - the sort; left as it is while
+  its name box has the focus) and `#conv-found` (`convFoundHtml`: Hugging Face's rows, `convFactsWatch`/`convFactsWant`
+  for the rows in view, gotcha 716's rule; This PC's rows, and Look again when their read failed) - in patch7 inside
+  `#conv-src`, retold v3.98 patch8: two cards of their own, laid out as Hub › Models (the bullet "The Converter's page,
+  patch8") - and `#conv-ev`
+  (`convEvHtml`, `convEvBody`: the verdict and reasons, identity and shape, `convHeadHtml`, `convReadyHtml`,
+  `convFamHtml` with every tensor on demand and the RP legend, `convTakesHtml`; `convEvalWant` asks again every 1.5 s
+  while Gemma 4's probe runs - `convProbing` - after an error, and whenever Evaluate is pressed (`again`), the entry on
+  screen meanwhile). `CONV` holds the page's state, `convKey` names a source. The card's `dec` flag is a mode now,
+  `c.mode` llm, decision or converter (`hubCardOpen(repo, mode, src)`): in converter mode `convCardWant` evaluates the
+  source and, for one on this PC with no repo, reads its card; `convCardSide` draws CONVERTS (`convEvBody(e, true)`),
+  TENSOR CHECK and the model tree for a repo; `convCardActs` gives a card Evaluate on the page, and a Models card Open
+  in Converter - its safetensors, or the first BF16 GGUF `hub_files` names (its `quant`). `convAct` takes the
+  page's `conv*` acts.
+- **The retells of the design's section 10 (v3.98 patch7)** — `hub_deep`'s plan lines: HB16 is the head alone, by one
+  anchored rule - `^output\.weight$=bf16` when lm_head is stored, else `^token_embd\.weight$=bf16` - and no flag;
+  its per_layer_token_embd line says `--token-embedding-type` reaches it (every build the panel supports, b8079 on), so
+  HB16 names token_embd by a rule and leaves per_layer_token_embd to the mix. `_hub_dims`' Gemma 4 keys gain
+  `per_layer_config` (`conv_g4_where`); `hub_deep`'s notes read the installed build against `CONV_PLC_BUILD` (b10382,
+  6eff593): text_config's says what transformers 5.15 does with the keys and points at the probe, absent's gives no
+  constants. `GGML_TYPE_NAMES` gains NVFP4 (40), Q1_0 (41), Q2_0 (42) and F8_E4M3 (43), ggml.h's at b12079. User
+  Guide › Converter Guide (`renderConvGuide`, `ugpane-conv`, `UG_SUBS`' conv), host only; patch8 adds its steps 9-12,
+  patch9 its steps 13-15, patch10 its steps 16-19, patch11 its steps 20-22; patch12 rewrote it in sub-tabs that follow
+  the page (`showConvGuide`, `CONV_GUIDES`, `cggpane`) beside a new Hub Guide (`renderHubGuide`, `ugpane-hub`).
+- **Hub › Converter, only full-precision LLMs (v3.98 patch8, the owner: "We only want safetensor or BF16 LLM gguf
+  shown")** — `conv_not_llm(arch, model_type, qc, dtypes, kv, name, embeds)`, the one test: a drafter or MTP head
+  (`_CONV_DRAFT_RX` on the architectures and model type - the converter's gemma4-assistant, eagle3 and dflash classes -
+  and the narrower `_CONV_DRAFT_FILE_RX` on a file's name), a tower or projector alone (`_CONV_TOWER_RX`, mmproj), an
+  imatrix (`gguf_imatrix_file`), weights quantized but FP8 (`conv_quant_fp8`; integer dtypes, `_CONV_INT_DT`, holding a
+  twentieth of the parameters), a GGUF whose `general.type` is not model, whose architecture is clip or a drafter's, or
+  whose `general.file_type` is not 32, and tensors read with no embedding table at all (any name holding embd, embed,
+  wte or word_embeddings - a Mamba's `backbone.embeddings`, a NeoX's `embed_in`). `conv_hf_search` asks for each
+  model's `config` too and leaves a row out before it is drawn (`left`, counted); `conv_describe` sets `notLlm`,
+  `conv_verdict` gives it a bad reason (but for the quantized and not-BF16 reasons it already states) and
+  `conv_row_facts` hands it to the page as `left`, which takes the row out of Found; `conv_local_sources` asks the same
+  of a folder's config and a GGUF's header - a folder whose config is none loses its safetensors row, never the GGUFs
+  beside it. A read that did not complete (`raw["why"]`), or a model its shards do not hold whole (`raw["gaps"]`), is no
+  test of the embeddings, and `conv_verdict` says nothing of its head and embeddings either (`tens`).
+- **Hub › Converter's Plan (v3.98 patch8, the design's section 6)** — the work tensors: `conv_work(src, cfg, start)`, a
+  GGUF's from its header (`_conv_src_read`), a safetensors source's from the bootstrap's act `names` - the converter's
+  own class, `get_model_class(get_model_architecture(load_hparams))`, built with `dry_run=True` and
+  `remote_hf_model_id`, `SafetensorRemote.get_list_tensors_hf_model` handed the headers the panel read
+  (`RemoteTensor`s with no URL, so a class that reads a weight's values fails, and says so), `prepare_tensors` and then
+  `set_gguf_parameters`, in the order of the converter's own `write()` (gotcha 887), its writer's tensors and pairs
+  returned from the writer of the class that writes - Mistral 3's hands every hook to its `impl` (gotcha 888); a read
+  that did not complete - a shard Hugging Face did not answer - names nothing, nor a model whose shards do not hold the
+  tensors its index names: `_conv_index_gaps`, the converter's own test in its own words, which Evaluate gives as a
+  reason where no shard is missing. It runs on its own thread (`_conv_names_run`, under
+  `_CONV_RUN_LOCK`, `_CONV["naming"]`), kept in `_CONV_WORK` by the source's files - a repo's commit, a folder's sizes
+  and times - and the Python's key, a failure handed back once. A repo on Hugging Face first needs its small files
+  (`CONV_NAMES_FILES`, `conv_names_need`: fetched again when the repo's checksum is not the one `pandorum-files.json`
+  recorded) in its own folder, `conv_model_dir` - `<work>/hf/<owner>/<name>`, where Build puts the weights -
+  `conv_names_fetch` on the converter's install record (`what` convnames) after the page's one confirmation, each file
+  through `_hi_download` with its sha256 or git blob id. `_conv_work_rows`: name, ggml-order shape, stored type,
+  parameters, family, layer, RP labels and `conv_quant_keep` by `ggml_n_dims` (ggml's own: a [n_embd, 1] tensor is
+  1-D, so kept - Evaluate reads it so too), `ok` for a name a rule may be built from
+  (`CONV_TNAME_RX`), and the model's facts (`meta`: arch, layers, experts, heads, KV heads, tied, the head). The main
+  types: `conv_qtypes`, the installed `llama-quantize`'s own usage (`conv_usage_types`, aliases left out) read once per
+  file, b12079's `CONV_FTYPE_BASE` without it. The estimate: `conv_mix(tensors, meta, ftype, im, pure, leave, rules)` -
+  b12079's `llama_tensor_get_type` and what it calls, read as Python (`_conv_cat`, `_conv_mix_one`, `_conv_fallback`,
+  `_conv_needs_im`, `_CONV_70B`, no head_count_kv read as n_head as llama.cpp reads it), in llama-quantize's order
+  (layer, then name), its counters moving only where the mix
+  runs (gotcha 885); `GGML_TYPE_BPW` and `GGML_BLOCK` cover every type; `conv_tbytes` counts as the dry run does. The
+  plan: `conv_plan_norm` (mains from the build's list, the choices `CONV_PICK` types on tensors that are there, pins on
+  families, xl from `CONV_XL`), `_conv_output` per main type - the choices, then Pin, then HB16 on the head, then XL
+  over `CONV_XL_FAMS` raising only and repeated until nothing it raised is below its type, a family whose rows its
+  block does not divide skipped (D11, D12) - each output's rules compiled by `conv_compile` (exact names, a family's
+  layer sets, whole families; anchored, dots escaped, lowercase types; `conv_rules_text`) and its mix run with them, the
+  plain mix beside it for the totals and "below its mix"; `conv_main_refusal`; `conv_base_name` and `conv_out_name`
+  (D10); `conv_plan_eval` answers the outputs, every box shown and its refusal, the names checked against each other
+  and the Models Folder (`files_by_name`), the recipes (`CONV_RECIPES`), the check's key and record.
+- **Hub › Converter's check (v3.98 patch8)** — `conv_check(body)`: llama-quantize's dry run on a GGUF on this PC, on
+  its own thread (`_conv_check_run`), one at a time, its record in `_CONV["check"]` by `conv_check_key` - what decides
+  its answer: the GGUF and the installed llama-quantize as they are on disk, the plan but its outputs' names, the
+  imatrix; started again once it is in, it runs anew (Check again) - per output a plain run (the mix's own types) and
+  the plan's, `conv_dry_run` (its
+  arguments a list, `--tensor-type-file` in an empty job folder, `--imatrix`, `--pure`, `--leave-output-tensor`,
+  `creationflags=CONV_LOW` - no window, below-normal priority) and `conv_dry_parse` (each tensor's line, the fallback
+  warnings, the sizes, the imatrix it loaded, "will require an imatrix"); `conv_check_compare` lists a fallback, a
+  tensor kept as stored, a type the estimate did not say, a choice below the mix, a rule that matched nothing, a needed
+  imatrix, a tensor the plan does not hold.
+- **Hub › Converter's saved plans and imatrix (v3.98 patch8)** — `conv_plan_save`, `conv_plan_list` and
+  `conv_plan_delete` in `<work>/plans/` (`_CONV_PLAN_FILE_RX`); `conv_plan_file` is a name's file, refused with no
+  letter or digit, and a name saved as another's file answers `exists` with that plan's name until it is sent again with
+  `replace`. The imatrix: `conv_im_find` - the model's own repo
+  (`conv_src_repo`: a local source's config `_name_or_path` or a GGUF's source repo url) and its quantization repos
+  (`_hub_quant_list`), files `gguf_imatrix_file` names and plain `.gguf`s their header decides, kept in `_CONV_IMF`; a
+  GGUF imatrix read by range (`conv_im_read`: 512 KB, then 4 and 16 MB; `conv_im_reading`: datasets, chunks, chunk size,
+  whether llama-quantize takes it, each entry's in_sum2 and counts lengths), a legacy one once on this PC
+  (`conv_im_legacy`); `conv_im_match` against the work tensors (an entry's length against the row times the experts;
+  block weights without one; entries that name nothing); `conv_im_fetch` (`what` convim) into
+  `<work>/imatrix/hf/<owner>/<name>/`, `conv_im_note` recording where each came from; `conv_im_stage`,
+  `conv_im_upload` (`/api/conv-upload`, the host's) and `conv_im_add` (an upload's id, or a path from the panel's
+  picker) into `imatrix/added/`; `conv_im_here` lists `imatrix/`; `conv_im_path_ok` holds the plan's to that folder.
+  `CONV_IM_IGNORE` names the types whose quantizers ignore it (an output's `imIgnored`). `upload_stream` is the one
+  streamed upload, Lip Sync's `a2f_upload` and the imatrix's. `api_converter` gains work, names, plan, check, plans,
+  planSave, planDelete, imFind, imFetch, imStage and imAdd.
+- **The Converter's page, patch8** — four cards: `#conv-stat` (`convStatHtml` a line a part, `convLine`, each folded
+  open only where something needs doing; the Converter line tells only the converter's own download, `what`
+  converter), `#conv-pick` (`convPickHtml`: `.hubbases` led by the This PC box, `convpcon` dimming the bases), `#conv-found`
+  (`convFoundHtml` on `.hubfit`/`.hubgrid`, `convRowHtml` - a row's `convPick` selects, its name's `convCard` opens the
+  card; `convVerdictHtml` a phrase with every reason on hover; the left-out count) and `#conv-ev` (`convEvHtml`: the
+  model's name, kind and source, Evaluate | Plan, `convView`). The Plan (`convPlanHtml`, state in `CONVP`): every
+  judgment the server's - `convPlanAsk`/`convPlanPost` debounce and send the plan with the boxes to show and the
+  imatrix, one ask at a time, asking again while the names or a check run; `convWorkHtml` before the tensors are in
+  (`convNames` with its one confirmation); `convMainsHtml`, `convPresetsHtml`, `convImHtml` (a line of its own,
+  `convImFind`, `convImDropped`, `convImAdd`, `convImGet` with its confirmation; the picker through `_pickThen`; the
+  zone's busy is `CONVP.imBusy`, set before the walk through what was dropped and drawn with it; a download's model is
+  `CONVP.dl`, the one it serves when it is in, and then whose notice it is alone until the notice goes - a download
+  another page started has no owner here),
+  `convShowHtml` (Showing, Map | List, undo and redo, the totals, the family bar), `convPickBarHtml` (one row of one
+  height, gotcha 886), `convMapHtml` (`CONVP.grid`; the document's press, `convMapDown` - which leaves a field being
+  typed, committing it - drag and shift on `[data-ti]`, painted in
+  place by `convSelPaint`; the keys on the document, `CONV_KEYS`, Ctrl+Z and Ctrl+Y), `convListHtml`,
+  `convOutputsHtml` (names, notes, the check's differences grouped by family), `convPlansHtml` (recipes and saved
+  plans); `convPlanSet` keeps each change for undo, `convPlanStep`; `convPlanAct` takes the Plan's acts before
+  `convAct`'s own. One drop zone: `dropZoneInit`, `dropCollect` and `dropSend`, Lip Sync's (`lipsDropInit`,
+  `lipsDropped`, `lipsSend`) and the imatrix's.
+- **Hub › Converter's Build (v3.98 patch9, the design's section 7)** — one job at a time on the Converter's install
+  record (`what` convbuild; `INSTALL_NAMES`' "the Converter's Build"; `_install_blank`'s `job`, the page's view of it,
+  `conv_job_public`, masked for a viewer by `conv_job_redact` in `redact_state`). `conv_build(body)`: `_cb_job` judges
+  the page's source, plan and imatrix again - the evaluation (red refuses, a Gemma 4 waits for its probe), the
+  converter and the Python for safetensors, llama-quantize, `conv_plan_eval`'s outputs and names, the imatrix
+  (`conv_im_local`, the one reader of an imatrix on this PC, the Plan's list's and `conv_im_add`'s too; its match),
+  the work file's name free (`<work>/bf16/<base>.<TYPE>.gguf`), the download's list (`conv_dl_files`: a GGUF's parts;
+  a safetensors repo's `CONV_DL_FILES`, then the shards the index names - root files only, `.safetensors` alone,
+  `CONV_NO_DL` never, nothing without a checksum), an unfinished file in the way named with its Build, its Discard
+  offered (`_cb_part_left`, `_cb_part_owner`; `_cb_parts`, the files a record says it `began`, the claim cleared as it
+  renames or removes each) - and `_cb_preview` says what it would do and take (`conv_dev`/`conv_near`, one drive
+  counted once); with go and confirm, `_cb_go`, which writes the record before anything runs; `_cb_busy` - the
+  Converter's record, or a llama.cpp install: the engine lock's other way, `api_llama_install`'s start in the same
+  `_CONV_FETCH_LOCK`. The job: `<work>/jobs/<id>/` (`CONV_JOB_RX`) - `job.json` (`_cb_save`: its own .tmp,
+  `replace_patient` - save_config's rule, one function now - under `_CONV_REC_LOCK`; keys after `_` are the run's
+  own), `log.txt` (`_cb_log`), `rules-<TYPE>.txt`, `run/`; its steps (`_cb_steps`, `CONV_STEP_NAMES`) run by
+  `_conv_build_run` through `_cb_step`, each a function of `_CB_STEPS`: `_cb_download` (into `conv_model_dir`,
+  `conv_files_read`/`conv_files_save` - one reader and one writer of a folder's manifest, the names' files', the
+  imatrix folder's and the download's - `_cb_have`, `_hi_download`), `_cb_config` (Gemma 4: `conv_evaluate` without
+  its probe, `conv_probe` waited for, `conv_g4_judge`; `config.json.clean`; a write in the owner's folder only as the
+  confirmation named it; `_cb_restore` after every convert, at a job's end, before it runs again, when it is dismissed
+  or found interrupted), `_cb_convert` (the bootstrap's act `convert`, shared with `models`; `CONV_OFFLINE` and `-B`,
+  `conv_run`'s too), `_cb_check` (`conv_gguf_facts`: the header, the arrays and string lists' lengths - `_gguf_buf`'s
+  `#key` - and each part's size against `gguf_tensor_scan`'s `headerEnd` and `lastEnd`), `_cb_drop` (D5, `_cb_ours`
+  alone, after the first output's load test, kept unless an output loaded), `_cb_imatrix`, `_cb_dry` (`conv_dry_run`'s
+  `run`, `_cb_dry_runner` through `conv_tool`; `conv_check_compare`'s notes, `convDiffGroups` on the page),
+  `_cb_quant` (`conv_qtypes`' `maxBuf`, the imatrix linked into `run/` by `conv_im_link`), `_cb_verify`
+  (`conv_usage_types`' third field, each type's number), `_cb_load` (`conv_bench_exe`, `conv_usage(exe, ["--help"])` -
+  one runner of a tool's usage, `conv_qtypes`' too - `conv_bench_args`, `conv_bench_read` on the lines
+  `_CONV_BENCH_RX` kept as they streamed) and `_cb_place` (`model_place(..., alone=True)`: `model_sort_plan`'s `alone`
+  moves the fresh files only). Every tool through `conv_tool`: Popen, its arguments a list, in the job's empty `run/`,
+  `CONV_LOW` or `NOWIN` by `conv_opts` (Settings' `convThreads`, `convLow`), its lines into the log and to its parser
+  as they come (`_cb_prog`, once a second), killed by `conv_build_cancel` (`_CONV_JOB`; `full_exit` calls it too);
+  `_cb_room` before a step - disk short stops it, RAM short says so. `conv_job_load` (the caller holds
+  `_CONV_FETCH_LOCK`; the live job before its file; a record left running is interrupted - its step failed, its config
+  put back), `conv_build_resume` (failed, cancelled, interrupted; `_cb_moved` refuses one whose folders moved),
+  `conv_build_dismiss` (its config back first; and `buildDiscard`: the `.part` files its record says it began, none
+  the live job writes), `conv_jobs`. `conv_build_locks` holds the job's llama.cpp builds in `updater_locks` and
+  `api_llama_install`. The page: `CONVB`, `convBuildHtml` (a job's card, `convJobHtml`/`convJobOut`; or the start,
+  `convStartHtml` with `convBuildAsk` - Start only on a preview of what it sends, `convBuildAskSig`), `convBuildWatch`
+  (a step that moved repaints; the bar moves in place), `convViewPaint` (a viewer's), `convOptsLine` and
+  `convBuildLine` on the status card, `convBuildAct`; Make a launcher through `api_creator_add`'s model and title,
+  `window.__crFocus` in `renderCreator`.
+- **Hub › Converter's evaluator (v3.98 patch10, the design's 5.7 and 5.8)** — Quants: `conv_qs_list` (the source's
+  repo by `conv_src_repo`; its quantization repos by `_hub_quant_list`, listed once a minute, `_conv_qs_repos`,
+  `_conv_qs_files` - `hub_files` on the list's own siblings; this PC's model records whose header names it,
+  `conv_qs_names` over `conv_gguf_kv`, the one first-pairs reader, This PC's BF16 sources' too; the links of the work
+  folder's `quants.json`, `conv_qs_link`), `conv_qs_state` (the page's one read: list, facts, task, hashes,
+  `conv_qs_estimate`), `conv_qs_read` on `_CONV_QS` - a record of its own, one read or hash at a time, Cancel
+  `conv_qs_cancel` - `conv_qs_head` (`gguf_parts_read` with `where`: `_gguf_buf`'s tensor offsets and its table's end,
+  padded by `gguf_alignment`, conv_gguf_facts' rule too; kept in `_CONV_QH` by the file's identity), `conv_qs_facts`
+  and `_conv_qs_facts` (`_conv_work_rows` of the quant's own tensors, `conv_mix` of its main type -
+  `conv_ftype_name`, the installed usage's numbers else `CONV_FTYPES`, b12079's llama.h - the fallbacks inferred
+  `_CONV_FALL_FROM`, the name checks, the work comparison; kept in `_CONV_QF`), `conv_qs_tensors` (a quant's rows and
+  its own geometry for its map), `conv_qs_plan` (the work file's tensors, `_conv_output` until nothing moves),
+  `conv_qs_hash` and `_conv_qs_hash_one` (one ranged read a tensor through `_hi_get`, or a local read; `_CONV_QHASH`).
+  The imatrix computed: `CONV_IM_COMPUTE` as the Plan's imatrix, `conv_imc_ok` at `_cb_job` - the text
+  (`conv_calib_ok`, `conv_calib_list`, `conv_calib_add`; `conv_im_upload` takes a .txt), the cards (`conv_gpu_env`:
+  Settings' `convGpus`, `_gpu_pin_value` and `PIN_VARS` as launchers pin; `conv_gpu_servers` for the preview) and the
+  tool (`conv_llama_tool`, llama-quantize's and llama-bench's path too) - the job's `imc` and its imatrix in
+  `imatrix/computed/<id>/`; `_cb_imatrix` runs `_cb_im_compute` first: `_cb_q8` (`conv_quant_args` and `_cb_buf`,
+  `_cb_quant`'s own), llama-fit-params (`conv_fit_read`), llama-imatrix through `conv_tool` with its text linked and
+  `partial` - its chunks read from a line not ended yet - then `conv_im_local`, `conv_im_match`, `conv_im_note`. The
+  check: `_conv_check_run`'s `imLater` and `imMix` (`CONV_IM_MIX`). Statistics: `conv_im_stats`,
+  `conv_imstats_parse`, kept in `_CONV_IMS`. The projector: Evaluate's `ready.mmproj` (`conv_text_models`' second
+  map), `conv_plan_norm`'s `mmproj` and `names["mmproj"]`, `conv_plan_eval`'s box, the job's `mmproj`, `_cb_mmproj`
+  (the bootstrap's act `convert` with `--mmproj`, `conv_mm_check`, `CONV_MM_TYPES`, `conv_mm_name`), placed by
+  `_cb_place` beside the first output in one `model_place`. The page: `CONVQ`, `convQuantsHtml` (`convQsFindHtml`,
+  `convQsTableHtml`, `convQsMapHtml` through `convMapHtml`'s `opt.ro`, `convQsCmpHtml`, `convQsHashHtml`), `convQsAct`;
+  the imatrix line's `convImcHtml`, `convImStatsHtml` and `convOvOf` (`convMapHtml`'s `opt.ov`), `convCalibAdd`; the
+  Vision row in `convOutputsHtml`; `convOptsLine`'s GPUs; Done's Evaluate, `convQsEval`. After the review: one download
+  of the page's at a time, a tensor hash's included (`conv_net_busy`, `conv_record_busy`, `_cb_busy(job)`, one rule
+  for a Build's download to come, `_cb_downloads`); a Build's
+  scratch removed where a step did not end (`_cb_scratch`, from `conv_job_load` and `conv_build_dismiss`); the files
+  added kept by one pick-up and one keeping (`_conv_staged`, `_conv_keep`, `conv_safe_name`), conv_im_add's too; a
+  read's cap (`CONV_QS_MAX`), the headers and their facts kept three reads' worth; the check's imatrix-less estimate
+  (`conv_check_compare`'s `alt`); the TTS and song servers on a card by their port's answer, through their own status
+  (`conv_gpu_servers`); Windows' device names, every one (`_WIN_DEVICE_RX`).
+- **Hub › Converter's quality (v3.98 patch11, the design's sections 6 and 11; REMOVED in v3.98 patch39 - the history of what it was, for its records in old work folders)** — Quality's one read, `conv_q_state`:
+  the reference (`conv_q_refpath`; the work file by `conv_q_work` through `conv_work_where`, the Build's own place for
+  it - or its Q8_0, `conv_q_ref_ok` against the record's `q8`, the work file it was made from: gotcha 906), the texts
+  and constraints of `calib/` (`conv_calib_list`'s `ends`, `CONV_Q_TEXT_ENDS`), the base (`conv_q_base_ok`, its size by
+  `conv_q_base_size` over `conv_kld_size` - the estimate said; its room checked at llama-perplexity's own count,
+  `_cq_ppl`'s `counted` - gotcha 909), this PC's quants
+  (`conv_qs_here`, split out of
+  `conv_qs_list`) each with its vocabulary (`conv_q_vocab`: `_gguf_buf`'s `~reserved` and `~types` readers,
+  `CONV_Q_RESERVED_RX`, `CONV_Q_TOKEN_TYPES`; `_CONV_QVOC`) and what its record holds (`quality/<key>.json`:
+  `conv_q_key`, `conv_q_load`, `conv_q_update` under `_CONV_Q_LOCK`), the sweep's groups (`conv_q_groups`,
+  `CONV_Q_GROUPS`, `conv_q_group`, `conv_q_label_group(s)`) and marks (`conv_q_marks`, `CONV_Q_MARKS`,
+  `CONV_Q_MARK_NOTE`), the work folder's imatrices by name (`conv_im_files`, the walk `conv_im_here` reads), its runs
+  from `conv_jobs`. A run: `conv_q_run` → `_cq_job` (what, the reference, the text and its
+  chunks, the quants, the generation's settings `conv_q_gen_norm` over `CONV_Q_GEN`, the groups and the imatrix) →
+  `_cq_steps` and `_cq_preview` (`_cq_q8_bytes` and `_cq_sweep_bytes` by `conv_q8_bytes`, `_cq_sweep_rules`; a drive's
+  `estimate` while no base is written, and `shortExact`, what its exact needs alone lack) → `_cb_go`, a job of the
+  Build's runner (`"type": "quality"`, the q-keys of `_CB_STEPS` and `CONV_STEP_NAMES`): `_cq_ref` (the
+  Q8_0 reference by `_cb_q8`, the imatrix's own, its `.part` removed in a finally, its `refPart` for Discard; the
+  record's `q8` written before the rename; `refSig` and the reference models' `sig` set), `_cq_base` (`_cq_ppl` -
+  `_cb_tool_for`, `_cb_fit`, `_cb_dev`, the
+  imatrix's own - the text linked by its name; the file read, not the exit code: `conv_kld_head`, `conv_kld_figures`,
+  `_CONV_QFIG`), `_cq_kl` (`conv_klstats_parse` with `_CONV_KLD_RX` and `_CONV_KLS_RX`; measured again where the log
+  lost the statistics, `CONV_Q_TRIES`), `_cq_lp` (the model's own pass into the job's `q/`, its figures read, the file
+  removed; its tokens' digest against the base's), `_cq_gen` (llama-completion, `CONV_Q_SAMPLERS` and `CONV_Q_FLAGS`,
+  `conv_tool`'s `out`, its standard error beside `run/` - gotcha 907; `conv_q_count`; the text kept in
+  `quality/<key>/`, a non-zero exit's words with it - gotcha 908), `_cq_sw` (llama-quantize at Q8_0 with the
+  group's rules by `conv_rules_text`, removed as the quantize ends) and `_cq_target` (a sweep's build made again where
+  it is gone), `_cq_put_group`; `_cq_moved` for Resume, `_cb_scratch`'s `q/` - and at a run's end - and `_cb_parts`'
+  `refPart`. `conv_q_remove` (the base; the Q8_0 reference and a base of it; a generation's text), `conv_q_text`. The
+  marks on the Plan (`conv_plan_eval`'s `marks`, `_conv_work_rows`' `qg`) and in Evaluate (`conv_describe`'s
+  families' and tensors' `qg`, `rp.markNote`; `conv_eval_marked`, `conv_q_marks_for`). The page: `CONVQL`,
+  `convQualityHtml` (`convQlRefLine`, `convQlTextLine`, `convQlZone`, `convQlKlHtml`, `convQlDeadHtml`,
+  `convQlGenHtml`, `convQlSweepHtml`), `convQlRun` (the preview in its one confirmation; a run's unfinished Q8_0 in the
+  way offers its Discard, `convJobPut` - Build's Dismiss and Discard), `convQlSet`, `convQlDropped`, `convQlCalibAdd`,
+  `convQlAct`; a job's kind (`convIsBuild`, `CONVQL_WORD`) in `convJobFor`, `convJobHtml`, `convBuildLine`,
+  `convBuildAct` and `convBuildWatch`, which reads Quality again as a run ends and a sweep's marks with
+  `convMarksAgain`, whichever model is selected; `convRp(rp, qg, marks)`, `convRpMark` and `convRpText` on the map, the
+  list, the families and in `convCellTitle`. The TTS sizes: `tts_sizes_ask` (`_TTS_SIZES`, each pack once a run) at
+  `/api/tts-sizes`, host only; the page's `ttsSizesWant` in `renderTts` - the TTS page's alone, `onTts` - and
+  `ttsPaneSig`'s ranges.
+- **Quality's test (REMOVED in v3.98 patch39; v3.98 patch13, the owner: "a one off test phase on a selected GPU ... select GPU from available
+  list, run the test and show results"; "test that the model has stable input/output, all tensors work and the output
+  for RP types is decent", no comparison)** - `_cq_job`'s `what` "test": one card of the owner's pick (`card`), never
+  Converter Options'; the quants ticked (`pick`, one way of taking a quant for every run). Three steps a quant: `qtfit`
+  (`_cq_tfit`: llama-fit-params at `CONV_TEST_CTX`, `conv_test_fits` - "-ngl -1", nothing moved, or more layers than the
+  header's `block_count`, no `-ot`; not whole skips the quant's other steps, `_cq_tskip`), `qtrp` (`_cq_trp`: a reply to
+  each of `CONV_TEST_PROMPTS` by llama-completion, `--jinja -st -rea off -sp`, the first with `--check-tensors` where
+  its `--help` names it - a refused tensor in llama.cpp's words skips the rest; `conv_test_judge` per reply), `qtsp`
+  (`_cq_tsp`: llama-bench `-ngl 99 -p 512 -n 128 -r 2 -o jsonl`, `conv_bench_speed`). Each of the three names the card
+  pinned alone as `-dev` (`CONV_TEST_DEV`, `_cq_tdev`: CUDA0 or Vulkan0), so a card llama.cpp cannot use stops them;
+  llama-fit-params through `_cb_fit_run` (the Build's and Quality's too), the replies through `conv_turn_args` (the
+  generation run's too); `conv_test_judge` takes the exit code - a stop said as one, never as the token limit - and a
+  reply with no words is bad. The work file's vocabulary and a reference's leftover file stop no test. The record's
+  `test` key, a quant's part written as each step ends (`_cq_tput`, a new test's first part removing the last one's
+  replies); `conv_q_state` hands each quant's and the prompts' labels; `conv_q_text` with `prompt` reads a reply;
+  `conv_q_remove` with `what` "test" removes one. Page: `convQlTestHtml` on top of Quality, a cell a prompt opening its
+  reply.
+- **The Hub's own log (v3.98 patch13, the owner: problems and what is useful to know; "nothing about the user's
+  privacy/security is logged")** - `hub_log(page, msg)` writes `<stamp>_hub.log` (`HUB_LOG_NAME`, pruned to 5 at a
+  start), each line through `log_scrub` - `_log_core(text, roots, mask)`, the Remote Access mask's reading too
+  (`_mask_paths_in`, gotcha 935; a feed of content with `names=False`, its names `_log_rx("seps")`): any address's login
+  dropped (`_LOG_LOGIN_RX`), a web, FTP or proxy address its scheme, host and path, to its query, a backslash or a drive
+  (set aside first, gotcha 925); `log_roots`' folders by their role - made once a config (`_LOG_ROOTS`), making nothing
+  (no config written, no log folder made: `log_dir_path`), in their own case, the home folder's 8.3 name too
+  (`_short_path`) - each matched whole as written (`_log_rx`: where a path starts, either separator, doubled too, any
+  case, never at a sibling's start); the user's and the PC's names `%USERNAME%` and `%COMPUTERNAME%`, before the paths
+  and after; the home folder `%USERPROFILE%` with the file's name alone (`_LOG_HOME_RX`); a root cut short `…`
+  (`_log_cut`, gotcha 932); any other path its last name (`_PATH_RX`, of `_LOG_HEAD_B`, `_LOG_HEAD_F`, `_LOG_DIR`,
+  `_LOG_LAST`, a quoted one closed by `_LOG_CLOSE`, a sibling's separator `_LOG_NEXT`: gotcha 931) - and counted as an
+  error is (`_said_again`; a Build's lines by its job). A text read twice reads as once (gotcha 934). `cut_said` cuts a
+  text for the page before a path, an address or a name, never inside one: a tool's words (`_cb_words`) and a step's
+  warning reach the log whole. `hub_failed`: an install's failure where and why, and in the error log, each scrubbed
+  whole before it is cut; a Build's step and end lines log the whole text, as a read's failure does (`_hub_why(e, 0)`).
+  Every Converter fetch, the Python's install (`conv_env_said`: pip's or venv's last lines, the last always -
+  `log_tail`), a run of the converter's Python with no answer (`conv_run`), a check's verdict when it changes
+  (`conv_said`), Models' downloads, reads and refusals, both searches' failed and full lists. `_hi_log` writes nothing
+  for the Hub and the Converter: the page's step alone. A Build's lines (`_cb_log`) go there and into its `log.txt`; its
+  tools' lines through `LogLines` (a line rewritten in place as it last stood); the page reads it with `jobLog`
+  (`conv_job_log`, its last 256 KB), `convJobLogHtml` in its card.
+- **panel.log** - `panel_log_rotate` at a start past `PANEL_LOG_MAX` (8 MB, the last one kept as panel.1.log), first
+  thing in `main()`, before anything writes a line; `log_warn` counts a warning, its numbers aside (`_WARN_SEEN`).
+  `/api/logs-meta`, `/api/log-read` and `/api/logs-clear`, which no page called, are gone.
+- **The state read never waits on a port (v3.98 patch13, the owner's choice)** - `_ST_NOWAIT.on` while `api_state` runs,
+  and in its own pool of servers (`_st_nowait`, the pool's initializer): `slot_status` answers from the last probe and
+  asks a stale port on a thread of its own (`_st_ask`, one a port, `_ST_ASKING`), a changed verdict pushing the state;
+  `prime_slot_status` waits on none of a read's. Every other caller waits for its answer. `state_probe_ports` holds the
+  TTS port, which every read asks, so the start's prime has it; the song port stays the Song Generator's own functions'
+  (its first read starts its probe).
+- **Hub › Converter's search (v3.98 patch13)** - `CONV_RELS`: a base's own lists first (`base_model:finetune:`,
+  `merge:`, and for BF16 GGUFs `quantized:`), its rows fitting the base's size alone (`_hub_fits(..., tagged=False)`);
+  the architecture lists after; the Hub's tags each a filter on every list (`HUB_TAG_ASK`'s spellings), none on asking
+  none; `_hub_list(..., page=HUB_PAGE)` follows each answer's Link `next` (`_hub_next`) up to its limit; a failed or
+  full list named by its filters (`CONV_REL_SAID`), never by what was typed. `_hub_tag_labels` labels a row on both
+  pages; the page's `hubTagsField` draws it. Sources' Tags chips (`CONV.tags`, from the bases' answer).
+- **Lists, menus, windows (v3.98 patch13)** - a `.hublist` marked `data-keep` resizes from its corner: `listKeepApply`
+  gives back the kept height as the most it takes (`hubListH`, `convListH`, `convMapH`, `LIST_HEIGHTS`), the corner's
+  pointerdown lifts the cap (`listKeepDown`), its pointerup keeps a height that changed (`listKeepUp`, `listKeepSave`; a
+  viewer's `LISTH_MINE`). `.hublist` scrollbars drawn as the folder history's. `selPlace` opens a menu above its field
+  when there is no room below; `.selwide` (Plans' Saved) as wide as its rows, as `ttsengsel`. `.convlines` cuts nothing.
+  `payFit`: the payload window `min(94vw, calc(88vh * 16 / 9))` by `88vh` (16:9 from patch28). `dropCollect`'s `files.seen` and `dropNoFile`.
+  `api_browse_dirs` sends drives only on its Drives view. `provCard` asks for a server before its reasoning.
+- **Descriptions behind "?" (v3.98 patch15, the owner: "instead of all that grey description text being exposed and
+  inflating the UI ... a "?" next to setting titles")** - `qmTip(html, tip)` (any title: its words, the tip behind a
+  "?"), `instHead(text, tip)` (an install field's name), `tsectTip`, `ttsTitle`; `HUB_COL_TIP` and `HUB_DEC_COL_TIP`
+  (Found's column heads); `engFolderTip(engine)` (Backend Engines' bands); `cliSwitch(c, key, label, what)` puts `what`
+  on its label's "?"; a button's "?" is `qmTip("", tip)` beside it. `qmTipText` reads `data-tip` before `title`, for
+  `qmShowTip` and the harvest, and a click on `.qm` calls `preventDefault` (gotcha 950). `tipHarvest` gives each tip its
+  element's `aria-description`, and each `.qm` outside a button `tabindex`, `role="button"` and an `aria-label`; the
+  keydown handler shows a focused "?" on Enter or Space and closes it on Escape, and `focusout` closes it (gotcha 954).
+  The gate's list of the grey lines the Hub and the Converter may draw - the hints, the subtitles and the hints written
+  as a literal after their tag (gotcha 951).
+- **The tensor map's bands, and Clean (v3.98 patch14)** - `convMapHtml` draws a band per `CONVP.mapPer` layers
+  (`convMapPer(convMapWidth())`: the box's own width once it is on the page, else the card's), each a `.convmap` grid
+  with its layer numbers and every family's name button (`names`, one per family); a cell keeps `data-r`/`data-c`, so
+  `convSelRect`, `convRow` and `convCol` select across bands. `convMapFit` draws it again after the first paint and when
+  the card's width changes (`CONV_MAP_RO`, a ResizeObserver on `#conv-ev`, its fit in the next frame), only when a band
+  holds another count. The picker bar and its hint are two rows of one height on a card under 880 px (a container query,
+  gotcha 946). The List view's height is `convTensH`, apart from the map's `convMapH` (taken from it once in
+  `load_config`, `convTensV14`). Clean: `CONV_CLEAN_KINDS`, `conv_clean_kind` (a path in the work folder to its kind, or
+  none), `_conv_clean_here` (its real location is where its name says), `conv_clean_held` (what a stopped run that can
+  Resume holds, gotcha 944: `CONV_SRC_STEPS`, `CONV_STOPPED`, `conv_gguf_parts(named=True)`; the jobs' ids from
+  `conv_job_ids`, the shown ones `CONV_JOBS_SHOWN`; `_cq_stopped`), `conv_clean_list`, `conv_clean_busy`, `conv_clean` - the
+  Converter door's `clean` and `cleanGo`, both under the fetch lock. Page: `CONVC`, `convCleanBtn`, `convCleanHtml`,
+  `convCleanFree` (the rows no run holds), `convCleanGo` (a refusal reads the list again; `convCleanShown` - an answer
+  draws no window closed under it), `convCleanAct`, `convCleaned` (the Converter judges again); a tick repaints Delete
+  selected alone (`convCleanSelPaint`).
+- **Hub › Converter's own Python (v3.98 patch12, the owner: "the conversion process has to be fully automatic, no python
+  setup"; "just like backend engine fields with labels and install/update buttons")** — `CONV_ENV_LOCK`: each wheel the
+  converter's packages need on Windows x64 - (package, version, its path under `CONV_ENV_HOST`, PyPI's sha256, bytes,
+  the Pythons it serves, its Requires-Python, its bytes installed) - generated from PyPI's JSON and each wheel's zip
+  directory for six resolutions, Python 3.10 to 3.15 (3.15 since v3.98 patch29), wheels alone (`gate-tools/conv-env-lock.py` and
+  `conv-env-lock.in`, uv's resolver: pip's `--platform` keeps the host's markers, gotcha 915); llama.cpp's b12079 pins
+  kept but transformers 5.15.0, tokenizers 0.22.2 and huggingface_hub 1.33.0 (the model tool agent's answers, 6 Nov),
+  sentencepiece 0.2.2 and, on Python 3.14, protobuf 5.29.5 (gotcha 919); `CONV_ENV_LOCK_ID` its date. `conv_env_dir()`,
+  `llama.cpp-convert-python` beside the converter; `conv_env_exe` (`Scripts\python.exe`, `bin/python` off Windows);
+  `conv_env_record` (`pandorum-env.json`, written last); `conv_env_state()` - absent, ok, update (another lock), broken
+  (its python or pyvenv.cfg's home gone) - with the lock's packages against the record's, and the install's count and
+  bytes for the panel's own Python (`conv_env_base`: `sys.executable`, python.exe beside a pythonw.exe, a Python the
+  lock covers - the standard build, win-amd64, its exact release taken by every wheel's Requires-Python (gotcha 920) -
+  venv and ensurepip present, a folder shallow enough for the lock's paths - `conv_env_deep_why`, gotcha 917 - each said
+  on the field). `conv_env_plan()` is the pop-up's, nothing fetched, its `why` - the base's, or the drive's room for the
+  download and every package installed (`conv_env_room_why`, never on the field: it changes with every install) -
+  refusing before the pop-up opens; `conv_env_install` (one confirmation naming the lock and the Python, install record
+  `converter` as `convenv`, `_CONV_FETCH_LOCK`, the base and the room asked again) and `conv_env_worker`: the wheels
+  through `_hi_download` (each against its sha256; a whole one already in `.wheels` kept) with `CONV_ENV_HOSTS` its own
+  allowance (`_dl_host_ok(url, extra)`, `_hi_get(..., hosts)`, a redirect too: `_DLRedirect(extra)`) - never `DL_HOSTS`,
+  which a model card's pictures and media are read against; `python -I -m venv` into `.staging`, pip `--isolated install
+  --no-index --find-links --require-hashes --no-deps --only-binary=:all:` from a requirements file of name, version and
+  hash, both in `conv_env_clean()` - no PIP_ variable, `PIP_CONFIG_FILE` the null device (gotchas 913, 914); the test
+  (`conv_env_test`: `CONV_MODS` imported at the lock's versions, each with what it must import with it -
+  `sentencepiece.sentencepiece_model_pb2`, `google.protobuf.descriptor` (gotcha 919) - then the converter's
+  `--print-supported-models` once it is here, `conv_run`'s `stop` ending either), Stop asked again before the record,
+  `conv_swap` under `_CONV_RUN_LOCK` (`conv_mend` knows it by its record, `conv_python_path` mends it first),
+  `conv_forget`. `_conv_env_run` runs venv and pip with no window, `conv_proc_kill` ending each with all it started
+  (gotcha 921). The bootstrap's check tells a package not there (`absent`: the module missing is the package's own, or
+  what holds it) from one there that does not import: `conv_python_check`'s `missing` and `broken`, the import's words
+  and what the python printed (`said`) on the field. A package that imports with a part that does not keeps its version
+  and is `weak` - a note on the field, the pip command a custom environment's when its version is not the lock's, a
+  failure of the panel's own install test, which says what the python printed first, in the field's words.
+  `conv_python_path`: Settings' Converter Python (`conv_python_custom`) when set, else the environment once installed.
+  `conv_py_args`: `-X utf8 -I -B`, every run of it (gotcha 911). What a step needs is said once: `CONV_NEED_CONV`,
+  `conv_py_say` - `conv_probe_say`, Evaluate's names, `_cb_job`'s start and `_cb_converter` (the convert's and the
+  vision projector's) - naming the field, which the page's `convSay` makes a link (`conv:conv`, `conv:py`). The page:
+  `convConvField`, `convPyField` (`convPyCheckRow`, `convPkgsRow`), `convFieldEnd` below each as `llamaUpdateRow` is;
+  `convFetch` and `convEnv` open `cudaLinePick`, which gains `title`, `whyLabel` and a row's `check` for files checked
+  one by one. Folder Settings' `SET_BLANK` placeholders. A guide's link flashes its part once drawn (`ugFlWait`,
+  `ugFlDue`, called by `renderConv` and `renderHubTab`). `convAutoCheck` starts the Python's check once for each Python,
+  from `renderConv` alone - the Converter Guide reads the status and starts nothing. The panel itself refuses a Python
+  before 3.10 at its first line, in a message box too; the file stays parseable as 3.9 (gotcha 916).
+- **Sizes (v3.98 patch12, the owner: "let the server do what it wants but we report accurate binary sizes on our UI (1
+  MB = 1,048,576)")** — `SIZE_KB`, `SIZE_MB`, `SIZE_GB` for every size a line the page shows carries: `_hub_gb` is the
+  page's `hubGb`, one rule (gotcha 912); the downloads' and unpacking's progress, the refusals of room, Quality's share
+  a GB, the TTS ranges' labels (GB and MB, binary since p109). A publisher's decimal figure is typed as stated and
+  turned by `DEC_GB` (the song generators' catalogue); the transcript recogniser's size is its listing's. The server's
+  own thresholds and room checks stay in bytes as they were; llama.cpp's own MiB stay its words.
+- **One reader of a model's family (v3.98 patch6, the owner's LiquidAI d1-2B-GGUF and d1-3B-GGUF)** — a model is
+  described from its GGUF header's pairs wherever they were read, and on disk from one pass over the header.
+  `gguf_meta` keeps what the description needs beyond GGUF_WANT's own: `gguf_identity_key` (the base models, every
+  `.decision.` key, `.attention.causal`, `.pooling_type`, a classifier's labels, `.nextn_predict_layers`), the tags
+  and languages (`GGUF_STR_ARRAYS`, read short by `gguf_read_str_array`), the mask and separator token ids,
+  `tokenizer.chat_template.systemone` as `_tmplSystemone`, and for a kev model whether its vocabulary holds
+  `<|box_end|>` (`gguf_array_has`, `_tokBoxEnd`). `gguf_decision_facts(path, meta)` reads that pass - the facts record
+  hands it its own `meta` - and `_gguf_walk`, its second walk, is gone. `model_lineage(kv)`: general.name, basename
+  and finetune, each base model's name, maker and repo, the tags - kept in the record as `lineage`. `arch_family(arch,
+  lineage)`: the architecture's family, then the first member of `FAMILY_MEMBERS` the lineage names as a word
+  (`_member_rx`): lfm2 LFM2.5, qwen35 Qwen 3.8 or Qwen 3.5, llama Mistral, NeMo, Yi and the rest of p118's;
+  ARCH_SUBFAMILY and the file name are gone from it. An lfm* the table lacks keeps its own number - the fallback named
+  every lfm* LFM2. `MODEL_ARCH_NAMES` gains lfm2moe, lfm3, the BERTs and others llama.cpp names. The list's
+  `archFamily` and `model_home`'s family folder read the rule from the record's arch and lineage; the record keeps no
+  family of its own - p118's, which nothing read once the list read the rule.
+- **The family where it shows, and on the Hub (v3.98 patch6)** — the architecture report names `archFamily`, the
+  selector's family, then llama.cpp's architecture in brackets (`archLabel` only for a part with no family); the
+  hybrid chip is on `ARCH_HYBRID_RECUR` lfm2, lfm2moe and lfm3, llama.cpp's own hybrids, and its tooltip says the
+  cache and recurrent state only of a model that writes, LFM2.5's reasoning only on LFM2.5, and of a decision encoder
+  that it reads its input at once. LLM models on disk name `archFamily`. The Hub: `gguf_head_facts` and so `_dec_head`
+  add `arch` and `family` (`arch_family` over `model_lineage` of the pairs read), carried into `hub_dec_facts`; a
+  file's Check (`hub_gguf_head`) adds `family`. Where no header is read - `hub_facts`' language rows, `hub_card`'s
+  meta - `hub_family(info, cfg)` applies the same rule to Hugging Face's fields: `hub_arch` (gguf.architecture, or
+  config.json's model_type, else its text model's, where `_ARCH_BY_NORM` finds it among llama.cpp's names - none where
+  it does not: deepseek_v3 is llama.cpp's deepseek2, the review) and `hub_lineage` (its name, the base models its card
+  and relations name, its tags); they add `family` and `llamaArch`. The page: a decision row's line
+  (`hubDecMetaHtml(r, f)`) ends with its family and `HUB_ENC_LABEL`, the model selector's ENCODER; a card's pills open
+  with the family (`hubpill-fam`, a header it read first) and ENCODER on a decision encoder; DECISION CHECK and TENSOR
+  CHECK gain a Family row, a file's Check line its family. Decision models on disk wear ENCODER.
+- **A decision model's own check (v3.98 patch6, the owner's "I leave that design to you", choice C)** —
+  `decision_check(kv, names, blocks_found)` judges a decision GGUF by what llama.cpp's loader and llama-server's
+  decision setup refuse, read from llama.cpp's source of 3 Nov (b12079; `DECISION_SRC_BUILD`): rows of [what, what the
+  file says, ok | note | bad] and `refuse` - the loader's refusals first, in the order it loads, then the setup's - in
+  llama.cpp's own words, and a block that holds no tensors as the file's fact. The setup runs only for a type: one of
+  `DECISION_TYPES`, the 16 llama.cpp names, with how it answers; another is a note - "unsupported decision model type"
+  at b12079, a newer build may name it; none is a note too, llama-server setting nothing up
+  (`common_get_decision_type`, the review). Then the systemone template; by type, kev's `<|box_end|>` (`_tokBoxEnd`),
+  laya's mask and separator and max_head_tokens, lfm2-d1-omni's mask - a WordPiece vocabulary's defaults count
+  (`tokenizer.ggml.model` bert: 103 and 102) - h2o-lightning's labels, the classifier's two. The loader, whatever the
+  type: LFM2's and ModernBERT's head (`DECISION_BLOCK_ARCHES`: `.decision.block_count` its last blocks, LFM2 reading
+  both ways - "invalid decision head", "invalid number of decision blocks"; three token types,
+  `tokenizer.ggml.token_type_count`, counted between the head's blocks and its own tensors), clef's three keys ("key
+  not found in model", "invalid size of the decision head"). With the tensor names, `decision_head_names` in the order
+  each loader creates them - LFM2's and ModernBERT's head blocks with their biases, clef's `dec.blk.*` layers, then
+  `DECISION_HEAD_TENSORS` ("tensor 'X' not found", "the decision head is missing" when a loader looks first,
+  ModernBERT's `DECISION_SCORER`, "decision model is missing the scorer tensors") - and the blocks that hold tensors,
+  a drafting head's `.nextn_predict_layers` aside, which a trunk-only convert leaves out (the review). On disk,
+  `gguf_tensor_scan(path, block_count, head_from)` adds `blkFound` and `decNames` (decision., cls, token_types, dec.,
+  and the head's blocks from `head_from`), and the record keeps `decIn` (`decision_inputs`: the pairs the check reads,
+  and the names and block count of a whole file - a split one's parts hold the rest); the verdict is the rule read at
+  each listing (`decision_refusals`): the list's `decRefuse`, the decision models on disk saying refused, and
+  `api_state` naming it on a down server card whose `params.model` it is - "llama.cpp will refuse its decision model:
+  ...", the reasons first, as the card shows a fault's first 96 characters - from `model_facts_kept`, the record as
+  the scan left it, never a read on the hot path (the review); one block with patch5's window, the window first,
+  marked `refusedAtStart`: a card that is not running draws it with `faultHint` where it draws no pill (patch5's
+  window reached the state alone). The Hub: `_gguf_buf` follows a kev model's vocabulary with `_tokBoxEnd`;
+  `hub_gguf_head` adds `decCheck` for a decision GGUF; `hubDecLeadWant` reads the card's lead file whole once and
+  `hubDecVerdictHtml` draws its rows and verdict under DECISION CHECK; a file's Check (`hubDecCell`) says refused;
+  `hubCardFrom` starts a repo's headers afresh, so a read in flight for the last leaves no "reading" behind. Gotcha
+  880.
+- **Validate before a launcher is written (v3.98 patch6, the owner's request, choices A and B)** — the Launcher
+  Creator's `tplSave` runs `crValidate` first, which now returns the items it drew: an error stops Create launcher
+  ("not created - Validate found N errors"), and Save keeps the draft and says so in red; warnings and notes stop
+  neither. A field's change still keeps the template (`creator-save`) unchecked - that is not a Save. The server
+  card's launcher editor: `srvEdAction("save")` runs `srvEdValidate` first, which returns the reply;
+  `api_validate_launcher` adds `refused` (`launcher_negative_windows`, the Check's REFUSED AT START), and a refusal
+  stops the Save. Open and Revert (`api_slot_launcher_load`, `api_slot_launcher_revert`) take a launcher as it is, so
+  an old one can still be opened and corrected - its server card names the refusal before a start.
+- **A negative window in a launcher (v3.98 patch5, the owner's test of 3 Nov)** — b12020 exits at start on
+  `--dry-penalty-last-n -1` or `--repeat-last-n -1` (`error while handling argument "--dry-penalty-last-n": error:
+  invalid dry-penalty-last-n = -1`, exit 1). `launcher_negative_windows(text)` finds each window below 0 a launcher
+  hands llama-server, in either quote, commented lines aside (`NEG_WINDOW_FLAGS`, `_NEG_WINDOW_RX`).
+  `launcher_window_fault(path, build_of)` puts it on a server card nothing answers on (down or unknown - one loading
+  has started), as its `status.fault`, before a start - beside the port since v3.98 patch6 (`refusedAtStart`), as a
+  card that is not running draws no pill; the file is not changed. It reads a launcher as `slot_launch_ctx` does -
+  cached against the file in `_PS1_WIN`, in any encoding (the review: a launcher saved as ANSI broke `/api/state`) -
+  and is silent on a build older than `NEG_WINDOW_MIN_BUILD` (10273), which takes -1 as the whole context: `build_of`
+  asks `llama_build_number(cfg, slot_backend(cfg, s))`, over `llama_local_cached`, only once a window is found; a
+  build that does not name itself hears it. `validate_launcher` names it REFUSED AT START; `LAUNCH_FAULTS` reads
+  llama.cpp's two lines ahead of the plain argument refusal - all three in `NEG_WINDOW_SAY`'s words; the Launcher
+  Creator's `crValidateText` marks it an error in Validate, in either quote. Create writes the template as typed.
+  Gotcha 874.
+- **Memory decisions folded (v3.97 patch8, the owner's rule)** — `dec_order` puts a decision's same-name questions in
+  number order (`systemone_rows`). The page: `foldDecisions(text)` in `paintTail` before `fixTree` - a record's
+  `support_mN` rows become one fold row marked `DEC_FOLD` (U+2064) with the record id and its label, `memory: none`
+  is dropped and said in the label, `DEC_FOLD_OPEN` holds the open records (act `decFold`, `.decfold`; gotcha 804).
+  The dashboard log keeps every row.
+- **The Hub on Remote Access (v3.97 patch5, the owner's rule: read-only)** — `REMOTE_HUB_ACTS` (bases, search, facts,
+  deep, tree, card, files, head) admits a viewer to `/api/hub-llm` for its reads; any other action, a download
+  included, is refused at the door with "host-only", which the page reads as `__refused`. `/api/hub-image` and
+  `/api/hub-media` are in `REMOTE_READ_OK`. A viewer's `files` answer has its `dir` masked, and `redact_state` masks
+  every install record - `model` and `engine` to their last name, paths in `error`, `warn` and `step`. `/api/hub-llm`
+  is in `NO_CFG_LOCK` (gotcha 756). Page: `nav-hub` is a viewer's; `#hub-disk` and a finished download's
+  Dismiss (`dlDismissHtml`) are host-only - and `hubs-dec`, `showHubSub` keeping a viewer on LLM, until v3.98 patch5,
+  whose decision mode is a viewer's reads too; `hubQuantsHtml`'s `ro` greys
+  Download with the reason and names the column "On the host"; `hubColsKeep` keeps a viewer's columns in
+  `HUBL.colsMine`, on its page alone. Hub > Decision Model, until v3.98 patch5: its intro in its title's tooltip
+  (`qmtip`), a catalog entry's `note` on its row, a tooltip on Scan.
+- **Model cards, scoped (v3.97 patch5)** — `css_scope(css, root="#hfroot")` puts every rule of a card's stylesheet
+  under the frame's card root, as Hugging Face does; `_CardHtml` gathers a `<style>` whole (`self.sheet`) and scopes it
+  at its end, comments stripped, before `_css` filters it (gotcha 757).
+- **Audio where it is clicked (v3.97 patch5, the owner's choice)** — `playSpoken`, `playThought` and `tailSong` play on
+  the page that was clicked (`aqClick` - in its turn in the TTS audio queue since v3.98 patch1 - and `tailPlay`), host
+  or Remote Access page alike; `api_tts_thought` never announces. `api_tts_replay`, `api_play_remote`,
+  `sse_remote_pages`, the state's `remotePages` and `sse_audio`'s `remote_only` are gone (gotcha 758). What the panel
+  starts itself - a forced player thought - goes out as the queue's `aq-play`, one page per machine; `spkPlay` and
+  `sse_audio("replay")` are gone since v3.98 patch1.
+- **The Sample Vault's player; a viewer's downloads (v3.97 patch5)** — `songPlayerHtml(rows, prefix, kind)`: kind
+  `"sample"` is the Sample Vault's - `state.songSamples` (`samples/<name>`), its own `window.__sampleSel`, no delete.
+  `sampleVaultSect()` sits under the Sample Vault row on Audio > TTS (`ttsPaneSig` counts the clips, and the pane keeps
+  its player across a redraw); `renderSamples()` draws a viewer's Audio > Sample Vault (`asub-samples`, `apane-samples`,
+  `data-remoteonly` - shown in `body.remoteview` alone). `audio_file_path` opens `samples/<name>` through
+  `song_voice_path`, a clip's extension only; `/api/song-audio` labels a file by `VOICE_TYPES` and, with `dl=1`, sends
+  `Content-Disposition: attachment` - the viewer's browser saves it in its Downloads folder, and the panel never learns
+  where. On a Remote Access page each row has a save link (`vaultDl`). `songSize` says KB under 1 MB. `HOSTONLY_TABS`
+  lost `audio`: a viewer was offered Audio, then moved off it on the next state load.
+- **The Network Guide (v3.97 patch5)** — `UG_SUBS` is the guides' one list, the Network Guide second.
+  `renderNetGuide` draws `curNetSetup` - `one`, `two`, `multi`, `gamehost`; `ngGuess` picks from the settings - as
+  `ngPicture` (`ngSvg`, `ngPc`, `ngChip`, `ngLine`: straight runs with a head on the last; the `.ngd` classes take the
+  page's colours, nothing is loaded), `ngSteps`, then How it works and the ports. Its links use the acts other pages
+  had (`goIps`, `cliSetup`, `cliSettings`, `remJump`) and `ugGo(id)` for the rest. Written from the code: there is no
+  cross-PC routing - a provider is reached at the panel it is placed on - and each panel's providers.yaml points at its
+  own `panelIp`, so a split fleet changes the endpoints of the other panel's providers in SkyrimNet. A panel exits when
+  its last page closes (gotcha 760).
+- **Network fixes (v3.97 patch5)** — `api_detect_ip` offers the address the OS routes by first (gotcha 759); `goIps`
+  opens Proxy > Proxy Setup, where `#card-ips` is drawn (it opened Live Network); the Remote Access confirm and note no
+  longer say the page needs a restart (patch36 made it immediate) or that Windows asks when it is switched on; the
+  lip-sync log names Proxy > Proxy Setup for the Remote IP.
+- **Providers (v3.97 patch4, patch7)** — Vision_Quality 1273 (SkyrimNet's Vision - Quality; 🖼️, `#67e8f9`; in
+  `PROV_VISION` beside Vision) took InjuryEngine's port in patch7: SkyrimNet has no entry for the Injury Engine plugin,
+  and `load_config`'s one-time pass (`injuryOutV7`) removes every non-custom, non-test InjuryEngine or 1273 provider,
+  placed or not. `DEFAULT_PROVIDER_FACTORY` is the one port-to-default table the seeder and Restore both read. Test1 to Test3
+  (`TEST_PROVIDERS`): no port until the user gives one, the marks 1️⃣ 2️⃣ 3️⃣, one indigo; known by their `test` key
+  (gotcha 754); never in providers.yaml; last on the Providers page (`rank` in `renderProviders`); not removable
+  (`is_default_provider`).
+- **Start-up checks (v3.97 patch7)** — two steps of `READY_STEPS` before the listeners open: `powershell`
+  (`ps_check`, `PS_STATE`) and `ports` (`port_check_start` over `panel_port_uses`, `START_FAULTS`); a server's port again
+  in `api_action` before its launch (`portFault`). The state's `startFaults` (`start_faults_view`, host-only - removed
+  by `redact_state`) drives the page's notice (`startFaultsWatch`, `startNoticeShow`): each row's `stop` command,
+  `route` (an `UG_ROUTES` id) and `follow`, from `PORT_KINDS`. Check again is `/api/port-check`. One PowerShell runner,
+  `ps_run` (gotcha 775); one listener base, `_PanelHTTPServer` (gotcha 774).
 - **Lists that keep their place (v3.95)** — `paintKeep(el, h)` repaints a pane and gives each of its
-  `.hublist` fields back its scrollTop/scrollLeft, in order; `hubPaint` and `renderDecHub` paint through
-  it. `hubRowsPaint(repos)` replaces only the rows a facts batch answered (their `.hubrowx`, re-observed
+  `.hublist` fields back its scrollTop/scrollLeft, in order; `hubPaint` paints through it (`renderDecHub` too,
+  until v3.98 patch5). `hubRowsPaint(repos)` replaces only the rows a facts batch answered (their `.hubrowx`,
+  re-observed
   by `HUBL.io`) and records `#hub-found`'s `__last` as the whole list it now matches (gotcha 721).
 - **Tensor Parallelism (v3.91 patch7, patch8)** — per server (gotcha 713): `params.tp` on/off, `tpGpus`
   (the pooled ids, the server's own never among them - `api_slot_params` and `api_edit` keep it out),
@@ -357,7 +2716,7 @@ construction, not to `build()`.**
   line. Hub > LLM: `_HUB_DL` holds the running repo and its picks; `hub_download` on the same repo
   appends under `_HUB_DL_LOCK` (`joined`), and the worker settles its end holding it (gotcha 715).
   Page: `installGotHtml` / `dlDismissHtml` (beside `installErrorHtml`), used by `hubDoneHtml` (both Hub
-  pages), `higgsInstallBelow`, `installErrorHtml` and `songInstallRow`; `hubQuantsHtml` offers
+  pages; one since v3.98 patch5), `higgsInstallBelow`, `installErrorHtml` and `songInstallRow`; `hubQuantsHtml` offers
   "Add to download" on the running repo's other quants and says queued / downloading / downloaded.
 - **Run on CPU (v3.91 patch3)** — `ttsAcppCpu`; `tts_on_cpu()` is audio.cpp's alone. The
   server.json gets `"backend": "cpu"` and `"threads"` = physical cores (`cpu_info()`: registry
@@ -1492,6 +3851,8 @@ that chunk was delivered. Ask what the evidence is ABSENT from, not only what it
 present in. Corollary: a bounded retry ladder is right for a guess and wrong for a
 fact - three defers bounded a chunk that might never come, but a request known to be
 open should wait on the clock instead, and the old bound fired into the reply.
+(`CHUNK_TRACE` is gone since v3.98 patch1: the TTS audio queue holds a line from its request, so a line still being
+made is in the queue as `making` - `_aq_open_line`.)
 
 **137. A cache keyed on a file that exists cannot see a file being written.**
 `tts_thought_make` was "cached by content" via `os.path.isfile`, which is true only
@@ -1823,7 +4184,8 @@ reply readers: a refused stream was recorded as an empty generation, a refused p
 non-stream body" - each hiding the error it held. A refusal goes back with its own status and bytes and is counted
 (`note_refusal`). The server's log carries the error and Log > Errors reads it there with the numbers, so the proxy
 files only what llama.cpp turns away before any task exists - "Loading model", which no log line records - and one
-fault is one row. (v3.96)
+fault is one row. (v3.96; retold v3.98 patch4: what llama.cpp turns away before any task is more than a model loading
+- every value out of range, and no log line records those either: gotcha 864)
 
 **728. A CARD THAT IS GONE IS NOT A CARD TO LAUNCH ON.** The config keeps every GPU ever detected, so a server stayed
 pinned by UUID to one pulled or renumbered; CUDA_VISIBLE_DEVICES then names nothing CUDA can see, every card is hidden,
@@ -1914,6 +4276,3054 @@ places, and the one that had a name of its own, `_latest_srv_log`, was the one t
 own ids never held a glob character, so nothing failed - which is why it was never noticed. Each lookup is one
 function now, and a second copy is the bug to look for. The provider card's emoji list was the same shape: the
 shipped marks typed a second time, where a new provider's could be missed. (v3.97)
+
+**743. A RUNTIME OF THE USER'S LOADS FROM ITS OWN FOLDER, ITS PARTS FIRST.** onnxruntime.dll looks for DirectML.dll by
+name when it makes its first DirectML session, and Windows keeps an older DirectML.dll in System32. So `ort_load` loads
+DirectML.dll and onnxruntime_providers_shared.dll by full path first, and the runtime binds to the copies already
+loaded. The API is asked for as `GetApi(24)`: ONNX Runtime's table only grows, so a later runtime answers with the same
+slots, and one older than 1.24 answers with nothing and is refused. (v3.97 patch1)
+
+**744. DIRECTML COUNTS ADAPTERS THE WAY DXGI DOES.** DirectML's device id is the adapter's index in
+`IDXGIFactory::EnumAdapters1`, software adapters included (`dml_provider_factory.cc` at v1.24.4). That order is neither
+nvidia-smi's nor Vulkan's. `dxgi_adapters` keeps the index (`dx`), and `a2f_dml_pick` finds the chosen card by its LUID:
+a Vulkan card's from detection, an NVIDIA card's through the Vulkan device whose deviceUUID is nvidia-smi's UUID. It
+falls back to the card's name only when no LUID is to be had, and the log says so. Not proven on a real PC. (v3.97
+patch1)
+
+**745. A MODEL MUST SPEAK BFA'S TENSORS.** The bridge forwards BFA's own runs: BFA's code builds the inputs and maps
+the outputs with its own data (A2FDirect3.bin, A2FDirect.bin). `a2f_fits` checks a model against `A2F_MODELS[...]["in"]`
+and `["out"]` - names, types, ranks and fixed dimensions. NVIDIA's raw v3.0 (noise in, prediction out) and the v2.3.1
+Claire and James nets (169 values, not Mark's 301) do not fit. In patch1 it gated a model run in BFA's place; since
+patch2 only BFA's own files run, and it is the import's check and label: a model of BFA's name whose tensors differ is
+kept, marked TENSORS DIFFER with the reason. (v3.97 patch1, retold patch2)
+
+**746. SOCKETSERVER'S HOOKS ARE NOT THE PANEL'S FUNCTIONS.** The gate fails a method nobody names, and socketserver's
+`handle` and `verify_request` are exactly that. So the listener passes a lambda as its handler class (socketserver calls
+it with the request, the address and the server), and `conn` checks the allowlist first. (v3.97 patch1)
+
+**747. A .7Z IS READ WITH THE STANDARD LIBRARY, ITS FILTERS IN LIBLZMA.** BFA ships on Nexus as .7z, and the panel
+installs nothing, so `Sz7Arc` reads 7-Zip's format itself. Three things were not obvious. LZMA (not LZMA2) has no end
+mark in a .7z and liblzma holds its last bytes back for look-ahead that never comes: `_SzDec` feeds it a few zeros once
+its input ends, takes only the file's own length, and the CRC32 judges. liblzma runs BCJ and Delta only in front of an
+LZMA coder, but 7-Zip puts them behind BZip2, Deflate or Copy too: `_SzFilt` frames any stream as LZMA2's uncompressed
+chunks, so the filter runs in C, and LZMA2's end mark flushes what it held. BCJ2 is not in liblzma at all: `_SzBcj2` is
+7-Zip's Bcj2Dec in Python, a regex finding the next E8/E9/Jcc so the plain bytes go in slices. Proven against archives
+7-Zip 23.01 made (ultra's BCJ2 with 618 targets moved, every method and filter); PPMd and AES are refused by name; .rar
+is never read - it is unpacked first. (v3.97 patch2)
+
+**748. A SET PER VERSION, SERVED BY SHA-256.** The bridge says the size and SHA-256 of the file BFA loaded, and the
+server must answer with the same bytes. So each import is a set of its own (Models\LipSync\BFA 4.3.2), every set is
+searched (`a2f_find` from the library), and the copy whose SHA-256 is the bridge's is served: a 4.3.1 and a 4.3.2
+gaming PC are each served their own. Identical files in two sets are the same bytes, whichever is loaded. The runtime
+is one per worker: the newest set holding one, by version number. An import bringing a name replaces that name's
+copies in its set - a second build in another FOMOD option folder becomes "variant 2". (v3.97 patch2)
+
+**749. THE PAGE SENDS ONLY WHAT THE IMPORT KEEPS, AND THE SERVER DECIDES AGAIN.** A dropped BFA folder is hundreds of MB
+of meshes and scripts. The page walks it (`webkitGetAsEntry`) and sends only the names in the state's `takes` - the
+server's own lists, so the two cannot drift - one file per request into `.incoming\up-...` under the library, streamed
+to disk, each folder name made safe. Recognition runs again on the server; `a2f_find` passes over folders whose name
+starts with a dot, so nothing waiting is ever served. (v3.97 patch2)
+
+**750. AN ONNX MODEL IS READ WITHOUT A RUNTIME.** The import checks a model before anything loads it, on a PC that may
+have no ONNX Runtime yet. `onnx_io` walks the protobuf: the graph's inputs, minus its initializers (an older exporter
+lists weights as inputs), its outputs, the dimension names, the opset, and each initializer's bytes by element type -
+the most bytes name the precision label. A model whose weights live in a separate file is refused: the import carries
+one file per role. Its reading of every stand-in matched ONNX Runtime's own. (v3.97 patch2)
+
+**751. ONNX RUNTIME WRITES UTF-16 TO STDERR ON WINDOWS.** Its default logger writes wide characters, with colour codes,
+and each line ends `\r\0\n\0`. Read as UTF-8 it looks like Chinese, and when stderr shared stdout's pipe the NUL left
+after each `\n` began the next line - so the worker's next JSON event was not JSON and was logged as raw text (a
+"loaded" event was lost this way in the owner's logs). So stderr is a pipe of its own (`stderr=subprocess.PIPE`, read
+by `a2f_err_reader` on its own thread, joined before a death is told), and `a2f_err_text` takes each line as UTF-16
+when a third of it is NUL bytes, UTF-8 otherwise, colour codes dropped. Lines alike but for a node's name or a number
+fold into "and N more like it". The environment logs at ERROR (`CreateEnv` level 3): the warnings were constant
+folding passed over for every FP16 node, at each session's build. (v3.97 patch3)
+
+**752. NO IDLE LIMIT ON A BRIDGE'S CONNECTION: TCP KEEPALIVE.** patch1 closed a connection idle for 10 minutes. The
+bridge holds its connection between lines, and a player who stops talking to NPCs for 10 minutes then had the next
+line's first call meet a closed socket and the bridge reconnect inside that run (retold patch4: the bridge's agent
+confirmed 1.0.0 reconnects, so nothing ran on the game's card). So `conn` sets no timeout,
+and `a2f_keepalive` turns on TCP keepalive - 30 s idle, a probe every 5 s, 6 probes (`A2F_KEEPALIVE`): one
+`SIO_KEEPALIVE_VALS` ioctl on Windows, three options on Linux - so a gaming PC that has gone (crashed, unplugged) is
+found within about a minute and its thread ends. A socket that refuses the options still serves. (v3.97 patch3)
+
+**753. THE SERVER SAYS WHAT IT DOES IN STRETCHES, NOT CALLS.** BFA makes 3 to 10 calls for every second of speech; a line
+per call would bury everything else in the log. Calls on a connection closer together than `A2F_GAP` (1 s) are one
+stretch: said once it goes quiet (the worker's tick runs `flush_idle` every second, and a connection's end flushes its
+own), with each role's count, the runtime's average and the slowest call. A stretch with a call past `A2F_SLOW_MS`
+(250 ms, under the bridge's RUN timeout) is a warning; one with a failure is an error with the first reason and what
+it means (`A2F_HINTS`). Refusals are said up to `A2F_ERR_SAID` (3) a connection, then counted in its end line. The
+bridge's status check (a HELLO naming no model) and the panel's own self-test end without a line, and a status check
+leaves the page's last HELLO as it was. (v3.97 patch3)
+
+**754. A TEST PROVIDER IS KNOWN BY ITS TEST KEY, NOT ITS PORT.** A default is identified by its port: the seeder
+creates the factory ports a config lacks, and Restore matches each provider to its factory entry by port. Test1 to
+Test3 ship with no port (0 - never served, never written to providers.yaml) and take whatever port the user gives
+them, so each carries `"test": "Test1"` and is found by that: created when missing, reset by Restore with its port
+kept, healed by name if its mark is cleared. `is_default_provider` knows it too - load_config's migration marks a
+placed provider `custom` by that test, and a test provider taken for the user's own could be removed, then created
+again on the next start. (v3.97 patch4)
+
+**755. A HELLO OF A LOADED MODEL NEVER WAITS FOR ANOTHER LOAD.** One model loads at a time (`A2fCore.build`), and a
+load can take seconds: 1.9 s for a 532 MB stand-in Sentiment on CPU, 2.5 s for BFA's in the owner's log. `ensure`
+took that lock even for a model already loaded, so a HELLO on any connection waited for another connection's load -
+the bridge's background reconnect would have, while its own model load ran on a side connection. The session is
+looked up first, outside the lock (a dict lookup; a session is put in only once built), and the lock is taken only to
+load, the session looked up again inside it. Runs never took the lock: a run on one connection goes on while another
+loads, as measured (`w/p17/proof/qh.py`). DirectML, where the load and the runs share the card, is not measured.
+(v3.97 patch4)
+
+**756. A LONG READ IS NOT A CONFIG WRITE: KEEP IT OUT OF THE LOCK.** Every POST outside `NO_CFG_LOCK` runs under
+`CFG_LOCK` - the terminals' `/api/tail` too. A Hub search reads Hugging Face for seconds and held them all; with the Hub
+on Remote Access, a viewer's search would have held the host's own feeds. `/api/hub-llm` writes no config, and its
+download has `_HUB_DL_LOCK`, so it joined `NO_CFG_LOCK`. Testing it: the lock is free from another thread while a
+stubbed search waits, and a tail answers at once - an RLock taken from the handler's own thread proves nothing, it is
+re-entrant. (v3.97 patch5)
+
+**757. HUGGING FACE SCOPES A CARD'S STYLESHEET.** huggingface.co puts every rule of a model card's `<style>` under the
+card's root. A rule for `:root`, `html` or `body` then matches nothing, so custom properties declared there never
+exist, and every colour, background and border built on them falls away; the rules on the card's own classes stay. The
+panel's frame is a page of its own, where `:root` and `body` are real, so it drew those cards with frames and colours
+Hugging Face never shows (the owner's Wicked Tutu comparison). `css_scope` prefixes each selector with `#hfroot`,
+inside @media, @supports, @container, @layer, @document and @scope too; @keyframes and @font-face stay as written; a
+statement at-rule (@import, @charset, @namespace) goes. It runs before `_css`'s filter, whose @import pattern stops at a
+";" inside a url() and left the rest of it behind. (v3.97 patch5)
+
+**758. A CLICK PLAYS WHERE IT WAS CLICKED.** patch41 broadcast a replay clicked on the host to one page per machine;
+patch46 sent a song clicked on the host to an open Remote Access page. Both assumed the Remote Access page is on the
+gaming PC. With the gaming PC as the host, it is somewhere else - and a viewer's click already played on its own page.
+The owner's choice: every click plays on the page that was clicked. The event stream's replay is for what the panel
+starts itself. (v3.97 patch5)
+
+**759. A STATEMENT IN A COMMENT.** `api_detect_ip` read `s.connect(("192.0.2.1", 80))  # ... would be used;
+ips.append(s.getsockname()[0]); s.close()` - the append and the close sat after the `#`. Detect IP address offered
+only the host name's addresses, virtual adapters' among them, never the one the OS routes by. The gate runs it with a
+stand-in socket. (v3.97 patch5)
+
+**760. A PANEL LIVES AS LONG AS A PAGE.** `watchdog_loop` stops the fleet and exits about 8 s after the panel's last
+page is gone - 150 s without a heartbeat, or a bye. A Remote Access page is a page. A host's frame of a client
+heartbeats while it is shown and sends no bye, so a client whose own page is closed ends about 2.5 minutes after the
+host leaves its flap. As designed ("always shut the fleet down with the panel"); the Network Guide tells each panel's
+page to stay open, minimized if need be. (v3.97 patch5)
+
+**761. A NAME SKYRIMNET HOLDS ONCE IS ONE PLACEMENT.** SkyrimNet keeps one endpoint per provider name, and the name
+carries the port: Dialogue on 1251 and Dialogue on 1351 are two providers, Dialogue on 1251 placed on two panels is one
+provider with two answers, of which SkyrimNet can reach one. So a panel of the group greys a provider another holds and
+refuses to place it, and Generate waits on a double. Only between panels connected both ways: the host learns a
+client's placements only from a read the client trusts, and a client takes the group's word only from the host it
+trusts - a hello from anyone else carries nothing back, or any PC on the network could grey a panel's boxes. A
+client's word lasts 20 s, the time its tab stays Active. (v3.97 patch6)
+
+**762. THE SWEEP'S STRIPPER READS `return /x/` AS A DIVISION.** The gate's undefined-name sweep strips strings and
+regex literals; it takes a `/` for a regex after punctuation or a keyword, but it clears the word it is reading at
+every space, so `return /^providers:/.test(l)` is a division to it - and the rest of the page became one long regex,
+every function after it undefined. Use `indexOf`, or put the literal in parentheses. (v3.97 patch6)
+
+**763. A PAGE OVER PLAIN HTTP CANNOT REACH ITS OWN PC'S FOLDERS.** A Remote Access page is not a secure context: no
+File System Access API, so no folder listing and no writing back. The browser's Open dialog and a drop give the page a
+file's name and contents, never its folder; the panel's own folder picker lists the panel PC's disk - the AI PC's, not
+the gaming PC's. So the gaming PC adds its Providers.yaml by hand, downloads the new one, and the page names the path
+to put it at; the panel sees the download, not where it was saved, and step 7's tick by hand stays. (v3.97 patch6)
+
+**764. A WRITE INTO A MODLIST KEEPS WHAT IT REPLACES AND CHECKS WHERE IT GOES, EVERY TIME.** Write copies the old
+Providers.yaml beside it first, replaces it through a temporary file, keeps its byte-order mark and line endings, and
+writes nothing when nothing would change. The place is the one Find found, checked again on every Write - a
+ModOrganizer.ini can move its overwrite folder - and it is not a setting `/api/settings` takes, so nothing but Find
+can aim Write. The search never goes into a modlist: a providers.yaml inside a mod is never SkyrimNet's. (v3.97 patch6)
+
+**765. A FILE IS CURRENT BY WHAT IT POINTS AT, NOT BY ITS BYTES.** Generate builds on the panel's base, Write on the
+modlist's own file, the Remote PC's download on the gaming PC's: three different files, one set of PandorumLLM
+entries. The fingerprint is the entries' names and addresses (`fleet_sig`), so any of the three counts as current
+for Main Guide step 6, and a change of placement or address makes all of them out of date. (v3.97 patch6)
+
+**766. A PUSHED STATE CAN OVERTAKE THE POLL THAT WATCHES IT.** `higgsPoll` decided that an install ended by comparing
+with `state.installs`, and every state load replaces that - the worker's own closing `sse_notify("state")` re-pulled it
+before the poll's next tick, so the end went unseen (18 of 18 trials) and the labels waited out their own minute. A
+watcher keeps its own record of what it saw running (`higgsSeen`), and a page leaves it only when the watcher handles
+its end. (v3.97 patch7)
+
+**767. SILENCE IS NOT A VOICE.** SkyrimNet's "Hello." probe comes with `empty_100ms.wav`, 0.1 s of zeros; its words are
+an NPC's too. Read the reference: under a second and every sample zero is a probe (`tts_is_ping(text, ref)`), settled at
+the top of `_run_inner` before the naming, the name cache and the vault see it - the probe had named voices after NPCs
+and the vault adopted it as a voicetype. `tts_wav_brief` is the one reader of a WAV's length and silence. (v3.97 patch7)
+
+**768. A REASON SAID BY EVERY ASKER IS NOISE.** One spoken line asks `speaker_for_voice_ex` several times, and each ask
+logged the reasons that repeat while nothing changes - 28% of the owner's panel.log. Only the asker that records the
+reasoning says it (`say=True`, the identity note); a state change is said where it happens. (v3.97 patch7)
+
+**769. A NEW NAME FOR THE PLAYER'S SAMPLE IS AN NPC'S UNTIL IT IS LISTED.** SkyrimNet's `custom_player_wav.wav`
+was not in `PLAYER_VOICES`, so the player's lines took NPC names, 14 NPC names came to point at the player's sample in
+`tts-audio-cache.json`, and everything that reads that list followed - Bard Singing sang in the player's voice. The
+cache loader drops a name that is not the player's pointing at a player voicetype's sample; it needs no marker, since
+that pairing is never right. (v3.97 patch7)
+
+**770. A FILTER WRITTEN FOR ONE READER STARVES ANOTHER.** The Proxy terminal's deep TTS read kept only the spoken
+lines' marks, and the thought line wears a plain wave on purpose - so `ttsThoughtRatios` never saw a thought, and 0 of
+855 showed a speed. When a reader is added to a feed, check every filter between the feed and it. A thought is matched
+by its whole text; a spoken line's speed search stops at a thought. (v3.97 patch7)
+
+**771. A REPLY'S THOUGHT MAY NEVER CLOSE.** Six replies opened `<internal_thought>` and stopped. `THOUGHT_RX` runs to
+the closer or the end of the reply, and every reader of a reply's thought uses it - four inline copies of the pattern
+are gone. (v3.97 patch7)
+
+**772. A LOG LINE INSIDE `load_config` MUST NOT READ THE CONFIG.** `panel_log` finds its folder through `log_dir()`,
+which loads the config: called from a pass inside `load_config` before the config is saved, it would load it again and
+run the pass again. `panel_log(msg, cfg)` takes the config being loaded. (v3.97 patch7)
+
+**773. ONE ROUTE TABLE FOR EVERY GUIDE'S LINKS.** `UG_ROUTES` names every page a guide opens - by route, with the card
+or field it lights - and the older acts (`goIps`, `cliSetup`, `cliSettings`, `remJump`, `goFolders`) go through it. A
+Main Guide bullet carries its links as marks (`gl`): `glHtml` draws them as links in the description, `glPlain` as
+words in the tooltip and the log. (v3.97 patch7)
+
+**774. A REUSED ADDRESS ON WINDOWS IS A SHARED PORT.** `SO_REUSEADDR` on Windows lets a second process bind a port
+another holds live, and Windows does not say which of the two gets a connection - two panels started together each
+opened every provider port (the owner's log, six times). Every HTTP listener is a `_PanelHTTPServer`: exclusive on
+Windows, reuse elsewhere for TIME_WAIT; the panel binds its own port before anything else starts. The same base binds
+without `HTTPServer.server_bind`'s `getfqdn`, a reverse lookup Windows took about 17 s over for each LAN port.
+(v3.97 patch7)
+
+**775. ONE RUNNER FOR POWERSHELL.** `[WinError 2] The system cannot find the file specified` was all a user saw of a
+broken PowerShell 7, and the launch waited on "allocating" for a log that never came. `ps_run` is every call: a shell
+that cannot start is `PsError`, naming which PowerShell with Windows' words; `ps_exit_words` says an exit the same way;
+`ps_check` runs at start as a launch does (`-ExecutionPolicy Bypass -File`); `run_fleet`'s failure reaches the page
+(`SLOT_LAUNCH_ERR`, the card's report). `ps_file_version` is the one version-resource reader. (v3.97 patch7)
+
+**776. A PORT IS FREE WHEN IT BINDS.** A connect test misses a port bound and not listening and a range Windows
+reserves; asking Windows first costs a PowerShell call for every port. `port_check` binds each port the panel will
+use as the panel binds it (`panel_port_uses`), and asks Windows only about those that fail: the owner and its service
+(`port_holders`), else the reserved ranges (`port_reserved`). A port the panel's own engine holds is not taken. The
+panel stops nothing and changes no port: the notice says how. (v3.97 patch7)
+
+**777. A RELEASE'S NUMBERS ARE NOT ITS PLACE.** `_acpp_ver` reads v0.9.2-drama3-base-small as 0.9.2, so a panel on
+v0.9.2 called itself current and a family that release added could not be told apart. `acpp_ver_key` orders a suffixed
+tag after its plain one (a version resource's fourth number is not a suffix); `acpp_at_least` gates on it - the
+prepared-voice caches (`"cache"`, `TTS_CACHE_SLOTS`), `--load-progress 1`, and each pack's `"since"`. A build whose
+version cannot be read passes no gate. (v3.97 patch7)
+
+**778. A SOURCE NAMES ITS REPOSITORY.** One pack, two repositories: Drama 3's packages are on Jmica's, its small model
+on pentacoxian-dev's. `tts_pack_sources` gives every source its repository (the pack's by default); the listing, its
+cache key, `tts_pick_dest` and the install read it from there - one URL builder, as before. (v3.97 patch7)
+
+**779. AN EXACT ARCHITECTURE BEFORE A LOOSE ONE.** `tts_arch_pack` matched loosely in table order, so fish_drama3 read
+as Fish (its "fish") and moss_tts_nano as MOSS-Local. An exact name wins first. (v3.97 patch7)
+
+**780. WHAT A FAMILY DOES WITHOUT A TRANSCRIPT IS THE PACK'S.** Qwen3 TTS Base's speaker-embedding fallback was a
+branch of its own in `_tts_acpp_once`; CosyVoice3 clones cross-lingual instead, and Kitten TTS 2 and Drama 3 refuse a
+reference without one. `"untranscribed"` holds a pack's options for it, or None, and then the line is not sent.
+(v3.97 patch7)
+
+**781. A SIZE A CLIENT DID NOT SEND IS NOT A FREE ONE.** BFA's Force CPU route sends a HELLO with no free-dimension
+overrides; the server built DirectML sessions with BFA's axes left free, their warm-up run failed (Concat_7 in V3,
+Conv in Sentiment), BFA got no model and every line got the game's own lip sync (the owner's measurement 5). For BFA
+4.3.2.3's two files, known by SHA-256 (`A2F_SIZED`), an empty list means that set's sizes - its CPU route runs at them -
+and the ready row says so; a list sent is served exactly as sent. The server serves BFA in either mode; the panel gives
+no advice on BFA's GPU or CPU setting. (v3.97 patch7)
+
+**782. A MESSAGE FOR A GAME'S SCREEN IS ONE LINE.** ONNX Runtime's errors carry its build path, the DLL's address, the
+caller and the thread, over several lines; the bridge shows a detail in game. `a2f_one_line` runs where each frame is
+made (`bfar_error`, `bfar_hello_ok`) and on a load failure's detail, keeping the runtime's words and its source file
+and line. (v3.97 patch7)
+
+**783. A NEW DOOR FOR FILES THE HOST RUNS CHECKS THEM.** The Remote PC's Lip Sync import is the first way a viewer puts
+files on the host that the host then runs: BFA's ONNX Runtime DLLs, loaded by the lip-sync worker. From that door a
+DLL is kept only when Windows finds it signed by Microsoft Corporation; models are read by the panel's own parser
+first, as from the host's own import. Whoever asks for the import, what the Remote PC sent is checked - each upload
+folder records its maker - and the Remote PC cannot send into the host's. (v3.97 patch7)
+
+**784. A RELAY'S RECORD IS WRITTEN AFTER IT CLOSES.** A direct row's copy is kept beside the forwarded bytes, never
+instead of them, and its record goes to the record worker (`ProxyManager.later`): the client reads a close-delimited
+body, so a record written first would hold its answer. (v3.97 patch7)
+
+**785. AN ALLOWLIST IS WRITTEN ON BOTH SIDES OF THE GLASS.** Audio control's door is one set of lists -
+`RELAY_AUDIO_READ`, `_POST`, `_ACTS`, `_KEYS` - read by the host's relay (which client, which part) and by the client's
+own boundary (any trusted host, the union), and sent in the state for the frame's own cut (`relayAudioKeys`). A list
+kept a second time in the page would drift from the one the doors enforce. (v3.97 patch7)
+
+**786. ONE FORM POSTS ITS FOLDERS BESIDE ITS PORTS.** `saveTts` sends every field at once, so a strict door would
+refuse the whole write over a folder no one touched. The frame's `post` keeps the keys Audio control allows there
+(`faKeep`) and the doors refuse anything else outright - nothing is dropped silently by a door. (v3.97 patch7)
+
+**787. A SRC IS NOT A FETCH.** The framed page's fetch is prefixed with its relay path, but a player's `src` is not a
+fetch: `/api/song-audio` there named the host's own file. `apiUrl` prefixes a URL put in an element. (v3.97 patch7)
+
+**788. AN ESCAPER FOR TEXT IS NOT ONE FOR ATTRIBUTES.** `esc` turned `&`, `<` and `>` into entities and left the double
+quote, and the page draws names into `title="..."` and `value="..."` as often as into text - so an archive entry
+named `x" onmouseover="..."` closed the import notice's tooltip and ran on the host's page, and a Remote PC could send
+one. `esc` escapes the quote too, and the seven call sites that added it themselves (`ddgQ` among them) are gone.
+One escaper, used everywhere a string reaches markup. (v3.97 patch7, the review)
+
+**789. A CHECK MUST KNOW WHAT IT HOLDS ITSELF.** The port check binds to see what is free, and on Check again the
+panel's own listeners - its providers, their LAN listeners, Proxy TTS, the song bridge, its lip-sync worker - fail
+that bind: they were reported as another program's, with `Stop-Process` for the panel's own PID. `panel_holds` skips
+what this process listens on (the lip-sync worker only on the port it listens on), and a holder whose PID is the
+panel's or its worker's is none - for those uses alone (`PORT_PANEL_KINDS`). Windows is asked who holds a port at the
+use's own address or every address (`port_holders` takes (port, host) pairs): the panel's LAN listener on a server's
+port is the panel's PID, and the program on 127.0.0.1 beside it was skipped as the panel's. On a use the panel does not
+serve - a provider on every address at a card's server port - the panel's PID is said as the panel's own listener,
+with no command: `Stop-Process` would have named the panel. (v3.97 patch7, the review, three passes)
+
+**790. TWO DOORS TO ONE ACTION GET THE SAME CHECKS.** The port check before a launch and the launch-failure record
+were added to one card's Start (`api_action`) and not to Launch All (`_api_launch_stack`), which starts the same
+servers. Launch All now holds a server whose port is taken, returns the notice's rows, and marks every card a
+launcher that never ran would have started; it names a port's holder before it loads the config it saves, as the
+lookup can take Windows seconds, then loads and saves under `CFG_LOCK` - its route runs outside the lock. A hold is
+state too: the fleet launcher skips a held slot even with `-Force`, so a card's own Start clears a hold Launch All left
+once its own checks pass. A check added to one path is looked for on the others. (v3.97 patch7, the review, three
+passes)
+
+**791. A RUNG THE PLAN RELIES ON MUST EXIST.** 11a's prepared-voice options were said to be safe because a start that
+refuses them is retried without them - and no such rung existed since p105; the ASR rung would have fired instead,
+blaming the transcripts. `acpp_retry_rung` has a "cache" rung first, which drops only those options; a family's own
+parts (Drama 3's experts, MioTTS's codec) stay. It is taken only when the server's last words name a cache option -
+any early exit took it, a missing DLL or Drama 3's pinned RAM, and lost the cache for the run - and `_ACPP_NO_CACHE`
+holds the build that refused (`acpp_build_key`: backend, recorded tag, exe, its time), so an update is asked again.
+The server's words are its own: `tts_run_tail` reads from `TTS_PROC["log_at"]`, taken after the panel's launch banner
+and before the server starts - the banner names every option sent, and a tail of the log's last 4000 bytes held it on
+every early exit, so the test passed whatever the server said. (v3.97 patch7, the review, three passes)
+
+**792. A NAME IN A CERTIFICATE'S SUBJECT IS A FIELD, NOT A SUBSTRING.** `O=Microsoft Corporation` was looked for
+anywhere in the subject - inside a quoted CN too. `dn_fields` splits the subject as Windows writes it, a quoted value
+whole, and the rule is that its organisation fields are exactly Microsoft Corporation. (v3.97 patch7, the review)
+
+**793. NOT EVERY REFUSED BIND IS A TAKEN PORT.** Address-in-use and access-denied are taken (Windows' reserved ranges
+answer access-denied); an address the PC does not have (WinError 10049, a network not up yet, a changed panelIp) is
+said as that, with no command to stop anything. `PORT_TAKEN_CODES`, `PORT_NOADDR_CODES`. (v3.97 patch7, the review)
+
+**794. A ONE-TIME PASS RUNS FOR WHOEVER ASKS FIRST.** The audio cache's pass (7a) read the player's names from the
+config it was passed, and Bard Singing and the cache clear pass none - the player's own entry would have been dropped.
+It reads `load_config_cached()` when none is passed, and its write, inside a spoken line, cannot hold that line.
+(v3.97 patch7, the review)
+
+**795. A PAGE'S DRAW ASKS NO SERVER, AND A FAILED READ IS NO ANSWER.** The packs' release check runs on every state
+call; it reads the version once per build (`_ACV7`'s key: backend, recorded tag, exe, its time) with `live=False`, so
+no TTS server is asked. `ps_file_version` says None when PowerShell could not answer; `acpp_file_version` keeps that
+unanswered read for a minute (`ACPP_REREAD_S`) and asks again - not kept for the run, nor asked on every state call -
+and the state path keeps its key only for a read with an answer (`acpp_file_settled`). (v3.97 patch7, the review,
+twice)
+
+**796. A LOOKUP THAT MAY TAKE SECONDS RUNS OUTSIDE THE CONFIG LOCK.** Naming what holds a port asks Windows (up to 45
+s with the reserved ranges); under `CFG_LOCK` every other call waited, the terminals' feeds too. Check again is in
+`NO_CFG_LOCK`, and one card's launch asks `launch_port_fault` before the handler takes the lock. (v3.97 patch7, the
+review)
+
+**797. TWO UPLOADERS, TWO SETS OF LEFTOVERS.** A new upload for the lip-sync import cleared every folder in `.incoming`
+- fine with one uploader. The host and the Remote PC can both be sending: each side's stage clears its own leftovers
+and keeps the other side's upload (`_A2F_STAGE_FROM`, `a2f_stage_clear(root, keep)`). (v3.97 patch7, the review)
+
+**798. READ WHAT YOU REFUSE.** A frame of another protocol version was refused after its 12-byte header, and the
+connection closed with its payload unread - Windows resets such a connection, and the error 6 that sends a newer
+bridge back to version 1 could be lost before the bridge read it. `bfar_read` reads the payload (within `BFAR_MAX`)
+before it raises `BFAR_E_VERSION`. (v3.97 patch7, item 13g: the bridge agent's question for 1.3.0)
+
+**799. A BLOCK THE LIVE REFRESH REDRAWS IS DRAWN BY ONE FUNCTION.** `#lipsbridgever` is drawn by `lipsBridgeHtml`
+and redrawn every two seconds by `lipsTick` from its own table. A NOTICE line drawn into it by the first alone would
+have been wiped by the second; both call `lipsBridgeLineHtml`. (v3.97 patch8)
+
+**800. A CONNECTION'S VERSION IS ITS FIRST FRAME'S.** Every later frame must carry it - another is error 6, in the
+connection's version, and the connection closes - and every answer goes out in it (`bfar_v` re-heads a frame built
+once). A first frame of a version this server does not speak is answered in the newest it does. A version 1 bridge
+sees only version 1 bytes. (v3.97 patch8)
+
+**801. A BACKSLASH IN THE PAGE IS TWO IN THE PYTHON.** The page is a JS string inside a Python string: the SG Guide's
+typed "Song-Generator\\Song Vault" reached the page as `\S` and drew "Song-GeneratorSong Vault" for releases. A
+folder the panel holds is read from the state, never typed into a guide. (v3.97 patch8)
+
+**802. A FOLDER IN A TABLE IS JOINED, NOT WRITTEN WITH A SLASH.** A pack's `dir` with a family and a variant is
+`os.path.join("Higgs TTS 3", "4B")`, so a Windows path has one separator throughout and reads the same wherever the
+panel built it. (v3.97 patch8)
+
+**803. THE SAME NAME IS NOT THE SAME FILE.** Many repositories ship `mmproj-F16.gguf`. A projector already at its
+place is the same one only by SHA-256; another goes under its repository's name. A model is the same by name and
+size. (v3.97 patch8)
+
+**804. A FOLD IS KEYED BY ITS RECORD.** The memory decisions' fold is the record id's (`DEC_FOLD_OPEN`), never a
+position or a key two rows could share (p108's), so the redraw each new line brings keeps it - and the log keeps every
+row: the fold is the page's. (v3.97 patch8)
+
+**805. A STATE CALL ASKS NO NETWORK.** The by-hand rows were built on every state call: `tts_by_hand` read the
+listing's cache (`_TTS_FILES` by `_tts_files_key`), never `tts_repo_files`, which fetches once the cache is old. A
+file not listed yet got no command. (v3.97 patch8) The rows are gone since patch8 hotfix2; the rule stands for every
+state reader - `tts_size_range` too - and since v3.98 nothing reads a listing at start either.
+
+**806. AN OLD FOLDER CAN HOLD THE NEW ONE.** CosyVoice3's old folder is `CosyVoice3`, its new one `CosyVoice3\0.5B`:
+walking the old folder found the new one's files and moved them a folder deeper on every Sort. `_pack_moves` prunes
+the new folder from the walk (`_inside`). (v3.97 patch8, the review)
+
+**807. A MOVE IS A RENAME.** `shutil.move` falls back to a copy and a delete when the rename fails - on Windows a
+running llama-server holds its model without delete sharing, so a whole model was copied and the copy left behind.
+`model_sort_apply` renames (`os.rename`, or `os.replace` for the download just checked) and leaves a file it cannot
+rename, said. (v3.97 patch8, the review)
+
+**808. ONE DATAGRAM IS NEVER THE END OF A UDP LOOP.** On Windows `recvfrom` raises for a FOUND whose port was closed
+(10054) and for a datagram over the buffer (10040). `find_loop` reads up to 65535 bytes and ends only when its socket
+is no longer the server's - `find_listen` lets go of it before closing it. (v3.97 patch8, the review)
+
+**809. A FILE IS PUT IN PLACE ONLY ONCE IT IS CHECKED.** The by-hand command wrote straight to the file the Download
+writes, so a stopped transfer sat where the Download takes a file above its floor as there. It fetched into `.part`,
+and only a SHA-256 match was moved into place. (v3.97 patch8, the review) The command is gone since patch8 hotfix2;
+`_hi_download` keeps the rule, and since v3.98 fetches nothing that has no published checksum (gotcha 820).
+
+**810. A PATH REMEMBERED ELSEWHERE MOVES WITH THE FILE.** Each TTS remembers its own model in `ttsPerFam`; the Sort
+re-pointed the setting and left the memory on the old path, which the next switch to that TTS restored. (v3.97
+patch8, the review)
+
+**811. CLEAN UP ONLY WHAT YOU EMPTIED.** Removing every empty folder below a moved model's folder also removed the
+panel's own empty folders and the user's. Only the folders a move left empty go - a moved file's own and, for a
+package's old folder, those between - never a root or a panel folder. (v3.97 patch8, the review)
+
+**812. A FRESH DOWNLOAD REPLACES ITS OLD COPY.** "Again" on the Hub fetched a file the Sort had placed: the checked
+copy stayed in the repo folder as "the same file already there", and the card kept the old one. `model_place(folder,
+fresh)` puts the just-checked files over the same files at their place. (v3.97 patch8, the review)
+
+**813. A VIEWER'S STATE MASKS EVERY FOLDER, NOT ONLY THOSE A PAGE SHOWED.** The Song Generator's folders travelled in
+the state since patch16, unread on a viewer's page until the SG Guide drew them. `redact_state` masks them now, and
+the guide names none on a viewer's page. (v3.97 patch8, the review)
+
+**814. AN ANSWER IS IN THE VERSION ITS FRAME SPOKE.** A first frame refused before the connection had a version - one
+over 64 MiB - was answered in version 2 even when it said version 1. The error carries the frame's own version.
+(v3.97 patch8, the review)
+
+**815. A CLOCK IS NOT A TIME.** The logs stamp `[HH:MM:SS.cc]`, and a panel up for days writes days into one file. By
+the clock, last night's 22:51 is later than this morning's 10:04: once the night's last record left the 400-line window,
+the splice hung the night's spoken lines under the morning's newest record - the owner's "frozen" Proxy terminal, a
+column of another day's lines at the bottom - and the Audio terminal sorted the night below the morning. Lines that
+are lined up are dated (`log_dates`, from the file's last write back, a step back past `LOG_DAY_SLACK_S` a midnight)
+and carry the date (`dated_lines`), and the page orders by it (`tailClock`). A day with no line at all shows no step,
+so the dates order lines and are never shown. (v3.98)
+
+**816. A CANCEL IS SEEN WHILE WAITING, OR NOT AT ALL.** The proxy blocked on llama.cpp's first byte and learnt that
+SkyrimNet had gone only at its first write - by then llama.cpp had processed the abandoned prompt, 26 s on one, and the
+slot's next request had queued behind it. `_WatchedConn.getresponse` waits on both sockets; SkyrimNet's close ends the
+upstream connection, which llama-server checks each second (`should_stop`) and cancels on. The record says so and is
+kept out of the statistics. (v3.98)
+
+**817. A FLAG IS WRITTEN FOR THE BUILD THAT HAS IT.** `--cors-origins` exists in b11981 and later; an older
+llama-server refuses to start on a flag it does not know. `llama_help(cfg, backend)` reads a build's `--help` once per
+build (its exe and mtime), and both questions the panel asks of it - the split modes, the CORS flag - read that.
+(v3.98)
+
+**818. A DOUBLE-QUOTED VALUE IS ESCAPED; A SINGLE-QUOTED ONE DOUBLES ALL FIVE QUOTES.** PowerShell runs a `$( )` in
+a double-quoted string, and reads the curly quotes as quotes - single ones in a single-quoted string as well. A model
+file named `Q4-$(...).gguf` ran its command when its launcher started; a relayed label holding `’` closed the fleet
+launcher's quote around it. `ps_dq` escapes a backtick, `$` and each double quote for every double-quoted value the
+panel writes (`ps_dq_read` reads them back), `ps_quote` doubles `'` and the four curly singles, and the fleet launcher
+has `ConvertTo-PsLiteral`. (v3.98, the review)
+
+**819. THE ORIGIN IS THE HOST.** A browser's request carries the address of the page that made it. `origin_host_ok`
+refused only the internet, so a page on this PC's other ports or on a LAN device - a router's, a NAS's - could save a
+launcher and start it. Every page of the panel's is its own, so the Origin must be `http://` and the Host it asks.
+(v3.98, the review)
+
+**820. NOTHING IS FETCHED WITHOUT A CHECKSUM.** `_hi_download` fetched a release asset with no `digest`, a model
+whose listing had no LFS sha256, and the SenseVoice recogniser, unchecked. It refuses before asking now. A small file
+Hugging Face keeps out of LFS - a config, a tokenizer - has no sha256 there; its listing's git blob id (`blob`) is
+checked instead: `sha1("blob <size>\0" + bytes)`. (v3.98, the review)
+
+**821. A BOUNDARY MASKS EVERY ANSWER.** api_tail masked paths in one branch, and the Audio terminal's and the
+spoken-line feed's returned before it, sending a remote reader the install folder and the Sample Vault. The mask is
+applied once, where `api_tail` returns (`_tail_read` does the reading). The remote state's paths the review found
+(`stack`, `launchers`, `history`, `lastLaunch`, `props.loaded`, `ttsAcppAsrModel`, `ttsServer.runs.file`) are masked in
+`redact_state`, and `_PATH_RX` goes through a space when the words after it go on into a folder. (v3.98, the review)
+
+**822. A NEGATIVE LENGTH IS NO LENGTH.** `rfile.read(n)` with n = -1 reads until the caller stops. Every door that
+reads a body checks `n < 0` beside its cap. (v3.98, the review)
+
+**823. A TEST SERVER READS THE WHOLE REQUEST.** `http.client` sends a request's head and body in separate writes;
+a fake upstream that read once sometimes took the body's first byte for SkyrimNet going away, and the gate's run
+failed one time in two. Read to the end of the body before waiting. (v3.98)
+
+**824. A LINE'S SPEAKER IS ITS REPLY'S.** The TTS door named a line's speaker by its voice file. A narration in
+SkyrimNet's narrator sample, or a voicetype two characters share, was somebody else: the mood arm waited 1.5 s for a
+reply under that name, and the thought did not wait for the line - the owner's 31 Oct 07:46 turn, Serana's thought
+before her last line. The door asks the speech ledger once - the reply, its speaker, the line's place in it - and the
+mood, the queue and the spoken line take that one answer; the voice file names only a line no reply holds.
+(v3.98 patch1)
+
+**825. A WAIT IS FOR SOMETHING.** The floor slept a fixed time behind every thought, whether the thought still played
+or had long ended: 290 lines of the owner's 30 Oct session waited 1893 s, and several thoughts talked over the game
+anyway. A line waits for what is ahead of it in the queue - until the page says it ended, at most `AQ_CAP_S` - and a
+thought that cannot end inside the cap gives way at once. (v3.98 patch1)
+
+**826. A THOUGHT IS MADE AFTER ITS REPLY'S LINES.** A thought made at its reply's first line took the TTS engine while
+the reply's next lines waited behind it: 179 s of engine waits in the 30 Oct session. The queue makes a thought once its
+reply has no more lines. (v3.98 patch1)
+
+**827. A REPLY ENDS AT ITS LAST LINE, HOWEVER LATE.** A reply is taken as over when another reply's line comes, when
+every sentence of it was asked for, or when the door has been quiet a second since its last line. The last two are
+inferences: a line of it that comes after all puts its thought back behind it (`thought WAIT`), unless the thought
+already plays. (v3.98 patch1)
+
+**828. THE STREAM IS THE REPLY.** The mood arm waited up to 1.5 s for the completion's entry, which is written when the
+stream closes - but SkyrimNet asks for a reply's first sentence while it still streams, and by then every tag written
+before that sentence has streamed. A line reads its reply's tags from the stream (`speech_raw`), the reply's own count
+(`MOOD_TAKEN`) saying which is next - a line the ledger placed, and one it could not, on its speaker's newest reply
+(`speech_latest`): two counts for one reply took a tag twice. A tagged line goes at once; the completion's entry, in
+patch171's 20 s window, is for a line no reply in the ledger holds; nothing waits - the ledger has every reply from its
+first word. 446 lines of the 30 Oct session had waited for nothing. (v3.98 patch1, the review, twice)
+
+**829. ONE REPORT, ONE LOCK.** A thought's report, written from its own thread, held the terminal's block lock; the
+spoken-line header did not take it, so it landed inside the thought's report and the narration line wore the
+thought's 5.48x - the owner's 31 Oct screenshot. The header takes the lock, the report is one block, and a line steps
+over a thought's block to find its own speed (`ttsSpokenLines`). (v3.98 patch1)
+
+**830. A LOCK IS HELD BY A WITH.** The thought's report took the lock with `acquire()` and released it after code that
+could raise. With every spoken line taking the same lock, one raise there would have stopped every line:
+`with TTSW.blk:`. (v3.98 patch1)
+
+**831. A TRANSCRIPT WITH AN ANGLE BRACKET IS NOT ONE.** 53 of the owner's 194 stored voice transcripts carried what was
+left of the recogniser's punctuation ("perio>", "<com"), and Higgs was told with every line on those voices that the
+clip says that. Such a transcript is dropped at load (`_RT_DEBRIS`) and asked for once more when learnt; twice
+damaged, the voice goes without one. (v3.98 patch1)
+
+**832. A SAMPLE THAT RUNS AWAY IS THE SAMPLE.** One voice ran past the end of 7 to 13% of its lines, every other voice
+0.4 to 1.5% at the same lengths - 95 of the session's 107 runaways. A voice that far from the rest is said once a run
+(`tts_runaway_tally`), with what to check: its transcript word for word, and a clean end. (v3.98 patch1)
+
+**833. A WAIT UNDER A STILL CLOCK NEVER ENDS.** The queue's gate harness holds the clock still; a line held there
+waited for a cap that could not come, and the gate hung to its 15-minute limit. The harness waits in a thread with a
+real-time bound and puts the clock past the cap on its way out: a held line fails the run instead. It swaps the
+queue, its clock and its recorders in one step under the queue's lock - the queue's own loop, started by an earlier
+section, once ran the harness's queue on the real clock between two restores and wrote into the tree - and joins a
+thought still being made before the real maker is back. A waiter it starts has begun before the run goes on: one
+started late on a busy machine first looked after the sound it should have waited for had ended (the unpacked repo's
+gate, once). (v3.98 patch1)
+
+**834. AN AUDIO ELEMENT TAKEN OUT OF THE PAGE PAUSES.** A redraw replaces the TTS page, and a media element removed
+from the document pauses at the next stable state. The field draws a new player and `aqMount` puts the one that plays
+back in its place in the same task - the Song Generator's players' way (`songPlayersRestore`). (v3.98 patch1)
+
+**835. A REPORT IS ONE PAGE'S.** A thought goes to one page on each machine, and the first report ended it: the
+inference PC's unclicked page refused it within milliseconds and the game's next line went out over the game PC's
+thought. The pages it went to are kept, each report takes its own off, and it has ended when every one has said so -
+a refusal counts as ended; a page it did not go to is not heard, so a viewer cannot end the host's playback by its
+id. (v3.98 patch1, the review)
+
+**836. RELEASED IS STARTED.** A line was handed over a report's length after the queue released it, and a click
+landing between played at once and sounded under the line. A released line is `sending` until its hand-over: it
+blocks what comes after it, and ends in the model no sooner than if it went that moment - a short line behind a slow
+report had ended in the model before it began. The hand-over moves the model on. (v3.98 patch1, the review, twice)
+
+**837. A NAME IN A LONG FUNCTION IS TAKEN.** The sample's runaway count was `_ran`, and so, two hundred lines further
+down `_run_inner`, is the line's runaway note, written on every line that completes: the count read the note. Search
+a function for a name before giving one. (v3.98 patch1, the review)
+
+**838. A CLICK HAS A KIND.** The list's play button carried every row's words, and the door made a thought of any
+row whose audio was gone - a line still being made, or a failed one, was voiced with the echo. The click says what
+it is; a thought alone is made from its words. A click on a thought the queue holds for its reply TAKES it - it plays
+next, on the page that was clicked - rather than fold into it (lost when that turn gave way) or copy it (played
+twice); the same page's second click is told so, another page's is its own. Its note stands beside the line, never
+inside the span whose words the next click reads. A button shows only where something can play. (v3.98 patch1, the
+review, twice)
+
+**839. A WAIT IS RECKONED ON A CLOCK THAT DOES NOT JUMP.** The queue's cap and its models were wall-clock sums; a clock
+change on the PC could stretch a 12 s cap past SkyrimNet's 120 s wait. `_aq_now` is monotonic, and a row's time of day
+is the wall clock's, shown, never subtracted. (v3.98 patch1, the review)
+
+**840. WHAT WAITS, WAITS IN TURN.** A click went in just past what had started - ahead of an earlier click still
+waiting. The panel's own audio waits in the order it joined, ahead of the game's next line (`_aq_insert`). (v3.98
+patch1, the review's second look)
+
+**841. A WINDOW THAT SEES ONLY THE INSTRUCTIONS SEES NO REPEAT.** SkyrimNet puts its final instructions - the response
+format, the voice tags, the actions, 22,507 characters in the owner's 31 Oct requests - after the conversation. The 42
+lines repeated in that session sat about 4,900 to 10,100 tokens from the end of their prompts: a DRY window of 64 (what
+every server ran) or of 2048 (the launcher block's default) reached none of them, and one of 6144 would have missed 15.
+DRY for a SkyrimNet speaker looks back over the whole context: penalty last-n -1, or a value of at least the context
+size. (v3.98 patch2; retold patch4: llama.cpp refuses -1 since PR #26524, so it is the context size, given as a
+number - a provider's Set same as --ctx-size on Server; gotcha 855)
+
+**842. A VALUE THE GUIDE NAMES IS ONE THE FIELD TAKES.** The Sampler Guide's DRY penalty last-n card says -1 scans the
+whole context, and its n-sigma card that -1 disables it; the provider's field refused every negative, so neither could
+be set from the page. The field takes -1 on those two dials and refuses every other negative as before. (v3.98 patch2,
+the MO2 agent's proposal; retold patch4: the card was llama.cpp's old word - its documentation now reads "Default: 64,
+where 0 is disabled" for DRY's window, and a -1 there is refused, gotcha 855. The card says so, and the field takes 0
+and up again; n-sigma keeps its -1, which the server's README still gives as disabled)
+
+**843. A REPEAT CARRIES ITS REASON IN THE REQUEST.** In 41 of the 42 repeats of the 31 Oct session nothing had been said
+to the speaker since they last spoke - in 4 nothing at all, in the rest third-party mod scene narration and the other two talking to
+each other. Asked to speak with nothing new to answer, the model copies its own last turn, which SkyrimNet sends back as
+the model's own, and each copy makes the next one likelier: one Serana thought came eleven times in 14 minutes. The
+repeat row says so when the request shows it - what the owner could not tell from the terminal. (v3.98 patch2)
+
+**844. THE RECORD-ROW PAINTER IS FOR RECORDS.** A branch row with an emoji after its tree glyph, painted by the generic
+token painter, gets the mark's fixed cell - an inline-block an emoji line tall, 34 px against the row's 18: a one-line
+row stood twice its height and a wrapped one opened a blank line under its first. A row the panel writes about a record
+is a report row: a line class of its own, painted by `paintSpoken`. And a row that quotes the line it is about wraps -
+the reply's own lines are right under it, so the repeat row quotes none. (v3.98 patch2)
+
+**845. A PROPOSAL'S PROSE AND ITS PATCH ARE TWO THINGS.** The MO2 agent's proposal described a 12-word verbatim run test
+and a payload note carrying the run's length; its patch had neither - run on the session it measured, it caught 38
+repeats, not the 42 described - and the note it did write was never shown or kept: `pay_note` lives in memory, and the
+payload viewer had no section for it. Read the patch, run it on the session, and count. (v3.98 patch2)
+
+**846. AN ASSISTANT MESSAGE IS NOT ALWAYS A TURN.** SkyrimNet files the events about the speaker under the speaker:
+third-party mod scene narration and other mod-injected event lines - about a quarter
+of the assistant messages in the owner's 31 Oct requests (the review). Counted as turns they put a repeat further
+back than it was (12 turns for a line Serana said 7 lines ago) and moved the last-addressed line past a line said to
+her. An event leads with a mod's `Name Name: ` head, or names the speaker by their whole name outside their own
+asterisks with no word in the first person. Several lines are no sign of one: the game's own lines run to several,
+and that rule hid real repeats while catching no event the others missed (the review's second look). On both sessions
+none of the 2,704 replies the panel recorded reads as an event; 59 events still read as turns - a generic scene-end
+status line, which names nobody, and scene narration filed under a third participant - and move only a turns-back
+figure, in 6 rows. (v3.98 patch2, the review, twice)
+
+**847. A LINE TO THE SPEAKER IS ON ANY LINE OF ITS MESSAGE.** SkyrimNet often puts a `[Location changed to ...]` or
+`[A while ago]` line first and the `Name (to Serana):` line under it - 287 of 2,501 addresses in the 17:04 session. A
+pattern anchored at the message's start called those "nothing said to Serana". `_REPEAT_TO_RX` is multiline and read
+with `finditer`. (v3.98 patch2, the review)
+
+**848. A PIN ON THE SOURCE CANNOT FAIL ON THE PAINTING.** The check that the repeat row is painted as a report row read
+the branch's source line; a copy that kept the line and switched it off passed it. The check paints the row through
+`paintTail` and reads the markup: a `tbr` branch, no `pcell` around the mark. (v3.98 patch2, the review)
+
+**849. AN EMPTY EXCHANGE IS NOT AN EMPTY FLOOR.** SkyrimNet's `last_exchange` read "No one has spoken yet" while
+`recent_dialogue` ended on a line - seven times in the owner's 17:04 session, among them 104222, the question that
+offered Serana again before her 104223 repeat - and twice it still named an earlier line to the player while the last
+line was another NPC's, who went again (103576, 103724). Read from the exchange alone, those picks were Followed the
+cues or "an NPC joined in". Who said the last line is read from the line itself (`_td_line_by`), and that NPC going
+again while no NPC who can answer owes a reply is a judgement call (n15). (v3.98 patch3, and the review)
+
+**850. A NAME IN A LINE IS NOT AN ADDRESS.** Lines carry stage directions between asterisks that name whoever is
+touched or looked at ("her fingers curl into Irileth's hair"), and an NPC's own line names it there too. Read as
+addresses, they excused 7 of the 23 picks of an [IN SCENE] NPC in the 17:04 session that nothing was said to. And a
+name is matched as written: the full name or a capitalised word of it - "in general" does not address General Tullius,
+"Tullius" does - not the mention rule's first word in any case. A name counts only in what someone else's line says
+aloud (`_td_said`); an NPC's own line never addresses it. (v3.98 patch3, and the review)
+
+**851. A GROUP IS READ WHEN IT IS SHOWN; A NEW INPUT ONLY WHERE IT WAS KEPT.** `_td_cat` looks up a category's group
+as it is shown, so moving n10 and n12 to Judgement call regroups every kept log at once. A rule that needs an input
+the record never kept cannot read an old log: n14 needs the candidates' tags, so a log from before patch3 files its
+[IN SCENE] picks as n10, n2, n15 or n5, while n15, which needs only the request line, reads old logs anew. Read
+earlier sessions passes over a session that has a diagnostics log: with both of its `_targets-*.jsonl` moved out of
+the log folder, its payload log is read again, tags and all. (v3.98 patch3, and the review)
+
+**852. A SETTING NAMED BY ITS WORDS IS NAMED ONLY BY WORDS KNOWN.** The three strictness sentences are the MO2 agent's
+reading of SkyrimNet 29.1-rc1's template; only Balanced's is in the owner's logs, in all 128 speaker questions.
+Instructions with none of the sentences, or with more than one, name no strictness: the card shows none rather than a
+wrong one, and a Strict setting that never reaches the request still shows as Balanced. The card and the report read
+it alike, from each version's instructions every time a log is read - a stored name froze the card at the sentences
+known when the record was written. (v3.98 patch3, and the review)
+
+**853. A LINE IS READ WHOLE BEFORE IT IS CUT.** The record keeps `TDIAG_LINE` (400) characters of a chat line. Read
+after the cut, a name past it went unseen - a false n14 - and a cut inside a stage direction left it open, so a name
+in it counted. Whom the line addressed is read from the whole line when the record is made (`inputs.addressed`).
+(v3.98 patch3, the review)
+
+**854. A MODEL'S REPORT COUNTS ITS OWN VERSIONS.** The prompt versions a report lists come from every model in scope;
+its decisions, from the one model chosen. Per-version figures that waited only for several versions repeated a model's
+summary when all its decisions were on one version. They wait for the decisions in scope to span several. (v3.98
+patch3, the review)
+
+**855. A VALUE LLAMA.CPP TOOK IS NOT ONE IT TAKES.** llama.cpp read a DRY window of -1 as the whole context until PR
+#26524 (about b10273) refused every negative window, DRY's and the repeat penalties' alike, to sample on the backend;
+the default window is 64 tokens. The owner's b12020 answers a request carrying -1 with HTTP 400, "Field
+'dry_penalty_last_n': Value must be between 0 <= value <= 2147483647, but got -1", and writes nothing of it in its own
+log: patch2's -1 on a provider would have left every NPC it voices silent, and the replay of 31 Oct failed on its
+first request. The whole context is the server's context size, given as a number. (v3.98 patch4, the replay)
+
+**856. A SERVER'S CONTEXT SIZE IS ITS LAUNCHER'S, OR WHAT IT REPORTS.** `--ctx-size` defaults to 0, the model's own,
+and `--fit`, on by default, may set an unset size lower to fit the card's memory (down to `--fit-ctx`, 4096): a
+launcher that sets none says nothing of the size the server runs. Its log does, `llama_context: n_ctx` (23552 on
+1236). The window is the launcher's size when it sets one, the log's otherwise; before the server has loaded there is
+neither, and no window is sent rather than a guess. (v3.98 patch4)
+
+**857. A LOG READ WHILE ITS SERVER LOADS IS READ AGAIN.** `jev_server_params` keeps what it read of a server log by
+its name and launch header. Read while the server was still loading, before `llama_context: n_ctx` was written, it
+kept a reading with no size, and the size stayed unknown for that whole launch. A reading is kept once it has the
+size. (v3.98 patch4)
+
+**858. A POPUP THAT BELONGS TO A BUTTON IS PLACED ON THE PAGE.** The DRY popup was fixed to the window at its button's
+top less 8 px: it covered the button, and when the page scrolled it stayed where it opened while the button moved
+away. It is placed in the page's coordinates - the button's rect plus the scroll - under the button, so it moves with
+it. (v3.98 patch4, the owner)
+
+**859. AN OPEN FLOOR HAS ONE CUE: A NAME.** When no NPC owes a reply, the request says who should speak only if the
+last line names someone - aloud, in someone else's words. Whoever else joins is chosen by their Interjection guidance,
+which the panel cannot read, as for n10 and n12 - and 9 of the 17 picks of an open floor on 31 Oct came before a
+repeat, the highest share of any category. n2 was Followed the cues; it is a Judgement call, and n16, the NPC the line
+named, is the one pick the cues settle. (v3.98 patch4)
+
+**860. THE RECORD READS THOUGHTS; THE ROW KEEPS ITS RULE.** The terminal's repeat row reads a thought only while the
+terminal shows thoughts. A record made by the same rule would count repeated thoughts by a display switch, and a
+session's figures would change with it. The watch reads a reply once, thoughts always (`repeat_watch`); the record
+keeps all of it, and the row leaves out what the terminal does not show. (v3.98 patch4)
+
+**861. A LINE SAID TO SOMEONE STANDS UNDER A LOCATION CHANGE TOO.** SkyrimNet writes `[Location changed to ...]`
+before the event that followed a move, on a line of its own or before the event on its line. Read at the start of a
+message, as the MO2 agent counted them, 712 lines said to someone and 135 background lines on 31 Oct stood under one
+and were not counted: 5211 and 516, against 5923 and 651 read past it. Each message's form is read past its location
+change, which counts as one of its own. (v3.98 patch4)
+
+**862. A RECORD OF EVERY REPLY IS READ WITHOUT ITS WORDS.** A record keeps the reply and the turns it repeated, up to
+`REPEAT_TEXT` each - 435 KB for the two 31 Oct sessions. Fifty sessions of them held in memory would be tens of MB for
+the panel to keep, for a tab that shows one record whole at a time. The reader keeps the figures and a preview; the
+words are read from the file for the record that is open and for the report. (v3.98 patch4)
+
+**863. READING AN EARLIER SESSION LEARNS NOTHING FROM IT.** `note_speaker` learns as it reads: the player's name from
+a party heading, who speaks to whom. Run on an earlier session's payload log - the replay tool's way of finding a
+speaker - it would name today's player from another session's prompts. Read earlier sessions finds the speaker with
+`request_speaker`, which only reads. (v3.98 patch4)
+
+**864. A REFUSAL BEFORE ANY TASK IS WRITTEN NOWHERE.** The replay's first Dialogue run sent DRY's -1 to the owner's
+b12020; every request came back HTTP 400, and 1236's log of that launch (1 Nov, 20:01:39) holds no line of it -
+llama-server checks a request's values before it makes a task, and writes nothing of one it refuses there. The proxy
+filed only "Loading model" from the answer, on the word of gotcha 727, so a provider at -1 left its NPCs silent with
+Log > Errors empty. Every refusal is filed from the answer, with its provider; a server that does write one is not
+filed twice. (v3.98 patch4, the replay)
+
+**865. ONE SESSION, ONE STAMP.** The repeat watch named its records by the proxy manager's stamp; the payload logs,
+Read earlier sessions and "this session" go by `SESSION_STAMP`, taken about 62 ms before it at import. When the
+clock's second ticked between the two, a session's payload log had no record of its name: Read earlier sessions read
+it again, its replies counted twice, and the live session lost its "this session". The records and the terminal's chip
+are named by `SESSION_STAMP`, as JEV Diagnostics' logs are. (v3.98 patch4, the review)
+
+**866. A REFUSAL IS ONE SERVER'S, AND ITS RECORD ENDS WITH LOG > ERRORS.** The proxy and the server-log scan each kept
+the words of what the other had filed, for every server at once and never emptied. A line one server's log carried hid
+another server's refusal in the same words - a panel call, which the proxy does not file, was filed nowhere - a
+warning carrying them was dropped, and every line the scan read was checked against a set that grew by one message
+with each new token count. Each server keeps its own, the newest `REFUSED_KEEP`, checked on error lines only and
+emptied when Log > Errors is cleared. (v3.98 patch4, the review)
+
+**867. A LOG PAGE TAKES NO CONFIG LOCK, AND ITS BACKFILL WRITES ONLY WHAT ITS PRUNE KEEPS.** Repeat Watch's three APIs
+ran under `CFG_LOCK`, which also serializes `/api/tail` and every settings write: Read earlier sessions, reading every
+unread payload log in one call, froze the terminals while it read. With more sessions than its prune keeps, it read
+the oldest, wrote their records, deleted them at the end and offered them again, on every click - JEV Diagnostics'
+backfill had the same shape. The APIs are in `NO_CFG_LOCK` (the records under `_REP_LOCK`, one backfill at a time
+under `_REP_FILL_LOCK`); `backfill_due` offers only the sessions the prune keeps; and both prunes go by a log's stamp,
+`prune_keep_newest(..., by_name=True)`: a log written today for an old session is old. (v3.98 patch4, the review)
+
+**868. A SWITCH SAYS WHAT IT STOPS.** DRY's switch off drops the panel's four values; on Server Side, DRY that
+SkyrimNet sends itself passes as it came, as with blank fields - the owner's "the panel sends nothing". The popup, the
+chip and the notes said none was sent and the server's own DRY applied, which holds only while SkyrimNet sends none;
+they say the panel sends none. On SkyrimNet Side the panel sends none of its values in any case, and the chip shows
+SkyrimNet's, as every chip there does. (v3.98 patch4, the review)
+
+**869. ASKED PER REQUEST IS NOT READ PER REQUEST.** With no `--ctx-size` in its launcher, a provider's window listed
+the log folder and opened its server's newest log for every line - 0.36 ms with the size found, 2.1 ms while the log
+had none yet and its 600 KB head was read again, on tmpfs: a disk read on the proxy's hot path, which p131 keeps off
+it. One reading answers for `SRV_CTX_TTL`, 5 s; the size changes only with a launch. (v3.98 patch4, the review)
+
+**870. A PAGE'S CHOICE FOLLOWS THE ANSWER IT SHOWS.** A Repeat Watch scope with none of the chosen model's replies
+comes back as all models, and the page kept the model it had asked for: Compile report then found no replies in the
+scope while the page showed them. The page takes the model the answer was cut by (`rpwLoaded`). (v3.98 patch4, the
+review)
+
+**871. A VALUE WRITTEN FROM ANOTHER IS WRITTEN AGAIN WHEN THAT ONE CHANGES.** The Launcher Creator wrote the
+template's `--ctx-size` as DRY's window and, on the next rebuild, read it back as a typed value: a changed size left
+the old window. With no `--ctx-size` it wrote no window and said nothing, and llama.cpp's 64 tokens applied. The
+window's line carries `CR_CTX_MARK` and the size it was written from; while its value is that size it is written again
+from `--ctx-size` - on every rebuild, and when the template's text is left after an edit - and a value edited by hand
+is the user's. A template with no size says, in its DRY block, what applies. (v3.98 patch4, the review)
+
+**872. A CHECK'S FIXTURE STANDS APART WHERE THE CODE CAN GO WRONG.** Four of patch4's checks passed over what the
+review found: test 7's manager had `SESSION_STAMP`'s stamp, 8b's refusals came from one server, test 1's request
+carried no DRY of SkyrimNet's, and 7h read `REMOTE_READ_OK`, the GET list, for APIs that are POSTs. Each fixture holds
+the case apart now - two stamps, two servers, SkyrimNet's own DRY - and 7h posts to the APIs as the remote view and as
+the relay, and reads the config lock while one runs. (v3.98 patch4, the review)
+
+**873. A JOB HAS ENDED WHEN ITS CLEANUP HAS.** The lip-sync import set `A2F_IMPORT` to not running, then removed its
+job folder and the upload it had read in its `finally`. Between the two, anything that waited for the import to end -
+the page, or a check - could act on an upload that was still there: the repo's first release gate of patch4 started
+the same upload's import twice, and the check after it found the second still running. The flag drops last, once the
+folders are gone. (v3.98 patch4, the release gate)
+
+**874. A DEFAULT CAN STILL STOP A START.** The panel read a launcher's sampler flags as defaults that cannot stop a
+server - the proxy sets sampling per request. llama.cpp's own parser can: since b10273 it refuses a negative DRY or
+repeat window at the command line, and b12020 exits on `--dry-penalty-last-n -1` before it loads anything (the owner's
+test, 3 Nov). Patch2's and patch3's Launcher Creator wrote that -1. A value is a default only once llama.cpp takes it.
+(v3.98 patch5, the owner's test)
+
+**875. A KIND IS JUDGED AGAINST EVERYTHING FOUND, NOT WHAT A SWITCH LEAVES ON.** The Hub's decision search first
+judged a model a finetune or a merge when it named another decision model in the lists of the tags switched on. Switch
+off Decision Model and keep System One, and a merge of two decision-model-tagged models read as an original, so Kind ·
+Merge lost it: the switch meant to narrow the rows changed what the rows were. Every decision tag's list is asked -
+kept 15 minutes - and the switches only choose the rows. (v3.98 patch5, found building it)
+
+**876. A LAUNCHER IS READ IN ANY ENCODING, AND A READER ON THE STATE'S PATH NEVER RAISES.** `launcher_window_fault`
+opened a launcher as UTF-8 and caught only OSError. A launcher saved as ANSI, an accent in a comment, raised
+UnicodeDecodeError inside `/api/state`'s build, and the page got no state at all. Every reader of a launcher reads it
+in any encoding - `parse_ps1_port` drops the bytes it cannot read, `slot_launch_ctx` catches ValueError - and the
+window's reader now reads it as they do, cached against the file. (v3.98 patch5, the review)
+
+**877. WHAT WAS NOT READ SAYS NOTHING.** `hub_dec_facts` called a model one llama.cpp does not answer decisions with
+once three of its GGUF repos were read without the keys, and the row left the list - a fourth could carry them. A
+header that ran past the 8 MB read was taken the same way. A bound keeps the reading cheap; only what was read whole
+says no, and the rest is None, with why. (v3.98 patch5, the review)
+
+**878. A FALLBACK MUST NOT NAME A VERSION.** `arch_family`'s last resort mapped any architecture starting lfm to LFM2
+- true while LFM2 was the only LFM. llama.cpp added lfm3, and the owner's d1-2B, whose header says lfm3, was labelled
+LFM2 in the selector while the architecture report, printing the header, said lfm3. A family read from a prefix keeps
+the version its string carries, or names none; a version is a fact of the file or of the table, never of the rule that
+ran out of facts. (v3.98 patch6, the owner's report)
+
+**879. ONE FILE, ONE DESCRIPTION.** A model's family was derived three ways: the facts record from general.name, the
+selector from the file name, and the download tree from the record's answer. The same file could carry two names, and
+an LFM2.5 build named d1-3B was LFM2 in all of them - its member is named only in its lineage. A model is described
+once, from its header's own words, by one function, whichever reader opened the header; what is kept is the lineage,
+and the family is the rule applied to it at each reading. (v3.98 patch6, the owner's d1-3B)
+
+**880. A MISSING KEY IS NOT A MISSING VALUE.** A laya model's mask and separator tokens are header keys, and a check
+that read "no key, no token" would refuse a WordPiece model llama.cpp loads: its vocabulary sets [SEP] 102 and [MASK]
+103 before the keys are read, and the keys only override them. And a header value is not one type everywhere - the
+Hub's read hands a boolean back as 0 or 1, the disk's as False or True. What llama.cpp will do with a file is judged
+by what its loader does with the absent key, from its source, never by the key alone. (v3.98 patch6, found building
+it)
+
+**881. A PIN IS NOT AN INSTALL COMMAND.** llama.cpp's requirements file for the converter pins transformers 4.57.6,
+and the owner converts Gemma 4 with 5.15.0. "pip install -r" that file, offered for a missing sentencepiece, would have
+taken his transformers back to a version that does not know Gemma 4's config. A missing package is named with its own
+pin and installed alone; a version other than the pin is named, never "fixed". (v3.98 patch7, found building it)
+
+**882. A DEFAULT IS NOT A READING.** transformers 5.15 builds Gemma 4's per_layer_config with a global head_dim of 512
+when the config has none, so the converter finds 512 in a config that never said it - the probe's "from
+per_layer_config" can be transformers' default. A value the converter will use is confirmed against the weights' own
+geometry before anything relies on it; with 4.57.6 the same config gives nothing, and the convert stops at its assert.
+(v3.98 patch7, the probe on five configs with both versions)
+
+**883. A WEIGHT NEED NOT BE NAMED ONE.** Gemma 4's experts are stored as `experts.gate_up_proj` and
+`experts.down_proj` - three-dimensional parameters with no `.weight` - beside the dense `mlp.*_proj.weight`; its router
+keeps `router.scale` and `router.per_expert_scale` the same way. A rule that keys a tensor's job on `.weight$` misses
+the largest families of the model. A safetensors name is read by what it is - its tower, its layer, its block - and its
+shape; only a GGUF name follows llama.cpp's own `weight` ending. (v3.98 patch7, a tiny Gemma 4 saved by transformers
+5.15)
+
+**884. A COMMENT IS NOT A CONDITION.** A retell that ends a line of a multi-line `check(... and ...)` with
+`# retold ...` comments out whatever followed it on that line: three conditions had run no more since the retells that
+swallowed them (v3.91 patch6's `.hubtable` rule, v3.97 patch5's songs branch, v3.98 patch5's Hub download title), and
+the checks passed without them. A retell's note goes after the line's last condition, or on a line of its own. The
+gate's own check 6c of v3.98 patch7 reads every comment in gate.py for a condition. (v3.98 patch7, found while
+retelling)
+
+**885. A RULE MOVES THE TENSORS IT DOES NOT NAME.** llama-quantize's mix counts the attn_v tensors - and in a dense
+model the ffn_down ones - only where the mix itself runs: a tensor a `--tensor-type` rule matches leaves the count, so
+every later one of its kind is judged a place earlier. A choice on one layer's attn_v can lower another layer's from
+Q6_K to Q5_K. The estimate runs the plan's own compiled rules through the mix, and XL adds its rules until nothing it
+raised has fallen below its type. (v3.98 patch8: b12079's dry run against the panel's reading - 400 main-type runs and
+67 random plans, every tensor alike)
+
+**886. WHAT A SELECTION OPENS MUST NOT MOVE WHAT IS BEING SELECTED.** The Plan's picker grew from a line of help to a
+row of buttons when a press began a selection, the map moved down under the pointer, and the drag went on over the
+space above it - one cell selected of three. The picker is one row of one height in both states. (v3.98 patch8,
+Chromium on the map)
+
+**887. THE CONVERTER'S HOOKS RUN IN ITS OWN ORDER.** llama.cpp's `ModelBase.write()` runs `prepare_tensors()` and
+then `set_gguf_parameters()`. DeepSeek-V2's class - and every class built on it, DeepSeek V3, Kimi, GLM-4.7-Flash and
+GLM-5 among them - sets `num_key_value_heads` to 1 in the second (MLA as MQA), and its `kv_b_proj` split in the first
+asserts its rows against that value: called the other way round, every MLA model fails with an AssertionError. The
+names act calls them as `write()` does. (v3.98 patch8, the independent review; tiny DeepSeek-V2 and V3 saved by
+transformers 5.15 now name every tensor as their real conversion has it)
+
+**888. THE CLASS THAT WRITES IS NOT ALWAYS THE CLASS ASKED FOR.** llama.cpp's `Mistral3Model` - Mistral Small 3,
+Ministral 3, Mistral 4 - hands every hook to `self.impl`, a model of its own with a writer of its own, and its own
+writer stays empty: the names act read it and named nothing. It reads the writer of `impl` where the class has one.
+(v3.98 patch8, the second look)
+
+**889. A TOOL'S CURRENT FOLDER IS PART OF WHAT IT RUNS.** ggml loads its backends - `ggml-*.dll` beside the exe - from
+the current folder too (`ggml_backend_load_best`, b12079's search paths: the exe's folder, then the current one). A
+llama.cpp tool started in a folder of downloads would load a library a download put there. Every tool the Converter
+runs starts in an empty folder of its own: the dry run's, the usage's and the Build's `run/`. (v3.98 patch9, reading
+ggml-backend-reg.cpp for the Build)
+
+**890. WHAT A TOOL IS HANDED, IT WRITES DOWN.** llama-quantize records the imatrix's path as it was given,
+`quantize.imatrix.file`, in every output - an absolute path writes this PC's folders, the user's name among them, into
+a file made to be shared. The Build links the imatrix into its empty `run/` and hands it over by its file's name.
+(v3.98 patch9, tools/quantize/quantize.cpp at b12079) llama-imatrix does the same with its text, `imatrix.datasets`,
+which every output then records as `quantize.imatrix.dataset`: the Build hands the calibration text over by its name
+too. (v3.98 patch10, tools/imatrix/imatrix.cpp's save_imatrix)
+
+**891. A LOG LINE MAY ECHO THE ASK.** llama.cpp's `load_tensors: ... (load_mode = mmap)` names the mode asked for when
+one is asked (`src/llama-model.cpp`), and the loader falls back unmapped, with a warning, where it cannot map. The
+mapping itself is the `CPU_Mapped model buffer size` line - the buffer the file was mapped into; the load test reads
+that. (v3.98 patch9; the design took the first line as the proof)
+
+**892. A FOLDER A FILE LANDS IN MAY HOLD ANOTHER'S FILES.** The Sort rule for one folder moves every GGUF in it. The
+Build's outputs land in the Hub's landing folder for their name, which may be the owner's own folder of the same name -
+a safetensors source in the Models Folder is one - holding GGUFs of his. `model_place(folder, fresh, alone=True)`
+moves the fresh files alone. (v3.98 patch9, the end-to-end run with a file beside the source)
+
+**893. A LINE A TOOL PRINTED EARLY IS NOT IN ITS LAST LINES.** `llama-bench -v` prints the `CPU_Mapped model buffer
+size` line while it loads the tensors, then some thirty lines a layer - the KV cache's, each graph reserve's - before
+its result. The Build kept a tool's last 400 lines, and past eight layers the line was gone: every real model read as
+not mapped. What a read needs is kept as the tool streams (`_CONV_BENCH_RX`); the last lines serve only to say why it
+stopped. (v3.98 patch9, the independent review, a 24-layer model)
+
+**894. A FLAG A TOOL NEVER READS CAN STILL BE ASKED FOR.** b12079's argument parser asks every tool but the server
+for `--model` (`common/arg.cpp`, `can_skip_model`), and `llama-imatrix --show-statistics` returns before it loads any
+model. The statistics fail without one. The Converter names the imatrix itself as `-m`: a file that is there, and that
+nothing loads. (v3.98 patch10, the statistics' first run)
+
+**895. A GGUF BOOL READS AS THE NUMBER IT IS STORED AS.** `_gguf_buf` reads a GGUF bool as the byte it is - 1, never
+True - so `clip.has_vision_encoder is True` failed every projector. Test it for truth. (v3.98 patch10, the projector's
+first verify)
+
+**896. A TOOL'S PROGRESS MAY NEVER END A LINE.** llama-imatrix prints its chunks one after another on one line, each
+ended by a comma (`[1]5.41,[2]5.38,`), and llama-perplexity does the same: a reader of whole lines sees nothing until
+the run ends. `conv_tool`'s `partial` hands its reader the line not ended yet as well; the reader takes the highest
+chunk it sees. (v3.98 patch10, tools/imatrix/imatrix.cpp at b12079)
+
+**897. THE PROJECTOR'S CONVERT READS THE PROCESSOR CONFIG.** llama.cpp's converter with `--mmproj` reads the image mean
+and std from `preprocessor_config.json` or `processor_config.json` (`conversion/base.py`'s MmprojModel) and stops with
+a KeyError without them. And at b12079 the Gemma 4 projector's class cannot map a stored `lm_head.weight`: a model
+with a head of its own fails its projector's convert, in the converter's own words. The Converter offers the projector
+only with a processor config; the second is llama.cpp's to settle. (v3.98 patch10, the tiny models' converts)
+
+**898. A FINALLY DOES NOT RUN IN A PROCESS THAT DIES.** `_cb_im_compute` removes the temporary Q8_0 in its
+`finally`, and a Build the panel was closed during never ran it: 33 GB of a 31B's Q8_0 stayed in the job's folder
+for good. A file only a running step reads is removed again where the panel next meets the job - `conv_job_load`
+marking it interrupted, Dismiss and Discard (`_cb_scratch`). (v3.98 patch10, the review)
+
+**899. A TOOL'S LAST LOG LINE CAN BE LOST AS IT EXITS.** llama.cpp's log writes from a thread of its own that no tool
+joins: `common_log_main` leaks it on purpose, as its destructor hangs at a Windows DLL's teardown, "though this design
+may cause logs to be lost if not flushed before the program exits" (`common/log.cpp` 464-470, llama.cpp issue 22142).
+b12079's llama-imatrix warns of a layer gap with `LOG_WRN` and returns 1 at once: through pipes the warning was lost
+in 17 of 30 runs with both cores busy, 1 of 30 idle, and the review saw its printf table cut mid-row as well.
+`conv_im_stats` reads the table to its last whole line, says the exit code where the warning did not come - after its
+table, b12079 stops only on a gap - and keeps no such reading. (v3.98 patch10, the review's second look)
+
+**900. A TEXT TOO SHORT IS NO EXIT CODE.** b12079's llama-perplexity with `--kl-divergence-base` and a text that gives
+fewer than two chunks says "you need at least 1024 tokens" with `LOG_ERR` and returns 0, leaving the 12 bytes of its
+file's start. Quality reads the file - whole, its chunks there - never the exit code. (v3.98 patch11,
+tools/perplexity/perplexity.cpp 478-483 at b12079)
+
+**901. A VOCABULARY THAT DIFFERS IS SAID, AND MEASURED ANYWAY.** `--kl-divergence` reads the base's context and
+vocabulary and logs a different one as an error - "inconsistent vocabulary" - then goes on, each token id held against
+whatever the quant calls it. Quality reads both headers' token count first and measures no quant whose vocabulary is
+not the reference's. (v3.98 patch11, perplexity.cpp 1675-1760 at b12079)
+
+**902. THE KL STATISTICS ARE PRINTED LAST, AND CAN BE LOST.** Gotcha 899 again: llama-perplexity prints its statistics
+blocks with `LOG` after its last chunk and exits at once, and nothing joins the log's thread. On the tiny model the
+whole block, the last chunk's line with it, was lost once in about a dozen KL passes. `_cq_kl` measures a pass again
+where its chunks were computed and its statistics did not all arrive - three passes in all - and keeps nothing it did
+not read whole. (v3.98 patch11, the page's look)
+
+**903. A RESERVED TOKEN'S TYPE SAYS NOTHING OF IT.** gguf-py types none of Gemma 4's `<unusedN>` tokens UNUSED, so
+the reserved block is not found by `tokenizer.ggml.token_type`: Quality chooses it by name (`CONV_Q_RESERVED_RX`) and
+shows the types it carries beside it. (v3.98 patch11, the design)
+
+**904. A KEPT ANSWER DOES NOT KNOW WHAT CAME AFTER IT.** `conv_evaluate` keeps an evaluation while the source's files
+are the same, and the marks it carried were the marks of that moment: a sweep that ended later showed on the Plan's
+map, never in Evaluate. What changes without the files changing is read each time an evaluation is handed out, on a
+copy (`conv_eval_marked`). (v3.98 patch11, the page's look)
+
+**905. A PAGE'S OWN ASK CAN BE ITS OWN LOOP.** The TTS sizes' ask ends with a state push; the page draws again, still
+sees a pack without a range - a repo whose listing did not come - and would ask again, and again. The panel lists each
+pack once a run (`_TTS_SIZES["asked"]`), and the page asks once a page load. (v3.98 patch11)
+
+**906. A COPY DOES NOT SAY WHAT IT WAS MADE FROM.** Quality's Q8_0 reference was known by its own size and time, and a
+base by the Q8_0's: a work file made again at its path left the Q8_0 of the old weights, and every measure and the sweep
+read it without a word. The record keeps the work file's signature beside the Q8_0's (`q8`, `conv_q_ref_ok`): one of an
+earlier work file is made again, and a base of it is none. (v3.98 patch11, the review)
+
+**907. A FILE HANDED BY ITS NAME MAY BE CALLED ANYTHING.** `conv_tool` links a run's texts into `run/` by their own
+names, and wrote llama-completion's standard error there as `stderr.txt`: a prompt of that name was emptied through its
+link, and a prompt that was the system prompt too was linked twice, then copied onto itself. The panel's own file is
+kept beside the run folder, and each name is linked once. (v3.98 patch11, the review)
+
+**908. A TOOL CAN WRITE, THEN FAIL.** b12079's grammar sampler throws "Unexpected empty grammar stack after accepting
+piece" (src/llama-grammar.cpp 1544, 1599) and llama-completion catches nothing, so it aborts after writing part of its
+text - the floods' own symptom. A step that kept the text and dropped the exit code was done in silence: what it wrote
+is kept and counted, and llama.cpp's words and exit code are said beside it, on the step and the row. (v3.98 patch11,
+the review)
+
+**909. A TEXT'S SIZE IS NOT ITS TOKENS.** The base's size is its chunks', and a text shorter than the chunks asked
+gives what its tokens give: 4 bytes a token under-counted some texts, so a check by it passed and the drive filled;
+1 byte a token, the most, refused runs that fit by up to four times. llama-perplexity says its chunks before it writes
+them ("calculating perplexity over N chunks", tools/perplexity/perplexity.cpp 515 at b12079, the file 12 bytes long
+then): the step checks its room there and stops the tool when short. The estimate is only what is said before:
+the confirmation says a drive short by it as the estimate it is, and a drive whose exact needs alone do not fit as
+short. (v3.98 patch11, the reviews)
+
+**910. A CALLBACK LIVES AS LONG AS ITS OWNER.** The v3.97 patch1 section handed its ONNX Runtime fakes to `OrtRuntime`
+by address, from a temporary: their ctypes callbacks hung on reference cycles, so the cyclic collector decided when
+they died. The release tree's run collected one while `OrtRuntime` called it - a segmentation fault, at the same check
+in both runs, the repo tree's passing. The gate holds each fake while it is called. (v3.98 patch11, the release gate)
+
+**911. -I KEEPS PYTHONUTF8 OUT TOO.** The converter's Python runs isolated, and `-I` ignores every PYTHON variable -
+PYTHONUTF8 and PYTHONIOENCODING among them, the fix the owner's own converts leaned on. With its output a pipe, a
+Windows Python writes in the system's code page, cp1252, and a token outside it - gguf_dump's `Ġ` in his logs - stops
+the run. `-X utf8` is a command-line option, not a variable: every run of the converter's Python carries it
+(`conv_py_args`). (v3.98 patch12, the model tool agent's answer 6 Nov)
+
+**912. TWO RULES FOR ONE SIZE ARE TWO SIZES.** The server counted MB in millions and the page in 1,048,576s: the same
+file read 33 MB in a step's words and 31 MB beside it. One rule now, binary, in both languages (`_hub_gb`, `hubGb`),
+the same thresholds and the same rounding - Python's round() and `%.1f` round a half to even, so `_hub_gb` adds a
+half and truncates as `Math.round` and `toFixed` do, a GB's tenths too: 1.25 GiB reads 1.3 GB in both. (v3.98
+patch12)
+
+**913. PIP READS MORE THAN ITS ARGUMENTS.** pip takes its index, extra indexes, find-links, its install target and even
+the Python it installs into from pip.ini and from PIP_ variables as well as from its command line - a user's own config
+could add a source the lock never named or send the packages elsewhere, and `-I` does not stop it (those are not
+PYTHON variables). `--isolated` drops the PIP_ variables only once a command's own options are read: pip's first
+parser reads PIP_PYTHON before that and runs itself again in another interpreter (the review's run); and it still
+reads the machine's pip.ini, the environment's own and the file PIP_CONFIG_FILE names (the gate's run: a config's
+target took the packages out of the environment). So pip runs with no PIP_ variable and PIP_CONFIG_FILE the null
+device, as ensurepip runs it (`conv_env_clean`). Then `--no-index` and one `--find-links`, the folder the panel
+downloaded and checked, leave pip nothing else to read; `--require-hashes` checks each file again; `--no-deps` installs
+the lock alone; `--only-binary=:all:` runs no package's own build. (v3.98 patch12)
+
+**914. A REQUIREMENTS FILE IS NOT A LOCK.** llama.cpp's converter requirements pin some packages and leave the rest to
+pip: installed whole, they moved numpy back to 1.x on the owner's Python 3.14 on 30 Jul, and torch would not import
+(the model tool agent). The panel installs its own lock - every package, its dependencies included, by version and
+hash - built from llama.cpp's pins where Gemma 4 allows, and reads llama.cpp's file only to name where they part.
+(v3.98 patch12)
+
+**915. PIP'S --PLATFORM DOES NOT MOVE ITS MARKERS.** Resolving Windows wheels on Linux with `pip install --dry-run
+--platform win_amd64` still judged `platform_system == "Linux"` true and pulled torch's CUDA packages, which have no
+Windows wheels: no resolution. The lock was resolved by uv with `--python-platform x86_64-pc-windows-msvc`, which
+judges the markers for Windows. (v3.98 patch12, gate-tools/conv-env-lock.py)
+
+**916. A VERSION CHECK RUNS ONLY IF THE FILE COMPILES.** Python compiles the whole file before its first line runs: a
+3.10-only form anywhere - a match statement - would stop a 3.9 Python with a SyntaxError before the check could say
+anything, and under pythonw nothing would show. The check stands first, and the file stays parseable as 3.9
+(`ast.parse(feature_version=(3, 9))`, the gate's). (v3.98 patch12)
+
+**917. A WHEEL'S PATHS ARE WINDOWS' PATHS.** pip writes a package's files under the environment's Lib\site-packages,
+and Windows refuses a path past 260 characters while its long paths are off. The lock's deepest is transformers' .pyc
+of feature_extraction_audio_spectrogram_transformer, 126 characters under site-packages (torch's headers 119), which
+leaves the panel's folder about 80 characters while the environment is made in its `.staging` folder.
+`conv_env_deep_why` says so before anything downloads, unless LongPathsEnabled is on - python.org's Python is built to
+use it. (v3.98 patch12, each wheel's zip directory read)
+
+**918. A RANGE ASKED IS NOT A RANGE GIVEN.** A server may answer a resumed download's Range with the whole file (200).
+`_hi_download` started over then, but had already counted the part it threw away in the total, so the whole file read
+as ended early. The total is the answer's own now, counted once the downloader knows whether it resumes - a cancelled
+wheel's part is what Install again resumes. (v3.98 patch12, the gate's negative control)
+
+**919. AN IMPORT THAT LOADS NOTHING PROVES NOTHING.** `import google.protobuf` loads the package and none of its
+runtime, and `import sentencepiece` none of its generated protobuf code: both passed with a pair that cannot work.
+sentencepiece 0.2.3's `sentencepiece_model_pb2` was generated by protoc 7 and imports protobuf's `runtime_version`,
+which protobuf 4 - llama.cpp's pin - lacks; protobuf 4.25.9's compiled runtime does not import at all on Python 3.14
+("Metaclasses with custom tp_new are not supported"). Neither shows in a Gemma 4 or Qwen convert, whose tokenizer is
+tokenizer.json - only a model whose vocabulary is a SentencePiece proto. The lock takes sentencepiece 0.2.2, whose code
+runs on protobuf 4, and protobuf 5.29.5 on Python 3.14; the check imports each package with what it must import with it
+(`CONV_MODS`' `+`) - the package's version kept when its part fails, a note on a custom environment's field, a failure
+of the panel's own install test (the second look). (v3.98 patch12, the review)
+
+**920. A PACKAGE MAY EXCLUDE ONE RELEASE OF PYTHON.** networkx 3.7 asks for `>=3.12,!=3.14.1`: on Python 3.14.1 pip
+refuses it after the whole download. The lock carries each wheel's Requires-Python, and `conv_env_base` holds the
+panel's exact release against every one before anything is fetched - `!=3.14.*` a series, matched by its start as pip
+matches it (`conv_spec_ok`, the second look). (v3.98 patch12, the review)
+
+**921. A KILL ENDS ONE PROCESS.** Cancel killed venv's Python, and ensurepip under it went on writing into the staging
+folder after it was removed. `conv_proc_kill` ends a step and all it started: `taskkill /T` on Windows, its own session's
+group elsewhere (`start_new_session`). (v3.98 patch12, the review)
+
+**922. A PROBE IN A STATE READ IS A WAIT IN EVERY READ.** The owner's panel.log of 7 Nov: 473 slow state reads in two
+hours, their port probes in steps of ~0.36 s - one `_ST_WAIT` a stopped port, the TTS and song ports asked one after
+another outside the parallel prime. A read answers from the last probe now (`_ST_NOWAIT`) and a port past its time is
+asked on its own thread; a verdict that changed pushes the state. A thread's flag stays in its thread: the read builds
+its servers in a pool, whose threads start with the read's flag (`_st_nowait`) - without it they still waited, each on
+its own port. (v3.98 patch13)
+
+**923. A BOX THAT CLIPS ITS CORNERS CLIPS ITS MENUS.** `.convlines` kept its lines' backgrounds inside its rounded
+corners with `overflow:hidden`, and a menu's list, drawn on the page under its field, was cut at the box's bottom:
+Plans' Saved showed "a saved plan..." alone. The lines round their own corners; a menu with no room below opens above
+its field (`selPlace`). (v3.98 patch13)
+
+**924. A LIST'S CAP STOPS ITS GRIP.** `resize:vertical` cannot take a box past its `max-height`: the corner's
+pointerdown fixes the height and lifts the cap as the drag begins, its pointerup keeps what was dragged, and the kept
+height is given back as the most the list takes. A look in headless Chromium needs `--hide-scrollbars` off - with it
+there is no grip, and no scrollbar either. (v3.98 patch13)
+
+**925. A PATH RUNS ON INTO WHAT FOLLOWS IT.** `_PATH_RX` takes a space when the words after it go on to a separator -
+"Z:/My Models/Gemma 4/31B" is one path - so a path followed by an address took the address with it, and cut to its last
+name would have kept the address's query. `log_scrub` sets every address aside first, cuts its query - Hugging Face's
+download links carry signatures - and puts it back after the paths. (v3.98 patch13)
+
+**926. A WARNING EVERY READ IS A LOG OF WARNINGS.** panel.log held 101,806 "slow /api/state" lines - each with its own
+numbers, so no two alike, and never cut: 48 MB. A warning is counted by its words with its numbers aside, written as an
+error is, and panel.log is cut at a start past 8 MB. (v3.98 patch13)
+
+**927. A DROP CAN HOLD NO FILE.** A drag from a program's download list, or from inside an opened archive, can hand the
+page a link or items that are no file; the drop zone then said the files were not of its kind. `dropCollect` counts
+every file it meets (`files.seen`), so a drop with none says so. (v3.98 patch13)
+
+**928. A LIST'S SECOND PAGE IS ITS ANSWER'S LINK.** Hugging Face pages a model list by its Link header's `rel="next"`,
+and a list of a thousand, each repo's files and config with it, could pass the reader's 8 MB cap whole and be refused.
+`_hub_list(page=)` asks a hundred at a time and follows the link, only from huggingface.co's own list. (v3.98 patch13)
+
+**929. A REPLY'S END IS LLAMA.CPP'S OWN WORDS.** llama-completion prints " [end of text]" when the model ends its turn
+(`tools/completion/completion.cpp` 929) and nothing at the token limit, and `-sp` prints the end of turn before it: the
+test reads "ended on its own" from the marker, counts the reserved tokens before any end of turn is cut, and cuts no
+`<unusedN>` as one. (v3.98 patch13)
+
+**930. NOTHING MOVED IS "-ngl -1".** llama-fit-params leaves the defaults when the model fits ("no changes needed",
+`common/fit.cpp`) and prints `-c N -ngl -1`; when it does not, it lowers -ngl or sends tensors elsewhere with `-ot`. The
+test reads a whole fit from that, against the header's `block_count`. (v3.98 patch13)
+
+**931. A PATH IS ITS ROOTS FIRST.** `_PATH_RX` guessed where a path with spaces ends: "C:/Users/Mary Ann Lee" ended at
+"Mary", matched no folder of the panel's, and its last name and the words after it went into the log. The panel's
+folders and the home folder are known: `log_scrub` matches each whole as written - either separator, doubled as Python's
+repr and JSON write it, in its own case or any other (a dotted capital I is two letters lowered), glued to a word
+("-IC:/..."), after a long path's `\\?\`, its 8.3 name too - and never where a sibling begins: more of a name and a
+separator ("Models Backup/", "Models, old\", "Mary Ann Lee's Laptop\"; a unit's "t/s" no separator). A path no root
+names is read as Windows writes one: a folder anything Windows allows, ending on no space or period; in single quotes to
+the quote that closes them - not one followed by more of a folder's name, quotes too, and a separator (`Kids' Mom's
+Stuff\`, `_LOG_CLOSE`) - nor one never closed ("O'Brien"); the last part to a space or the punctuation before one, a
+path glued to it read with it; a drive after no letter, after a switch's ("-IE:/...", "/IE:/...") or a capital after a
+small letter ("x.ggufE:/...") - JSON's "Hello:\nWorld" and a language tag's "az-AZ:" hold no path; `\\?\UNC\`, a share
+after a colon (`file://nas`) and a doubled "/" inside it are paths too. The user's and the PC's names are words of their
+own - one that is an ordinary word ("User") written as `%USERNAME%` wherever it stands alone: a word too many hidden is
+the safe side - joined by a dash, a dot, an underscore or nothing too, and in a script written without spaces wherever
+it stands. Four looks found each of these; the gate holds every case. (v3.98 patch13, the review, the second, third and
+fourth look)
+
+**932. A MESSAGE CUT BEFORE IT IS SCRUBBED KEEPS HALF A NAME.** `str(e)[:300]` and then the scrub: a path cut inside the
+home folder no longer matches it, and its first words are written. The scrub cannot know a cut it did not see, so the
+cut does: `cut_said` cuts before a path, an address or a name, never inside one, and a Build's step and end lines log
+their whole text. `_log_cut` is the net for what is cut elsewhere: a root cut short is "…" where no name goes on, and
+anywhere inside the home folder's own name, whatever follows. (v3.98 patch13, the review and the second look)
+
+**933. NO DEVICE FITS EVERYTHING.** With no GPU it can use, llama-fit-params fits the host's memory and prints "-ngl -1"
+with exit 0, and llama-bench measures the CPU - a card the build cannot open looked whole and fast. The test names the
+card pinned alone with `-dev CUDA0` or `-dev Vulkan0`, so the tools stop in llama.cpp's own words ("invalid device")
+when it is not there. (v3.98 patch13, the review)
+
+**934. A TEXT SCRUBBED TWICE MUST READ AS ONCE.** `log_tail`'s lines go to `hub_log`, and `conv_job_log` reads a log.txt
+already scrubbed: each is read again. A separator doubled after a role - `<Models folder>\\Gemma 4\\x.gguf`, as Python's
+repr writes it - was read the second time as a share, and the line lost a folder. A share starts only where a path can -
+a line's start, a space, a quote, a bracket - and a share's separators with no name after them ("file:///" before a
+drive) are dropped: read again, they would begin a share. The gate reads every case twice. (v3.98 patch13, the second
+and the fourth look)
+
+**935. THE MASK AND THE LOG ARE ONE READING.** The Remote Access mask had a regex of its own and knew no folder:
+"'C:/Users/Mary Ann Lee' is not writable" reached a viewer as "'•••• Ann Lee'". `_mask_paths_in` is `_log_core` with
+mask - the same roots, names and paths, each written as the mask's dots - so a fix to one is a fix to both. A feed of
+content - a spoken line, a model's thinking, a server's log - is masked with `names=False`: an account named "User" had
+turned an NPC's line into "The •••• is my Thane" (the third look); its names are read where they touch a separator or
+are joined by no space ("desktop-ab12\\mary", "Mary_Ann_Lee": the fourth). (v3.98 patch13, the second, third and fourth
+look)
+
+**936. A BOX THAT CLIPS HIDES THE MENU INSIDE IT.** The page's menus are drawn inside their field, so an ancestor with
+overflow hidden, clip or auto cuts them. The Plan's type picker bar held its one height with `overflow:hidden`, and
+"another type..." opened to nothing. Patch13's check named the boxes it knew of; the gate now reads the page's styles
+for every box around a select the Hub or the Converter draws, and only a list built to scroll its own rows may clip.
+(v3.98 patch14)
+
+**937. A MAP WIDER THAN ITS BOX WRAPS, NOT SCROLLS.** Gemma 4 31B's 60 layers ran off to the right, reached by Shift +
+wheel alone. The map is drawn in bands as wide as the box (`convMapPer`), measured from the box once it is on the page;
+a cell keeps its own family and layer, so a selection is the same rectangle in family and layer whatever band it
+crosses. (v3.98 patch14)
+
+**938. A MODEL'S NAME IN A REFUSAL CAN BE WORDS.** audio.cpp's spec-backed check says "unknown XTTS v2 request option:
+max_tokens" and "unknown Ming TTS request option: top_k"; `ACPP_UNKNOWN_OPT_RX` read one word before "request", so the
+option was never dropped and the line failed. It reads up to five. (v3.98 patch14)
+
+**939. A PART IS NOT ITS PACK.** XTTS v2's converter stamps its vocoder `xtts_v2_vocoder`, and `tts_arch_pack`'s loose
+match - a name that starts with a pack's - read it as XTTS v2, so the scan offered the vocoder as the voice. A pack
+names its parts (`parts`), read whole and first. Its files beside the model (`beside`) are fetched with each pick from
+the pick's own folder - each package's vocoder is its own file - and never listed as models. (v3.98 patch14)
+
+**940. A FAMILY'S TEMPERATURE IS ITS OWN.** SkyrimNet's temperature and top-k go on to every TTS; Ming 3.0 TTS reads
+`temperature` as its flow's, 0 by default, and refuses `top_k`. A pack names the samplers it takes in the sliders' sense
+(`reads`), and Ming names none. (v3.98 patch14)
+
+**941. A FILE IS DELETED ONLY WHERE ITS NAME SAYS.** Clean names a file by its path in the work folder, and the server
+lists the folder again before it deletes: a name it did not list refuses the whole delete. On Windows a junction is no
+symlink - `os.walk` goes into it - so each folder and file is taken only when its real location is the path its name
+gives (`_conv_clean_here`). (v3.98 patch14)
+
+**942. TWO CONVERTERS, ONE LOADED.** The song server loads every song tool that is downloaded; Vevo2 beside Seed-VC
+would hold both on the card. It loads the Voice Converter chosen alone and records it (`SONG_PROC["vc"]`); a choice made
+while it serves is said as a restart, as a generator's is. (v3.98 patch14)
+
+**943. A DIRECTORY PACKAGE NAMES ITS OWN PARTS.** `song_acpp_config` wrote MiniMax's three session options for any mix;
+YuE2 names its main model and VAE by other options. Each package carries `mix_options`, in its mix's file order. (v3.98
+patch14)
+
+**944. A STOPPED JOB STILL OWNS ITS FILES.** Clean refused only while something ran. A stopped Build's Resume keeps
+every step done and reads no file again, so a work file cleaned under it sent llama-quantize to a missing file.
+`conv_clean_held` names what a run that can still Resume holds - a Build's work file and imatrix, and its download
+folder's own files while a step that reads them is still to run; a Quality run's work file, reference, base, imatrix
+and measured quants; a GGUF every part of it; each with its .part - and Clean lists them held and deletes none until
+its card is dismissed. Only a run whose card the page draws can Resume (`CONV_JOBS_SHOWN`; a dismissed record, or an
+older one, is refused), and a new Quality run of a model waits while a stopped one of it can (`_cq_stopped`): the page
+draws one Quality card a model. (v3.98 patch14, the reviews)
+
+**945. A ROUTE'S DEFAULTS ARE PART OF THE REQUEST.** Vevo2's `style_preserved_svc` shifts the source to the target
+voice's pitch unless `use_pitch_shift` is false, and its Whisper reads 30 s of the source unless
+`audio_chunk_duration_sec` cuts it into chunks: the vocals came back in another key, wordless past 0:30, over an
+instrumental in the first key. A route's defaults are read in its source, not only in its option list. (v3.98
+patch14, the review)
+
+**946. ONE ROW OF ONE HEIGHT, ON EVERY WIDTH.** The picker bar's one row needs ~820 px; on a narrower card it ran past
+it and the page scrolled sideways. A container query on `#conv-ev` makes the bar and its hint both two rows of one
+height under 880 px, so a selection starting still moves nothing below it (gotcha 886). (v3.98 patch14, the review)
+
+**947. A RULE THAT READS EACH FUNCTION ALONE MISSES ITS CALLER.** The gate's menu rule walked each function's own
+markup, so a clipping box a caller wrote around a call that draws a select passed it, and so did a box a wrapper
+(`convLine`) puts around the markup it is handed. The rule reads each function's literals, calls and names in their
+order: a call to any function that draws a select stands for that select, and a wrapper's parameter is read with the
+boxes around it wherever a call hands it a select - in the argument, or in a name the caller filled with one. (v3.98
+patch14, the reviews)
+
+**993. A NUMBER AT A NAME'S END IS A COUNT ONLY WHEN IT IS SHORT.** Compose's name ends in its date, -20261115; read as
+a counter, the next free name would be -20261116, a name that says another day. A name's -N counts on only for one to
+three digits; any other name gets -2. (v3.98 patch21)
+
+**994. A LEVEL TO WARN AT IS NOT A LEVEL TO CUT AT.** Compute one set its chunks to the whole text up to the size level
+from Settings, while Compose's own Size had made the text - a text composed at Maximum, 1,024 chunks, was given 512.
+llama-imatrix takes --chunks as a ceiling, so the chunks are the whole text, and the level only warns when a text is
+under it. (v3.98 patch21, the owner: "1024 chunk file but still 512 chunks in counter")
+
+**995. A FILE OF THE RIGHT NAME IS NOT THE FILE A RECORD MADE.** A Build refuses a work file already in bf16\, which may be
+anyone's. One a Calibration test made is picked up only when that Test's record names the same source and the file is
+the one its check read - its size and time - so another file put at that name is still refused. (v3.98 patch21)
+
+**996. A PREVIEW SHARED BY TWO JOBS SAYS ONLY WHAT BOTH RUN.** The Build's preview knows the Build's steps and warns when
+it has no imatrix; a Calibration test's front steps are the Build's, its imatrices its own. The front job is previewed
+alone, before the Test's steps join it, and the no-imatrix row is not a Test's. (v3.98 patch21)
+
+**997. A SELECT'S OPTIONS ARE FLAT; ITS GROUPS ARE IN ITS TREE.** `sel.options` lists every option and no `<optgroup>`,
+so the page's drawn list, built from it, read a grouped menu as one list - a text and an imatrix file alike. A heading
+comes from its option's parent, drawn as a row that is not an option; `selSyncAll` counts options, so a heading is never
+counted as one. (v3.98 patch22, the owner: "I can't see the options in drop down menu")
+
+**998. A LIST CUT TO ITS BAR CUTS NAMES WHERE THEY DIFFER.** Composed texts are named `skyrimnet-<server>-<date>.txt`, a
+second one that day `-2`: they share their start and differ at their end, which a list as wide as its bar cut with "…",
+so two texts read the same. A menu of such names is as wide as its widest row (`selwide`), its bar's whole name on
+hover. (v3.98 patch22)
+
+**999. A RECORD OUTLIVES THE CODE THAT MADE IT.** A stopped patch21 Test names a step the panel no longer has - `tq8`,
+whose Resume would fail on `KeyError: 'tq8'` - or a shape it no longer makes: three entries, a quant, a Q8_0 source, a
+Test's own safetensors step, a chunk length or a text measured on of its own. One rule, `_ct_old`, reads its shape:
+Resume refuses it and says to start the Test again, and Clean holds none of its files - the review found Clean still
+holding what Resume no longer would. The work file it made is still picked up, by its record. (v3.98 patch22)
+
+**1000. A PAGE'S OWN HTML IS NOT WHAT IT WROTE.** The harvest moves every title to data-tip as it is drawn, so an element's
+`innerHTML` never again equals the HTML its painter builds: compared with it, the header's notes and the version badge
+were drawn again on every state load - under the pointer too, so their tips went. A painter compares with what it wrote
+(`__last`). (v3.98 patch23)
+
+**1001. A REDRAW PUTS A NEW ELEMENT UNDER A STILL POINTER.** A pane drawn again replaces the element a hover tip was bound
+to: the tip went, and its 1.5 s wait began again - a running bar's every beat. The tip is bound to its words under the
+pointer: a host that left the page and the same words there now are the same tip; a scroll takes it away only when it
+takes the host from under the pointer. (v3.98 patch23, the owner: "the tooltip goes away and comes back every time the
+graphic progress bar moves")
+
+**1002. A RUN KEEPS THE CARDS ITS STEP STARTED WITH.** Converter Options are read as each step starts, so cards ticked
+during a step change nothing until the next one - or Stop, then Resume. The panel says so, where the cards are chosen.
+(v3.98 patch23, the owner: "I selected those GPUs but the panel still uses only RAM and CPU")
+
+**1003. A HANDLER'S THREAD IS NOT THE JOB'S.** `HIGGS_INSTALL` is the record of the page its thread was bound to; an API
+handler that did not bind reads the TTS's - so a check of the Converter's run there saw none running. A handler reads
+`INSTALLS["converter"]`. (v3.98 patch23)
+
+**1004. A SERVER PINNED TO NO CARD IS ON EVERY CARD.** llama.cpp splits a model over every card it sees, and an
+unpinned TTS or song server loads on CUDA's first card - so a reading of "what runs on this card" by the pins alone
+called them busy nowhere, and the Converter would have loaded its weights beside them. They count on every card of
+their build, and on CUDA's device 0. (v3.98 patch23, the review)
+
+**1005. A FILE ANOTHER RECORD NAMES IS NOT MOVED.** Restart first moved the stopped run's imatrices into the new run's
+folders: a Plan, a Test's results or another stopped Build that named them lost them, and a move across drives failed.
+A file picked up is named where it is. (v3.98 patch23, the review)
+
+**1006. A CHUNK'S OWN KL IS A DIFFERENCE OF RUNNING MEANS.** llama-perplexity prints each chunk's line with the means so
+far, over the same count of positions a chunk, so a chunk's own is i x M(i) - (i - 1) x M(i - 1). The places printed -
+five for KL, three for Same top p's percent - carry their rounding into each chunk's figure times its number: at chunk
+256 a KL chunk is good to about 0.0026, which swamps two quants a few thousandths apart. They cancel in the mean, and a
+block's sum is its end's running sum less its start's, so the error comes from blocks of chunks (`calib_paired`), and a
+chunk counts for a side only past its rounding. The lines are read from the last 400 a tool keeps: 256 chunks and the
+statistics fit. (v3.98 patch24, the review)
+
+**1007. A TEXT OF DISTINCT LINES IS NOT A SESSION.** The pools keep each line once, so a held-out text of a session's new
+lines reads nothing like what the model is sent - the BF16 itself read the owner's at a perplexity of 87, and its KL was
+mostly the tail's. A session's requests as sent repeat their prompt in every one, as the model reads them. (v3.98
+patch24)
+
+**1008. THE LAST RUN'S CARD IS DRAWN FROM THE CONVERTER'S RECORD.** The Converter's record keeps the last job's public
+view after it ends, and a finished Test's card is drawn from it: a record changed after its run - Raise precision's
+picks, the raise measured - must be drawn again there too, or the card shows the old one (`_ct_record`). (v3.98 patch24)
+
+**1009. A RUNNING JOB'S RECORD IS ITS THREAD'S.** The job's thread saves its record whole as each step moves; a handler
+writing the same record meanwhile would dump the dict while the thread changes it. Raise precision's Accept waits until
+the Test has ended. (v3.98 patch24)
+
+**1010. THE GATE READS THE PANEL'S OWN BYTES.** `py` keeps fleet-panel.py's CRLF: a check of two lines joined by `\n`
+never matches, and an anchor of blank lines never appears. Check each line alone; end a function's slice at `\ndef `.
+(v3.98 patch24)
+
+**1011. A HARD LINK IS THE FILE ITSELF.** A folder laid out with hard links to the user's files is the user's files:
+copying another file over one of its names writes into the original. Two sources of one name meet in one path - two
+general sets' `train.txt` - so a layout gives each its own path and never writes where a name is taken
+(`_calib_pack`). (v3.98 patch24, the review)
+
+**1012. A RULE MOVES THE TENSORS AFTER IT.** llama-quantize b12079 counts a kind's tensors only where its mix types them:
+a tensor a rule types is not counted, so every later tensor of its kind takes the next one's place in the mix - raising
+blk.0 ffn_down to Q8_0 on a Q5_K_M moves which later ffn_down get Q6_K. A measure of a raise pins the rest of the kind
+at the mix's own types (`calib_raise_pins`); the Plan's map and size run the rules, so they show the moves. (v3.98
+patch24, the review) Retold v3.98 patch25: the Plan, the Full Build and Measure the raise hold the rest of the kind at
+the mix's types (gotcha 1018), so nothing moves.
+
+**1013. A REQUEST HOLDS EVERY REDRAW.** The page counts its POSTs in flight and draws nothing while one is out
+(`writesInFlight`, `uiBusy`), and gives one up after 90 s: work that can take longer runs on the panel's own thread,
+the request answering at once and the end told by an event (`_calib_pack_run`, "calib-pack"). (v3.98 patch24, the
+review)
+
+**1014. A DECISION MODEL WRITES NO TEXT.** A GGUF whose header carries `<arch>.decision.*` answers SkyrimNet's typed
+decisions on /v1/systemone; a provider that needs text gets nothing it can use from it, and as a small model it was "the
+next largest" or the smallest - Meta and the utility providers. Rank the servers that run a general model alone. (v3.98
+patch25, a user's report)
+
+**1015. AUDIO.CPP'S DEVICE LIST IS AN OBJECT.** `audiocpp_server --list-devices --json` prints
+`{"schema_version":1,"devices":[...]}` since v0.9.4. Read as a bare list it was no device, so every audio.cpp install on
+a GPU line failed its check and kept the old engine; the fixtures were bare lists too. A list of another shape is said
+as such, never as no device. (v3.98 patch25, the owner's report)
+
+**1016. A FILE REPLACED UNDER ITS NAME IS TOLD BY ITS SIZE.** Jmica's Drama 3 V2 kept V1's names. "Here" was "at least
+its listed size", so a V1 larger than V2 read as present and its Download kept it. A file is here at the size its
+publisher lists - above the floor only where none is listed - for the dialog and the download alike. (v3.98 patch25)
+
+**1017. WINDOWS DOES NOT REPLACE A FILE IN USE.** A download over the model the TTS server has loaded fails at its
+rename, after the whole fetch. It is said before anything is fetched; the panel stops nothing. (v3.98 patch25)
+
+**1018. A HOLD IS A RULE.** A tensor a rule types is not counted in its kind's mix (gotcha 1012), and neither is one
+held at its mix's type: holding only the moved tensors moves the next ones. Where the mix with the rules gives a tensor
+no rule sets another type than the plain mix, every tensor of its kind no rule sets is held, and a run with the holds
+must give each the plain run's type (`conv_holds_run`). On a MoE llama-quantize reads an FFN tensor's layer from its
+name, so only attn_v's kind moves there. (v3.98 patch25, the model tool agent)
+
+**1019. A KEPT STATE IS READ BEFORE IT IS WRITTEN.** The Converter page writes converter-state.json a second after its
+last change; until its first read is in, it writes nothing - a page's first defaults would otherwise replace the state
+it is about to read. A choice the page made before the read lands stands. (v3.98 patch25)
+
+**1020. THE CARDS DRAWN ARE NOT THE RUNS THAT RESUME.** The 40 newest runs Resume, and only theirs are held from Clean;
+a model's latest run past them is drawn on its page as `old`, with Restart. Resume and Clean read the 40; the page's
+cards read the list. (v3.98 patch25)
+
+**1021. A COPY THE VAULT MAKES AGAIN IS ITS OWN CHANGE.** The identity ledger alarms when a voice's sample bytes change
+under it; a copy the vault makes again for another cleaning is taken into the ledger as the vault's own
+(`_vault_ledger_take`), with no alarm. (v3.98 patch25)
+
+**1022. THE VAULT IS THE FOLDER LOCAL CLIPS ARE READ FROM.** Since p78 a voice's vault copy is found as its local clip
+from its second line, so the copy is its own source. A cleaned copy's sha is never its source's: taken as a re-record,
+it was cleaned again on every line, and Off repaired the cleaned one. The record keeps the copy's own sha (`made`), and
+a cleaning made again starts from the plain copy kept beside it. (v3.98 patch25, the review)
+
+**1023. A TAB WRITES WHAT IT CHANGED.** A page that writes its whole state takes back what another tab - or a tab left
+open across a restart - wrote since it read. The Converter page sends its own fields and the models it changed; the
+panel merges them by model. (v3.98 patch25, the review)
+
+**1024. A NOTICE'S ID IS ITS START'S.** The Server Terminal's notices count from 1 in each panel process; a page open
+across a restart took the new ones as seen. The answer carries the panel's start, and a new one starts the page's count
+again. (v3.98 patch25, the review)
+
+**1025. A READ REPAIRS NOTHING.** Loading a run's record puts back what an interrupted run left - its config, its
+scratch. A viewer's read, and the records read only for their model's latest card, load it as it is said. (v3.98
+patch25, the review)
+
+**1026. THE LATER RULE OF THE SAME WEIGHT WINS.** `pre.srvtermbox`'s eight lines came before the terminals' own
+`pre.tail` in the sheet, so the Server Terminal took the window's height from patch18 on, unseen while it stood at the
+page's top; opened by itself over the server cards, it showed. `pre.tail.srvtermbox` outweighs it. (v3.98 patch25)
+
+**1027. A FILE CHOSEN BY HAND IS CHECKED BY ITSELF.** A release dropped on the updater has no published checksum to
+match - the owner trusts it as a file copied in Explorer is trusted - so it is read for what it is: every member's CRC,
+no path out of the folder, a manifest naming the panel and its update helper, every file the manifest names there and
+matching, and the release its fleet-panel.py names. The repo zip carries no manifest and is refused as the source. The
+apply step hashes the staged zip against the sha256 taken when it was read. (v3.98 patch26)
+
+**1028. THE STAGER AND THE TIDY LOOK IN ONE FOLDER.** The download staged under `<panel>\logs` while `panel_update_tidy`
+looked in the Log folder (v3.98 patch19), so with a Log folder of its own an abandoned staging folder stayed for good.
+One helper makes it, in the Log folder. (v3.98 patch26)
+
+**1029. A SETTING THE TTS'S PC READS RELAYS.** Transcripts are learned where the TTS runs; the Hotwords
+(`ttsAsrHotwords`, patch18) were not among `RELAY_AUDIO_KEYS`, so a host's list never reached a client's recogniser. The
+Dictionary and its ignored suggestions relay with them. (v3.98 patch26)
+
+**1030. A RESPELLING IS FOR THE WIRE ALONE.** The Dictionary's Spoken as replaces a word in `_tts_acpp_once`'s body and
+nowhere else: the cap, the runaway judgment, the terminals, the record and the saved transcripts read the line as
+written, and a control tag is never touched. Heard as is the transcript's own correction, made as it is learned and as a
+stored one is sent. (v3.98 patch26)
+
+**1031. A WRAPPER AFTER THE DRAW MOVES CHILDREN OUT OF DIRECT-CHILD RULES.** The folds wrap each section once the card
+is drawn, so `.set > label`, `.set > .hint` and `.set > .row` no longer reached the fields inside; each rule names `.set
+> .tfold > ...` beside it. (v3.98 patch26)
+
+**1032. A COLUMN IS MEASURED AT ITS WIDTH, AND REFITTED ON WIDTH ALONE.** A section's height depends on the width its
+text wraps at, so the sections are measured in the one card set to a column's width before they are dealt; the split
+changes the pane's height, so its `ResizeObserver` refits only when the width moved - on height it would loop. (v3.98
+patch26)
+
+**1033. A SOUND-ALIKE IS A GUESS.** The Dictionary's suggestions compare a rough spelling of what is said; "fuss" for
+Fus and "assure" for Azura come out as well as "Kajeet" for Khajiit. Each waits for a click; ignoring one is kept for
+good. A word's own possessive and plural sound like it most of all: "Khajiit's" was offered, and taken it cut the
+possessive off every transcript - they are the word (`tts_dict_forms`), never a spelling. (v3.98 patch26, the review)
+
+**1034. A LIST'S SIZE IS A FACT ABOUT THE FILE NOW.** A publisher can replace a file under its name at any time; the
+size their list states, read when Download opens and kept on disk, tells a file that came before it. Update available is
+told from that list alone - never a fetch - and the file serves on until it is downloaded again. (v3.98 patch26)
+
+**1035. A SAVE IN A TEST STARTS WHAT THE SAVE SYNCS.** `api_settings` ends by syncing the listeners - the proxy's, the
+TTS listener's, the song bridge's, the lip-sync server's - with whatever `load_config` returns. A gate section that
+stubs the config and saves runs them with its config: one naming no Log folder started a TTS listener that was not yet
+up - the section run alone, or its port held by a panel running on the same PC or a gate beside it - and its log went
+into the tree's logs folder. Patch25 put it on the song bridge's worker thread, which is joined before its reply; the
+section run alone showed the TTS listener's lines, and a gate run with the two ports held named v3.80 patch46, patch67
+and v3.91 patch4. A section that saves stands in for the syncs: `_ListenersStood`, in the gate's prelude. (v3.98
+patch26)
+
+**1036. A READ THE PAGE ASKS IS NOT A WRITE.** `post()` counts writes in flight, and `uiBusy()` holds every redraw until
+they land; the Dictionary's suggestions went through it, and every door not in `NO_CFG_LOCK` runs under the config
+lock - seconds of sound comparisons held the page and every save. A read goes by `fetch`, its door off the lock, its
+answer kept until what it reads changes. (v3.98 patch26, the review)
+
+**1037. A LIST A LINE RELAYS WITH ITS LINE BREAKS.** The relay refuses a control character in any value - a launcher
+would run it - and a newline is one, so the Hotwords, the Dictionary and its ignored suggestions never reached a client,
+refused without a word on the page. `RELAY_LINE_KEYS` names the values whose line breaks are their own; none of them
+reaches a launcher. (v3.98 patch26, the review)
+
+**1038. AN EMPTY VALUE THE OWNER WROTE IS NOT A MISSING ONE.** `load_config` fills a setting stored empty with its
+default; for the Dictionary, emptied by deleting every row, that brought the 48 shipped words back. A setting whose
+empty value is a choice is named beside `llamacppPath`. (v3.98 patch26, the review)
+
+**1039. RULES APPLIED ONE AFTER ANOTHER READ EACH OTHER'S WORK.** "CHIM|Kim" then "Kim|Keem" made CHIM "Keem": one
+alternation, longest first, with the replacement looked up by what matched, reads each word once. (v3.98 patch26, the
+review)
+
+**1040. A ZIP'S DIRECTORY IS READ BEFORE ITS MEMBERS.** A 0.4 MiB zip can hold gigabytes; `zf.read` of a manifest of
+zeros took 1 GB. What it unpacks to is bounded from the directory's sizes first, members are hashed in pieces, and any
+error reading them - a damaged deflate stream raises zlib's own error, not BadZipFile - is a refusal in the panel's
+words. (v3.98 patch26, the review)
+
+**1041. A NAME IS NOT A LAYOUT.** BFA has shipped three different models as performance.onnx - Thin120 (4.x and 5.x),
+BlockAttnRes256 (6.x) and BlockAttnRes608 (7.0) - and 7.0 put the old one under a new name. A name carries every layout
+it has had, the file's own tensors say which it is, and the server serves only a layout it knows. (v3.98 patch27)
+
+**1042. HELD STATE ANSWERS AS CARRIED STATE DOES.** Version 3 keeps a line's state on the server so the bridge stops
+sending it, but the reference stays the carried run: a start from zeros is what BFA sends at a line's start, and each
+continue uses the server's own copy of the last `next_k`/`next_v` - byte for byte what BFA would have sent back. A
+continue whose count is not the server's is answered error 8, never run on a state that does not belong to it.
+(v3.98 patch27)
+
+**1043. A NUMBER BOX'S MIN AND MAX STOP ITS ARROWS, NOT A TYPED VALUE.** The card's boxes carried the slider's range,
+and a typed 2048 or -5 was saved as typed, unchecked in the API too. A typed number is now held to llama.cpp's own
+limits on the page and in `api_slot_params`; the box steps within those, and the slider keeps the card's usual range.
+(v3.98 patch27)
+
+**1044. A CHECKPOINT IS MADE ONLY FOR A MEMORY THAT CANNOT BE REWOUND.** llama-server makes context checkpoints for a
+sliding-window model without --swa-full and for recurrent and hybrid ones; for any other model --ctx-checkpoints and
+--checkpoint-min-step do nothing. The card greys both there, reading the GGUF's window and llama.cpp's own
+architecture lists. (v3.98 patch27)
+
+**1045. ANOTHER SPELLING IS THE SAME FLAG.** llama.cpp takes -cms for --checkpoint-min-step. A hand-edited launcher's
+-cms is read back as the card's, and renamed when the card changes it - written beside it instead, llama-server would
+read both and the later would win. (v3.98 patch27)
+
+**1046. THE UNDO LIVES WITH THE PAGE.** A binned row is saved out at once, so nothing is lost if the browser closes;
+the greyed row and its arrow are the page's memory alone, cleared as the TTS page is left (`showTab`, `showAsub`) - a
+reload has nothing to bring back. (v3.98 patch27)
+
+**1047. A FIELD EMPTIED ON THE CARD TAKES ITS FLAG OUT.** `slot_flag_values` passed over an empty value, so emptying
+KV limit per slot or Budget message left the old flag in a hand-edited launcher. A key the card just changed to empty
+now removes its flag, and llama.cpp's own default stands. (v3.98 patch27)
+
+**1048. A FRAME'S VERSION IS ITS PAYLOAD'S.** `bfar_frame` writes the newest version unless told otherwise, so once
+version 3 was spoken a RUN built without a stream and a mode went out as version 3 with version 2's payload - and the
+server read its model name as the stream. `bfar_run` frames a RUN without them as version 2, with them as version 3; a
+connection's own version is still put on by `bfar_v` as it is sent. (v3.98 patch27)
+
+**1049. A CLICK IS TAKEN ON THE ROWS IT WAS CLICKED ON.** The bin grid saved the list as the page showed it and changed
+its bin at once, but drew the page again only when the save came back - so a second click in between acted on rows
+that had moved, and a row could be lost for good. A bin or undo now waits for the page drawn after the last save, a
+binned row is known by an id of its own, and the bin changes only once its save is taken. (v3.98 patch27, the review)
+
+**1050. A NUMBER IS WHAT LLAMA.CPP READS, WHERE IT READS IT.** llama.cpp reads a whole number with std::stoi, so "8.0"
+starts it as 8 and "+2" as 2; and a PowerShell variable has a value only once the launcher runs. Save's limit check
+reads $llamaArgs alone, as stoi reads it, and leaves a "$" value unread - the card itself still writes whole numbers.
+(v3.98 patch27, the review)
+
+**1051. A WINDOW CAN COME FROM LLAMA.CPP'S CODE, NOT THE FILE.** llama.cpp gives llama4 a chunked window of 8192 unless
+its file says 0, gemma2 one of 4096 and exaone4's 32B one of 4096, whether or not the file has the sliding-window key.
+A card's checkpoint fields are greyed for a model without the key only when its architecture is on none of the lists
+read from llama.cpp, and the reason names the lists' build (c7518db). (v3.98 patch27, the review)
+
+**1052. A SESSION IS ITS FILES' NAME, NOT A FOLDER.** patch19's folder per session parted a session's logs from what
+outlives it - the owner: "this way we split log files into two packs". Every log is in the log folder again, its name
+starting with its session's stamp; the old folders are left, read and pruned as sessions, and a stamp is told by
+`STAMPED_RX` alone. (v3.98 patch28, the owner)
+
+**1053. WINDOWS' TEMP FOLDER IS UNDER THE USER'S NAME.** audio.cpp writes a GGUF's settings files to TMP or TEMP and
+logs where, and the TTS listener handed audio.cpp voice references from %TEMP%\pandorum-tts - both under the user's
+own folder, its name in the path. Both are the panel's own audio.cpp\temp, kept through an install. (v3.98 patch28,
+the owner)
+
+**1054. A RESIZE THAT RESIZES WAITS A FRAME.** An observer whose callback changes what it observes in the same frame
+makes the browser say "ResizeObserver loop completed with undelivered notifications". `frameOnce` asks for one fit in
+the next frame, however often the observer fires. (v3.98 patch28)
+
+**1055. A RESPELT WORD IS NOT A NEW SENTENCE.** SkyrimNet respells a word before a line goes to the TTS - Jarl as
+Yarl - so the chunk no longer equals its reply's text and its sentence read as never requested. Equality and
+containment are still asked first; then a chunk of four words or more differing from a sentence, or a run of two or
+three, by one word in four is placed on it. (v3.98 patch28)
+
+**1056. A LINE IS STAMPED WHEN IT IS SAID.** fleet.log stamped the fleet launcher's lines when its script ended, so a
+SPAWN read after its server's "serving". The launcher is read a line at a time and each line said as it comes; the
+TTS server's start line is said before its first seconds' watch. (v3.98 patch28)
+
+**1057. A MARK IS A LINE OF ITS OWN TERMINAL'S LOG.** Separator and Clear write one line into their terminal's log,
+so every page and the next start see them and the files keep every line. Each reader honours its own terminal's marks
+alone; the Audio terminal's Clear cuts every feed it merges by the mark's place among them, and the Proxy terminal's
+Clear is written into the audio log too, where its spoken lines are read. (v3.98 patch28)
+
+**1058. A GLOB WRITTEN FOR OLD NAMES MATCHES NEW ONES.** The loose logs of before patch19 were found by "*-<stamp>.txt";
+once every report carried its session's stamp in front, the same glob took every session's reports at each start. A
+stamped name is a session's, whatever the glob. (v3.98 patch28, the review)
+
+**1059. A RECORD KEPT BY ITS OWN COUNT IS NO SESSION'S.** JEV Diagnostics' and the repeat watch's records carry their
+session's stamp and are kept 50 each; read as session files they were listed twice beside their folder and pruned at
+30. `LOG_KEPT_RX` leaves them out of the sessions, and a folder and its stamp are one session. (v3.98 patch28, the
+review)
+
+**1060. A MARK OUTSIDE THE READ IS STILL THERE.** A terminal reads its last 400 lines of 128 KB; a Clear further back
+than that let the run before back in. `term_cleared_in` knows whether a file holds one anywhere, reading only what was
+added since it last looked. (v3.98 patch28, the review)
+
+**1061. A RULE FOR THE PANEL'S OWN THOUGHTS LEAVES THE ASKED-FOR ONES.** A click and the forced player thought are asked
+for; Drop dropped the forced one behind the reply it precedes, almost every time. Drop and Cut take an item marked
+`auto` - the thought `aq_thought` queues for a reply - and only while NPC thought Audio is on. (v3.98 patch28, the
+review)
+
+**1062. AN ARCHIVE IS WRITTEN AS IT IS READ.** Read whole, decoded and cleaned at once, a 19 MiB log took five times its
+size. Save this session reads, cleans, packs and sums each file a block at a time, each block ending at a line's end.
+(v3.98 patch28, the review)
+
+**1063. A SIZE IS KEPT BY A DRAG, NOT BY AN OPENING.** The payload window keeps the size its corner was dragged to - read
+at the pointer's release, and only when the box changed - in the browser's own storage, so a viewer's page keeps its own
+and writes nothing on the host. An opening, a browser resize and a storage that refuses keep nothing. (v3.98 patch29,
+the owner)
+**1064. A MARK THAT UNDOES A MARK IS A LINE TOO.** Revert Clear and Remove Manual Separators are written into the log as
+the marks they undo are, so every page and the next start read the same terminal. A separator's reference is cleaned of
+the mark's own sign and of line ends, so no reference reads as a mark; each door is refused where it would do nothing,
+judged from the terminal as it reads now. (v3.98 patch29, the owner)
+**1065. THE TERMINAL SHOWS WHAT THE REPLY WROTE.** A respelt chunk was placed on its reply (gotcha 1055) and still shown
+as it was sent to the TTS - Yarl. The spoken line carries the reply's own sentence in an `as:` mark, written only for a
+near match, and the Proxy terminal shows that; the Audio terminal shows what was voiced. (v3.98 patch29, the owner)
+**1066. THE PROXY REPORTS; IT DOES NOT REPAIR.** What it sees of a reply - a finish at a limit, tokens spent thinking, an
+empty text, a wait, a speed - is said under the record and once a cause in the Server Terminal, counted in place, never
+a standing fault and never a change to the reply. Each sentence is what llama.cpp's own fields and lines settle:
+"slot context shift" is logged while a reply is written, not at the prompt, and the re-processing line is at trace
+level today. (v3.98 patch29)
+**1067. SHARED MEMORY ALONE IS NO SIGN.** The owner's three healthy servers each showed 9 to 15 % of their size as
+shared memory beside all they asked for on the card. A spill is the card holding less than the server asked of it:
+asked minus dedicated, past 256 MiB. (v3.98 patch29, the owner's reading)
+**1068. FOLLOW THE RELEASE, NOT ITS INSTALLER.** Microsoft publishes no MSI from PowerShell 7.7 on (its notice of 10
+April 2026; MSIX instead), and winget does not carry an MSI install over to an MSIX one. The owner: "msi installer is
+not that important, latest powershell is". The zip is in every release: the panel unpacks it into its own folder,
+checked against the release's sha256, and puts it first on its own PATH - no installer, no administrator rights,
+nothing of Windows' changed, and an update beside the copy in use. (v3.98 patch29, the owner)
+**1069. A NAME ON PATH IS NOT THE PROGRAM.** On a Windows with no Python, `python.exe` on PATH is the Store's shortcut;
+the launcher took it for Python and said 24 seconds later that the panel had not answered. Python is found by its own
+registry entries (PEP 514) - version and bitness known with nothing run, found without "Add to PATH" - and a PATH name
+in WindowsApps with nothing registered is not Python. (v3.98 patch29, users' reports)
+**1070. THE LAUNCHER LEARNS BY READING, NEVER BY RUNNING.** v3.72 was reported as Wacatac for a hidden elevated
+relaunch, a port scan and a hidden start. A version read by running `python -c` would be a hidden process with its
+output captured; the registry and the files are read instead, winget runs in its own window, and the exe downloads
+nothing. The gate holds the exe's import table to `LAUNCHER_IMPORTS`. (v3.98 patch29, the owner)
+**1071. A WINDOW IS A LIST BEFORE IT IS PIXELS.** The launcher's window cannot be seen on the build PC. Its rules and
+layout are one header with no Windows in it, so the gate runs them on stand-in PCs and holds every box inside its
+parent and off its siblings at four scales; the Windows side only measures, draws and presses, and its drawing is run
+off screen under Wine. How it looks on Windows is still seen on Windows. (v3.98 patch29)
+**1072. WINE DOES NOT START UNDER THE BUILD CONTAINER'S MALLOC SETTINGS.** With `MALLOC_*` in the environment wine64
+ends at once with "free(): invalid pointer". The gate gives it an environment of its own - HOME, PATH, WINEDEBUG.
+(v3.98 patch29)
+**1073. WHAT A PAGE SHOWS IS A VARIABLE, NOT A LOOK INTO THE DOCUMENT.** `installVisiblePage` asked the document whether
+the Start-up checks showed PowerShell 7's field; under the gate's window every such question answers yes, and five
+checks of other pages failed. `pwshInStart` is set where the field is drawn and cleared where the notice closes.
+(v3.98 patch29)
+**1074. AN ADDRESS ON THE PAGE COMES FROM THE SERVER.** A literal `href` to python.org in the page read as a third-party
+load to the check that keeps the page from loading any. The address is `PY_DOWNLOADS`, sent in `runtimes`, as every
+other link's is. (v3.98 patch29)
+**1075. THE FOCUS NEVER STARTS ON A BUTTON THAT INSTALLS.** The window's first focus was its green button - Install
+Python - so an Enter held from the double-click started winget; and a return from winget left the focus on the frame,
+where Enter and Space say nothing. The focus starts on Start or Check again, stays on the same button across a
+rebuild, and is kept while the window is left and given back when it wakes. (v3.98 patch29, the review)
+**1076. WHAT WINDOWS REFUSES ONE PROGRAM IT MAY ALLOW ANOTHER.** The launcher's write test is the exe's own: Controlled
+folder access can refuse it and allow Python. A refused test warns and stops no start, and is asked at the start and
+by Check again only - not each time the window wakes, a toast each. (v3.98 patch29, the review)
+**1077. A PIPE RUNS ITS LEFT SIDE IN A CMD OF ITS OWN.** `echo(!VAR!| findstr` hands the expanded text to a second
+cmd, which reads an `&` in it as a command. The .bat feeds no pipe from a variable: findstr reads python-winget.txt
+itself, and a path is searched by substitution. (v3.98 patch29, the review)
+**1078. "THE NEWEST" NEEDS A CEILING.** The newest registered Python was taken - 3.15.0a2 beside 3.13 - and the
+Converter's packages, made for 3.10 to 3.14, then refuse to install. A finished release in that range comes first; a
+newer or unfinished one only when it is all there is. The same order in the .bat, which reads a version from the
+number Python ends with. (v3.98 patch29, the review)
+**1079. A REPORT SAYS THE NUMBERS WHERE THE FIELDS SETTLE NO CAUSE.** A reply ended for length under its limit was said
+to have filled its context; llama.cpp's own --n-predict ends one the same way. Time beyond llama.cpp's own was called
+a wait for a slot; it can lie after the reply too. Both say their numbers and the facts beside them. A server's usual
+speed is its speed with one request there. (v3.98 patch29, the review)
+**1080. A FOLDER IN USE IS RENAMED BEFORE IT IS DELETED.** Deleting a PowerShell a window still runs removes the files
+Windows lets go and leaves the rest - a copy that breaks later. Windows renames a folder only when nothing in it
+runs: `ps_own_drop` renames first and deletes what it renamed. (v3.98 patch29)
+**1081. A NAME IS LOOKED FOR BESIDE THE EXE FIRST.** `SearchPathW` starts in the program's own folder: a file named
+winget.exe there would have been offered and run. winget is taken only from Windows' own place for it, and run by
+that path. (v3.98 patch29, the review)
+**1082. A PROGRAM CANNOT REPLACE WHAT IT RUNS ON.** The panel runs on Python: an update while it runs leaves files in
+use, and Windows finishes it at the next restart of the PC - a Python half old, half new until then. Python's Update
+writes a short script, starts it in a window of its own and ends the panel with its servers left running; the script
+waits for the panel's process to end, runs winget, and starts PandorumLLM again. (v3.98 patch29, the owner)
+**1083. THE WINDOW WEARS THE PAGE'S LOOK.** The launcher's first window had boxed buttons; the page's are words with a
+glow. The owner: "try to preserve the panels UI". A button is its words alone on what it lies on, lit under the
+pointer or the focus by its words blurred behind them - never so bright that they are lost; the strips, pills and
+colours are the page's, and the gate holds the colours equal. (v3.98 patch29, the owner)
+**1084. A COUNT OF SESSIONS COUNTS WHAT A SESSION IS.** patch28 named every log by its start's stamp and pruned by
+stamp: the newest 30 kept, each older stamp's every file deleted. A start of the panel writes a stamp whatever
+happens in it - its own log, the audio log's opening lines - so thirty restarts in a day of testing deleted the proxy
+log of the session played before them; the owner found his gone. Before patch28 the count was of session folders and
+the proxy's logs lay outside them, never pruned - the change of name changed what the count deleted, and nothing
+checked a played session against a run of empty starts. `session_used` (`SESSION_USED_RX`: the proxy's logs, a
+server's own) says which sessions did something; `session_past` counts those alone, and the starts that did nothing
+among themselves. A log left off the list keeps its session longer, never shorter. (v3.98 patch29, the owner: "if
+there is no change in the logs, then they don't need pruning, just preserve those")
+**1085. A SECOND THING OF A KIND IS DRAWN BY THE FIRST ONE'S CODE.** Runtimes was first drawn by its own rows - pills,
+a path, a green button, a plain question - beside two pages of the same kind that have a field, a line's row and an
+updater's window. The owner: "the same layout as llama.cpp and audio.cpp ... exact same layout, same goes for the pop
+up updater window". PowerShell 7 and Python are records shaped as an engine's (`pwshEngine`, `pyEngine`) given to
+`instEngineField`, and their confirmations are `cudaLinePick`; what a runtime needs that an engine does not is a named
+field of the record (`engName`, `behind`, `kind`, `next`, `tree`) or of the window (`goLabel`), never a second
+renderer. Python's packages under a line are the Hub's tree (`hftHtml`). (v3.98 patch29, the owner)
+**1086. A SET FOR A NEW PYTHON IS THE OLD SET WHERE IT STILL FITS.** Python 3.15 was not offered because the lock had
+no set for it; the owner: "can we not just update the other packages along with python?". The 3.15 set was resolved
+with the 3.14 set as its constraints, so 35 of 40 packages are the same releases and five moved to the release that
+has a file for 3.15 (torch, numpy, pyyaml, and sentencepiece 0.2.3 with the protobuf 7 its generated code asks for -
+gotcha 919). The rows for 3.10 to 3.14 were merged, not regenerated: the gate holds them to patch28's by a digest, and
+the lock's id stays, so no environment in use is offered an update it does not need. A set is run before it ships -
+every package imported, the converter's listing, a small convert - on the Python it is for. (v3.98 patch29)
+**1087. A FILE BEING THERE IS NOT A SIGN OF WORK.** patch29 counted a session used by the logs only work writes - the
+proxy's, a server's own. The audio log is not one of them: the TTS proxy writes its opening lines at every start. So a
+session in which SkyrimNet used the TTS proxy alone, with a TTS server the panel did not start, held nothing the count
+took for work and was pruned with the empty starts. The sign is in the file: every spoken line is written between two
+marks (`AUDIO_SPOKEN_MARK`), nothing else in the log carries one, and `audio_log_spoke` reads for the first. The opening
+lines stay where they are - the TTS terminal draws from that file. (v3.98 patch30) **1088. A DRAWING'S WORDS ARE DATA,
+AND ITS SHAPE IS MEASURED.** The Permission Tree was four fixed columns of strings inside the function that drew them; a
+line added made the host's column longer than the page. Its lines are `PERM_TREE` now - the host's in groups - and
+`permTreeLayout` gives each branch as many columns as the pane's width leaves spare, a spare column to the tallest
+branch it shortens (`audioColStarts`, the Audio pages' own rule), a group kept whole under its heading. The gate's older
+checks read the sentences where they stand now. Two traps the gate caught: a property of the layout's return named in
+capitals reads as a constant used outside its scope, and `br.secs` contains the `r.secs` an old check forbids. (v3.98
+patch30, the owner) **1089. A COMPARISON IS NOT A TEST THAT STOPPED EARLY.** Compare only is `calib_test` with
+`compare`: no text to measure on asked for, no quant step, no llama-perplexity or llama-quantize looked for, and with
+two imatrix files no work file either. Its record is a Test's with `compare` set, so everything a done Test offers -
+Carry on with the Full Build, Test at another type, Measure the raise, the result kept with an imatrix, the choice for
+Plan - refuses it by that field; nothing is inferred from missing figures. Carry on to the full Test is the comparison's
+own request asked again without the field, named as its Restart so a computed imatrix is picked up. (v3.98 patch30, the
+owner) **1090. A FIGURE IS RANKED AGAINST ITS OWN KIND.** llama-imatrix's per-tensor figures differ by an order of
+magnitude between kinds, so a map coloured on one scale lit every feed-forward tensor and no attention one, and "the
+highest" named a kind, not a tensor. `convOvOf` gives each tensor as a multiple of its kind's median; the candidates are
+the furthest above. What a raise adds comes from the Plan as read (`conv_raise_rows`, shared with Raise precision),
+never from a size worked out on the page. The list says what it is: a ranking from the calibration text's activations -
+it measures no quant, and no "Measure the raise" stands beside it, because that measures a Test's quant. (v3.98 patch30,
+the owner) **1091. WHAT A RUN IS MADE WITH IS READ FROM WHAT IS KEPT, AND SAID ONCE.** The owner raised two tensors on a
+Test, carried on to the Full Build, and the Build's page said nothing of them - they were on the Plan's map, a tab away.
+`conv_made_with` reads the Test's choice (picks.json), the Test's record (its raise, its measured raise, its type) and
+the Plan as the Build was asked to make it, and returns facts; the page words them (`convMade*`) on the preview, the
+Start window and the card, and `conv_made_lines` for the log. A raise is called measured only for the type the Test
+measured; another type's rows say "not measured at this type" and no more. Where no Test chose, nothing is claimed.
+(v3.98 patch30, the owner) **1092. ONE WINDOW FOR EVERY START, DRAWN FROM THE PREVIEW.** Four Starts each built a
+sentence from their preview and handed it to a confirm box - "one big slob of text". `runAsk` draws one window from the
+preview's own fields (steps, outputs, drives, cards, RAM, made) and a few sentences of the caller's; a section shows
+only where the preview has something for it. The body is HTML, so every string in it passes `esc`. The gate's older
+checks of what a Start asks run on a stand-in for `uiDialog` that keeps the window's words (`_RUNASK30`). (v3.98
+patch30, the owner) **1093. A CAVEAT IS THE UPSTREAM'S OWN WORDS, SHOWN WHERE IT HOLDS.** audio.cpp's docs say of some
+families what a user would otherwise find by ear: a quant that drifts on one backend, numbers read as written, a backend
+not validated. Each is an entry on the pack (`caveats`: a short label, audio.cpp's sentence as its tip, and when it
+holds - a quant in the file's name, a backend, a language told), and `acpp_notes` returns the ones that hold for the
+file selected, on the backend it runs on. The label is the panel's, kept short; the tip quotes. Nothing is advised
+beyond what audio.cpp says. They go stale with each release: the audit (Project doc "audio.cpp caveats - the panel's
+models") is read again against every audio.cpp release's notes. (v3.98 patch30, the owner) **1094. A RELEASED FAMILY IS
+NEVER GREYED.** The plan had VoxMel greyed on an audio.cpp before v0.9.6. The owner's standing call is the other way: a
+family in a release is offered, and a start on an older audio.cpp says what it needs (`since`). Only a family in no
+release is held (`after`), and since M5-TTS reached v0.9.6 none is. The gate shows the hold on a stand-in pack. (v3.98
+patch30) **1095. A FOLLOW IS DRAWN WHERE IT WAS ASKED FOR.** A llama.cpp update starts the Converter's fetch once
+llama.cpp is in place, on the Converter's own record - which only Hub > Converter drew, so the page the user was on went
+quiet while files were still coming. The record says `follow`; llama.cpp's page draws it under its own, and while it
+runs and llama.cpp's own install does not, it is that page's record (`installVisiblePage`), so Stop goes to the
+Converter's door. A fetch the Converter's page started is not drawn there. (v3.98 patch30, the owner) **1096. A LIST
+KEPT ON THE PAGE IS FORGOTTEN WHEN ITS SOURCE CHANGES.** Each Test door keeps what `testSources` answered. An imatrix
+downloaded or added on Plan changed the source and not the kept answer, so A and B did not list it until the page was
+reloaded. `convTestsAgain` forgets the kept answers - at a Build's end, a text's deletion, and now an imatrix's download
+and Add; what A and B hold is the door's own and stays. (v3.98 patch30, the owner) **1097. A STOP GOES TO THE DOOR OF
+THE RECORD IT IS DRAWN FROM.** The follow's bar on llama.cpp's page was drawn by the one progress drawing with its
+default Stop, which posts to the TTS installs' door with the page's name; "converter" is no page that door knows, so it
+bound the TTS record - the Converter's fetch ran on, and a TTS download running then was cancelled instead. Every
+drawing of the Converter's record names `convCancel`; a record drawn on a second page takes its door with it. Found by
+the review, not by the gate: the check drew the bar and did not read its button. (v3.98 patch30, the review) **1098.
+WHAT A WINDOW NAMED IS WHAT RUNS.** Two of one kind in patch29's late work. PowerShell 7's window named a file, its size
+and its sha256 from the last check; the install asked GitHub again and took that answer, so a release published in
+between was installed unconfirmed - the request carries the version now (`want`) and the worker stops when the answer
+differs, as `conv_fetch` does with `build`. And winget was found by name (`shutil.which`, then `cmd`), which on Windows
+looks in the current folder first: `winget_exe` is the launcher's own rule, the alias in the user's WindowsApps and
+nothing else, and the update's script names it as `%LOCALAPPDATA%\...` so the file in logs holds no user's folder.
+(v3.98 patch30, the review) **1099. "THE SERVERS KEEP RUNNING" IS SAID OF EVERY SERVER.** Python's Update ends the panel
+and leaves the llama.cpp and audio.cpp servers, which are their own programs. The Lip Sync server is the panel's own
+Python with `--a2f-worker`, tied to the panel by its stdin: it ended with it, unsaid, and held python.exe open under
+winget. The panel stops nothing by itself, so the Update is refused while it runs, with the reason; the window and the
+Permission Tree say which servers stay. (v3.98 patch30, the review) **1100. AN ARGUMENT NO CALLER PASSES STILL SETS A
+DEFAULT.** The review called `clean_files(root, live=False)`'s `live` unused - no caller passed it - and the fix took
+the argument out, and with it the `live=False` it handed to `song_tool_picks`, whose own default is `live=True`. So the
+cleaner's files on the page's state asked Hugging Face: every fifteen minutes a tool, every thirty seconds when it did
+not answer, on the path every poll takes - the one thing the state must never do (patch18), and an outbound request no
+one asked for. The owner's log had it as slow `/api/state` lines, "everything-else" near a second. The gate's control
+that the state asks no one covered the song tools and not the cleaner; check 18a builds both states with the network
+standing in as a failure. Taking a default out is a change of behaviour: read what the default was passed on to. (v3.98
+patch30, second build) **1101. WHAT IS ON THE DISK IS OFFERED WHATEVER THE PUBLISHER SAID.** A song tool's files on the
+page came from the publisher's list as held, each marked here or not - so a tool whose list was not held (never read
+since lists are kept, or lost) showed no file, and its selector's one line read "the file list could not be read from
+the publisher", with the file on disk, chosen, and in use. `song_tool_files` adds the `.gguf` files of the tool's own
+folder the list does not name (`local`), a tool that names its own files taking only those; the Download still offers
+the publisher's files alone. And an empty list is two things: a read that failed (`listError`) says so, none attempted
+says "not downloaded". (v3.98 patch30, second build, the owner)
+**1102. TWO PAGES THAT START FROM ONE LIST ARE ONE PAGE.** Quants read the finished quants and Quality measured them,
+each from its own list of the same files, each with its own ticks; Plan chose and Build said what the choice costs, a
+tab apart; a Calibration test was made from two doors with one form. Merged, each list and each form exists once:
+`CONVQ`'s list and ticks serve the measures (`convQlTicked`), the Build stands beside its Plan, and the Test's form is
+the selected model's own (`convTestOf`) with From as a menu. A view kept under a page's old name opens the page that
+took it in (`convViewNow`), a guide's tab likewise - a name that is gone is mapped, not refused. (v3.98 patch31, the
+owner) **1103. ONE LIST OF TENSORS TO RAISE.** patch24's Raise precision window listed the tensors a Test found furthest
+apart; patch30's Candidates listed the ones an imatrix's statistics rank highest - two lists, two Accepts, one Plan. The
+candidates are one list with two rankings (`C.by`): under an imatrix's statistics with the Test's figure beside each, or
+by the Test, where Accept also keeps the picks with the Test (`testRaise`) for Carry on and Measure the raise. A glowing
+box pins its details as any box does. (v3.98 patch31, the owner) **1104. A SWITCH THAT IS OFF IS SAID TOO.** The Full
+Build's "what it is made with" named what a Test raised and counted "1 tensor set by a preset"; the owner looked for
+HB16 and found it nowhere. Each preset is named with its tensors (`presets`), and the Plan as set - every switch, on or
+off - is on Start's window, the card, History and the log (`plan`, `conv_made_plan_lines`). A reader checking a setting
+needs its line whether it is on or not. (v3.98 patch31, the owner) **1105. A QUANT THAT CANNOT BE MEASURED STILL GETS
+ITS ROW.** With the ticks shared, Measure counts the ticked quants whose vocabulary is the reference's and passes the
+others over. Passed over silently, a ticked quant looked measured-and-missing. One ticked with another vocabulary is a
+row of the table, saying why. Found by the retold check of patch11's page, not by the merge's own look. (v3.98 patch31)
+**1106. AN ASKER REMOVED LEAVES ITS ANSWER BEHIND.** Hub > Calibration's Test page was the one asker of the runs' list
+"Tests alone" (`conv_jobs(kind="ctest")`). The page went with the merge; the reading stayed, reachable and unused, until
+the gate's retell of the check that called it. What a removed page asked for is removed with it. (v3.98 patch31) **1107.
+A TITLE'S WIDTH IS THE BLOCK'S, NOT THE ROW'S.** Each row of the Hub and the Converter sized its own title, so contents
+began wherever a title happened to end; `min-width` on the label had been added row by row at several values. One width
+(`--tcol`) for every titled row (`.trow`) and every grid of facts (`.tgrid`), a content too wide for the rest starting
+under its title (`.tstack`), and one rule for the gap between rows of a block - `.hubrow + .hubrow`, and a grid of boxes
+beside a row - so no control touches the one under it. The sweep that found the last touching pair measured the
+controls' own boxes on every page; a selector by class name found none. (v3.98 patch31, the owner) **1108. WHAT A START
+LEARNED IS KEPT FOR THE NEXT START.** The Converter's Python check and the converter's own test take a minute or more of
+imports, and ran again at every start of the panel though neither the Python nor the converter had changed; a
+safetensors model's Plan waited behind both and said only that it was reading. Their answers are kept in the work folder
+against what they were of - the Python's path, size and time, the converter's commit, the set's lock - and read back
+(`conv_ready_read`); a custom environment's are never kept, since the panel does not know when it changes. And a wait
+says what it waits for: the step now, its place among the steps, what works meanwhile (`convWaitLine`). (v3.98 patch31,
+the owner) **1109. A LABEL SAYS WHAT THE HEADER SAYS, NOT WHAT THE FAMILY USUALLY IS.** "ENCODER" stood on every
+decision model whose header set attention.causal to false. llama.cpp makes only part of such a model's layers non-causal
+by architecture - gemma4 its sliding-window layers, lfm3 its full-attention ones, others all (`llama_non_causal_type`) -
+and a decision model with no such key is causal. The label is drawn from that reading (`model_attention`): ENCODER where
+every layer reads both ways, TWO-WAY: k/n LAYERS where part of them do, counted from the header's own pattern with
+convolution blocks left out, CAUSAL on a causal decision model. The rule is read from llama.cpp's source at a named
+commit (`ATTN_SRC`) and re-read when llama.cpp adds an architecture; one it has no rule for is said as its default.
+(v3.98 patch31, the owner) **1110. A TIMER THAT OUTLIVES ITS PAGE IS FOUND BY THE TEST THAT WAITS FOR IT.** The sliding
+names run on an interval while a list is open. In a browser that is nothing; a gate run that opened a list in jsdom and
+never closed it no longer ended, and timed out a minute later with no error of its own. The interval is stopped when the
+last list closes (`selSlideStop` in `selMenuSettle`), the run closes its list and its window, and the check reads both.
+(v3.98 patch31) **1111. A FILE ON THE DISK IS AN OPTION OF ITS SELECTOR.** patch30's second build fixed one selector
+that read "the file list could not be read" over a file in use; the same fault stood in two more (the recognisers', the
+cleaner's), each with its own copy of the listing. One rule (`tool_files`) for every tool; and a server's projector or
+draft model outside the scanned folders is its own option, as the model's has been since p128 - "Disabled" asserted a
+choice nobody made. (v3.98 patch31, the owner) **1112. A SPOKEN LINE IS PLACED BY ITS WORDS, AND BY NOTHING ELSE.**
+Three rules placed a spoken line in its reply - by sentence, by the clock, by a near match on the page - and each failed
+on some format: a first sentence followed by a stage direction was placed twice while the direction was still open, a
+line cut in another place than the panel cut its rows was drawn as a row of its own. A line is its words - letters and
+digits, case and marks aside - as one unbroken run in a reply's words (`speech_place`); the row that holds those words
+carries the line (`words_mark`), and the page joins by the ranges alone, comparing no text (`spliceTts`). A reply in
+quotes, in brackets and dashes, or with no marks at all places the same. A line's words that are in no reply the proxy
+carried are no row. (v3.98 patch31, the owner) **1113. A REPORT IS A MARK ON WHAT IT IS ABOUT.** patch29's reports were
+rows under a request - 141 of one kind in a session - and read as part of the reply. Each is a mark at the end of the
+row already there (`watch_marked`): a symbol and a value, the sentence on hover and in servers.log. And a report must be
+possible where it is made: "read a prompt again from its start" was said for every request of servers launched with
+nothing that could keep a prompt (`watch_keeps_nothing`), and "the limit SkyrimNet asked for" of a request that sent
+none. (v3.98 patch31, the owner) **1114. A READER ASKED AT EVERY STATE KEEPS WHAT IT READ.** `/api/state` ran slow all
+session from three readers that held nothing: a launcher parsed by each of its readers at every state, the log folder
+listed four times per question about a server's log, and two nvidia-smi runs while the song server was up. One keeper
+for a file's readers, against its time and size (`_by_file`); a server's newest log found once per change of the folder;
+the per-process read held as the cards' memory is. Each was found by profiling one slow state, not by reading the code.
+(v3.98 patch31) **1115. A WINDOW THAT WAITS FOR A KEY IS A WINDOW LEFT OPEN.** Python's update ran in a console that
+ended on "press any key" and sat there after the panel was back. It starts minimised, writes winget's lines to a file
+and its code to another, closes by itself, and the panel says the outcome once on the Python field
+(`py_update_outcome`); the console stays only when the update failed. cmd.exe is handed its own line, quoted as cmd
+reads it (`py_update_cmdline`): a list is quoted by Python only where it holds a space, and a path with `&` and no space
+was cut at the `&`. (v3.98 patch31, the owner; patch30's review) **1116. THE GATE'S OWN RULE OUTRANKS A NEAT FIX.** To
+read winget's exit code the launcher's first build of this patch started winget with ShellExecuteExW, kept the process
+handle and polled it - working, small, and exactly the call the gate bans in the exe since v3.72's false alarm, with
+three imports more. The gate said so on its first run. Taken out: winget is opened as a page is, the press is
+remembered, and when the window next reads the PC and the row is still missing its line says so with winget's own log
+folder. The exe watches no process. A ban written after an incident is a decision already made; a new need is put to the
+owner, not coded around. (v3.98 patch31) **1117. A WINDOW HAS THE SCALE OF THE MONITOR IT IS ON.** The launcher was
+system-DPI aware: on a second monitor with another scaling Windows stretched it. The manifest names per-monitor
+awareness, the window starts at the system's scale and is laid out again when Windows names another (`WM_DPICHANGED`),
+within the work area of the monitor it is on, its corner where Windows puts it for the new scale. No newer API than
+Windows 10's first is imported for it - so the frame is still measured at the system's scale, a few pixels off on a
+monitor with another. (v3.98 patch31) **1118. WHAT A GROUP IS JUDGED BY IS EACH OF ITS MEMBERS.** The Proxy terminal
+joins one speaker's lines a few seconds apart into a burst, and placed the burst by its first line. Once a line in no
+reply stopped being a row, a line that did name its reply was dropped with it when it came second - audio spoken and
+nowhere to click it. Each line of a burst is taken by its own reference. And where several lines voiced one written row
+only one could hang there: the record's rows are cut at the edges of the lines already asked for when it is written
+(`speech_heard_cuts`), which is where SkyrimNet cut them. Both found by the cold review running the page's own functions
+in Node, neither by the gate. (v3.98 patch31, the review) **1119. A COUNT IS MADE FROM WHAT WAS READ, OR NOT MADE.**
+`model_attention` counted the two-way layers from two per-layer arrays of the header. The Hub's ranged read of a file on
+Hugging Face hands numeric arrays as nothing, so every layer counted as attending and none as sliding: "TWO-WAY: 24/24
+LAYERS" on the very model the label was made for, 6 of 24 on disk. With the arrays absent the rule is said and no number
+(`counted`). A reader that can return less than the file holds must say so to whoever counts. (v3.98 patch31, the
+review) **1120. A FOLDER THE PANEL KEEPS IS NO SETTING.** The engines' builds, the logs and the folders the panel writes
+its own work into are where `tts_fixed_dir` says on every read, and `engine_dir` reads no config at all. A test that
+needs a build elsewhere says where through `tts_fixed_dir` (the gate's `_fixed32`), never through a setting the panel
+ignores. A path an older config held is recorded once and said at the next start: the read that drops it cannot log,
+because logging reads the config. (v3.98 patch32, the owner) **1121. A LIST IS TYPED BY THE HEADER, NEVER BY THE PLACE.**
+v3.97 skipped every panel-owned audio folder from the language models' scan; a TTS Models Folder set to the Models
+Folder's parent skipped the whole Models Folder, and the server cards' menus were empty with nothing said (a user's
+report). Every list walks its root to the end and takes its own kind from the file's header; an empty list says why.
+(v3.98 patch32, Erukar's report) **1122. A WALK WITH NO DEPTH NEEDS A LOOP GUARD.** A Windows junction can point at its
+own parent; `model_walk` keeps each folder by `(st_dev, st_ino)` and reads it once. (v3.98 patch32) **1123. THE DEFAULT
+LAUNCHER IS KNOWN BY ITS BYTES.** The panel writes it from the card and keeps its SHA-256 (`scriptSha`); a file that is
+not those bytes was changed outside the panel and is neither written over nor started. Comparing it with a fresh build
+of the text would call every llama.cpp or card change a hand edit. (v3.98 patch32, the owner) **1124. A FLAG'S VALUE IS
+NEVER THE NEXT FLAG.** With `-fa` an alias of `--flash-attn`, a bare `-fa` before `-c` was read as Flash attention
+`-c`. `parse_launcher_params` takes no value that starts as a flag does, as `ps1_set_flag` already did. (v3.98 patch32)
+**1125. A REFUSED LINE IS NUMBERED IN THE TEXT THE USER OPENS.** `launcher_mend` numbered a refused flag before the
+edits after it moved the lines; the file written held it two lines up. The numbers are taken from the text as mended.
+(v3.98 patch32) **1126. ONE NUMBER A REQUEST, CARRIED BY THE REQUEST.** patch158 took the arrival number in
+`process_request` and kept it by the handling thread; no speech request read it, so the engine's queue never ordered
+anything. The door takes it as it reads the request and hands it on, `submit(seq=)` to `engine_release(seq)`.
+(v3.98 patch32) **1127. WHAT OPENS THE TERMINAL IS THE SERVER'S CALL.** The page opened on any new error or warning, a
+queue wait among them; the server says which notices ring (`server_note(ring=)`) and the page opens on a ring, never on
+a kind. (v3.98 patch32, the owner) **1128. A STEP'S CLOCK STARTS ONCE.** `ready_mark` set `at` on every "working" -
+a note while the step worked restarted it, and a 56 s scan was logged as 0.0s. (v3.98 patch32, the owner's session)
+**1129. A COMMENT IS NOT A FLAG.** Every reading and every edit of a launcher goes through `_ps1_live`, the text with its
+comments blanked and every offset kept: a regex over the raw text read `# "--no-mmap",` as a flag, mended it into an
+active `--load-mode none` and refused a commented `--draft-max`. (v3.98 patch32, the review) **1130. A BUILD IS JUDGED BY
+ITS OWN --help.** A launcher of the user's own that starts a llama-server of its own is not the panel's build to judge:
+its flags were refused against the panel's list. Mending and refusing a flag happen only against the --help of the build
+the launcher runs (`launcher_build`); with none to ask, llama.cpp says it at the start. (v3.98 patch32, the review)
+**1131. A FUNCTION THAT TAKES A LOCK IS NOT CALLED UNDER IT.** `_SRE_LOCK` is a plain lock: the page's `poll` read the
+test under it and called `sre_status`, which takes it too - the first status tick hung its thread with the lock held,
+and every later call of the page waited for ever, with no error anywhere. Copy what is needed under the lock, call
+after it. (v3.98 patch33) **1132. SKYRIMNET'S LOCATION IS THE SPEAKER'S OWN SPOT.** `## Current Location` named three
+places among the speakers of one market scene (the owner's session of 24 Nov): a guard by a shop door, a companion by
+another. Taking its change for a new scene would have dropped the kept lines at every other request. A scene is told
+apart by its people - fewer than half of those the last reading saw (`sre_other_scene`) - and the location is only
+shown. (v3.98 patch33) **1133. A LINE WRITTEN INTO A REQUEST IS SPENT BY THE REPLY, NOT BY THE SENDING.** A request
+SkyrimNet cancels, or one whose reply is empty, said nothing with it: the line stays for the character's next request.
+`sre_done` runs where the reply's words are known, in the report. (v3.98 patch33) **1134. A PIECE OF TEXT IS A PLACE
+ONLY WHEN IT IS FOUND ONCE.** The insertion point is whatever the user selected; found twice it names two places, found
+nowhere it names none, and in both cases nothing is written and it is said - on the page, on the row, once in the log.
+The chat history is game text and is never searched for it. (v3.98 patch33, the owner's design) **1135. AN EMPTY
+SETTING IS ITS DEFAULT.** `load_config` fills a setting that is empty with its default, so "Given To: nothing ticked"
+saved as "" came back as Dialogue. A choice of nothing is saved as a word of its own (`sreInto` "none"). (v3.98
+patch33) **1136. AN ADDRESS IS NOT A LABEL.** A path under a user's folder holds their Windows name, and a page that
+writes it shows it in every screenshot. The Runtimes' lines hold the file's name; the address is in a tip, and the door
+that opens it takes the place's name and never a path from the page. (v3.98 patch33, the owner)
+**1137. A NAME IN THE PAGE IS A LIST IN TWO PLACES.** Three functions of the page knew PTI and PME by name; SRE,
+added to the server's list in patch33, was painted and filtered by none of them. What the page needs of the panel's
+providers comes with the state (`panelProviders`), and the page asks `panelOwn`. (v3.98 patch34) **1138. A REGEX IN
+THE PAGE IS WRITTEN WITHOUT A BACKSLASH.** The page is a Python string: `"\\["` reaches the browser as `"\["`, which a
+JS string reads as `[` - an unclosed class, or a different pattern, with no error at build. A literal bracket is a
+class of one (`[[]`), a closing one stands bare or comes from `String.fromCharCode(93)`; `panelLine` reads its line
+by `indexOf` for the same reason. (v3.98 patch34) **1139. THE END IS NOT THE ANCHOR'S MESSAGE.** `## Task` is in the
+last message under SkyrimNet 29.1 and in the system message under 0.29.0: a block written "before `## Task`" stood
+at the top of the cached text there. The built-in insertion point not found in the last message writes at its end
+(`sre_place(..., builtin=True)`); one the user set is honoured where it is. (v3.98 patch34, the owner) **1140. A
+TERMINAL'S NAME IS NOT ITS KEY.** The PandorumLLM terminal is still `ptipme` in the settings a config holds
+(`termStampsOff`, the zoom), in the marks its log carries, in the retention's and Save 7z's patterns and in every
+earlier session's file name: the words the user reads changed, the key and the file did not. (v3.98 patch34)
+**1141. NOTHING LAUNCHED IS NOT A FAULT.** At the panel's start no server runs yet: a warning then for "its server
+is not running" would be written at every start. The start asks only whether a switched-on provider is wired at
+all; the running is asked at a use and at the switch. (v3.98 patch34)
+**1142. THE CALLER WAITS FOR EVERYTHING BEFORE THE RELEASE.** SkyrimNet's request for a line waited on `ev["done"]`,
+set in the line's `finally` - after the report, the named copy and a prune that listed the whole takes folder: two
+seconds a line in the owner's session, with synthesis at 0.8. What the caller needs is handed over the moment it
+exists; what the panel wants for itself comes after, and the slow part on a worker. Measure the gap between "the
+answer exists" and "the caller has it" - the log's stamps had it all along. (v3.98 patch35)
+**1143. ROWS THAT BELONG TOGETHER ARE ONE WRITE.** The Proxy terminal puts a row under the record above it by where
+it stands in the file. A record's row and its rows were several appends, so another thread's record landed between
+them. One lock for every writer, held across the record and all of its rows - not a reference on each row to sort
+them out afterwards. (v3.98 patch35)
+**1144. A HANDLER'S NAME THAT DOES NOT EXIST IS FOUND ONLY BY PRESSING THE BUTTON.** The Server error window's OK read
+`el`; the click handler's element is `hit`. Nothing checks a name inside a branch that never runs in a test: the
+gate presses every `data-act` the handler knows once. (v3.98 patch35, the hotfix of 30 Nov)
+**1145. AN ANSWER GIVEN WHILE SOMETHING WAS PENDING IS ASKED AGAIN.** The Converter's Plan was asked while the
+converter's Python was still being checked, answered "being checked", and kept: the page never asked again and Plan &
+Build looked gone. A kept answer that says "not yet" is not an answer. (v3.98 patch35, the hotfix of 30 Nov)
+**1146. A MARK BETWEEN A REFERENCE AND AN ID BREAKS BOTH.** A row ends with its references (`⟨think:n⟩`) and its
+record's id (`⟦n⟧`); a mark written after the first reference made the page read the reference as text - no Thinking
+or JEV chip on every row that had waited. Marks go before the whole run; the reader takes a late mark off too, for
+rows already in a log. (v3.98 patch35, update 6)
+**1147. A BYTE WINDOW IS NOT A COUNT OF ENTRIES.** A terminal that reads the last N KiB of its log shows two entries
+or two hundred. Read back until the count is met, by what opens an entry. (v3.98 patch35, update 6)
+**1148. THE LOG LEFT BY THE RUN BEFORE IS NOT THIS LAUNCH'S.** Between a Start and the new launcher's first write, the
+newest server log is the last run's - ready, quiet, its port shut: every sign of a server that loaded and died. A
+launch is judged from a log written after its Start; after a wake, from one written after the wake. (v3.98 patch35)
+**1149. A FILTER ON THE PAGE FILTERS WHAT WAS FETCHED.** Hub > Decision Model listed the newest 1000 models a tag and
+filtered them by name on the page: a model older than the thousandth could not be found by its name. A name goes with
+the ask. (v3.98 patch35, update 10)
+**1150. A NEW VOICE TYPE IS NOT A STRANGER'S.** The sample gate lets the player's voice types share one recording;
+SkyrimNet's `custom_player_thoughts_wav` was not among them, took the recording first, and every spoken player line
+after it was refused as cross-wired. The set the gate reads (`PLAYER_SAMPLES`) is not the set that decides tagging
+(`PLAYER_VOICES`). (v3.98 patch35, update 11)
+**1151. A ONE-TIME MOVE MUST KNOW THE CONFIG THAT NEVER NEEDED IT.** The plugins' providers moved from 1262-1288 to
+1274-1297: the ranges overlap, a provider is known by its port, and "done" was a flag an old config gets when moved.
+A config made from the shipped defaults has the new ports and no flag - so a fresh install was "moved" again, eight
+providers onto another's port, and the seeder made the "missing" eight anew. The owner's config was old and moved
+rightly; no page showed it. The gate's watch of the tree did: three old sections that make a config from scratch
+left a panel.log. A migration states what an already-migrated config looks like (`PLUGIN_PORTS_NEW_ONLY`), and its
+check runs it on the shipped default. (v3.98 patch35)
+**1152. READ THE CODE BEFORE THE PLAN SAYS WHAT IT DOES.** The plan for "the panel's processes end with it" said
+Exit left the servers running. It never did: `full_exit` stopped them on Exit, a closed browser and a closed console.
+The gap was the end no code runs at. A plan item about existing behaviour is checked against the function first.
+(v3.98 patch36)
+**1153. A PROCESS IN A KILL-ON-CLOSE JOB TAKES ITS CHILDREN WITH IT - ALL OF THEM.** Putting the panel itself in
+the job would have been one line, and would have closed the user's browser and any file opened from the panel when
+the panel ended. Assign what is the panel's, one `Popen` at a time, right after it starts - what it starts then
+inherits the job. (v3.98 patch36)
+**1154. A HANDLE IS A POINTER.** ctypes returns an untyped call's result as a C int: a job or process handle above
+2^31 is cut. Every Windows call here has its `restype` and `argtypes` said. (v3.98 patch36)
+**1155. A PROCESS ALREADY IN A JOB GOES INTO AN EMPTY ONE.** Windows nests jobs only when the new job is empty or in
+the process's own hierarchy. A server kept through an update is in the last panel's job: it is adopted into a new
+job of its own, never into the job the new panel's own processes share. (v3.98 patch36)
+**1156. COMPRESS WITHOUT MOVING A BYTE.** Eight readers held byte offsets into the payload log. Sealing whole lines
+into blocks in their order keeps the content byte for byte, so one reader (`pay_open`) serves them all and no offset
+changed its meaning. Changing each reader to a new addressing would have been eight chances to be wrong.
+(v3.98 patch36)
+**1157. THE SECOND WRITE OF A TWO-FILE MOVE CAN FAIL.** A seal appends the block, then cuts the plain part. Cut
+short between the two, the lines are in both; the block's sha1 in the index is how the next read knows and finishes.
+A stream cut short is dropped: its lines were never cut from the plain part. Order the writes so that every
+interruption leaves something a reader can recognise. (v3.98 patch36)
+**1158. A RECORD CUT AT A LENGTH IS CUT WHERE ITS LARGEST FIELD IS.** `PAYLOAD_CLIP` cut every Vision record inside
+its picture: 342 of 349 in the owner's session were not JSON. What makes a record long is taken out before the cut,
+not after. (v3.98 patch36)
+**1159. A FUNCTION BESIDE ANOTHER IS NOT IN ITS SCOPE.** The Payload viewer's helpers stand inside the click
+handler; a function inserted "before `payVal`" was invisible to the Folders page and threw when it drew. Found only
+by drawing the page. New page functions go at the page's top level. (v3.98 patch36)
+**1160. ASK THE TOOL'S OWN SOURCE, NOT A LIST.** Whether llama.cpp's converter writes a decision header for an
+architecture is in the converter: a class registered under the name whose body calls `add_decision_type`. Read from
+the installed converter's files (never run), the answer follows every llama.cpp update; a list copied into the
+panel would have been wrong at the next one. (v3.98 patch36)
+**1161. A LIST THAT IS NOT ASKED YET IS null, NOT EMPTY.** `CONV.rows` is null until the first search, and a source
+opened from a Models card is selected before any. `convSelDec` read `.some` of it and threw - found by two older
+runs of the Converter's card, not by the new check, which searched first. A page function that reads a list the page
+fills later reads `(list || [])`. (v3.98 patch36)
+**1162. THE NEW PROCESS IN FRONT OF AN OLD ONE BREAKS THE OLD ONE'S FIXTURE.** The TTS server's log reader is started
+before the server and handed its output; a check that stood in for `Popen` and kept "the" call kept the reader's.
+A stand-in for a spawn says which spawn it is. (v3.98 patch36)
+**1163. A HINT IS NOT AN ANSWER.** Roll-out A adds a sentence to the instructions of SkyrimNet's own speaker
+question; it never writes the answer, never removes an option, never delays the request. The decision model may
+ignore it, and the Overview says when it did. Anything that would choose for the model is a different feature and
+needs the owner's word. (v3.98 patch37)
+**1164. WRITE THE JOURNAL WHERE THE THING IS DECIDED.** The Overview needs what became of every line. Each fate is
+already decided in one place - the reply's end, the new scene, the next reading - so each place says one line to the
+journal, and the page folds them. A second pass that works the fates out again from the logs would be a second copy
+of the rules. (v3.98 patch37)
+**1165. A TOOLTIP'S TEXT IS ESCAPED ONCE.** `ttsTitle`, `qmTip` and `instHead` escape the tip they are given: an
+entity written into it (`&quot;`, `&#39;`) is shown as those characters. A tip is plain text; a string that goes
+straight into markup is not. Found by reading the helper, not by the page throwing. (v3.98 patch37)
+**1166. REMOVE THE LINE, KEEP WHERE IT STOOD.** Fresh Lines' version line must not reach the model, and the record
+must still be able to show it. The record keeps the request as sent and, beside it, each cut's place in that text;
+the view puts the line back for the eye and marks it. Storing the request as it came would have made the record lie
+about what the model received. (v3.98 patch37)
+**1167. "NOT SEEN" IS ALL A REQUEST CAN SAY.** A prompt file that is disabled, not installed, overridden, or whose
+requests go round the proxy leaves the same thing in a request: nothing. The state says "not seen" with those four
+readings beside it, and only after two speech prompts in a row that would have carried it. A thought prompt without
+it proves nothing. (v3.98 patch37)
+**1168. A CHECK IS NOT A DOWNLOAD, AND ITS HOST IS ON NO DOWNLOAD'S LIST.** `api.nexusmods.com` is asked one
+question on the user's click. It is not in `DL_HOSTS`, redirects are refused, the answer is capped and typed, and
+nothing it says is fetched. A new host for a question is added like this, never by widening the download list.
+(v3.98 patch37)
+**1169. THE NEWEST FILE ON THE PAGE IS NOT THE UPDATE.** A mod page carries several main files at once - several
+lines. The update of the file imported is a later file of the same line (`groupId`), found by identifying the
+imported archive first; with no identity, versions decide only when both read and the page has one current file.
+"Cannot tell" is an answer; a false "update" is worse. The Modtrap agent's rule, taken whole. (v3.98 patch37)
+**1170. A FAILED CHECK KEEPS THE LAST ANSWER AND NEVER SAYS "UP TO DATE".** `BFA_CHECK` holds the last good verdict
+with its time and, beside it, the last failure with its own time and reason. The field shows both. A check that
+could not ask must not be read as a check that found nothing new. (v3.98 patch37)
+**1171. THE VIEWER IS THE PAGE, NOT A COPY OF ITS PAINTERS.** A second page that draws a terminal "like the panel"
+would be a second painter to keep true, and the terminals drifted apart that way once already. The viewer is PAGE
+itself with a flag: a painter changed in the panel is changed in the viewer by the same edit. What the viewer adds
+is an answerer, never a drawer - and the places the script asks `VIEWER` are counted by the gate. (v3.98 patch38)
+**1172. ANSWER AT PACK TIME, WITH THE PANEL'S OWN FUNCTIONS.** JEV Diagnostics, Repeat Watch and the Overview are
+folded from logs by Python. Folding them again in the page would be those rules twice. The file stores what
+`api_diag`, `api_repeats`, `repeat_view` and `sre_overview` said for the session; the page is handed it. (v3.98
+patch38)
+**1173. "THE SESSION ASKED FOR" CAN COME BACK AS ANOTHER SESSION.** `_td_pick` answers a session that is not in a
+page's list with the newest that is - right for the panel, where the selector then shows it. For a file it would be
+another session's rows under this session's name. The pack checks `picked` and stores an empty page instead. Any
+new page packed into a file is checked the same way. (v3.98 patch38)
+**1174. `state.app` MUST BE THE PAGE'S OWN TAG.** `appTagCheck` reloads the page when the state names another
+build. A state made up for the viewer with any other value reloads forever, and the page never finishes loading:
+found as a navigation timeout, with nothing on screen and no error. (v3.98 patch38)
+**1175. A CLASS MEANS TWO THINGS IN TWO PLACES.** `.pcell` is a provider card's cell (min-height 34px) and, inside
+`.tail`, a provider's mark. A terminal row of fixed height hid the inherited min-height; a row allowed to wrap
+showed it as an empty line. Measure the line boxes before blaming white-space. (v3.98 patch38)
+**1176. A LOG WRITTEN BY AN OLDER PATCH IS STILL A SESSION.** Before patch36 a picture sat inside its record, and a
+record over 200,000 characters was cut - with the picture. A pack that trusts today's shape carried twenty megabytes
+of half pictures as text. What an older patch wrote is read as it wrote it: a whole picture taken out, a cut one
+left out and said. (v3.98 patch38)
+**1177. THE BROWSER REFUSES, NOT ONLY THE SCRIPT.** Replacing `fetch` stops the page's own calls; an `<img src>`
+the script builds, or anything a later edit adds, would still go out. The policy in the file's head
+(`connect-src 'none'`, `img-src data: blob:`, `default-src 'none'`) is the wall; the replaced functions are what
+makes the page work behind it. Neither alone. (v3.98 patch38)
+**1178. A PAGE OF A TERMINAL NEEDS ITS OWN SPOKEN LINES.** The splice hangs a line that names no record under the
+last record before it. Given the whole session's speech, every later line would hang under a page's last row. A
+dashboard page is stored with the speech written from its first entry to the next page's - and a reference to a
+record on another page turns to that page first (`vwSeek`). (v3.98 patch38)
+**1179. THE PANEL'S BUTTONS ARE GLOWING TEXT, BY !important.** `button, a.btnlink` sets background, border and shadow
+with `!important`, so a new button class drawn as a box shows nothing but its text however specific its own rule is.
+A button meant as a chip states its own with `!important`, as `button.hubchip` does (`button.cbty`). Found by the look,
+not by reading the rule. (v3.98 patch39)
+**1180. A REMEMBERED CHOICE KEEPS WHY IT WAS MADE.** The page kept a model's imatrix and not that Auto-select had chosen
+it, so after a reload the same file stood as a choice of the user's. What is kept with a choice is everything its line
+says about it (`imAuto` beside `im`), and it is taken back only while the choice is still the same file. (v3.98 patch39)
+**1181. A MODE THAT WAITS FOR A RESULT SAYS SO WHERE THE BUILD STARTS.** Compare two sends the Build no imatrix of its
+own: before its Test has chosen, the Build would have run with whatever 3 Imatrix held. The bar blocks with what clears
+it, and the section's line says what it waits for, not what a Test has not done yet (`convImTestOn`). (v3.98 patch39)
+**1182. A CHECK THAT LOADS NO MODEL HOLDS THE FILE TO ITS DRY RUN, NOT TO THE ESTIMATE.** The page's mix is an estimate;
+llama-quantize's dry run is what the quantize was told. The Final Check compares each tensor's type with the dry run's,
+its count with the work file's, and its size with what its header declares - a file cut short or quantized otherwise
+is found without loading it. (v3.98 patch39)
+**1183. A STAND-IN'S ANSWER MUST HAVE THE REAL ANSWER'S SHAPE.** The look's stand-in reading lacked `chunkSize`;
+`conv_im_public` raised, the imatrix search answered nothing, and the page looked as if Auto-select did not work. Read
+the stand-in panel's own log before judging the page. (v3.98 patch39)
+**1184. A TARGET'S FILE TYPE IS LLAMA-QUANTIZE'S, NOT THE ONE ASKED.** With `--target-bpw` or `--target-size`
+llama-quantize replaces the type it is given - `get_ftype`'s at or above the BPW, F16 for a size - and that is what the
+header records; its dry run, given the type directly, keeps the one asked. The Final Check holds a target's file to
+`conv_target_ftype`, and its types to the dry run's, both from the same state file. (v3.98 patch40)
+**1185. A TARGET LOCKS WHAT THE RULES NAME, AND HOLDS NOTHING ELSE.** In target mode `llama_tensor_get_type` returns the
+stored type and the budget picks every other: no mix runs, so there is nothing to hold at a mix's type. The plan's own
+rules go alone (`o["own"]`), one dry run, no holds. (v3.98 patch40)
+**1186. AN IMATRIX CHOSEN ON HUGGING FACE IS A CHOICE BEFORE IT IS A FILE.** The plan was asked with no imatrix while one
+waited to be fetched, so the name lacked i1 and the target said it needed one. The plan is asked with a marker for it
+(`hf:repo/file`, read only as true), and the preview waits for the file the Build fetches first. (v3.98 patch40)
+**1187. A STICKY STRIP IS TESTED WITH A STATE THAT STAYS.** A faked install record was replaced by the next state push
+before the screenshot, and the strip looked missing. The look replaces `installFor` for the shot. (v3.98 patch40)
+**1188. WHAT A CONTROL TOLD DOES NOT LEAVE WITH THE CONTROL.** The map's families' bar, Colour by and Set by you went;
+what they said stays in the cells' and families' tooltips, the dots and the notes under the map. (v3.98 patch40)
+
+**1189. THE LOG FOLDER IS ASKED FOR A HUNDRED TIMES A READ.** `log_dir()` read and filled the whole config and made
+the folder at every call, and `log_files` globbed it at every pattern: 121 calls and 41 globs in one profiled read, each
+waiting on a disk a payload was being written to - the Proxy terminal stood still for seconds. The path comes from the
+cached config, the folder is made once in five seconds, and the folder is listed once and kept while its own modified
+time stands. Kept only of a folder two seconds unchanged: inside one tick of a coarse clock a second file changes
+nothing the listing could see. (v3.98 patch42)
+
+**1190. A CACHE ANSWERS FOR THE LOADER THAT FILLED IT.** `load_config_cached` was keyed by the config file alone; a run
+that stood in its own `load_config` got the file's. The cache remembers which loader gave its answer. (v3.98 patch42)
+
+**1191. THE PAYLOAD WINDOW'S FUNCTIONS LIVE INSIDE THE CLICK HANDLER.** `payRender`, `respPretty`, `PAYV` and
+`proxyPayloadOpen` are declared inside the page's click listener: a function outside it cannot call them, and a
+`const` there is made again at every click - state that must outlive a click hangs on `window` (`window.__PAYV`,
+`window.__VISV`). What draws with the reply's ink or reads `PAYV` stands with them. (v3.98 patch42, found in the build)
+
+**1192. A LINE THE PAINTER MUST NOT READ GOES THROUGH IT AS A MARK.** A picture's reference holds digits and
+punctuation the Thinking painter inks; replaced after painting it would be found in pieces. Its lines are taken out
+before the painter, a run of private-use characters in their place, and drawn where the mark is once it has painted.
+(v3.98 patch42)
+
+**1193. A RULE ADDED TO THE STYLESHEET LANDS INSIDE SOMEBODY'S STRETCH OF IT.** New rules put after `.qmtip { cursor:help }`
+stood between `.plpay:hover` and `.moodic[title]`, a stretch the gate reads whole for "no painted rectangle". New rules
+go beside the rules of their own feature. (v3.98 patch42, the gate)
+
+**1194. MATCH BY WHAT TWO LINES SHARE, NOT BY THEIR ORDER.** Reading SkyrimNet's log, each sound's length was taken
+from the conversion lines in order; 28 conversions that never became a sound shifted every later length onto the wrong
+sound, and half the session's lines looked cut. Matched by the size both lines carry, 25 lines were - each at a
+`PurgeDialogue` call. A count that surprises is checked on one example by hand before it is reported. (11 Dec 2026)
+
+**1195. A LOGGER WAITS FOR NO LOCK - AND WHAT A LOGGER CALLS IS A LOGGER.** patch42's first build read the log folder's
+path through `load_config_cached`, whose first act was `with _CFG_CACHE_LOCK`. Nothing in the panel logs under that
+lock, so nothing hung in play; the gate's lock probe holds each lock in turn and calls the loggers, hung under that
+one, and then under every lock after it - the hung thread kept the log's own. The cache's answer is one tuple read by
+one read with no lock, and the lock is asked for without waiting when an answer is kept. Before a function is put on
+the log's path, read what it takes. (v3.98 patch42)
+
+**1196. THE GATE RUNS WITH NO PANEL RUNNING ON THE SAME PC.** A panel started by hand for a page check was left running
+while the gate ran: it held port 8002, a section's song bridge could not listen, wrote its refusal to the log folder,
+and the trace watch named a section that had done nothing wrong ("logs appeared in the tree"). A test panel is stopped
+by its process id - a pattern that matches its folder does not match `python3 -B fleet-panel.py` started inside it -
+and the list of processes is read before the gate is started. (v3.98 patch42)
+
+**1197. THE GAME'S PLACEHOLDER IS NOT A NAME READ.** Skyrim's player is "Prisoner" until a save's name is in, and
+SkyrimNet writes what the game says. The panel read a prompt for the player's name only until it had one, so the first
+prompt of the owner's session named 216 takes. A value a source gives before it knows the answer is that source's
+placeholder: it is named in one place, never held while another answer may come, and never put over one. (v3.98 patch43)
+
+**1198. AN ENGINE'S PINS ARE FOR THE PYTHONS IT WAS TESTED ON.** Basalt pins MarkupSafe 3.0.3 and PyYAML 6.0.3; PyPI
+has no Windows wheel of either for Python 3.15, which the panel runs on. "Installed as pinned" was promised on a
+showcase before PyPI was asked. Ask the index for the environment's own Python before saying what will be installed;
+where a pin has no wheel, the nearest newer release that has one, recorded with its source. (v3.98 patch43)
+
+**1199. A SUMMARY OF ANOTHER PROGRAM IS NOT ITS SOURCE.** The proposal said Basalt answers 400 to "a request field it
+does not take". Its source (serve/config.py, checked_sampling) refuses a named few - mirostat, a sampler order, the
+extra samplers while they are off, a value out of range - and says nothing of a field it does not know. The proxy
+leaves out what the source refuses, not what the summary said. Read the code the claim is about before building on the
+claim. (v3.98 patch43)
+
+**1200. BUILT FROM ANOTHER PROGRAM'S FILES, NOT FROM ITS RUN.** Basalt runs RTX 50-series cards on Windows; neither was
+where patch43 was written. Every reading of it names the file it came from, the gate stands in for it with those
+files' own shapes, and the patch says in its first line that its first start is the owner's. What was not run is said
+as not run, part by part. (v3.98 patch43)
+
+**1201. A CAVEAT IS TRUE OF A RELEASE, NOT OF A MODEL.** ZONOS3-Mini's "Numbers read as written" was audio.cpp's own
+sentence up to v0.9.7; v0.9.8 normalises its text by default, and the panel went on saying it. A notice about another
+program's behaviour names the releases it holds on ("until", "since") and is shown by the release installed; the
+release review asks of every notice whether the release lifted it, not only whether the docs still carry the sentence.
+(v3.98 patch44)
+
+**1202. "IN NO RELEASE YET" GOES STALE AT THE NEXT RELEASE.** Reverb-TTS's note said audio.cpp had not released it, two
+days after v0.9.8 did. A pack written from another program's main carries the release it follows in data ("since",
+"after"), and its note's sentence about that is read again at every release review - with the caveats. (v3.98 patch44)
+
+**1203. ONE FAMILY, TWO PACKAGE SHAPES.** YuE2's RS-FTW 4.6B is the yue2 family in one self-contained file; YuE2 3B is
+a folder of parts named by session options. The song pages key everything on the family - prompts, request fields,
+the bridge - so a second pack of the same family would have split them. A package shape is a property of the mix
+("single"), and one function says which files a mix is made of. (v3.98 patch44)
+
+**1204. ASK A SERVER IN THE FORMAT YOU READ.** Basalt's `/metrics` answers JSON unless the request names Prometheus
+text (`?format=prometheus` or `Accept: text/plain`); patch43 asked with neither and parsed Prometheus lines, so every
+Basalt card said "its /metrics gave no memory figures" - with nothing wrong but the question. (v3.98 patch44)
+
+**1205. A FIELD AN ENGINE DOES NOT KNOW IS DROPPED IN SILENCE.** Basalt ignores what is not in its SAMPLING_KEYS: the
+11 Dec session sent DRY on all twenty Dialogue requests and none was applied, and nothing said so. What the panel sends
+follows the route's engine, and the record says what was not applied. (v3.98 patch44)
+
+**1206. THE HUB'S CLICKS ARE HEARD ONLY UNDER ITS PREFIX.** The click listener hands `hubAct` an act only when its name
+starts with "hub"; Basalt's Hub acts were first named "bhub..." and did nothing. (v3.98 patch44)
+
+**1207. THE PAGE'S MARKUP AND STYLE ARE NOT ITS SCRIPT.** The gate's `JS` is the page's scripts alone - an id in the
+HTML or a rule in its `<style>` is checked in `py`. (v3.98 patch44)
+
+**1208. A NEW WRITE REACHES THE OLD SECTIONS' FIXTURES.** `_BKIND` came with patch44's own section, which redirected
+it; patch43's section reads packs too, so it wrote a basalt-kinds.json into the tree it was judging - and, now that a
+Basalt card's report reads its start lines and a launch that serves writes its allocator record, a logs folder. The
+prelude's one loop takes every store the panel writes, the new one with it, and a section whose calls now log names its
+own log folder. (v3.98 patch44)
+
+**1209. A NEW LOG NAME IS A NEW CATEGORY'S QUESTION.** The session's basalt-convert log fell to Other on Log › Files
+until the full gate's census of written names asked for it. A log the panel writes is named in `LOG_CATS` in the patch
+that writes it. (v3.98 patch44)
+
+**1210. A TERMINAL REBUILT WHOLE FLICKERS, HOWEVER FAST.** A box was "new" by its first row's text and its row count,
+and every paint wrote the terminal's innerHTML again: a row added - a speed figure, a mood - made the box new, and its
+fade started over from invisible. A box is known by its record's own reference and patched where it stands
+(`termMorph`); the boxes gone are taken out first, so a window that rolls past its oldest moves none of the others. (v3.98
+patch45)
+
+**1211. TWO ANSWERS IN FLIGHT ARE TWO ORDERS.** Every log write was a redraw and every redraw two requests, none waiting
+for the last: an older answer painted after a newer drew the text before its record. One redraw a terminal at a time,
+one owed while it runs, the feed and its spoken lines in one answer. (v3.98 patch45)
+
+**1212. A FILE READ AGAIN WHEN IT HAS NOT CHANGED IS WAITING, NOT WORK.** The slow state reads of 12 Dec spent their time
+behind 75 terminal reads, each opening, seeking and decoding files that had not changed. An answer is kept with each
+file's size and time, stated before the read - so a line written during it makes the next read a fresh one. (v3.98
+patch45)
+
+**1213. THE ROWS ARE THE LINES SKYRIMNET VOICED.** The panel cut a reply at each sentence and each emphasised word;
+SkyrimNet voiced a line whole, one take. A row is one line SkyrimNet sent - the panel's own cuts are not drawn. (v3.98
+patch45)
+
+**1214. A TOOL'S MEMORY ESTIMATE COUNTS WHAT IT LOADS.** llama-fit-params --fit-print sizes the model, its context and
+its compute; it loads no projector and no MTP draft context, so it cannot count them. What it leaves out comes from a
+launch that measured it, or is said as an estimate with where it came from - never folded into its figure as if it
+had said it. (v3.98 patch45)
+
+**1215. A LIMIT SHARED BY A NETWORK IS NOT A FAULT OF ONE CALL.** GitHub's 60 calls an hour belong to the address every
+PC behind the router shares; each of the panel's doors met it alone and said it in its own words, and every restart
+asked again. One door, one count from GitHub's own headers, one sentence with the time it lifts, and the answers kept
+across a restart. (v3.98 patch45)
+
+**1216. A TEST SERVER IS STARTED ON A CARD THAT IS ITS OWN.** The Performance Test never shares a card with another
+server, the fleet's or any process the panel did not start, and starts the next only when the card's memory is back
+at its baseline by nvidia-smi's own reading - Windows holds a dead process's memory a few seconds, so a fixed pause is
+no answer. (v3.98 patch45)
+
+**1217. A PAGE AND ITS GUIDE READ ONE LIST.** The Performance Test's stage grid, its Settings table and the guide's two
+tables are drawn from `PT_STAGES` and `PT_PAIRS`, injected into the page - a guide copied by hand drifts from its page.
+(v3.98 patch45)
+
+**1218. A METHOD NAMED LIKE EVERY OTHER CALL IS EVERY OTHER CALL.** The Performance Test's job had `start`, `stop` and
+`clear` as the file's first definitions of those names; the gate's lock walk resolves a call by its name, so every
+`Thread.start()` under a lock read as reaching the job - and a reader searching for them met every other start. A
+method is named for what it does (`server_up`, `card_clear`). (v3.98 patch45)
+
+**1219. A HARNESS DRESSED AS A PAGE HIDES WHAT THE PAGE DOES.** The page sandbox's element was given `childNodes` so the
+terminal's patcher would run; it took the DOM path on a stand-in that could hold nothing, and the painters' output
+vanished from every harness reading `innerHTML`. The page tells a real document from a stand-in itself and writes the
+stand-in whole; a box's key is its reference as kind-id, never the mark's text a harness looks for. (v3.98 patch45)
+
+**1220. A NAME READ FROM A FOLDER IS READ AS ITS TOOL WRITES IT.** Basalt's environment check took each `.dist-info`
+folder's name after turning its dashes into underscores, then split it at a dash: no package was ever found, and every
+environment would have asked for a Rebuild. A wheel writes `<name>-<version>.dist-info`, its name normalised (lower
+case, runs of `-`, `_`, `.` one `_`); both sides are read that way, and the gate's fixture holds folders named as pip
+names them. (v3.98 patch45)
+
+**1221. A VERSION IS READ FROM THE FILE THAT CARRIES IT.** Basalt's version was a setting the panel wrote when it
+installed, and the CUDA runtime's was the line it was fetched for - a copy put in by hand, or a newer runtime, said the
+old figure. Basalt's 0.7.3 archive carries no `BUILD.json`, so `basalt.exe --version` is asked (it prints before it
+touches CUDA); NVIDIA writes its runtime's figure into `cudart64_13.dll`'s version resource ("NVIDIA CUDA 13.5.76
+Runtime"). Read where it is written, nothing is recorded to drift. (v3.98 patch46)
+
+**1222. A VERSION RESOURCE'S BLOCKS ARE ALIGNED AND TYPED.** Every block of VS_VERSIONINFO starts on a 4-byte boundary,
+its value too; a block of type 1 with a value is a string, but StringFileInfo is type 1 with none - its children are
+the tables. Reading it as a string returned the fixed version alone, and the first reader misread every key after an
+odd-length one. The gate builds the resource as Windows' compiler writes it. (v3.98 patch46)
+
+**1223. A WINDOW THAT NAMES WHAT IT INSTALLS IS A PROMISE.** The engines' pop-up says the version, the archive, its size
+and its sha256; the install is then told which (`want`), and a release published in between is refused and said, never
+installed in its place. (v3.98 patch46)
+
+**1224. A FUNCTION DECLARED IN THE CLICK HANDLER IS NO PAGE GLOBAL.** The Payload and picture windows' painters are
+declared inside the page's click handler, whose body runs on every click - their state lives on window (`PAYV`,
+`VISV`), and a sandbox's probe cannot name them. The gate runs their declarations once in the page's own context, as a
+click would. (v3.98 patch46)
+
+**1225. COUNT A THING WHEN IT IS SPENT, BY THE THING.** Scene Reactions counted a given line only while it was still
+the NPC's waiting line; a reading that replaced it while the reply was out left it counted nowhere - the owner's log
+showed lines given and never counted. The line carries its own `spent`, so it is given once however many replies
+carried it, whatever replaced it since. (v3.98 patch46)
+
+**1226. ONE FIELD, ONE WARNING, IS A WARNING LOST.** Basalt's install wrote its converter's failure into the record's
+warning and then its runtime's over it. What did not follow is collected and said together. (v3.98 patch46)
+
+**1227. A CLICK CHANGES ITS OWN SERVER'S VERDICT, NOT THE FLEET'S.** A card's Start emptied the whole state cache; the
+next read asked every server afresh, a busy Basalt had not answered yet, and "no answer" was judged as a launch that did
+not finish - on another server. A click forgets its own ports, and a launch is judged only on an answer. (v3.98 patch47)
+
+**1228. AN ENGINE'S END OF LOAD IS ITS OWN LINE.** The launch check knew llama.cpp's ready lines alone, so a loaded,
+idle Basalt read as a start that stopped. Each engine's own words say it is ready. (v3.98 patch47)
+
+**1229. A MERGE THAT KEEPS ONLY NON-EMPTY VALUES KEEPS AN OLD STATE.** `vramMerge` let a field through only when it had
+a value; the serving report's empty reason left "Basalt is loading" standing. A field the report carries is the
+report's, empty included. (v3.98 patch47)
+
+**1230. BASALT'S FIGURES ARE ITS OWN ARITHMETIC.** "kv 0.1/0.5GiB" is two facts - backed now, and the ceiling for its
+tokens; the first was taken for the second and a projection scaled 0.1 GiB as 20,000 tokens' worth. And its third part
+is the card's used memory less experts and KV, so a Total of the three repeated "In use on the card". Read what the
+writer computed before adding to it. (v3.98 patch47)
+
+**1231. A PROVIDER IS IN ONE PLACE; A RESTORE OF SLOTS MUST PLACE EACH.** The revert first replaced each slot whole from
+the copy, and a provider put on a server since the restore vanished - out of the row, off every server. The gate's own
+case caught it. Every provider is accounted for: back from the row, kept where it now stands, or put in the row when its
+server is not in the copy - and each said. The copy is written before the restore, and no copy, no restore.
+(v3.98 patch47)
+
+**1232. A PROMISE THAT RESOLVES TO AN OBJECT IS ALWAYS TRUE.** TTS's revert asked through `uiDialog`, whose answer is an
+object; `if (ok)` reverted on "No, keep mine" too. Ask for the field, or use a dialog that answers a boolean.
+(v3.98 patch47)
+
+**1233. PAGE FUNCTIONS ARE ONE NAMESPACE.** A new `termMark` silently replaced patch29's `async termMark(kind, what,
+ref)` - the later declaration wins, with no error - and the terminals' marks would have called the wrong one. The
+gate's duplicate-function check caught it; grep the page before naming. (v3.98 patch47)
+
+**1234. A ZEBRA COUNTED FROM THE TOP FLIPS AS THE LIST ROLLS.** The terminal's box shade was the box's place from the top;
+each record that scrolled the oldest away flipped every shade, so every box differed and was parsed again - 52 ms a
+record at 250 boxes. A record keeps its shade; a new one takes the other from the record above: 18 ms. (v3.98 patch47)
+
+**1235. A FOLLOWER THAT SNAPS ENDS A GLIDE.** The feed's own painter set `scrollTop = scrollHeight` after drawing, so the
+glide to a new box ended at its first frame. One owner per scroll: a painter leaves a terminal that is gliding alone.
+(v3.98 patch47)
+
+**1236. TRANSFORM HAS ONE OWNER.** `segFit` scales a wide box with `transform`; an arrival animated on `transform` would
+have replaced the fit while it ran. The grow uses the individual `scale` and `translate` properties, which compose
+with it. (v3.98 patch47)
+
+**1237. AN ANIMATION'S END IS ITS NAMED END, ON ITS OWN ELEMENT.** `animationend` bubbles from every child and fires
+once per animation: the grow's end, or a child's, would have taken the mark off mid-fade. The mark goes on `tsegFade`'s
+end with its target checked. (v3.98 patch47)
+
+**1238. THE PANEL'S BUTTONS ARE GLOWING TEXT.** `button { background:transparent !important; border:none !important;
+box-shadow:none !important }` - a button drawn as a filled red Accept rendered as plain text until its own rule said
+`!important` too. (v3.98 patch47)
+
+**1239. REDUCED MOTION IS THE PC'S SETTING, NOT THE OWNER'S CHOICE.** The showcase's `prefers-reduced-motion` rule
+turned the arrival off on the owner's PC, and he saw no phase-in. He asked for the animation: it plays whatever Windows'
+animation setting is. (v3.98 patch47)
+
+**1240. A THINNED WARNING LOSES ITS COUNT.** `log_warn` thins repeats, so panel.log showed three slow state reads in a
+stretch that held more, and the timings were read as rare. Timings go to `performance.log`, every one. (v3.98 patch47)
+
+**1241. AN IMPORT WRITES NOTHING.** The gate and the tools import `fleet-panel.py`; a session store that wrote on first
+use would write into the tree they read. `SRES_ON` is set in `main()` alone. (v3.98 patch47)
+
+**1242. A ROW MATCHED EXACTLY MISSES A ROW THAT GREW.** A spoken line put under a reply, while that reply's row gained
+its speed in the same drawing, was taken for the reply's row changed - the line morphed into place and the reply's row
+re-added as new. A row is the same row grown when its words begin the wanted one's (`termLike`). It only chooses what is
+marked: the rows end as drawn either way. (v3.98 patch47)
+
+**1243. THE PAGE STRING IS NOT RAW.** `PAGE` is a normal Python string: `\d` in a page regex is a SyntaxWarning (an error
+under `-W error`) and `\\` is one backslash on the page. Write `[0-9]`, or double the backslash. (v3.98 patch47)
+
+**1244. A MODEL'S SETTINGS ARE NOT THE CARD'S.** A set kept per model holds what that model runs with; the card's GPU and
+its tensor-parallel pool (`CARD_OWN`) are the card's - recalled with a model, they would move the card's pool with it.
+A set is keyed per card and GPU, and a model new there takes its type's (engine, architecture, layers, width, experts),
+never its name's. (v3.98 patch47)
+
+**1245. ONE ENGINE LOG CAN HOLD TWO CARDS' STARTS.** Basalt names its cache folder by a pack's meta section, so two packs
+of one base write one engine.log, their lines with no server's name. A start's block is the one since the card's launch
+that names its own pack's file - not the newest in the file. (v3.98 patch48)
+
+**1246. THE PROCESS ON THE PORT IS NOT ALWAYS THE ONE ON THE CARD.** Basalt's server listens on the port and starts its
+engine as a process of its own, which holds the card's memory; Windows' counters for the listener alone read next to
+nothing. A server is measured as its process and every one it started. (v3.98 patch48)
+
+**1247. A WHOLE CARD'S FIGURE IS NOT A SERVER'S.** Basalt's "other" part and "in use" are the card's used memory, so a
+second server on the same card stood in Basalt's report. A report shows what its engine says it placed, and its own
+processes measured; the card's figures go to the allocator log. (v3.98 patch48)
+
+**1248. A SIZE IS READ AFTER THE FIT, IN THE SAME TASK.** The painter fits a box (`segFit`) after `termMorph` returns; a
+size read inside `termMorph` is the size before the fit. `termReshape` runs as a microtask - after the painter, before
+the frame is drawn. (v3.98 patch48)
+
+**1249. A TABLE IS AS WIDE AS ITS WIDEST ROW.** A box is `display:table`: animating its width cannot make it narrower
+than its text. Its edge is its `::after`; the edge and the tint ease, and what the box gained phases in meanwhile.
+(v3.98 patch48)
+
+**1250. A SCALE THAT EASES PASSES THROUGH SIZES THE TERMINAL CANNOT HOLD.** A fitted box easing from its old scale is
+wider than the terminal for half a second; the terminal's sideways scroll is held off for that time, and given back as
+it was. (v3.98 patch48)
+
+**1251. A MARK STILL FADING IS NOT A NEW ONE.** An audit that counts every word inside a mark after a redraw counts the
+marks of the redraw before - patch48's first count of "flicker" was mostly those. Count a mark made by this redraw.
+(v3.98 patch48)
+
+**1252. A PLAYER WHO ASKS ABOUT ONE THING IS NOT AN NPC STUCK ON IT.** A held subject's words are picked from the NPCs'
+lines alone, and the player's turns are counted in how long it held - the two figures tell "the NPCs won't let it go"
+from "the player keeps bringing it up". (v3.98 patch48)
+
+**1253. AS TEXT, 1.0.10 COMES BEFORE 1.0.9.** Versions are compared part by part as numbers (`fl_version_key`).
+(v3.98 patch48)
+
+**1254. A RECORD SAYS WHICH MEASURES IT CARRIES.** Records from before a measure existed read as "none" unless told
+apart: each carries `rv`, the page counts the measured ones apart, and Read earlier sessions writes an older session's
+file anew from its payload log - only once that gives records. (v3.98 patch48)
+
+**1255. AN OBJECT KEY IN CAPITALS READS AS A CONSTANT.** `PG_FAMS = { SP: ... }` - the gate's scope check read `SP` as
+an ALL-CAPS constant used where none is declared. Keys are lowercase. (v3.98 patch48)
+
+**1256. A HIDDEN PANE HAS NO WIDTH.** The guide's pane is laid out at once where it is shown - a card's link scrolls to
+the card next - and again when a family's width changes (a ResizeObserver, in the next frame), so one drawn hidden is
+laid out when it is first seen. (v3.98 patch48)
+
+**1257. A POST STILL OUT IS NOT A READER IN THE PANE.** `paneInUse` counts any POST the page has out - its own reads
+included - so a log page's first read, held while the pane was in use, waited on every redraw of a busy panel and the
+pane said "Reading the records..." until a scope was pressed. A read with nothing on the pane yet takes nothing from
+under the reader: it is never held. (v3.98 patch49)
+
+**1258. A VERDICT IS THE CALLER'S, NOT THE READING'S.** A process's memory, read once, answers every report for its
+time; cached with the verdict of the report that asked - against that engine's figure - it answered another engine's
+report with it. The counters are kept as read and each report judges them against its own figure. (v3.98 patch49)
+
+**1259. WINDOWS' PER-PROCESS COUNTERS TRAIL A LOAD.** Read the second llama.cpp opened its port, they showed half of
+what the server held while the card's total showed all of it. A reading in a process's first `PROC_MEM_SETTLE_S`
+judges no shortfall and is read again after them; the allocator record waits for one past them. (v3.98 patch49)
+
+**1260. A PORT CLOSES BEFORE THE MEMORY IS GIVEN BACK.** A Stop's state read says down while the server's process is
+still exiting, and a projection then counts the card as full. The projection waits until the launcher's stop has
+returned and the processes that served hold nothing on the card. (v3.98 patch49)
+
+**1261. A SWITCH THAT DECIDES WHAT IS WRITTEN CANNOT SHOW WHAT CAME BEFORE.** Targets kept the selector's row out of
+the log while it was off, so turning it on showed nothing earlier, and its faults were never written. The row is
+always written; the page hides it, as Thoughts does - a fault row stays in view. (v3.98 patch49)
+
+**1262. A NARRATOR'S LINE ASKS NO ONE FOR A NAME.** Every spoken line asked the queue of waiting dialogue requests for
+its voice's name - through its identity record and through its label - and for the narrator's sample that named it
+after whoever waited, and wrote that name into the voice book. Once the narrator's sample is known it is answered
+"no one" before the queue is read, on every path. (v3.98 patch49)
+
+**1263. AN INLINE STYLE WINS OVER A HOVER RULE.** A thought's words carried their glow as an inline `text-shadow`, which
+beat `.spk:hover`'s - only the waves and the speed lit. A glow that a hover must change is a class. (v3.98 patch49)
+
+**1264. AN EASE IS JUDGED BY ITS LARGEST STEP.** With no frame lost, a curve that moves 13% of the way in one frame reads
+as choppy. The figure is the largest share of the motion in one 60 Hz frame, measured in the page. (v3.98 patch49)
+
+**1265. FLEX CENTRES THE LINE BOX, NOT THE LETTERS.** A font's capitals stand above the middle of its ascent and descent;
+`text-box: trim-both cap alphabetic` trims the line to them, and the padding centres what is left. (v3.98 patch49)
+
+**1266. A MARK'S PATTERN HAS A LENGTH.** `WMARK_RX` took a value of up to 48 characters; a longer mark was read as the
+row's own text. A mark that grows checks the pattern it is read by. (v3.98 patch49)
+
+**1267. A ROW'S PLACE IS NOT ITS KIND.** The rule that held a record's row to one line named the first row of a box, so a
+box of the player's own lines - no record row, its first row a spoken line - was held and scaled down to fit. The row
+says what it is (`.trec`), and the rule names that. (v3.98 patch50)
+
+**1268. A FILTER THAT FEEDS A STEP KEEPS THE STEP'S END.** The splice steps over a thought's block from its first line to
+"Thought voiced"; the served tail kept the first and not the end, so the step ran on past the next line's own figure.
+(v3.98 patch50)
+
+**1269. THE ORDER ASKED IS NOT THE ORDER SAID.** SkyrimNet may ask for a line's second chunk before its first. The order
+said is first known from the next request's prompt; until then the terminal shows the order asked. (v3.98 patch50)
+
+**1270. A BOX'S KEY OUTLIVES ITS ROWS' ORDER.** A box with no reference was keyed by its first row, so rows put in another
+order made another box, drawn anew. Its key is its earliest-stamped row with its branch marks off. (v3.98 patch50)
+
+**1271. A LENGTH CAP ON A PAIR OF DELIMITERS PAIRS THE WRONG ONES.** `\*[^*]{1,300}\*` passed over a 305-character stage
+direction and paired its closing asterisk with the next one's opening, across a spoken line. A stage direction is an
+asterisk and the next one on its line, at any length. (v3.98 patch50)
+
+**1272. A PROBE THAT HANGS UP MID-ANSWER BREAKS THE SERVER'S WRITE.** Reading 64 bytes and closing left a busy server
+writing to a closed socket ("socket send failed", twice). The answer is read to its length or the close. (v3.98 patch50)
+
+**1273. EVERY START IS A LAUNCH.** The watermark a report and its allocator record answer to was set by a card's own
+Start alone; the LLM button set none, so its launches had no record and a fresh panel wrote records from the last run's
+logs. (v3.98 patch50)
+
+**1274. A HELPER THAT SKIPS ITS NAME SKIPS ITS INSTALL COPY.** Since it runs from the update's stage folder, "never
+replace the running helper" by name left the install's copy old. It skips the file that is running. (v3.98 patch50)
+
+**1275. A READING DURING A STOP IS NONE OF THE RUN'S.** Basalt's engine gone and its server still on the port, a reading
+showed 1 MiB on the card: judged against the run, it said 19.3 GiB were in system RAM, and was kept as the run's last.
+Once a Stop is asked, nothing is read, judged or kept. (v3.98 patch50)
+
+**1276. A CARD'S NEWEST LOG MAY BE ANOTHER ENGINE'S.** After a card is switched between engines its newest log is the
+other engine's run, and one engine's reader on it shows nothing and judges wrongly. A window reads its own engine's
+runs; a log saying neither yet is the card's. (v3.98 patch50)
+
+**1277. A NEW GLOBAL'S NAME IS CHECKED AGAINST THE FILE.** `_PLAYER_SAID` was already a once-only flag (`[False]`); the
+new list of the player's lines took its name and broke it. Every name a patch adds is checked to be defined once.
+(v3.98 patch50)
+
+**1278. A SAVED PAGE CARRIES A PICTURE'S MARK UP, NOT ITS BYTES.** A POST is held to 8 MiB, and a record's pictures can
+pass it. The page sends each picture as a mark with its session and file; the host reads it from the pictures' folder by
+`pic_path` - what `/api/picture` serves a viewer anyway - and puts it in place. (v3.98 patch50)
+
+**1279. AN ARCHIVE OF ITEMS AS THEY ARE NUMBERS NO ADDRESSES.** `save7z_write` cleared the LAN numbering for every
+archive, so a Payload window's page packed while Save packed a session's logs would renumber that archive's addresses
+from 1 halfway through. Only an archive with a file to mask clears it. (v3.98 patch50)
+
+**1280. A PAGE'S SCRIPT IN A PAGE IS A FUNCTION'S SOURCE.** The saved page's script is `paySavedPage.toString()`, so it
+is the page's own code, checked as it is; its closing tag is written in two parts, or the panel's page would end there.
+(v3.98 patch50)
+
+**1281. A PREVIEW PAINTS UNDER ITS OWN NAME.** The terminals keep which boxes are new and their shades by the terminal's
+name, and `paintTail` sets the Copy raw text and splices the live TTS lines: a preview through it would have spent the
+Proxy terminal's state. The drawing is `paintProxy`, fed under the preview's own name; the text is what `paintTail`
+makes, its branches by `fixTree`. Checked: a settled preview equals the pipeline's drawing of the same lines.
+(v3.98 patch50)
+
+**1282. A SPEED IS READ WHERE THE ELEMENT STANDS.** The two previews run at two speeds at once, so the speed is a
+stylesheet variable - the root's from the setting, a preview's its own - and the scripted motion reads it from its
+element; a global would have run both at one. (v3.98 patch50)
+
+**1283. A RULE WRITTEN FOR ONE ENGINE'S CARD MISSES THE OTHER'S.** The one-line menus' widths were Basalt's (`.bsel`,
+`.bmenu`), and llama.cpp's names ran under the arrow. The rule is a server card's, by what a row holds. (v3.98 patch50)
+
+**1284. A FIT COUNTS THE ROOM INSIDE THE PADDING.** `segFit` scaled a box to the terminal's `clientWidth`, padding
+included, and the box starts at the left padding: it overran the right edge by that padding, its last letters and its
+border cut wherever a box needed fitting. The room is the width inside the side padding - read only for a terminal laid
+out: one with no width returns first, as before, and reads no style. (v3.98 patch50)
+
+**1285. A PREVIEW IS FED AS ITS TERMINAL IS.** Rows added one at a time made a box no terminal shows: a reply's rows land
+with its record, and its lines are voiced one by one. The preview writes the proxy's and the TTS's lines at their moments
+and makes its text by paintTail's own steps; settled, it is the terminal's drawing of the same lines. (v3.98 patch50)
+
+**1286. A MARK AT A SLIDER'S PLACE NEEDS A THUMB OF A KNOWN SIZE.** A browser's own thumb differs by browser and system, so
+a sphere left where the setting stands could not sit where the thumb stood. The sliders' thumb is 16 px, its centre 8 px
+in from either end at either end of the range. (v3.98 patch50)
+
+**1287. A ZERO-LENGTH ANIMATION STILL ENDS.** Instant animation sets the phase-in's duration to 0 s rather than taking
+the animation away: its `animationend` still fires, so the marks that wait for it (`tsegnew`, `tnew`) clear at once, as
+they always did; with no animation they would have stayed, and a box still marked is taken as one still fading. The
+scripted motion asks the speed first and does nothing at 0. (v3.98 patch50)
+
+**1288. A TABLE HOLDS ITS HEIGHT; A MARGIN GIVES IT BACK.** A scale leaves a box its unscaled place, and a box is
+`display:table`, which takes no height shorter than its rows: the fit's held height never held, and the space under a
+fitted box stood empty. Its bottom margin gives back what the scale freed - and margins collapse, so it is worked
+against the margin it meets (the next element's top margin; none at the terminal's end), for every fitted box as what
+follows it changes, all read before any is written. (v3.98 patch50)
+
+**1289. `EmojiMatched` COVERS NON-ASCII ONLY.** When a viewer lacks the page's text fonts (Linux, macOS, mobile Remote
+Access), the emoji face fell back for ASCII digits, spaces, `#` and `*`, turning card counters into grey, widely spaced
+emoji glyphs. `unicode-range: U+0080-10FFFF;` keeps ASCII out of `EmojiMatched` without dropping any emoji or symbol
+code point used in `PAGE`. (v3.98 patch51, item 37) (v3.98 patch51)
+
+**1290. A READ-ONLY WALK LEAVES NO `fleet-config.json` BEHIND.** `model_walk_skip()` called
+`conv_work_dir(load_config_cached())`, which wrote `fleet-config.json` on disk whenever a scan ran against a tree with
+no config file yet. Guard with `load_config_cached() if os.path.isfile(CONFIG) else {}`. (v3.98 patch51)
+
+**1291. `tomllib` IS IMPORTED INSIDE `try` FOR PYTHON 3.10.** `tomllib` entered the standard library in Python 3.11,
+while the panel's minimum is 3.10. `basalt_lock()` must keep `import tomllib` inside `try` and catch `(ImportError,
+OSError, ValueError)` so 3.10 returns `[]` instead of crashing. (v3.98 patch51)
+
+**1292. SYSTEM TOOLS ARE LOCATED THROUGH ENVIRONMENT VARIABLES ONLY.** `clk_smi()` and `clk_tasks_make()` fell back to
+hardcoded system drive paths when `SystemRoot` / `ProgramFiles` were unset. Skip unset env vars in `clk_smi()` and
+return an explicit error in `clk_tasks_make()` so the gate's no-machine-path rule holds. (v3.98 patch51)
+
+**1293. AN UPDATE ARCHIVE'S MANIFEST SIZE IS CHECKED BEFORE IT IS READ.** `_panel_unwrap()` (item 9) ran before
+`_panel_archive_check()` and called `_panel_manifest_of(zf)`, which calls `zf.read(nm)` without checking `file_size`.
+Reject any `UPDATE_MANIFEST` entry over 1 MiB from `zf.infolist()` before reading it. (v3.98 patch51)
+
+**1294. EVERY `BASALT_PARAMS` KEY CARRIES BOTH A `PG_BA` CARD AND A `PG_FAMS.ba` ENTRY.** `fit-max-tokens` was added to
+`BASALT_PARAMS` without a Sampler Guide card in `PG_BA` or an entry in `PG_FAMS.ba`. Always add both so bracketed row
+links resolve and the family layout stays complete. (v3.98 patch51)
+
+**1295. MOCKED GATE RUNS SAVE AND ZERO `HI_GAP_S` AND `HI_SLOW_WAITS`.** Item 14 added a 1.5 s per-file gap and `(30,
+60, 120, 240)` s backoff for HTTP 429/503. Mocked gate tests hitting synthetic retries would sleep past the run timeout
+unless `gate.py` saves `_HI_GAP_ORIG` / `_HI_WAITS_ORIG` (and asserts their real values in the patch51 section) before
+setting them to `0` for mocked runs. (v3.98 patch51)
+
+**1296. `audio.cpp` `model_specs/<family>.json` HOLDS REQUEST OPTIONS UNDER `options.request`.** Each spec file puts
+request parameters under `data["options"]["request"]` (alongside `session` and `load`), with `name`, `type`
+(`float`/`int`/`bool`/`enum`), `description`, optional `default`/`min`/`max`, and `values` for enums. Compatibility-only
+options (`does not consume` / `compatibility-only`) are shown faint; preparation-captured options (`captured during ...
+preparation`) are snapshotted when the TTS server starts (`TTS_PREP_SNAP`) so edits while running do not break an active
+prepared session. (v3.98 patch52)
+
+**1297. EACH TTS TAKE IS MEASURED BEFORE WSOLA STRETCHING.** In the TTS worker, compute `rate`, `nframes`, and `secs`
+(and feed `tts_measure_record`, `tts_rt_note`, `watch_tts`, and the runaway check) from the raw `body` returned by
+`audio.cpp`, then run `wav_wsola_stretch()` and write `out_body` to disk and pass `tts_wav_seconds(out_body)` to
+`aq_line_wait()` so SkyrimNet, lip sync, and kept takes receive the stretched audio without skewing calibration. (v3.98
+patch52)
+
+**1298. `PG_TTS` LINKS ARE ISOLATED THROUGH `PG_TTS_REFS`.** `pgLink(html, selfId, refs)` defaults to `PG_REFS`
+(llama.cpp). Pass `PG_TTS_REFS` on `PG_TTS` cards so words like "temperature" or "top-k" jump to `pg-tts-*` cards
+instead of leaving the TTS tab for llama.cpp cards. Keep every `PG_TTS` name prefixed with `TTS: ` so slugs never
+collide with `PG_S` or `PG_BA`. (v3.98 patch52)
+
+**1299. `#tanim-ok.tanimdue` AND THE `pctSliderSync` GHOST LINE STAY INTACT.** `gate.py`'s `patch50` check 19 asserts
+the exact `#tanim-ok.tanimdue` CSS rule and the `if (g) { g.style.setProperty("--g", at(set)); g.hidden = v === set ||
+inst; }` line. When sharing the slider component across pages, add a separate `button.tanimdue` rule and keep that exact
+statement inside `pctSliderSync()`. (v3.98 patch52)
+
+**1300. `tts_samplers()` FILTERS SKYRIMNET'S VALUES BY `reads` EVEN WHEN SPECS ARE INSTALLED.** Patch52 gated the pack's
+`reads` check on `not spec`, which turned it off on every Windows install carrying `audio.cpp`'s `model_specs/` and let
+SkyrimNet's `temperature` and `top_k` reach Ming 3.0 TTS, Reverb-TTS, VoxMel, and LongCat-AudioDiT2. Apply `reads` to
+`sn_tts_observed()` unconditionally, then merge explicit user overrides on top. (v3.98 patch53)
+
+**1301. A RETRY NEVER STEPS A SEED CAPTURED DURING VOICE PREPARATION.** Chatterbox and Pocket TTS capture `seed` during
+preparation and reject a changed value on the same prepared session. Gate the `attempt > 1` increment on `not
+(spec.get("seed") or {}).get("prepared")`. (v3.98 patch53)
+
+**1302. TTS SAMPLER METADATA LIVES IN PYTHON ALONE.** Keeping a fallback copy of the 42 chips, 5 groups, or Speech Rate
+pack maps in `PAGE` causes drift whenever a chip is added. Serve `tts_samp_meta()` inside `api_state()` alongside
+`ttsPacks` (and unpack it in `api_tts_specs()`), and read it from `state.ttsSampMeta` in the page. (v3.98 patch53)
+
+**1303. DENSE BASALT `KV pool` IS A CEILING, NOT COMMITTED VRAM.** Adding `E['kvPool']` into `basalt_vram()['total']`
+passes uncommitted elastic room into `srv_proc_mem(asked=...)` and triggers a false red 'Shared memory in use' warning
+on healthy dense packs with GiB free. Keep `kvPool` out of `total` and `asked`, and render it as a ceiling row with
+its position count, context, and KV precision tooltip. (v3.98 patch54)
+
+**1304. MODEL SELECTOR HOLD-DRAG MUST DEFER SELECTION TO `pointerup`.** Firing `selPick()` on `pointerdown` closes the
+menu before a user can drag an overflowing `.selwrap.msel` row sideways to read pushed labels. Track `pointermove` past
+a small threshold (`>= 4 px`), pan only that row's `scrollLeft`, snap smoothly back to `0` on `pointerup`, and call
+`selPick()` only when the pointer did not drag. (v3.98 patch54)
+
+**1305. NEVER RETURN RAW `githubToken` IN `/api/state` OR `redact_state()`.** Even on the host page, mask
+`settings['githubToken']` to `""` in `api_state()` and expose only a boolean `github.tokenSet` flag so browser dumps,
+remote viewers, and debug reports never contain a user's token. (v3.98 patch54)
+
+**1306. EACH PYTHON RUNTIME OWNS ITS OWN STANDALONE CPYTHON.** Making llama.cpp Converter's `.venv` from the panel's
+Python couples converter wheel compatibility to panel upgrades. Use shared `pbs_py_fetch()` for both Basalt (`.python`)
+and llama.cpp Converter (`llama.cpp-convert-py`) so panel, llama.cpp, and Basalt stay isolated. (v3.98 patch54)
+
+**1307. A GATE ANCHOR MUST STAY UNIQUE IN THE FILE.** `seg()` refuses an anchor that is missing or appears twice, so a
+new name that contains an existing anchor breaks checks far from the change: the waiting page's `PANEL_WAIT_PAGE = """`
+held `PAGE = """`, and `_GH_PEER = {` held `PEER = {`. Name new constants so no anchor is a substring of them
+(`PANEL_WAIT_HTML`, `_GH_HOST_AT`), and grep the gate for a new CSS selector or `let` line before writing a second copy
+of it. (v3.98 patch55)
+
+**1308. AN ELEMENT ID IS WRITTEN WHOLE.** The gate's id check needs a literal `id="..."` for every `$("id")` lookup. A
+shared builder that concatenates an id from parts (`'id="' + base + '-go"'`) fails it. `dlBox()` takes each id attribute
+from its caller, written whole: `dlBox('id="ttsfiles"', ...)`. (v3.98 patch55)
+
+**1309. A FOLDER SOURCE'S TTS MODEL IS KNOWN BY ITS CONFIG, AND AUDIO.CPP GETS THE FOLDER.** MakoraTTS ships
+`model.safetensors`, `tokenizer.model` and `config.yaml` with no header to read. `tts_folder_pack()` names the pack by
+its first `folder` file, the others beside it and the config keys its loader requires; `tts_acpp_model_arg()` hands
+audio.cpp the folder; `tts_model_family()` returns early for it, and `list_tts_models()` lists kind `"folder"`
+(`TTS_RUN_KINDS`). (v3.98 patch55)
+
+**1310. A FILE OF THE PANEL'S OWN IS PATHED AT THE CALL.** `TTS_PARAMS_FILE = os.path.join(STACK, ...)` fixed at import
+ignored a moved `STACK` (the gate's scratch) and a changed log folder. `tts_params_path()` and `tts_opt_dir(cfg)` read
+`STACK` and `log_dir_path()` at each call, as `bconv_keep_read()` does. (v3.98 patch55)
+
+**1311. A DEAD SERVER'S LOG IS READ ONLY WHEN SOMETHING WAITS ON IT.** `tts_server_status()` read the TTS log's tail on
+every death to ask `tts_fit_down()` about a first-start fit, which made the log folder - and left a trace in the gate's
+tree. `tts_fit_down(cfg, tail)` takes the tail as a function and calls it only while a first start is pending. (v3.98
+patch55)
+
+**1312. A BASALT KEY NEWER THAN THE INSTALL IS NOT WRITTEN.** An unknown key stops Basalt's start. `BASALT_KEY_SINCE`
+names the release each newer key comes from (`reasoning-wrap-up`, `conversation-idle-seconds`: 0.9.0) and
+`basalt_config()` skips it below that; an unread version - or no config at all - writes none. Never load the config to
+learn the version when `cfg` is `{}`: that wrote `fleet-config.json` in the gate. (v3.98 patch55)
+
+**1313. TTS-PARAMETERS.JSON IS THE ONE RECORD OF A TTS'S ROWS.** TTS Parameters, the first-start fit and the Optimizer
+all write through `tts_param_put()`: only values `tts_param_check()` passes against the installed spec, only a setter in
+`TTS_PARAM_SETBY`, and a fit (`keep_yours`) never over a row set by `"you"`. A run's export and a dropped file use the
+same format (`TTS_PARAMS_SCHEMA`). (v3.98 patch55)
+
+**1314. WHAT THE TTS OPTIMIZER KEEPS OR SENDS IS SCRUBBED FIRST.** `tts_opt_scrub()` cuts the panel's, model and voice
+folders in both slash styles first (a folder may hold spaces, which the generic path rule stops at), then reduces any
+other path to its file name, then masks the user name and LAN addresses. Run it on every file of a run and on the brief
+before Ask a model. (v3.98 patch55)
+
+**1315. THE PREVIOUS SESSION IS KNOWN BY ITS PID AND START TIME.** `panel-run.json` holds the panel's pid and the time
+Windows started it; `panel_prev_session()` takes a live pid as the previous session only when that time matches, and End
+it now (`panel_wait_end()` -> `proc_end()`) reads it again before ending anything. A port's holder is never ended for
+holding the port. (v3.98 patch55)
+
+**1316. EVERY SELECTOR MENU LISTS EACH VALUE ONCE.** The value a row runs while nothing is set - the panel's, an engine's,
+a model's, the automatic card - is marked on that value's own option ("f16 (audio.cpp)") and chosen while the row is
+empty; no second entry repeats it. Build every menu with `menuOpts(list, cur, unset)` and read it with `menuVal(sel)`,
+which reads the marked option as "". A separate first entry is kept only where the unset value is not one of the
+menu's. The gate's menu check fails a value listed twice and a "<X> (...)" beside <X>. (v3.98 patch56, the owner:
+"STOP doing this")
+
+**1317. A SAMPLED VRAM PEAK MISSES WHAT LIVES FOR A MOMENT.** The Optimizer reads the card every half second; the codec's
+reference encode (Drama 3, up to 828 MiB) and its whole-line decode (~38 MiB a second of audio with Codec window 0,
+1,559 MiB for a 41.5 s line) live for less than that. The fit counts both from their measured sizes
+(`TTS_ENCODE_MIB`, `TTS_DECODE_MIB_PER_S`), not from the sampled peak. (v3.98 patch56)
+
+**1318. ON WINDOWS A CUDA ALLOCATION DRAWS ON THE COMMIT LIMIT.** WDDM charges device memory against RAM plus the page
+file, so audio.cpp can be refused with gigabytes free on the card and in RAM. Read `commit_mib()` (GlobalMemoryStatusEx's
+page-file fields), say it beside a refusal, and count host and device rows against what is left of it. (v3.98 patch56)
+
+**1319. A RECOGNISER ON ANOTHER CARD IS THE SERVER'S DEVICE 1.** audio.cpp takes a card per model. The TTS server's pin
+names the TTS card first and the recogniser's second, so the TTS stays device 0 and the recogniser's entry carries
+`"device": 1`. A model cannot be put on the CPU inside a CUDA server: "CPU" is a second audio.cpp server of its own, on
+the TTS port + 1, in the port check and stopped with the TTS server. (v3.98 patch56)
+
+**1320. THE OPTIMIZER DRAWS ITS PARTS, NOT ITSELF.** `ttsOptPaint("open")` draws the window once; after that a change
+names the parts it touches (`["rows"]`, `["resp"]`, `["go"]`) and the poll appends log lines (`ttsOptLogSet` by
+`logN`). A whole-window redraw resets every scroll, focus and caret and stops a playing take. (v3.98 patch56)
+
+**1321. A SAVE IS NAMED ONLY WHEN WHOLE, AND NEVER REUSED.** A second Save that rewrote `run.zip` while the browser was
+still reading the first gave a cut-off zip. `tts_opt_zip()` writes a `.part`, renames it to `<kind>-<time>.zip` and
+removes the earlier ones where nothing holds them. (v3.98 patch56)
+
+**1322. BASALT SIZES ITS KV FROM WHAT IS FREE WHEN IT LOOKS.** From 0.9.0 it takes the smaller of Windows' per-process
+budget and NVML's free memory (`gpu_mem_info.hpp`); 0.8.0 took NVML's. A server that loads on the card during Basalt's
+start is not free when it looks, so a context that fitted at 0.8.0 is refused. A fleet start starts every Basalt server
+first (`fleet_start_order`, and the launcher in the same order) and lets it serve before the next server on its card
+loads (`fleet_wait_for`); a single Start waits for nothing. (v3.98 patch57)
+
+**1323. A BUILD'S INSTALL REPLACES ITS FOLDER WHOLE.** A release's files merged over the last one's (`stage_move`) left
+a newer release's files behind on a step back: 0.7.2 installed over 0.9.0 kept 0.9.0's `data/flags.toml` and `uv.lock`,
+so the panel offered settings Basalt 0.7.2 refuses. A Basalt build's install swaps its folder whole (`stage_swap(...,
+strict=True)`), moving its `.venv`, `.python` and `cuda13` in first; a file held open stops the install with nothing
+changed. (v3.98 patch58)
+
+**1324. WHAT A BASALT BUILD CAN DO IS READ FROM ITS OWN FILES FIRST.** From 0.8.0 every archive ships `data/flags.toml`;
+before it, the panel's tables (`BASALT_CAPS`, `BASALT_KEY_SINCE`, `BASALT_ARCH_SINCE`, `BASALT_BUILD_EXTRA`) by the
+upstream version. A fork's tag carries a suffix (`0.9.0-ampere.1`): its base version decides, plus what the fork adds. A
+version not read yet unlocks nothing new and keeps what the floor (0.7.2) takes. (v3.98 patch58)
+
+**1325. A CARD'S BASALT SETTINGS ARE KEPT PER BUILD.** A card's settings live under its build's key (`basalt`,
+`basaltAda`, `basaltAmpere`), its config file and launcher per build. A card moved to another generation starts from
+that build's own settings; nothing set for one build is ever sent to another. (v3.98 patch58)
+
+**1326. NOTHING LOADS THE CONFIG TO ANSWER WHAT IT CAN ANSWER WITHOUT ONE.** `load_config` writes a config when there is
+none, so a lookup that loads it to read one card wrote `fleet-config.json` into a tree that had none (the gate's trace
+watch saw it). `slot_basalt` reads no card when the card keeps no Basalt settings, `slot_basalt_build` none while no
+config is on disk, and `basalt_version_info` loads no config at all - nothing it reads takes one. (v3.98 patch58)
+
+**1327. BASALT'S CONVERTER READS EVERY SAFETENSORS IN THE FOLDER.** Its `Checkpoint` globs `*.safetensors` and refuses a
+non-shard file holding tensors it does not take beside the shards. A file the index does not name is left out of the
+fetch (`basalt_hub_extra`, its header read by ranged reads) and of the Build (a hard-linked view without it); a file
+whose header is not read is kept, and nothing of the checkpoint is deleted. (v3.98 patch58)
+
+**1328. ONE IMATRIX LIST, AN ENGINE BESIDE IT.** Basalt's step 3 is `convImListHtml` with Basalt's choice, fit and acts
+(`bm`): its rows, Get now, drop zone and Look again are llama.cpp's. Its fit is the imatrix's routed experts
+(`basalt_im_shape`), read the same way for a local file and a Hugging Face header. A second list would drift. (v3.98
+patch58)
+
+**1329. AN ANSWER KEPT AN HOUR IS ASKED AGAIN ONLY ON PURPOSE.** GitHub allows sixty calls an hour per network, so
+release answers are kept (`GH_KEEP_S`). Check Now (`/api/engine-check`) asks a page's own lookups with `force`, host
+only; nothing else forces. (v3.98 patch58)
+
+**1330. THE OPTIMIZER'S REQUEST SAYS WHAT EACH ROW COSTS IN SPEED.** Asked to fix an out-of-memory start, a model raised
+CPU expert layers first - the row that costs speed on every frame. `TTS_OPT_SPEED` gives each row its speed and VRAM
+effect, and `tts_opt_vram_order` lists the rows that free VRAM cheapest first, CPU expert layers and disk placement
+last. Figures said in it are the ones measured, named as such. (v3.98 patch58)
+
+**1331. A RELEASE BUILT ON WINDOWS CARRIES CRLF.** Basalt's releases (upstream's and the forks') are built on
+windows-2022, whose checkout writes CRLF where `.gitattributes` says nothing, so the archive's requirements.txt is not
+the repository's byte for byte. A file recognised by its checksum is read with CRLF as LF first (`basalt_req_lock`).
+(v3.98 patch58 hotfix1)
+
+**1332. A FORK'S PROGRAM SAYS ITS BASE VERSION, NOT ITS RELEASE.** basalt.exe prints CMake's project version (0.7.2)
+while its release is v0.7.2-ampere.1, and the forks ship no BUILD.json. The install records the release it put in place
+(`pandorum-build.json`), shown where its base is what the program says; with no record a release of the same base is not
+called newer (`basaltBehind`). (v3.98 patch58 hotfix1)
+
+**1333. A LAUNCH WAIT ENDS ON A STATE, NEVER ON A CLOCK.** A wait for a loading server ends when it serves, its process
+ends or it is stopped (`seq_wait`); a server that stays loading holds the rest until one of those. A budget made the
+fleet launcher start a server beside a Basalt load that had not finished, and a Basalt start that failed held the next
+server for the whole budget. (v3.98 patch59, the owner: "I don't think we need a predetermined timer")
+
+**1334. BASALT READS WINDOWS' AVAILABLE RAM AS IT LOADS.** Its load check reads GlobalMemoryStatusEx's ullAvailPhys with
+a 1024 MiB floor; anything loading beside it - the TTS, the song server, another Basalt - takes from that figure while
+Basalt reads it. So Basalt servers start alone and the panel reads the same figure once, after every wait, before each
+start (`basalt_ram_short`). (v3.98 patch59)
+
+**1335. BASALT NEVER PAGE-LOCKS INTO ITS RAM RESERVE.** Its expert cache and its file-read staging size themselves to
+the free RAM above the reserve (expert_source.cpp: headroom is at least `ram_reserve()`), so a reserve of 0 lets a start
+take what the rest of the fleet needs. An empty row is Basalt's own 2048 since v3.98 patch59; the panel writes no
+default of its own.
+
+**1336. A PACK SWITCH KEEPS THE SET AS THE SERVER HAS IT.** `card_set_keep` saves the card's settings for the pack it
+leaves when the pack changes; a row's live save still waiting its 420 ms reached the server after the switch, into the
+new pack's set, and switching back put the old value back. Every save of a card sends what is pending first
+(`slotBasaltFlush`), and a recall names each row it changed. (v3.98 patch59)
+
+**1337. A LOG BLOCK CAN BEGIN BEFORE ITS FIRST LINE.** Basalt says its PCIe probe just before a start's "basalt load:
+planning" line; the block carries the probe line and starts at its position, so a read again from the block's start
+still has it (`BASALT_ENG_PROBE`). (v3.98 patch59)
+
+**1338. ONE PYTHON EACH: THE PANEL, LLAMA.CPP'S CONVERTER, EACH BASALT BUILD.** The panel runs on Python's standard
+library and lists no packages; llama.cpp's converter runs in an environment made from its own python-build-standalone
+CPython; Basalt's builds in theirs. The panel's Python can then follow python.org's newest finished line, and the
+converter's stays at its lock's newest minor (`conv_py_minor`). (v3.98 patch59, the owner: "It has to be separate for
+each")
+
+**1339. A FORMAT CHECK IN THE GATE'S SANDBOX NEEDS EVERY FUNCTION IT CALLS.** A sandbox that evaluates a slice of the
+page stubs what lies outside it; a field that gained a call (`uninstallBtn`, `installFor`) threw there, and every check
+reading that field failed at once. Such slices take a stub with a comment, and the run that draws the whole page holds
+the real thing. (v3.98 patch59)
+
+**1340. WINGET'S PYTHON PACKAGE IS 64-BIT ALONE.** Python.Python.3.<n> names python.org's 64-bit installer; a 3.12-32 or
+a free-threaded 3.13t registry entry is no package winget would uninstall by that id, so an older line is offered for
+Uninstall only as a plain 3.<n> entry whose folder is there, never the line the panel runs on (`py_installed_lines`).
+(v3.98 patch59; the older lines left Runtimes with v3.98 patch60, item 7)
+
+**1341. A SERVER'S "READY" IS NOT ITS END OF LOAD.** Basalt prints its ready line when its port opens, before the
+models are checked, and its weights line once every byte is placed; a mark on the first ended a start a second after
+its spawn, and the next server started beside a Basalt load. The end of a load is the line the engine prints when it can
+answer a request (`BASALT_LOADED_RX`). (v3.98 patch60, the owner's Launch All)
+
+**1342. A PORT THAT ANSWERS IS NOT A SERVER THAT SERVES.** After a failed start Basalt's /health answers 200 until its
+process exits; read alone, that was a server serving - a green line and a warm-up for one that never loaded. A Basalt
+server's state is its port's and its log's together (`slot_judged`). (v3.98 patch60)
+
+**1343. A TIME SINCE A PRESS IS NOT A TIME SINCE A SPAWN.** "Loaded in" counted from Launch All's press, so a server the
+fleet launcher started after the Basalt servers carried their wait; its own srv_<id>.pid is written at its spawn.
+(v3.98 patch60)
+
+**1344. A CAP ON A FIXED NUMBER OUTLIVES ITS REASON.** `conv_py_minor` held the converter at 3.14 with `int(x) <= 314`
+while the lock had a full 3.15 set; the line is the newest the lock covers in full, a backport only older lines take
+being no gap. A new CPython goes beside the one in place: an environment's pyvenv.cfg names its Python's folder, so
+neither may be renamed once one is made from it. (v3.98 patch60)
+
+**1345. A RECEIPT IS WRITTEN FROM WHAT WAS CHECKED, NEVER FROM WHAT IS FOUND.** The files an install put in place are
+listed from the staged folder its sha256 check passed, before they move; a receipt made from a folder on disk would
+vouch for whatever was there. The check at start reads sizes and times only, by content where one differs; a touched
+date with the same content is no change, and the new date is kept so the next start does not read the file again.
+(v3.98 patch60)
+
+**1346. A LABEL'S FILL IS ITS BOX'S, NOT ITS TEXT'S.** An inline-block label that wraps takes all its row's width, and
+its background with it. Spacing the words out or splitting the fill per line changes the label; a clip path from the
+text's own line boxes cuts the fill after its last line and leaves the rest as it was (`labelFit`). (v3.98 patch60)
+
+**1347. A HEALTHY READER CAN REFUSE A FILE BY ITS NAME ALONE.** Basalt's Checkpoint takes model tensors only from
+files named model-NNNNN-of-NNNNN.safetensors, by the form and not the numbers; an untied head in model-lmhead.safetensors
+was refused though its reader takes the head. The view links such a file under a shard's name (`basalt_ck_renamed`).
+(v3.98 patch60)
+
+**1348. A VERDICT FROM THE CONFIG IS A GUESS ABOUT THE FILES.** "Converts" read config.json alone and could not see how
+the converter opens the files; Basalt's readers' own first steps read headers only and write nothing, so they are run,
+in Basalt's Python, on the files the Build will read (`basalt_ck_check`). (v3.98 patch60)
+
+**1349. A TENSOR'S NAME IS ONE ROW, ITS SHAPES ARE NOT ONE SHAPE.** Gemma 4's full-attention layers hold wider queries,
+fewer keys and no v_proj, so a row per name with its layer taken out lists each shape with the layers that have it and
+the layers that lack it; one shape per row would have drawn the sliding layers' for all (`basalt_ck_tensors`).
+(v3.98 patch61, the owner: "can the panel name which one is lm_head")
+
+**1350. AN UNTIED HEAD IS THE SAME FP8 ROWS FROM ANOTHER TENSOR.** Basalt's Gemma 4 reader writes token_embd as stored
+and output.weight as FP8 rows either way - from embed_tokens when tied, from lm_head.weight when there is one. The
+estimate held an untied head in BF16 on top, counting it twice. (v3.98 patch61)
+
+**1351. A ROW'S ID FINDS THE FILE; A PATH FROM THE PAGE FINDS NOTHING.** File opens Explorer on the pack Build History's
+row names, found in the Models Folder by that record (`bconv_hist_file`); a path in the request is never read, so no
+request can point Explorer anywhere else. (v3.98 patch61)
+
+**1352. A REFERENCE IS MATCHED BY ITS HEADER, NEVER BY ITS FILE NAME.** A basalt-quality-v2 reference carries its model
+and the sha256 of the checkpoint's index files; built from this checkpoint, the same family or another model is read
+from those (`bconv_qref_match`). A renamed file keeps its header. (v3.98 patch61)
+
+**1353. A PUBLISHED TABLE IS THE FALLBACK FOR A HEADER NOT YET READ.** A Hugging Face reference's own header is a ranged
+read of its first bytes; where that read fails, the dataset's README table (`BASALT_QREF_PUB`) gives its model and index
+sha256, and the Get's download is checked against the listing's sha256 either way. (v3.98 patch61)
+
+**1354. A ROW WITH NO LABEL SAYS WHY.** The RP labels rest on attention's reach over a context; a gated delta-net's
+projections have no such reach, so a linear-attention row carries its reason (`CONV_RP_LINEAR`) instead of a blank that
+reads as a label missed. (v3.98 patch61)
+
+**1355. A KEEP RULE IS AN ARCHITECTURE'S, NOT A NAME'S.** llama-quantize keeps attn_conv as Inkling 2's conv kernel and
+quantizes the same name elsewhere; `_CONV_KEEP` carries each rule's architectures, and its prefix and exact marks, in
+llama.cpp's own order, read from the build the panel runs. (v3.98 patch61)
+
+**1356. A SETTING ON A CARD IS NOT AN ARGUMENT FOR EVERY PACK.** Basalt refuses an argument its pack does not take
+("unknown argument: --ple-io"); the card keeps its value and the start writes it only for a pack that takes it, saying
+what it left out (`basalt_pack_off`). (v3.98 patch61, the owner's 3090)
+
+**1357. A BUILD THAT LOADS A PACK MAY NOT RUN IT.** Basalt-Ampere loads a Gemma 4 pack and exits at its first prompt: its
+prompt path is FP8, built for sm_89 and up. What a build runs is checked before the start (`BASALT_BUILD_REFUSES`), not
+learnt from its exit. (v3.98 patch61)
+
+**1358. A SERVER WHOSE ENGINE ENDED IS NOT SERVING.** Basalt's server outlives its engine and restarts it on the next
+request, which ends the same way, while its port answers. The panel reads the server's own warning line and stops the
+server once (`basalt_engine_ended`), the reason in the allocation box and the allocator log. (v3.98 patch61)
+
+**1359. AN INSTALL'S RECEIPT IS ITS REFERENCE.** The files an install checked against its publisher before they moved into
+place are the release's: their sizes and SHA-256 are its match record. A second download to verify it would prove nothing
+the first did not (`verify_put`). (v3.99)
+
+**1360. WHAT AN INSTALL WRITES ITSELF IS NOT A DIFFERENCE.** A venv's pyvenv.cfg and Scripts, pip's RECORD, INSTALLER and
+REQUESTED, the panel's pandorum-*.json, a converter's manifest.json are no release's files; Python's caches are in none
+(`verify_self`). A file of the user's own is no difference either - only a library or a program the release does not hold.
+(v3.99)
+
+**1361. NO PUBLISHED RELEASE IS A RESULT, NOT A WAIT.** A version the publisher never released - a build from source - has
+nothing to match against, and says so; "not checked yet" is an install not matched yet (`verify_match`). (v3.99)
+
+**1362. A START IS WARNED, NOT HELD.** A difference at a server's start is said on its terminal and in Log › Errors, once
+for that start, and the start goes on; the check runs beside it (`verify_at_start`). (v3.99)
+
+**1363. A STATE READ NEVER ASKS THE NETWORK.** A release's requirements.txt pins are read from PyPI at an install and kept
+beside the file (`basalt_req_lock(ask=True)`); python-build-standalone's newest build is asked by Check for updates and
+installs alone (`pbs_newest(ask=True)`). (v3.99)
+
+**1364. A RELEASE'S REQUIRES-PYTHON IS A CAP.** Basalt 0.10.0 runs on Pythons below 3.15 although every pin has a 3.15
+wheel; the line is chosen inside its range (`basalt_py_minor(lock, spec)`). (v3.99)
+
+**1365. A MARKER IS READ FOR WINDOWS.** A dependency named for Linux alone - torch's triton - is not one on this PC; an
+extra never asked is no dependency (`_pep508_env_ok`). (v3.99)
+
+**1366. THE SAME ANSWER IS FOLDED ON THE PAGE, NOT IN THE LOG.** The log keeps every line, Copy raw the file's; the page
+folds a record whose answer the last record of its title and port gave (`foldRepeats`), and the seam ends every fold. (v3.99)
+
+**1367. A FRESH INSTALL READS THE OLD ONE AND NEVER WRITES IT.** Its config is read, its model folders named where they are,
+its vaults copied; the old folder is left as it was, and its generated launchers are written again for the new one
+(`transfer_go`). (v3.99)
+
+**1368. AN OLDER PANEL'S UPDATE RUNS THE NEW HELPER.** v3.97 runs the new archive's update-helper.py, so the new helper
+decides how it lands: beside the old folder, never over it (`beside_install`). (v3.99)
+
+**987. A REPEAT IN CALIBRATION TEXT ADDS WEIGHT, NOT INFORMATION.** llama-imatrix averages each column's squared
+activations over the tokens it reads, so a template resent with every request would count once per request and pull the
+quant toward itself. The harvest keeps each line once - by a key that sets digits, case and spaces aside - and the
+workload enters once, through the shares. (v3.98 patch20, the owner: "is there any point to keep duplicate text?")
+
+**988. A TEMPLATE IS WHAT SESSIONS SHARE, NOT WHAT A SESSION REPEATS.** A dialogue's history is in every request of its
+own session, so "the lines in 80% of a session's requests" took each session's history for its template, and every
+session looked like a new prompt. A version is the core its sessions share; a session keeping less than 80% of it starts
+a new one. (v3.98 patch20, found in the build)
+
+**989. A SHARE KEPT TO WHAT A POOL HOLDS IS KEPT IN THE ANSWER TOO.** The allocator fixed every short pool at what it held
+and broke out of its loop before writing those values back, so a pool of four chunks was given 180. The fixed values are
+written back and every share clamped to its pool before the remainders. (v3.98 patch20, found in the build)
+
+**990. A PUBLISHER CAN STOP PUBLISHING THE FORMAT A TOOL READS.** eaddario/imatrix-calibration's main revision holds
+parquet now; llama-imatrix reads text. Its English .txt sets are read at the revision that published them, pinned, and
+checked against the checksums that revision states. (v3.98 patch20)
+
+**991. WHAT WAS TAKEN FROM A QUEUE IS NOT WHAT WAS READ OF A FILE.** The harvest took each record the proxy handed it
+and kept only the file offsets its own reads reached, so the next start read the last session's file again from there
+and counted its requests and tokens twice. A record written only wakes the harvest now; it reads the file on from its
+offset, and the offset is all it keeps. (v3.98 patch20, the independent review)
+
+**992. A FILE BESIDE ANOTHER KIND'S FILES IS ONE OF THEM.** A composed text's manifest, `calib\<text>.json`, sat where
+Quality reads its JSON schemas: listed among them, and written over one of the same name. The manifests have a folder of
+their own. (v3.98 patch20, the independent review)
+
+**983. A SESSION'S LOGS ARE A FOLDER; WHAT OUTLIVES THE SESSION IS NOT IN IT.** The logs went into a folder per session; a
+server started by an earlier session and left running across a handoff still writes into that session's folder, so every
+reader of a server's log searches every session's folder, Stop finds its window by its log in any of them, and its pid
+file stays in the log folder. A folder holding a server's newest log is never pruned. (v3.98 patch19, the owner; one
+folder again from patch28 - gotcha 1052)
+
+**984. A CLICK THAT MOVES EVERYTHING SHOWS WHAT IT WILL MOVE.** Recommended setup placed every provider on this panel's
+servers in one click, and a panel of a three-PC setup took all twenty. It works its moves out without saving, shows them,
+and saves on Apply only what was shown - signed by what it read; a panel with a second PC set up keeps to its own
+providers unless told. (v3.98 patch19, a user's report)
+
+**985. A LIST ASKED BY A TAG CANNOT HOLD WHAT HAS NONE.** The Converter asked only tag-filtered lists, so an RP model with
+no tag was in none of them. The base's own lists are asked untagged and kept by one rule - through a found model, by a
+listed maker. A GGUF of such a model names the model, not the base: it is in its own quantizations' list. (v3.98 patch19)
+
+**986. A HELPER OF ANOTHER RELEASE IS TOLD WHAT IT MAY NOT KNOW THROUGH THE ENVIRONMENT.** The updater that runs is the new
+release's - or an older one's, going back. A new argument breaks an older helper's argparse and stops the update; a
+variable in its environment is read by a helper that knows it and ignored by one that does not. (v3.98 patch19)
+
+**973. A VERSION IS READ BY ITS SHAPE, NOT BY ITS FIRST NUMBER.** llama.cpp's version releases print `version: 1.0.0-dev
+(build 12376, commit 61dbf49)`; the reader took the first number after "version:" and called every build b1 - older
+than everything, so the update was offered for ever and every check by build went wrong with it. The build is read inside
+the brackets; the older `version: N (C)` counts its number only when no "." follows. (v3.98 patch18, the owner's report)
+
+**974. A WINDOW IS FOUND BY WHAT IT WRITES.** A launcher keeps its window open once its server ends; Stop found a server
+by the process on its port, so a server that had exited left its window for ever. The slot's window is the PowerShell
+whose command line writes `srv_<id>_`: closed by Stop and shown by the card's Terminal through the one finder. (v3.98
+patch18)
+
+**975. EXIT -1 IS STOP-PROCESS'S.** A launcher's "exited ... (exit -1)" is the code PowerShell's `Stop-Process` (.NET's
+`Process.Kill`) gives a process it kills - a Stop that found the server and not its window, whose parent comes from a WMI
+query. taskkill and Task Manager give 1, a crash its own status. (v3.98 patch18, a user's report)
+
+**976. A GATE SECTION THAT MOVES A SERVER WRITES FLEET.LOG.** `stack_event` writes fleet.log whatever else it does: a section
+that stops, starts or kills a server - even through a stub's death - points `log_dir` at scratch or stubs `stack_event`,
+or the trace watch finds logs in the tree. A notice reads the config for its card's label unless the caller hands it
+one (`server_note(..., label=)`): a section with no config of its own would write the tree's. (v3.98 patch18)
+
+**977. ONE SYNC RE-HOMES THE CONTROL ROW.** `ctlApply(s.id)` is called by `renderSlots` alone (patch46): a painter that
+calls it again is a second spelling of the sync. The check's painter, `mcPaint`, moves the bars in place and leaves the
+row to the next render. (v3.98 patch18)
+
+**978. A RUN OF ZEROS IS JUDGED BY ITS EDGES.** A downloader fills byte ranges, not tensors: its gap begins and ends where
+its pieces did - inside a row, across a tensor's end, at the end of the file. Zeros a publisher ships cover whole rows or
+whole tensors. A run's found ends move by the few zero bytes a neighbour's own data ends or begins with, so an edge
+within `_mc_tol` of a row boundary is on it, and a neighbour touched only by those bytes is not covered. (v3.98 patch18)
+
+**979. A VERDICT IS KEPT BY WHAT IT READ.** A check's verdict is kept with its file's parts' size, time and file id and the
+work files beside them: any of them changed, it is no verdict, and the sweep reads the file again. A Start whose file
+changed waits for that read, outside the config lock. (v3.98 patch18)
+
+**980. A STORE TWO WRITERS SHARE IS WRITTEN UNDER ONE LOCK.** The duplicate check wrote model-hashes.json whole from what
+it read at its start; the model check and Verify write their own keys into the same file. Every writer goes through
+`hashes_edit` - read, change, write under one lock - and `dup_scan` keeps the keys it does not own. (v3.98 patch18)
+
+**981. A PUBLISHED FILE'S RECORD IS KEPT BY ITS FILE, NOT ITS PATH.** The Hub's download is placed - moved - after it is
+checked, and the Sort button moves files later. Its sha256 and repo are kept by the first part's size and file id, which
+a move on the same drive keeps. (v3.98 patch18)
+
+**982. A STOP THAT CANNOT STOP SAYS SO, AND ASKS NO ONE IT NEED NOT.** Stop found a server by its port and its window
+by its parent, both through WMI, every error silenced: on a PC whose WMI answered "No matching objects" for a port
+the server listened on, Stop and Terminate said "nothing listening" and did nothing for twenty minutes. The window's process id is kept at its spawn, and taskkill ends it with its tree from
+the process table itself; netstat stands in when WMI answers nothing; Windows' refusals are printed, the port is asked
+after the Stop, and what still holds it stands on the card. (v3.98 patch18, a user's report and the owner)
+
+**963. A SWITCH IS KEPT AS A SWITCH.** The settings write kept every value it did not know by name as `str(body[k])` - a
+switch the page turned off became "False", a non-empty string, and read as on: the song bridge, each generator's AceStep
+bridge and "sing in the requesting NPC's voice" could not be switched off. A setting whose default is a boolean is kept
+as one; a dict or list default is written by its own door only; and a switch kept as text before reads as what it was,
+at the next load. (v3.98 patch17, found in its build)
+
+**964. A MODEL EVERY TTS NEEDS IS FETCHED ONCE.** Each TTS install fetched SenseVoice into its own folder and the chosen
+TTS's copy was used - four TTS, four copies of one file. The recogniser is a model of its own, in the Transcription
+folder, fetched by its own Download; the earlier copies are moved once and offered as duplicates. (v3.98 patch17, the
+owner)
+
+**965. A COPY SOMETHING USES IS NEVER OFFERED.** Two files of one content are not two files to choose between: a
+launcher, a server card, a setting or a song package may name either, and a folder package's part belongs to it. The
+duplicate check offers only a copy nothing names and no package holds, keeps the one in use, reads each file once by its
+path, size, time and file id, counts a hard link as the file it is, and sends a deletion to the Recycle Bin. "Names" is
+read value by value, never in the config's JSON text - there a folder with an accent, or a setting that is JSON itself,
+was escaped out of reach and the copy a server card loads was offered (the review); every launcher the panel lists is
+read, the cards' own too; one that names the file by its name alone keeps every copy of that name, since which it means
+cannot be told. Apply comes hours after the scan: it checks use again and reads each copy whole again against the one
+that stays. (v3.98 patch17, the review)
+
+**966. TWO TIPS OF THE SAME WORDS ARE ONE TOO MANY.** The "?" click bubble and the hover tip knew nothing of each other:
+hovering the "?" just clicked open started the hover's timer, and 1.5 s later the same words lay over the bubble. The
+click hides a hover tip, and the hover shows none of the bubble's words - at the point it shows, so a timer already
+running is caught too. (v3.98 patch17, the owner)
+
+**967. A PROMPT THAT REPLACES MUST KEEP WHAT IT CANNOT KNOW.** SkyrimNet's style line asks for "hand drum and lute and
+flute", which is why every song sounded like a band; the panel's prompt replaces it, but the bard's mood is in that line
+too - the "Style" its LLM wrote, at the end of SkyrimNet's fixed words. `song_sn_mood` keeps it: the fixed words, the
+vocal and every instrument taken out. (v3.98 patch17)
+
+**968. A PYTHON MADE FOR A CONVERTER WAITS FOR IT.** Hub › Converter let the Python environment install before
+llama.cpp's converter was there, and its test ran without the converter's own check. The install refuses until
+`conv_root` names a converter, and the field says so in red. (v3.98 patch17, the owner)
+
+**969. THE RECYCLE BIN CAN SAY NO, AND THE SHELL THEN DELETES.** `FOF_ALLOWUNDO` recycles "if possible": a file bigger
+than its drive's bin holds - a 20 GB GGUF - or one on a network drive with no bin is deleted for good, and with
+`FOF_NOCONFIRMATION` nobody is asked; the file is gone and the check after it sees "moved". `FOF_WANTNUKEWARNING` has
+Windows ask first, in a window of its own; a No leaves the file, said as kept. (v3.98 patch17, the review)
+
+**970. A MOVE THAT CAN STOP HALF WAY IS A COPY UNTIL IT IS WHOLE.** `shutil.move` across drives copies, then removes:
+a removal refused - the TTS server holds the file open - left a whole copy at the new place and the setting on the old,
+so the duplicate check kept the old and offered the new, and the next start saw the new one there and never tried
+again; a copy that failed left a part file read as present. The recogniser's copy is renamed where it can be, else
+copied beside its place, checked byte for byte and put in place whole; then the setting names it, then the old one goes
+or stays for the duplicate check. A Transcription copy that is the setting's file takes the setting. (v3.98 patch17,
+the review)
+
+**971. A REFUSAL IS REMEMBERED FOR WHAT WAS REFUSED.** `_ACPP_NO_ASR` was one switch for the run: one start that dropped
+the recogniser switched every recogniser off until the panel restarted - another chosen, audio.cpp updated, still off,
+and the page said nothing. It is kept for the build and the family refused, as `_ACPP_NO_CACHE` is for its build, and
+the TTS page says it. (v3.98 patch17, the review)
+
+**972. A STATE POLL ASKS NO ONE.** The recognisers' file lists were read for every state, and a list not cached, or a
+quarter hour old, started a fetch from huggingface.co - five for one poll, nobody having asked. The state reads the cache
+alone; Download reads the lists when it is pressed. (v3.98 patch17, the review)
+
+**956. A NEW BUILD IS ASKED BEFORE IT REPLACES ONE.** An install unpacked over the engine's folder, then asked the build
+its --version: a build that could not start - a driver too old for its CUDA, a ROCm it does not find - had already
+replaced the one that ran. It unpacks beside the folder (`stage_dir`), lists its devices with its backend's environment
+(`build_check`), and moves in only when it lists this PC's cards for its backend; a failure keeps the installed build
+and the archives (`archive_kept`), and the --version is read in the same step. (v3.98 patch16)
+
+**957. A CARD'S BUILD IS WHAT ITS BUILD LISTS, READ WHEN ASKED.** An AMD card runs ROCm only when that build is ready
+and lists the card - a list the build prints when it is run, which takes seconds and may hang on a broken driver.
+`gpu_backend` is read on every draw, so it reads the last list (`ask=False`); `backend_refresh` asks a build once - the
+engines' status asks one it has not asked - and again at a detection and before a launch, the launched cards' builds
+alone; never on a timer. Until one has run, the card runs Vulkan, as it did before. (v3.98 patch16)
+
+**958. A LOOP OVER BACKEND NAMES IS NOT A LOOP OVER BUILDS.** `log_roots` named each llama.cpp folder by iterating
+`BACKEND_NAMES`, which holds "cpu" - a build llama.cpp has none of. `ENGINES[("llama", "cpu")]` raised inside the try,
+and the except dropped every llama.cpp folder: one set outside the panel's own was never masked in the log or on a
+Remote Access page. Iterate `ENGINES`, the builds that exist. (v3.98 patch16, found in its survey)
+
+**959. A LINK GOES WHERE A CHECKSUM IS.** The red note names what a build needs; its blue link is given only where the
+dependency's publisher states a SHA-256 or SHA-512 for what it serves - AMD's ROCm packages (a sha256 in each file's
+link, which pip checks), Intel's graphics driver (SHA-512). NVIDIA's drivers and Microsoft's VC++ runtime publish none,
+so they are named without a link. (v3.98 patch16, the owner's rule of 8 Nov)
+
+**960. A LINE IS JUDGED BY WHAT ITS DOWNLOAD NEEDS.** The verdicts read each line's needs with the build here asked
+too - its imports, its device list. ROCm and SYCL have one line each, so a build that no longer ran - a ROCm Folder
+moved to a new major - faded the only way to the build that would. Each line is what its download needs; the build here
+is asked on its own (`hereDeps`), and is a note under its field, never the button. (v3.98 patch16, the review)
+
+**961. A NAME HELD IN ANOTHER IS NOT THE SAME CARD.** `card_device` matched "RX 9070" inside "RX 9070 XT", so two cards
+got one device; and it counted a card left in the config after it moved as a twin, pushing the real one off its device.
+Whole names first, each device once, then a name held in another for a card none matched; the detection's cards alone
+count. (v3.98 patch16, the review)
+
+**962. A RUN THAT DID NOT FINISH SAYS NOTHING NEW.** A device list that timed out was kept as an empty one, so one slow
+start moved an AMD card to Vulkan; and the engines' status asked the builds again every ten minutes while its page was
+open. A run that does not finish keeps the last answer, and the status asks a build once. (v3.98 patch16, the review)
+
+**948. A LIST THE UPSTREAM DECIDES IS READ FROM THE UPSTREAM.** `LLAMA_LINES` was edited each time ggml moved a
+toolkit - 13.3 to 13.4 at b11036, 13.4 to 13.5 at b12169 - and between edits the panel offered a line no longer built
+and missed the one that was. The lines are the Windows x64 CUDA builds of the newest release carrying any, each with its
+runtime archive beside it (`cuda_versions`), and a line's words come from its version. An install on a line no longer
+built is labelled, and updates to the newest line of its CUDA major. A first install is offered the newest line - the
+first in the list was 12.4, which no RTX 50-series card runs. (v3.98 patch15)
+
+**949. WHAT A WALK FINDS IS READ AFTER THE WALK.** Fixed lines could be read before the walk; the walk's own lines read
+that way are an empty cache. audio.cpp's verdict read its lines first and returned before walking when nothing was
+installed: with the walk's lines, a fresh PC's field had no line and its Install dialog said no build was listed (found
+in this patch's look, before release). The verdicts walk first, installed or not, and the download dialogs take their
+lines from `/api/engine-assets` - the walk that lists the files - not from a status read before it. (v3.98 patch15)
+
+**950. A TOOLTIP HAS ONE HOME ONCE THE PAGE HAS DRAWN.** `tipHarvest` moves every `title` to `data-tip` as an element is
+drawn, so the browser never shows its own box; `qmShowTip` read `title`, and a click on a "?" showed nothing. Anything
+that reads a tooltip reads `data-tip` first. The click also calls `preventDefault`: on a switch's label, the label's own
+click toggled the switch. (v3.98 patch15)
+
+**951. A DESCRIPTION BELONGS TO ITS TITLE.** The owner's rule: grey description text goes behind a "?" beside its title,
+chip or button; status, warnings, errors, notices and prompts that say what to do next stay on the page, and the user
+guides are exempt. A line whose point is a link stays a line, as a tooltip cannot be clicked. The gate keeps the list of
+static grey lines the Hub and the Converter may draw, so a description added as a grey line fails it - written in its
+tag's literal, after it as one of its own, or as a band's subtitle. A figure of the model in front of it (what its head
+would cost, whether it is swept) is the model's status, not a description, and stays drawn. (v3.98 patch15)
+
+**952. A LINE IS ITS NEWEST COMPLETE BUILD, NOT THE NEWEST RELEASE'S.** A release is created before its zips are
+attached, one at a time. Reading the lines from the newest release that carried any CUDA build dropped a line still
+built while its zip was uploading - a 13.5 install read as retired, a fresh PC offered 12.4 alone - and cached that for
+a quarter hour. Each toolkit's newest complete build is read from the whole walk; a file whose state is not "uploaded"
+is not there yet; a toolkit ends when a newer one of its CUDA major is built in a newer release, or when the last
+LINE_GRACE releases with CUDA builds lack it. (v3.98 patch15, the review)
+
+**953. A SHARED DIALOG'S FIRST CHOICE IS ITS CALLER'S.** `cudaLinePick` serves the song tools too (patch38). Its first
+install's "newest line", written for the engines, preselected the song tools' last file - Vevo2's original weights,
+where the panel starts with Q8_0. The engines say what to preselect (`newest`); otherwise the first row, which the song
+tools list best first. A line no longer built with none of its CUDA major left preselects nothing: the dialog asks for a
+line instead of saying the build publishes no checksum. (v3.98 patch15, the review)
+
+**954. A "?" IS A STOP OF ITS OWN.** Chromium delivers no click inside a disabled button, so a "?" inside one showed
+nothing on a click; and text moved into a tooltip was for a mouse alone, where it had been page text a keyboard and a
+screen reader read. A button's "?" sits beside it; `tipHarvest` gives each tip its element's `aria-description`, and
+each "?" outside a button `tabindex`, `role="button"` and an `aria-label`; Enter or Space shows it, Escape or leaving it
+closes it. (v3.98 patch15, the review)
+
+**955. WHAT THE DIALOG LISTED IS WHAT IS FETCHED.** The dialog read the cached walk; the installs walked again
+(`release_with_build`), so a build published in between was fetched under a confirmation of another, at two more GitHub
+calls. The installs take the walk's entry for their line - the release it was listed from - and pick the build and its
+runtime there; the second walk is gone. (v3.98 patch15, the review)
 
 **716. A LIST THAT DRAWS EVERY ROW ASKS ONLY FOR THE ROWS IN VIEW.** Hub > LLM drew 50 rows and asked Hugging
 Face about the 50 it drew. Drawing every row is cheap; asking about hundreds of repos at once is a rate limit.
@@ -6540,6 +11950,16 @@ enforces, roughly in order of how much grief each has caused:
 - **The sweep:** real launchers pass; download-and-run, `-EncodedCommand`, Defender changes,
   `schtasks` and remote fetch are all caught.
 
+- **Each patch's own section, with negative controls:** v3.97 patch7's section ("v3.97 Beta patch7: ...") runs the
+  items' behaviour - the guides' links and routes in the sandbox, the InjuryEngine pass on a config, the Remote PC's
+  import with Windows' verdicts stood in, the frame's gate in jsdom, the LAN relay with a stand-in llama-server, the
+  bridge's frames on a socket pair. Its negative controls: five faults planted in each of two copies of the panel,
+  each caught by a check of the section that no other plant of its copy breaks, the prelude and the section run alone.
+  v3.97 patch8's section ("v3.97 Beta patch8: ...") runs the menus, the folds and the guides in the sandbox, the
+  by-hand commands and the Sort on a scratch tree with headers stood in, and protocol version 2 over a real socket -
+  the version rule, NOTICE, FIND and FOUND on UDP, the sizes - with frames built as bridge 1.3.0's own tests build
+  them. Its negative controls as patch7's (`plant23.py`, `plantrun23.py`; `qsec8.py` runs the prelude and the section).
+
 **Fixtures must use documentation-reserved values** - RFC 5737 addresses, an all-zero UUID,
 a drive letter that exists nowhere. A fixture copied from a real machine puts that machine in
 a public repository, and `gate.py` is committed. The gate checks its own source for this, and
@@ -6604,14 +12024,36 @@ present rather than that it worked.
   (including generated dialogue), provider names/ports/allocation, the network graph, fleet
   status. What they cannot: IPs, paths, model filenames, GPU serials, the statistics
   endpoint, Proxy Setup, SkyrimNet YAML, Provider Statistics.
-- `origin_host_ok()` guards CSRF / DNS-rebinding. **No *automatic* outbound calls, but no
-  longer zero.** Two exist, both host-only, both plain GETs of public pages with nothing
-  about the setup sent: the llama.cpp update check (only when pressed) and the app version
-  check (once per session, cached 6h). Interface detection uses a route lookup against
+- `origin_host_ok()` guards CSRF / DNS-rebinding: the Host names this panel or a LAN address, and a browser's
+  Origin is the Host it asks - the panel's own page (v3.98; gotcha 819). The Proxy TTS port takes no browser page's
+  request and opens no network path (`TTSW.owns`). Every body length is checked for `n < 0` (gotcha 822).
+- **Outbound calls, all host-only and none about the setup** (README.txt's list, and README.md's since v3.98): the
+  update checks for PandorumLLM, llama.cpp and audio.cpp (release numbers only); the installs and downloads the user
+  starts; the Hub when searched or a model opened - with each decision search, ggml-org's collection. Nothing at
+  start since v3.98, and no daily decision-model scan since v3.98 patch5. Every file downloaded is checked against its
+  published checksum, and one
+  without is not fetched (gotcha 820). Interface detection uses a route lookup against
   `10.255.255.255` - a UDP `connect` that transmits nothing and never leaves the host. It is
   RFC 1918 broadcast space, **not** a documentation address; the mechanism is sound but do
-  not repeat that description. **`README.md` still claims zero outbound
-  connections and needs correcting.**
+  not repeat that description.
+- **What a launcher is written with** cannot run: double-quoted values through `ps_dq`, single-quoted ones through
+  `ps_quote`, the fleet launcher's through `ConvertTo-PsLiteral`; a relayed value holding any quote PowerShell reads,
+  a backtick or `$` is refused (`RELAY_BAD_CHARS`) (gotcha 818).
+- **The panel's page listens on every interface** (0.0.0.0) even with Remote Access off; `client_scope` refuses any
+  caller outside the LAN. Binding 127.0.0.1 until Remote Access is turned on would mean rebinding on the switch - noted
+  by the v3.98 review, left as it is.
+- **The lip-sync port** (v3.97 patch1, 7871 by default) follows the provider ports' rule (`lan_allow`). With no Remote
+  IP it listens on 127.0.0.1. With one, it listens on the LAN and admits only the Remote IP, this PC and 127.0.0.1. There
+  is no access key: an empty server key accepts any client, as the protocol says. Its routes are host-only, and a remote
+  viewer's state carries neither its page nor its folders. Since patch3 the page shows the open connections and the
+  lip-sync log's last lines (LAN addresses, the bridge's name) - host-only too. TCP keepalive replaces the idle limit:
+  a connection from an admitted address stays open while its peer answers; one the Remote IP no longer admits is
+  closed when the setting changes.
+- **The lip-sync import** (v3.97 patch2) reads only what the host chooses or drops, and writes only under
+  Models\LipSync. Nothing from an archive is ever run, and no name in it becomes a path: each kept file gets a name of
+  the import's own. Uploads are host-only (`/api/a2f-upload` refuses any other scope), streamed to disk in pieces, 4 GB
+  each at most, into an upload folder the panel made. A refused upload closes its connection. The disk's free space is
+  checked before anything is written.
 - **Client addresses are host-identifying.** `peers[].addr` and `trustHostIp` are masked in
   `redact_state` and dropped by `relay_state`; log feeds have paths stripped for non-host readers.
 - **Relay** (v3.91 patch2) → a fourth scope, on a CLIENT: a request from its `trustHostIp`
@@ -6655,6 +12097,20 @@ present rather than that it worked.
   counted result, not an estimation". The Proxy record's `(~N)` keeps the sign only for
   estimates; shipped as its own content patch (patch29), never inside a byte-identity
   migration.
+- **A repeat is watched, never repaired** (v3.98 patch2): the proxy neither holds nor re-rolls a reply that repeats,
+  nor takes a repeated turn out of a request - SkyrimNet's first-token deadline, the cached prefix and the record of
+  what was sent all stand against it, and the proxy is only a proxy. DRY on the provider that speaks is the token-level
+  guard; the repeat watch is the measure. (Retold v3.98 patch4: the measure is kept - every reply's record, read in
+  Server > Host > Repeat Watch - and still changes nothing in the reply.)
+- **A pick only guidance can justify is a judgement call** (v3.98 patch3): the panel cannot read an NPC's
+  Interjection guidance, so a speaker decision is Followed the cues only where the request's own cues settle it - a
+  reply owed and given, an open floor taken by someone other than the last line's speaker. A person reads the rest.
+  (Retold v3.98 patch4: an open floor's cue is a name in the last line - the NPC it names taking the floor is n16,
+  Followed the cues; any other NPC is n2, a judgement call; gotcha 859.)
+- **DRY's switch off sends nothing** (v3.98 patch4, the owner): the panel sends none of its four values, as with blank
+  fields - SkyrimNet's own DRY passes as it came, and the server's own applies when it sends none - and the values
+  stay for when it is on again. Its whole-context window is a number read from the server - the launcher's
+  `--ctx-size`, or the size the running server reports - and none is sent until it is known.
 - Windows-only in practice: `llama-server.exe` is hardcoded in ~12 places, and the launchers
   are PowerShell with Windows-only VRAM reporting. The panel itself is portable.
 
@@ -6680,7 +12136,7 @@ function name, llama.cpp's and audio.cpp's backends, GPU telemetry and identity 
 ## 12. Starting the next chat
 
 > This is **PandorumLLM** — a single-file stdlib-Python browser control panel + embedded
-> thinking-proxy for my SkyrimNet local llama.cpp fleet. Current version is **v3.97 Beta**.
+> thinking-proxy for my SkyrimNet local llama.cpp fleet. Current version is **v3.99 Beta**.
 > I'm attaching `DEVELOPMENT.md` and the current `fleet-panel.py`. Read the Gotchas section
 > first. I want to: **<your change>**.
 
@@ -8065,7 +13521,7 @@ should default to showing it.
 
 ---
 
-## 14. Thought audio: the turn queue (built in 34, reverted in 37)
+## 14. Thought audio: the turn queue (built in 34, reverted in 37); the TTS audio queue (v3.98 patch1)
 
 The thought-audio feature does something SkyrimNet has no concept of, through a door
 built for dialogue. Every symptom the owner reported - overlap into the next speaker,
@@ -8156,9 +13612,62 @@ audio last, where `onended` makes the gate exact.
   and it is pinned by a gate check.
 - **A queue at the TTS door.** Wrong door: narrow, unmeasured headroom, and it cannot
   see playback start.
+  **REVERSED in v3.98 patch1, on new evidence (14.9):** SkyrimNet 0.29 has one TTS request open at a time, so the
+  door's order is the game's playback order; the headroom is measured - SkyrimNet waited 11.9 s for a line in the field;
+  and playback start is still modelled, but a game line is handed over only once the panel's own audio has ended, as
+  the page reports it, so the two never sound together from the panel's side.
 - **Gating on the Meta call.** Meta fires several times per turn, interleaved with
   ActionEval; telling a turn boundary from a mid-turn evaluation is unsolved and
   unnecessary once the gate is the Dialogue job.
+
+### 14.9 The TTS audio queue - BUILT in v3.98 patch1
+
+The owner's report: TTS paused every two or three lines, some lines never came, and a thought played before its
+reply's last line. The 30 and 31 Oct sessions settled why:
+
+- **The floor slept behind every thought** - 290 lines waited 1893 s, and thoughts still talked over the game
+  (gotcha 825).
+- **A thought was made at its reply's first line**, and the reply's next lines queued behind it in the engine - 179 s
+  (gotcha 826).
+- **The mood arm waited 1.5 s** on 446 lines for an entry it would never get (gotchas 824, 828).
+- **A line's speaker was its voice file's.** A narration in the narrator's sample was not Serana's, so her thought did
+  not wait for it: the 31 Oct 07:46 thought before her last line (gotcha 824).
+
+New evidence, which reverses the TTS door's entry in 14.5:
+
+- SkyrimNet 0.29 has ONE TTS request open at a time and asks for the next about 0.05 s after it has the previous one's
+  file (the owner's SkyrimNet log, 31 Oct). The order lines arrive in is the order the game plays them.
+- SkyrimNet waited up to 11.9 s for a line in the field and played it: `AQ_CAP_S` is 12.
+
+The design, as the owner set it:
+
+1. Every line SkyrimNet asks for joins the queue in its order, labelled with its speaker, its reply's record, its place
+   in that reply and its time; the terminal's spoken line wears its place (`#n`).
+2. A thought plays after its reply's last line, in its place. A game line is handed over only when nothing the panel
+   plays is ahead of it - at most `AQ_CAP_S`; what is still ahead then stops.
+3. The player's own line waits its turn too: it skips a thought that has not started ("the player spoke first") and
+   waits for one that plays.
+4. A click - a row of the list, a spoken line, a thought - joins the queue for the page that was clicked: it pulses red
+   three times, says "(Game audio playing Ns)" while the game's audio plays, and plays when that ends; the game's next
+   line waits for it.
+5. What plays in the game is modelled: the hand-over plus the Delay field, or the line before plus `AQ_GAP_S`, for the
+   file's length. What the panel plays reports its own end, or the browser's refusal.
+
+Deleted with it: `TH_AFTER`, `tts_thought_fire`, `tts_thought_after_chunk`, `CHUNK_TRACE` and `tts_chunk_trace`,
+`tts_chunk_is_last` and `_th_why`, `TTS_FLOOR` with `tts_floor_set` and `tts_floor_played`, `TTS_INFLIGHT`,
+`THOUGHT_FRESH`, `tts_reply_first_chunk`, `TH_FIRE_PAD` and `TH_CHUNK_GAP` (now `AQ_PAD_S` and `AQ_GAP_S`),
+`sse_audio("replay")` and the page's `spkPlay`.
+
+Not modelled: an interruption. SkyrimNet gives a player's line first place too, and once cut a line short for it; the
+queue does not guess at that - a pause is preferred to an overlap.
+
+An independent review of the patch, by an agent that had not seen it built, found ten defects before release - a
+report ending a sound another machine still played, the moment between a line's release and its hand-over, a mood
+wait on every streaming reply, a late thought ahead of the player, a click voicing a line as a thought, the wall clock
+- each fixed and run in the gate (13a-13i; gotchas 828, 835-839). A second look at the fixes found five more - a
+click absorbed by another page's, a click lost with its reply's turn, a note read back as the thought's words, a short
+line behind a slow report, two mood counts for one reply - and a later click going first: fixed and run too (13b,
+13e, 13j, 13k; gotcha 840).
 
 ### 14.6 Three things got established the hard way
 
@@ -8267,3 +13776,132 @@ asterisks around a tag stay in `paintSpoken`; `pidRx` stays in the Proxy arm
 (layout, not recognition); respPretty keeps its private gold (section 11);
 LINE's order arrays ARE its declaration - a four-state line audit waits for a
 second consumer. Standing behaviour deltas live in section 11.
+
+## 16. Repeated lines: what the 31 Oct session showed (v3.98 patch2)
+
+The owner's question (1 Nov 2026): lines repeated word for word, or nearly - the model, the prompts, a plugin, a
+SkyrimNet setting? The MO2 agent proposed DRY overrides and a repeat watch (a patch against patch1), with Fresh Lines
+1.0.1, a SkyrimNet prompt mod; an independent review then found the events SkyrimNet files under the speaker
+(gotcha 846) and the lines to the speaker under a first line (847). The Project doc `claude/Repeated lines -
+PandorumLLM's answer (2026-11-01).md` is the answer to it.
+
+| The 17:04 session, 145 Dialogue replies | |
+|---|---|
+| A reply repeating one of its speaker's earlier lines | 42: 17 word for word, 21 at 85% or more, 4 by a run of 12 words or more |
+| A reply repeating a thought | 63 |
+| Nothing said to the speaker since they last spoke | 41 of the 42; nothing at all in 4 |
+| How far back the repeated line sat | 19,610 to 40,572 characters - about 4,900 to 10,100 tokens |
+| DRY on the servers | off: multiplier 0, window 64, every server; repeat, frequency and presence penalties off too |
+| The prompt's own words against it | "Respond with your own thoughts, not echoes of what was said"; "Vary your approach" |
+
+- **Serana's washroom line:** record 104204 the first time; 104218 with one line to her since, then the other two
+  talking to each other; 104223 with nothing at all since - the speaker question (104222), after "A little time has
+  passed", read "No one has spoken yet" and offered Serana again, and the decision model picked her at 0.45.
+- **The mechanism:** SkyrimNet sends a character's earlier lines and thoughts back as the model's own turns. With no
+  new cue the model copies its last one, and every copy is one more in the next request.
+- **The panel's part:** DRY on the provider that speaks, over the whole context (gotcha 841), and the watch, to see
+  each repeat and its reason (843). Not the panel's: holding or re-rolling a reply (SkyrimNet's first-token deadline;
+  the proxy is a proxy), taking repeated turns out of a request (the cached prefix, and the record of what was sent),
+  steering who speaks (SkyrimNet's decision state) - the proposal's own "Not proposed", agreed.
+- **No sequence-breakers field:** every voice tag is copied from the tag list in the final instructions, so a
+  whole-context DRY sees each one as a repeat. At allowed length 4 the short tags are untouched; the longer ones may
+  take a penalty on their last pieces, depending on how the model's tokenizer splits them. If tags come out misspelled
+  once DRY is on, breakers are the answer then, with the session that shows it.
+
+### 16.1 Who was picked to speak (v3.98 patch3)
+
+The MO2 agent's note on the speaker picks (1 Nov 2026), from the targets-npc logs, the Decisions payloads and
+SkyrimNet.log of 31 Oct, proposed n10 under Judgement call, an [IN SCENE] category, and the strictness and the chosen
+speaker's tags in the record; its counts checked here against the same logs, and the build reviewed by an agent that
+had not seen it (gotchas 849-854). The Project doc `claude/Speaker picks - PandorumLLM's answer (2026-11-01).md`
+answers the note. Both sessions' speaker questions, made into records again by patch3's own `target_diag_records`,
+each pick set beside the reply that followed it:
+
+| Both sessions, 96 picks of a speaker | Picks | The reply after it repeated a line |
+|---|---:|---:|
+| n1, n5, n6 - a reply owed | 26 | 1 |
+| n11 - a question to the player, an NPC spoke | 3 | 0 |
+| n2 - an open floor taken by another NPC | 17 | 9 |
+| n10 - a line for the player, joined | 17 | 4 |
+| n12 - a line to an NPC who is not a candidate, joined | 2 | 0 |
+| n14 - in a scene, nothing said to it | 24 | 8 |
+| n15 - the last line's speaker again, no NPC owed a reply | 5 | 3 |
+
+Two picks found no reply. All 128 questions carry the Balanced sentence.
+
+- **Picks where nothing was said to the speaker** (n2, n10, n12, n14, n15) were followed by 24 of the 25 repeated
+  lines; a reply owed, by 1. The repeat watch (section 16) and these categories are two views of one mechanism.
+- **In a scene:** 28 of the 17:04 picks chose an NPC tagged `[IN SCENE]`; 23 had nothing said to them and no name in
+  anyone else's words (Serana 15, Irileth 8). The MO2 agent counted 17; 7 of the 23 turn on a name read as an
+  address - in 2 it stood only in another NPC's stage directions, in 5 only in the NPC's own line (gotcha 850).
+- **The last line's speaker:** 7 of the 17:04 questions read "No one has spoken yet" while the chosen NPC had said
+  the last line (gotcha 849); 5 are [IN SCENE] picks, and the other 2 - 103692 and 104222 - each preceded a repeat.
+  Two more, 103576 and 103724, had an exchange still naming a line to the player.
+- **The only candidate:** Serana was the only candidate in 34 of the 17:04 questions and was chosen every time (`none`
+  at 0.09 to 0.37); Irileth, in the same place, 15 times in 36.
+- **Speaker Minimum Probability** cannot tell a bystander from a reply: the chosen speaker's summed probability had a
+  median of 0.80 for the 18 owed replies and 0.76 for the 28 picks filed as n10 before patch3, and a 0.80 floor would
+  have silenced 9 of the owed replies with 16 of those picks.
+- **Not the panel's:** SkyrimNet's continuation (the speaker question asked again after an NPC's line, that line's
+  speaker left out), the guidance and tag text in `candidates`, and the strictness setting itself.
+- **Left open:** n2, an open floor taken by another NPC, stays Followed the cues; the same limit holds for it, and 9
+  of its 17 picks preceded a repeat. Proposed to the MO2 agent and the owner. (Retold v3.98 patch4: decided on the
+  panel's side, the owner's word of 2 Nov - n2 is a judgement call, with n16 for the NPC the line named; section
+  16.2.)
+
+### 16.2 The replay of 31 Oct (v3.98 patch4)
+
+The two 31 Oct sessions' 245 Dialogue and Combat requests, replayed with seed 1 by the panel's replay tool on the
+owner's 1236 (Gemma-4-Dark-Orthia-Untied-31B Q5_K_M, llama.cpp b12020, context 23552), and their 128 speaker
+questions on 1237 (lev-Q4_K_M). The Project doc `claude/Replay results - PandorumLLM's report (2026-11-01).md` has
+the whole of it.
+
+| Arm, 245 requests | Repeated a line | Word for word | Repeated a thought |
+|---|---:|---:|---:|
+| 0, DRY off, as recorded | 25 | 9 | 48 |
+| F, Fresh Lines, DRY off | 1 | 1 | 5 |
+| A, DRY 0.8 / 1.75 / 4 / the whole context | 4 | 0 | 0 |
+| B, DRY and Fresh Lines | 0 | 0 | 0 |
+| C, DRY and Fresh Lines, `quote_lines` false | 1 | 0 | 0 |
+
+- **The first run failed:** b12020 refused DRY's -1 on every request (gotcha 855). The whole context went as the
+  server's context size, 23552: the same reach.
+- **The model:** on the 44 requests the Untied model answered in the game, the replay's arm 0 repeated a line 13 times
+  to the game's 12; on the 201 Gemma-4-Dark-Orthia-31B answered, 12 to the game's 43. The 31 Oct rates are mostly
+  that model's.
+- **What the replay cannot show:** the cascade - a replayed reply never entered the next request. A session played
+  with the chosen settings measures it.
+- **n2 and n16:** the 17 open-floor picks of 31 Oct, made into records again: 16 stay n2, and 1 becomes n16
+  (103654, Serana's line naming Irileth, Irileth chosen). The good picks go from 35 to 19 and the judgement calls from
+  29 to 45; the bad picks and the silences are unchanged, 32 and 32.
+
+### 16.3 Every reply, recorded (v3.98 patch4)
+
+The two 31 Oct sessions' payload logs made into records by Read earlier sessions, and the MO2 agent's markers
+("Repeat Watch markers: the MO2 agent's answer", 2 Nov) read by the panel's own `repeat_marks`. The Project doc
+`claude/Repeat Watch - what PandorumLLM asks the MO2 agent (2026-11-02).md` asked for them.
+
+| Both sessions, 245 replies | Replies | Repeated a line | Word for word | Repeated a thought |
+|---|---:|---:|---:|---:|
+| 16:13 | 100 | 13 | 6 | 13 |
+| 17:04 | 145 | 42 | 17 | 63 |
+| Gemma-4-Dark-Orthia-31B | 201 | 43 | 18 | 58 |
+| Gemma-4-Dark-Orthia-Untied-31B | 44 | 12 | 5 | 18 |
+| Nothing said to the speaker since their last turn | 136 | 44 | 19 | 59 |
+| Something said to them | 67 | 6 | 2 | 12 |
+| Nothing at all | 22 | 5 | 2 | 5 |
+| No earlier turn of theirs in the request | 20 | 0 | 0 | 0 |
+
+- **The watch's own figures again:** 13 of 100 and 42 of 145, 63 thoughts in the 17:04 session - patch2's watch on
+  the same replies; 43 of 201 and 12 of 44 by model, as the replay's report has them.
+- **The markers, against the agent's counts:** the prompt kinds 235 / 4 / 3 / 3; the final instructions' combat
+  status in 173 requests (the two headings 170 and 12, both in 9), direct narration 56, merged events 37, recent
+  state changes 39, quests 13; thoughts 3390, time skips 363, location changes 1088, GM cues 112 - all exact. Lines
+  said to someone 5923 and background lines 651: the agent's 5211 and 516 at the start of a message, and those under
+  a location change (gotcha 861).
+- **Fresh Lines' notes:** on both renders of the replay, each request's notes are the index's, all 245; a block in
+  220.
+- **history_events:** the index's figure in 242 of 245. The other three are the player's thoughts, which the index
+  gives as 0 and the panel counts as the request carries them, 15 and 16.
+- **Not the panel's:** 35 history messages read `{{message}}` in place of an event's words - a template SkyrimNet sent
+  unfilled.

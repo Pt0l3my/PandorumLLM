@@ -18,14 +18,20 @@ import os
 import sys
 
 NAME = "manifest.sha256.txt"
-SKIP_DIRS = {"__pycache__", "logs", ".git"}
+SKIP_DIRS = {"__pycache__", "logs", ".git", "powershell",      # + the panel's own PowerShell 7 (v3.98 patch29)
+             "Performance Test",                                 # + the Performance Test's kept results (v3.98 patch45)
+             "Scene Reactions"}                                  # + the Scene Reactions sessions (v3.98 patch47)
 # per-install state is never listed: the two model ledgers, the config, the port
 # file and the owned-take list are written by the panel on the machine it runs on.
 # tts-model-kinds.json WAS listed through patch175, so every update delivered the
 # developer's copy over the user's own and the start-up check then reported the
 # panel's own cache as a changed file. (p177)
 SKIP_FILES = {NAME, "tts-model-kinds.json", "decision-models.json", "model-kinds.json", "fleet-config.json",
-              "panel-port.txt", "tts-own.json"}
+              "basalt-kinds.json",                                        # + Basalt's packs' book (v3.98 patch44)
+              "panel-port.txt", "tts-own.json", "model-hashes.json",     # + the duplicate check's hashes (v3.98 patch17)
+              "publisher-lists.json",                                     # + the publishers' lists kept (v3.98 patch18)
+              "github-answers.json",                                      # + GitHub's kept answers and count (v3.98 patch45)
+              "servers-before-restore.json"}                              # + the servers a restore found, for Revert (v3.98 patch47)
 
 
 def main():

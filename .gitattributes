@@ -19,7 +19,9 @@ LICENSE                 text eol=crlf
 *.rc                    text eol=lf
 *.manifest              text eol=lf
 *.cpp                   text eol=lf
+*.hpp                   text eol=lf
 *.json                  text eol=lf
+*.in                    text eol=lf
 .gitignore              text eol=lf
 .gitattributes          text eol=lf
 

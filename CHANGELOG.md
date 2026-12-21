@@ -4,9 +4,1896 @@ Every released version, newest first. Compiled from the changelog in `README.txt
 which has had a paragraph appended on every release — so this is the real record,
 not a reconstruction.
 
-**Current version:** v3.97 Beta.
+**Current version:** v3.99 Beta.
 
 ---
+
+## v3.99 Beta
+The public release - a fresh install, with v3.97 Beta's settings brought over.
+- **The verifier**: every engine, Python and tool the panel installs - llama.cpp's and audio.cpp's builds, Basalt's builds and the CUDA 13 runtime, PowerShell 7's own copy, the panel's own Python, llama.cpp's and each Basalt build's own Python and environment, the two converters - is matched file by file, by SHA-256, against the release the panel would install for it. After each install or update, from the files it checked (its last stage, Verify); at each start in the background, an install with no record matched against its release once - downloaded, checked against its publisher's sha256, compared and deleted; and when a server, the TTS, the Song Generator or a Build starts - a difference is said on its terminal and in Log › Errors, and the start goes on. Nothing on an install is changed but Python's compiled caches.
+- **Its labels**: "verified · b13518" green, "differs from b13518" or "not verified - no published release / not checked yet" yellow, "being matched" while it runs; each with its tooltip - what it means, then this install's release, asset, SHA-256 and files.
+- **Verify All** beside each Backend Engines page's title, host only.
+- **Install ID: ✅ or N/A** in place of "installed by the panel": given by an install or update through the panel. Updating llama.cpp's or a Basalt build's Python fetches the Python as well as its packages, so both carry it.
+- **PandorumLLM's own files** are matched against the release's manifest at each start - its label on Runtimes - and after its own update, as the update's last stage.
+- **A Basalt build's Python follows the build**: installed with it, in its run; at each update the newest Python inside the release's requires-python with a wheel of every pin - a newer build of its line taken, the environment made again where the pins changed, kept and said where nothing did. A release's requirements.txt pins are read from PyPI's own record. Check for updates lights its Update when a newer build of its line is out.
+- **llama.cpp's converter brings its Python**: installed and updated with it, its packages following llama.cpp's requirements - the panel's lock where it meets them, the newest inside the range from PyPI where it does not - made beside the one in place and tested before the swap.
+- **llama.cpp's Python on Hub › Converter alone**, drawn as Runtimes draws a Python - its line and folding package tree, with its Uninstall.
+- **No "?" inside a label**: its tooltip on hover, kept open by a click. A title's and a button's "?" stay.
+- **Check for updates** in place of Check Now, in the accent colour, on the title's line.
+- **Remote Access**: one switch each, its state in one word, On green or Off grey.
+- **Another program's empty probe** on a server's own port keeps its card, its answer in the server's own words in the dim ink, no fault red; **the same answer again** from the same server is folded into the first card with its count and last time.
+- **Live Network before anything is linked**: GPUs, servers and providers each in a centred row.
+- **Audio Speed: On/Off** in the terminals' Options, on by default; the tag's figure in the realtime ink.
+- **The Providers menu in four columns; Options in a grid** that fits inside the terminal.
+- **Test providers arrive switched off**; an off provider not linked is not drawn on Live Network, a linked one greyed.
+- **v3.97 Beta's settings into a fresh install**: the Start-up checks offer them - the GPUs, server cards with models, parameters and providers, your own providers and your choices; not the engines, measurements, caches, generated launchers or logs. The old model folders are used where they are, the Sample Vault and Voice Vault copied in; the old folder is only read. v3.97's own Update puts v3.99 in a new folder beside the old one and opens it there.
+- **The Start-up checks install llama.cpp for the cards found**: CUDA for NVIDIA cards, Vulkan for others, both for both.
+- **Diary's grammar rail has its own switch**, and on a server running Basalt without its GBNF grammar it stands aside by itself - Basalt refuses a request with a grammar - the switch greyed with why and kept as set; the target rail likewise.
+- **The README** is the guide for a new install; the release history is HISTORY.txt beside it.
+- **Tooltips, guides and Settings › Permissions** updated for all of the above.
+
+## v3.98 Beta patch61
+- **Basalt Build's map names its tensors**: each row of the map lists its tensors' names and RP labels, the full-attention layers' numbers are pilled, and the strip shows the head (lm_head, or embed_tokens when tied), the embeddings, the norms and scalars, and vision. A card on hover gives a layer's kind and its attention's shape, each tensor's name, shape, form and name in the pack, the layers that lack it, and the head's own file. Read from the checkpoint's headers on this PC; nothing is changed.
+- **An untied head counted once**: the Build's size estimate counts an untied Gemma 4's head as Basalt writes it - FP8 rows - so it matches the tied checkpoint's.
+- **File**: the Build's written line and each Build History row have File, between Log and Build again - Windows' Explorer on the pack's folder with the pack selected. A pack no longer in the Models Folder draws none and says so.
+- **The Quality check's references**: listed as the imatrix list is - those in the references folder, those added, and Basalt's published assistant-only references of the pack's family with Get now (its sha256 checked). Each is matched by its own header: built from this checkpoint, the same family, or another model, which is not chosen. A reference dropped or picked is copied in; a file that is no reference is refused.
+- **RP labels where they apply**: per-layer embedding tables and their gates are [input], hyper-connections [streams], draft heads [draft], an indexer takes its layer's attention label, and whatever llama-quantize keeps is [kept]. A linear-attention row says why it has none. The strip's chips carry theirs and the legend lists the two new labels.
+- **llama-quantize's keep rules as llama.cpp b13518 has them**: rule by rule in its order, each architecture's its own - Inkling 2's, Zaya1's, Metis16's, Kimi-K31's, Xing4's, Raon-1's and Hy4-flash's added.
+- **A Basalt start leaves out what its pack does not take**: per-layer embeddings, vision, a drafter and the keys Basalt scopes to some models are written only for a pack that takes them. The card keeps its value, its greyed rows follow the same rule, and the start's terminal says what was left out. (A Basalt-Ampere server refused "--ple-io" for a pack with no per-layer table.)
+- **The packs a Basalt build cannot run**: every Gemma 4 pack on Basalt-Ampere (its prompt path is FP8, for RTX 40 and newer), a Qwen4 pack's hc_fp8 section there, MXFP8 experts on Basalt-Ampere and Basalt-Ada, packs in parts and newer architectures by version. Red in the Model menu with "Not supported by <build and version>" and the reason under it; the start is refused and names the cards that run the pack.
+- **A Basalt engine's end is said, and its server stopped**: when a serving Basalt server's engine exits, crashes, is ended by its watchdog or does not start again, the allocation box shows its end and last error in place of the GPU counters' line, the allocator log records it, and the panel stops the server once, as its Stop does, the card saying why.
+- **The Final Check names its cards**: each card on Basalt and whether its build runs the new pack.
+- **Tooltips, guides and Settings › Permissions** updated for all of the above.
+
+## v3.98 Beta patch60
+- **A Basalt server is started once its weights are loaded**: Basalt prints its "ready" line when its port opens, before it loads; the panel now waits for its "weights loaded" line, so Launch All no longer starts the next server beside a Basalt load still in progress.
+- **A failed Basalt start says so**: after a failed start Basalt answers its port until its process ends; the panel reads its log too, so a start that stopped gets no serving line and no warm-up, and the fleet terminal names Basalt's own error.
+- **"Loaded in" from each server's own start**: a server the fleet launcher starts after the Basalt servers no longer carries their wait in its time.
+- **Windows' page-lock cap named**: a Basalt start that stops out of memory after locking its experts' backup copy says the copy's size, that Windows caps the RAM the GPUs lock (half the RAM by default, across the cards) and that Resident budget caps the copy - with the copy its last start that served took.
+- **The RAM check before a Basalt start reads again**: every 10 seconds, five times, each wait said on the fleet terminal, before it refuses the start; Terminate ends the wait.
+- **llama.cpp's own Python on Runtimes**: its install shows the progress bar and Stop, as on Hub › Converter, and the page repaints when it ends; while it was made from another Python, its row and words say so. It follows the newest Python line the panel's package lock covers in full - 3.15 - and updates to a newer line beside the one in place, the old one removed once the new one passes its test.
+- **The panel's Python shows only its own line**: the older python.org lines and their Uninstall are gone from Runtimes.
+- **Server list**: a switch under Settings › Permissions › Remote Access, off by default. While on, /fleet.json on the panel's port gives a program on this PC, or on a PC Remote Access lets in, a read-only list of the servers - name, port, state, model, context, engine, whether its port is forwarded, and the model's name, kind, family and size as the panel read them. No folders, keys, logs or addresses.
+- **Install receipts**: everything the panel installs - each llama.cpp, audio.cpp and Basalt build, the CUDA 13 runtime, PowerShell 7's own copy, each own Python and environment, the converters - leaves a receipt of where it came from and each file. At each start the panel compares sizes and dates (by content only where one differs), says in its log whether each install is as installed, changed since, or not installed by the panel, and shows it beside the install. Log › Save checks by content first and packs install-check.txt. Receipts hold no paths outside the panel's folder, and no names or addresses.
+- **Wrapped labels**: a label whose text wraps keeps its box, and its background stops after its text's last line instead of filling the rest of the row.
+- **Live Network**: no "no GPU" box - a server with no GPU stands in line beside the others.
+- **Hub › Converter › Basalt**: Basalt's Python has its Install, Update and Rebuild on the converter's card, with its progress bar; Uninstall stays on Runtimes.
+- **The Build's experts in MXFP8**: three toggles - None, Layers, All. With Layers on, a click on a layer's Experts cell in the map makes it MXFP8 and a second click takes it back; nothing is typed.
+- **A checkpoint's own head file**: an untied model's output head in a file of its own, named by its index, goes into the Build's view under a shard's name, so Basalt's converter takes it; nothing in the checkpoint is renamed.
+- **"Converts" from Basalt's own check**: selecting a checkpoint, and pressing Build, runs Basalt's own reader on its files' headers in Basalt's Python; a refusal shows Basalt's own sentence and the Build waits.
+- **Tooltips and guides** updated for all of the above.
+
+## v3.98 Beta patch59
+- **Basalt servers start first and alone**: Launch All, the LLM button and a Basalt card's own Start start each Basalt server in the panel, one at a time and ahead of everything else, once nothing else is loading - a llama.cpp, TTS, song or lip-sync server is waited for. A llama.cpp server on the Basalt server's card is stopped first and started again once Basalt serves or fails; the page asks once before anything is stopped. Then the rest of the fleet starts, then the TTS, song and lip-sync servers. The fleet terminal says each wait and how it ended.
+- **No timer on a launch wait**: a wait ends when the server it waits for serves, its process ends, or it is stopped.
+- **A RAM check before each Basalt start**: its RAM parts (from this pack's last run on this card, else its header), Basalt's 1 GiB load floor and the card's RAM reserve against Windows' available RAM; short, the server is not started and the notice names the settings that free the most - Per-layer embeddings direct, Vision off, a smaller Checkpoint pool.
+- **Basalt's own RAM reserve by default**: a card's RAM reserve left empty is Basalt's 2048 MiB (the panel's 0 is gone); a card with its own value keeps it. A card with Per-layer embeddings in RAM warns when the table and the reserve exceed the free RAM.
+- **The allocator's Basalt RAM rows**: "Experts (backup) in RAM" when every expert lives on the card, with what the copy serves; "Image encoder (pinned)"; "In shared memory · page-locked RAM" on a Basalt server; Basalt 0.7.2's in-RAM n-gram table read as RAM.
+- **Basalt's converter**: each base defaults to its published pack; Qwen4 35B A3B's n-gram table IQ4_NL, dense projections and head as int8 rows, and Basalt's published layout - two passes after the Build, the hyper-connections as FP8 rows and one copy of each tensor. The sizes are named (~10.7 GiB for the table at IQ4_NL, ~20.3 GiB at Q8_0).
+- **Runtimes: the panel's Python and llama.cpp's Python apart**: the panel's Python has no package list; llama.cpp's Python is its own field with the converter's packages and Hub › Converter's install button.
+- **The panel's Python updates to any newer finished Python**: winget is asked for every line from the one in use up; the launcher and StartPandorumLLM.bat take a finished Python first, then 64-bit, then the newest - no top minor. A new PandorumLLM.exe.
+- **Uninstall for every engine, runtime and Python**: each llama.cpp and audio.cpp build, llama.cpp's Python, the CUDA 13 runtime in Basalt's folder and an older python.org Python line (by winget), as Basalt's builds had at hotfix1; refused while what it runs is up.
+- **Smaller fixes**: the Audio Speed tag reaches the Proxy terminal; a row that waited for its server shows its own seconds beside its ⏳ mark; a card's settings line names each row a pack switch changed, and a row's save still pending is sent before the pack changes; the Proxy Watch names a Basalt server's pack and Basalt's own time; a card's stop notices end once it serves (its Server Terminal keeps them).
+
+## v3.98 Beta patch58
+- **Basalt for RTX 40 and 30-series cards**: Settings › Backend Engines › Basalt has a field for each build - **Basalt** (RTX 50-series, upstream's), **Basalt-Ada** (RTX 40-series) and **Basalt-Ampere** (RTX 30-series), each from its own GitHub repository - then the CUDA 13 runtime they share; each build has its own Python on Runtimes. A server card's Engine menu offers the build its card runs, and its settings are kept for each build apart: nothing set for one build moves to another.
+- **What each Basalt release can do**: the panel reads it from the build's own files (from 0.8.0 its flags list), else from its own table of Basalt's releases. On a server card, a setting or a choice the installed build does not take is greyed with why, and a pack its build cannot load is marked. An update unlocks what it brings; going back to an older release locks it again, and nothing it does not know is written to its config. A build's install replaces its folder whole, so a step back leaves no newer file behind.
+- **Basalt's newest models**: Muse Glimmer 1.5 30B is a pack search filter on Hub › Models › Basalt (Basalt 0.10.0), with its pictures encoded in the engine and its DFlash 2 drafter read; Mistral 5 Nano is known too. Hub › Converter › Basalt lists Muse Glimmer 1.5 30B, Mistral 5 Nano, Qwen3.8 27B and Inkling 2 Mini, BF16 safetensors included, each saying which format Basalt's converter takes and that llama.cpp's Converter takes the rest. llama.cpp's model search has Muse Glimmer 1.5 30B, Mistral 5 Nano and Inkling 2 Mini as bases.
+- **Basalt converter's Imatrix**: step 3 is llama.cpp Converter's own list - the imatrices in the work folder, the ones you added, and Hugging Face's that fit the checkpoint's routed experts, each with Get now; drop, Add manually and Look again. One chosen on Hugging Face is fetched first when you press Build. Basalt computes no imatrix, so there is no Compute one.
+- **A checkpoint's stray safetensors file**: a .safetensors that the checkpoint's own index does not name (Qwen4-35B-A3B-StyleTune's edit.safetensors) is not fetched for Basalt's converter, and a Build leaves it out - convert.py reads the checkpoint through a folder of links beside it, removed when the Build ends. Nothing is deleted.
+- **Check Now** beside each Backend Engines page's title - llama.cpp, audio.cpp, Basalt and Runtimes: asks for the newest releases at once, instead of waiting out the hour an answer is kept.
+- **The TTS Server field**: **TTS model**, **GPU for TTS**, **Audio Transcription model** (moved here from Reference Transcripts and always shown, greyed with the reason while no recogniser is loaded) and **GPU for Audio Transcription**, the four menus one width.
+- **TTS sliders**: an arrow key on a slider under the pointer changes that row alone; its save redraws that row, so the page no longer moves and the slider stays where it was.
+- **The TTS Optimizer**: its right edge clear of the scroll bar; a Sampler Guide card opens above it; the run log twice as tall and resizable from its corner; Codec window and Codec overlap move together; a side that lost a line says so instead of 0.00x and +0%. **Ask a model** now says what each row costs in speed and frees in VRAM, and when a run runs out of memory it lists the rows to lower in order, cheapest in speed first - CPU expert layers and disk placement last.
+- **Drama 3's defaults**: Codec window 16 with Codec overlap on, so a long line's decode fits beside the model; the first-start fit counts it.
+- **Song Generator**: songs are as long as their lyrics need - ACE-Step's planner chooses, YuE2 follows its lyrics, MiniMax Music 3 and HeartMuLa get a 480 s ceiling and end where the song ends. ACE Music V1 Flash is greyed in the menu until audio.cpp keeps its own song length (a config that chose it starts MiniMax Music 3); its AceStep bridge switch now saves and Panel song control describes its songs, ready for when it comes back. ACE-Step's bridge row is shown greyed and on. The Song Guide names every generator sung through the converter.
+- **Hold clocks without a flash**: the clock-hold tasks run nvidia-smi directly, outside the desktop, so no window flashes as a server starts or stops. Tasks made by an older panel are made again once - Windows asks once.
+- **Hotfix1**: Basalt-Ada and Basalt-Ampere no longer say an update is available right after their install (the forks' programs report only the base version - the panel now records the release it installed); Basalt-Ampere's Python installs (its release's requirements file has Windows line endings), and so does Basalt 0.7.2's and 0.7.3's; **Uninstall** beside Install / Update for each Basalt build and for each build's Python - the CUDA 13 runtime, a card's settings, packs and launchers stay.
+
+## v3.98 Beta patch57
+- **A Basalt server starts first on its card**: in Launch All and the LLM button, every Basalt server starts first, wherever it is listed, and a server on the same card waits until Basalt is serving. Basalt 0.9.0 counts less of a Windows card as free than 0.8.0 did, and a llama.cpp server that loaded beside it first left too little for its context (`--max-context 24576 needs 3426 MiB of KV, 2844 MiB available`). No setting changes. The fleet log says why a server waits, and the wait ends at once if the server it waits for stops.
+
+## v3.98 Beta patch56
+- **The TTS Optimizer, reworked**: one window that opens wide and stays whole; Current and Test drawn the same way, row for row; the window draws only what changed, so scrolling, focus and a playing take are left alone; a run log that adds its new lines; Save buttons that never ask to leave the page and wait until the run's files are written; a GPU clock hold row to try on each side.
+- **Ask a model, as a conversation**: the request is filled in at open and kept up to date (an edited one is kept and says so), names the run it was built from, lists each set of settings tried on this PC with what it did - a crash or a memory refusal said as one - and what was proposed before. Each conversation is kept with its run, shown again when the Optimizer opens, continued with a **Reply** box, and saved as it is shown. A proposal is read against Test: a row at Test's own value is left out, a set already tried is said with what it did, a refusal names the row and what the model wrote, and a row that would do nothing alone says what it needs.
+- **Drama 3 in a 24 GB card**: Windows' commit limit is read and said (with a page file too small, audio.cpp is refused memory a line or two in), the first-start fit is made for each file and counts the recogniser, the codec's graphs and Windows' share of the card, and a crash while serving is said with audio.cpp's last line. New TTS Parameters rows: **CPU expert banks from the file**, **Encoder chunk**, and the **prefill caches**. A long line's whole decode no longer runs the card out: the fit sets **Codec window 16** where a whole-line decode would not fit. The recommended package is now the **Q4_K backbone** - every expert in VRAM on a 24 GB card.
+- **Audio Transcription's own GPU**: in the TTS Server field, the recogniser can run on another card or on the CPU, as its own small audio.cpp server, freeing its memory on the TTS card.
+- **Each value once in every menu**: the value a row runs while nothing is set is marked on its own option, with **↺** to go back to it.
+- **Sliders and dialogs**: an arrow key on a TTS slider saves where it belongs (it reached a server card); a slow drag moves a single step; a refused live save is a corner note, not a pop-up; a dialog over an open window no longer closes it.
+- **Converter and Hub**: a Build's own output is no longer called a name clash - a clash is said when Build or Convert is pressed; Hub maker search lists only a switched-on base's true fine-tunes and clean merges.
+- **Saves** are each a file of their own, written whole before the browser gets them.
+
+## v3.98 Beta patch55
+- **TTS Parameters**: the TTS page's Samplers section is now **TTS Parameters** - runtime rows above the samplers (speed preset, attention, graph memory, weight types, expert placement, prepared voices, codec, context and KV cache). A row the selected TTS's installed audio.cpp does not list is greyed with the reason; each TTS keeps its own rows, with who set them (you, the first-start fit, the Optimizer, a file or a model), and **↺** puts back audio.cpp's own. The Sampler Guide has a card for each row.
+- **Drama 3 at speed**: at its start, its experts are placed in VRAM or on disk by the card's free memory, audio.cpp's CUDA speed preset is used, and its CPU expert layers follow the package (4 for a Q4_K experts file with a Q8_0 backbone, else 0).
+- **A first-start fit for each TTS**: at a TTS's first start on this PC the panel takes the fastest rows that fit the card, and the Audio terminal says why the faster ones did not; a start the server refuses for memory steps down a rung and starts again. A row you set yourself is never changed.
+- **The TTS Optimizer**: **Optimize** on TTS Parameters compares your rows (Current) with a set to try (Test) on this PC - the TTS server restarted with each, the same five lines, voices and seeds spoken - and **Apply** writes Test's rows when they are faster. Every run is kept in the log folder's `tts-optimizer` folder, with no path, name or LAN address of this PC in it; a run can be packed as a .zip; **Ask a model** sends the run's brief to a server of your own fleet and takes back only rows the TTS allows, and says when five runs in a row gained nothing.
+- **Higgs TTS 3**: on an audio.cpp build that offers it, a runaway chunk is taken again inside audio.cpp itself, once, and counted with the time the first try lost.
+- **MakoraTTS 18M Small** (experimental, CC-BY-4.0): a small English TTS that comes as a folder of files; its feelings, styles and sounds are marked the way it reads them.
+- **ACE Music V1 Flash** in the Song Generator, with its **Memory saver** switch. LongCat-AudioDiT2 and YuE2 RS-FTW run from audio.cpp v0.9.8-mr3-acemusic; a start on an older build says so.
+- **Download dialogs**: each repository's files under its own link, largest first, each row with its size, the count and total chosen under the buttons; Space and Enter pick a row.
+- **The Caching Guide and the cache rows**: a **Caching Guide** tab in the User Guide. Server cards gain **Prompt cache (MiB)** (0 by default) and a disk prompt cache that needs a Prompt cache above 0, and say whether llama.cpp shares prompts between slots. A cached provider on a Basalt server keeps its conversation by its session; Basalt cards gain **Conversation cache** and **Conversation disk cache**.
+- **Basalt 0.9.0**: **Reasoning wrap-up** and **Idle conversations** on Basalt cards, written only to a Basalt that knows them. **Quality check** on Hub › Converter › Basalt runs basalt-bench against a reference you choose, with a **Smoke** switch for a short run; its figures are kept in Build History.
+- **llama.cpp b13499**: a **MoE cache fit** switch on server cards; the Converter's **PTQ1_0** type and **target scoring** (estimated or measured - measured asks for an imatrix computed with dKL probes, which Compute one can now do); Nemotron 3.5 Decision 8B in the Converter's Decision models list; the Proxy terminal says the new decision answers (several choices, a number, a box, boxes); three new architectures named.
+- **The panel's own processes and port**: at start the panel knows the servers it started or kept through an update, and no longer reports a kept Basalt server's port as taken by a stranger. A previous session still closing is waited for - a small page says so, with **End it now** - instead of the panel moving to another port; if it did have to move, it takes its port back once free, and an open page or Remote Access viewer follows it.
+- **Hub maker search keeps to the base switches**: a maker's repo built on a base you switched off is not listed (a Qwen 4 35B search no longer lists Gemma 4 fine-tunes).
+- **Patch54's faults fixed**: the Start pop-up for a card a Basalt Build holds names that Build and opens it; a second PC keeps the AI PC's GitHub answers only while they are younger than its own; the GitHub token is never sent off GitHub's API; the fallback when GitHub's limit is reached reads each file's size and marks pre-releases; Save as .zip handles files over 2 GiB; the Performance Test picker counts a request's tokens by its record.
+- **Hover glows and the vaults**: hover glows are no longer cut off by their box, and the vault lists' rows sit in boxes of their own.
+
+## v3.98 Beta patch54
+- **Hub maker discoverability across all five search engines**: added direct `author=<maker>` discovery (cached, bounded concurrency, bare LoRAs and non-LLM utility/image/ASR repos filtered out) when **Untagged RP models** is on across Hub › Models (llama.cpp, Decision mode filtered to decision-capable repos, and Basalt) and Hub › Converter (llama.cpp and Basalt). Added `Geechan`, `Epiculous`, `RicardoEstep`, and `concedo` to the shipped Makers list (43 total), included upscaled/unmatched-size maker repos under **Other / Unmatched**, and forwarded Remote Access viewer Makers lists to Converter, Basalt, and Decision searches.
+- **Basalt allocator UI fix & dense-pack details**: excluded uncommitted dense `KV pool` ceilings from `Total` and from the shared-memory spill check, eliminating false red "Shared memory in use" warnings on healthy dense packs with free VRAM. Displayed dense `KV pool` as a ceiling (`up to X GiB for N positions`) with context/KV precision in its tooltip, and surfaced `VRAM reserve` and load time (`Loaded`) beside `Free once it loaded`.
+- **Audio Speed `0%`-centred signed slider, spacing & terminal bracket toggle**: displayed Audio Speed as a `-50%` to `+100%` signed delta (`0%` = default/off; saved settings carry over), widened the gap between **Speech Rate** and **Audio Speed**, and added a **⏩ Terminals** toggle button on Audio Speed to display `(⚡ 5.18x, ⏩ +10%)` / `(⚡ 5.18x, ⏩ -15%)` inside TTS realtime brackets in terminals (omitted at `0%`).
+- **Voiced thoughts, TTS layout, anger emoji & speed tweaks**: voiced thoughts now follow **Speech Rate** as well as **Audio Speed** (with `stretch:` timing logged); replaced the spoken-line anger emoji `😠` with `💢`; moved **TTS Server**, **Speech Speed**, and **TTS Samplers** immediately below **Installation**; handled `Ming 3.0 TTS`'s 3-step `speed` enum properly (noting basic-template-only behaviour) and noted `DramaBox`'s dual pacing (`Speech Rate` + `TTS Samplers › duration`).
+- **Built-in `Providers.yaml` base**: dropped the non-builtin `llama-cpp` example block from the built-in base so it matches what SkyrimNet seeds.
+- **Logs › Files session breakdown & `.7z` / `.zip` Save dropdown**: showed `(📄 <logs> + 🖼️ <pictures>)` beside each session's total size whenever pictures are present (omitted when 0 B), and turned all three Save archive actions (**Save sessions**, **Save sessions' pictures**, and **Viewer › Make the file**) into format-agnostic buttons with a **Save as .7z** / **Save as .zip** dropdown menu.
+- **Model selector full titles with sideways drag-peek & Basalt Name/Pack file sizing**: sized Basalt Converter's `Name` and `Pack file` inputs dynamically to fit the projected name on both Build Plan and GGUF → Basalt rows; model selector menus now give model titles full width (pushing trailing labels right) and allow holding and dragging any overflowing row sideways to peek, snapping back to the start on release.
+- **Performance Test live per-round speeds & SkyrimNet prompt picker**: displayed each round's prompt `t/s`, generation `t/s`, and time-to-first-token live under the running stage as it finishes, identified the picked SkyrimNet speech request (time, provider, token size) on both setup and result cards, and added a dropdown picker of this session's recent speech requests.
+- **Isolated standalone Python for llama.cpp Converter**: gave llama.cpp's Converter its own `python-build-standalone` CPython (python-build-standalone, checked against its published checksums) so the panel, llama.cpp Converter, and Basalt each run on their own isolated Python.
+- **Basalt Converter QoL parity**: persisted selected model, rows, and open lines across restarts; added one-click **Fetch & Build pack**; saved Build History (flags, imatrix, card, duration, Final Check, log) with **Build again**; added a pre-Build Models Folder disk-space check; hooked Basalt GPU Builds into server Start card-lock warnings; added a **Compute imatrix in llama.cpp Converter** link for Qwen4; and added a **Quality check** button on Final Check.
+- **GitHub API quota handling**: added an optional fine-grained read-only GitHub token in Settings › Backend Engines (lifting the limit from 60 to 5,000 calls/hour), an automatic fallback to GitHub's release pages when the API quota is exhausted, and a second PC reading the release answers the AI PC's panel keeps.
+
+## v3.98 Beta patch53
+- **SkyrimNet samplers kept off unsupported TTS engines with specs installed**: fixed `tts_samplers()` skipping each pack's `reads` filter whenever `audio.cpp` `model_specs/` were present on disk. SkyrimNet's forwarded `temperature` and `top_k` no longer reach Ming 3.0 TTS, Reverb-TTS, VoxMel, or LongCat-AudioDiT2, while explicit user overrides in TTS Samplers still apply.
+- **Prepared-voice seeds stay fixed across retries**: retries no longer increment `seed` when the installed spec marks it as captured during voice preparation (Chatterbox, Pocket TTS), preventing audio.cpp from rejecting retries on an active prepared session.
+- **Single source of truth for TTS sampler metadata**: removed the duplicate chip, group, and Speech Rate tables from the page; the panel now sends them once in `api_state()` alongside `ttsPacks` (and reuses the same helper in `/api/tts-specs`).
+- **Tooltips in place of grey helper lines**: replaced the grey caption under **Samplers for** and the repeated grey note under a disabled **Speech Rate** menu with `?` tooltips, added a `?` tooltip to each of the five TTS Samplers group headings, and showed the disabled reason (`Not available` or `Its own: TTS Samplers › ...`) directly inside the greyed Speech Rate menu.
+- **Audio Speed stretch time reported**: timed the WSOLA stretch step when Audio Speed is not `100%`, excluded it from synthesis duration, and logged it as `stretch: ... ms` right under `prep:` in the TTS line report.
+- **TTS Sampler Guide notes & docs cleanup**: guide `Note:` lines now print `(no default)` instead of `= -` when a spec declares no fixed default; corrected `GLM-5 Next` to `GLM-5.3 Flash` in the patch51 changelog and moved test-environment gate notes out of the product changelog.
+
+## v3.98 Beta patch52
+- **TTS Samplers, per TTS**: moved temperature and top-k out of TTS Calibration into a dedicated **TTS Samplers** section (folded by default, between Speech Speed and TTS Calibration) with 42 chips across five groups (Sampling, Second stage, Speech, Diffusion & guidance, Seed). Reads the installed `audio.cpp`'s `model_specs/<family>.json` for defaults, bounds, descriptions, compatibility-only chips (shown faint), and preparation-captured chips (kept at server-start values and marked `(⟳ restart)` when edited while running). Stored per TTS family with a "Samplers for" selector (following the top selector, with `IN USE` / `NOT IN USE` pill) and a **Reset to &lt;TTS&gt; defaults** button. Existing `ttsCalTemp` / `ttsCalTopK` values migrate automatically on first start. Routes top-level speech fields (`temperature`, `top_k`, `top_p`, `repetition_penalty`, `guidance_scale`, `num_inference_steps`, `seed`, `speed`) top-level and all others into `options`; retries automatically increment a set `seed`. Added `/api/tts-specs` and updated the Audio relay allow-list.
+- **Audio Speed (WSOLA)**: added a single global playback-speed slider (50%–200%, step 5, default 100% = off) sharing the terminal animation-speed slider component (fill, grey sphere trace marker, pulsing OK, Reset to 100%). Uses a standard-library pitch-kept WSOLA time-stretch (~25 ms Hann frames, 50% overlap, ±10 ms cross-correlation search) applied to each finished WAV before SkyrimNet, lip sync, and kept takes — while calibration, runaway, and realtime measurements still read the unstretched take.
+- **Speech Rate (native speed steps)**: added a per-TTS **Speech Rate** menu side-by-side with Audio Speed inside the open **Speech Speed** section. Defaults to **Auto - handled by TTS**; forced **Very slow / Slow / Normal / Fast / Very fast** steps apply on the four packs with native prosody speed steps (Higgs TTS 3, DramaBox, BreezeTTS 2, VoxCPM2) regardless of the Audio Tags setting (**Normal** strips speed tags and adds none; forced steps replace existing speed tags). Engines with numeric speed controls point to `TTS Samplers › ...`; others show **Not available**.
+- **TTS Sampler Guide**: added a third **TTS** tab to **User Guide › Sampler Guide** (beside `llama.cpp` and `Basalt`) with the **Which chips each TTS takes** matrix table drawn from installed `audio.cpp` specs, followed by 26 cards in three families (`Sampling`, `Speech`, `Diffusion & guidance`) whose **Note** lines list supporting TTS engines and defaults. Links inside the TTS tab stay inside `PG_TTS` cards only, and right-clicking any chip in **TTS Samplers** opens its TTS card popover.
+
+## v3.98 Beta patch51
+- **Hub › Converter › Basalt in the llama.cpp Converter's layout**: Sources, Found, This PC, the tensor map (48 px cells wide enough for NVFP4 and MXFP8), and Options (Workers, Priority, GPU, and Expert batch when PyTorch with CUDA is present) now share the llama.cpp Converter's layout and renderers. Get takes any checkpoint whose config Basalt builds, skips files already on disk, and fetches the matching drafter separately.
+- **GGUF → Basalt Converter**: a dedicated tab beside Build converts supported GGUF architectures (Qwen4/Flash-Next, DeepSeek V4.1, GLM-5.3 Flash, Hy4-flash, Inkling 2) directly into `.basalt` packs with Check only (`--dry-run` where supported) and Verify (`--verify`), leaving existing pack files untouched and refusing unsupported architectures up front.
+- **Basalt converter data, vision checks, and pack naming**: fetches `data/draft-vocab` alongside `tools/convert` (needed for Qwen4 MTP conversions) and flags pre-existing installs that lack it. Pack names and filenames automatically reflect their chosen precision (e.g. `-MLP-NVFP4`, `-MX8xN`, `-TEXT`) until edited by hand. Gemma 4 checkpoints missing a vision-to-text projection are caught before a Build begins and can be built text-only (`Vision: left out`) via a temporary hard-linked view without copying weights.
+- **Basalt converter progress, read-ahead, crash detection, and Clean**: Build shows llama.cpp's sticky progress strip tracking the active `.partial` staging file, pace, ETA, CPU, and disk I/O, with line-by-line session logging and `PYTHONFAULTHANDLER=1`. Read-ahead warms the checkpoint and drafter ahead of `convert.py`. A worker that exits mid-task is recorded with its exit code and stops a stalled Build after 3 minutes of no CPU or output. Clean now sits on Basalt's converter page too and includes Basalt checkpoints and expert statistics while refusing to run mid-Build.
+- **Basalt converter numpy switch and Math check**: Options includes an AVX2/AVX-512 toggle and a 60-second Math check (all workers, without wide SIMD, or single process) to isolate unexpected rounding faults.
+- **Basalt v0.8.0 support**: reads version 2 and version 3 packs, including multi-part packs (`NAME-01.basalt`, `NAME-02.basalt`, ...) as one pack and one download; migrates removed KV `q4_0` to `nvfp4` once; reads and offers the `dmtp` drafter when present; keeps the Drafter menu to the pack's own drafters.
+- **Basalt's own Python environment**: installs an isolated `python-build-standalone` CPython into Basalt's `.python` folder (newest minor with Windows wheels for every package in Basalt's `uv.lock`, 3.14 for v0.8.0), verified against its release `SHA256SUMS`, and installs the exact `uv.lock` wheels checked against the lock's SHA-256 without querying the PyPI index. Preserved across Basalt updates. Also skips cleanly on Python 3.10 when `tomllib` is absent.
+- **Hub › Models › Basalt**: now uses the same layout as llama.cpp Models - per-model base cards, tags (none selected by default), Original/Finetune/Merge kinds, Customize Columns, the Updated/Created menu, model trees, and clickable Hugging Face links.
+- **Hold clocks on server cards**: a host-only switch at the top of each card's GPU section locks the GPU's clocks to its maximum while a server with it on runs, and releases them when the last one stops. Registers two per-card Task Scheduler tasks under `\PandorumLLM\` once via UAC (`nvidia-smi.exe` with fixed flags, no literal `C:\` fallbacks).
+- **Basalt server card layout, refusals, and allocator report**: the five sampling rows are now a read-only **Sampler fallback defaults** section showing the pack's own defaults (samplers are configured per provider); **More samplers**, **Fit max tokens** (clamps `max_tokens` to remaining context instead of HTTP 400, with a matching Sampler Guide card), and **GBNF grammar** sit in **Request features**. GGUF/pack float32 values round to 7 significant digits (no more `0.949999988079071`). Proxy refusals name the engine that refused; errors after startup stay separate from a failed start and display as bulleted items below the allocation report. Dense Gemma 4 packs read their KV pool and free VRAM from `engine.log` for both live reports and Launch projections.
+- **M.A.R.A.S and Familiarity providers**: added `maras_evaluations` (1298), `maras_matchmaking` (1299), and `familiarity_assess` (1300) to the default plugins list, shipped `fleet-config.default.json`, and `providers.yaml` (Network Guide updated to 1251-1300).
+- **Drop square, Link, and archive updater**: every install/update field gains a dashed drop square / Add file picker (verifying SHA-256 on the host before keeping, hidden on Remote Access) and a glowing blue **Link** to the upstream release page. Basalt's update pop-ups format their notes as colour-coded bullet points with a release-notes link. The panel updater now also accepts a `.zip` or `.7z` holding a single `fleet-panel.py` or a single release `.zip` (checking manifest size before reading to block oversized manifests).
+- **Server card menus in the Hub**: Hub model selectors (Performance Test, Calibration Test's From, and Basalt Converter's selectors) share the server card's searchable menu, labels, and colour rules.
+- **Converter Work Folder settable again**: unlocked on Settings › Folder Settings with clash checks (not a drive root, not inside or holding the Models Folder, the panel's folder, or any other panel-managed folder) and refused while a converter run is active. Model scans skip it wherever it is set without creating `fleet-config.json` on read-only checks.
+- **Converter download reuse and GitHub rate-limit handling**: converter updates reuse unchanged files from the installed converter or staging folder (keeping `.staging` on failure so retries resume) and wait on HTTP 429/503 with backoff (`Retry-After` or 30 s / 1 / 2 / 4 min). GitHub API calls are logged with remaining quota, release answers are cached for 1 hour (up from 15 min), and an exhausted limit is rechecked after 60 s.
+- **Smooth terminal box growth and emoji font fallback**: terminal boxes lock their arrival lift height (`--rise`), ease rows open and closed (including `min-height`), keep running eases and reshapes continuous, preserve SRE-linked boxes and in-flight voiced rows by identity/take, and clear rewrap jumps when phase-in marks end. Restricted the `EmojiMatched` `@font-face` to `U+0080-10FFFF` so ASCII digits, spaces, and punctuation never render from the emoji font when the page's text fonts are absent (e.g. Linux, macOS, or mobile Remote Access).
+- **Performance Test poll guard**: serialized status polling so a stale response after a run ends cannot throw on cleared page data.
+- **Deferred**: TTS Samplers, Audio Speed, Speech Rate, and TTS Sampler Guide move to patch52; Basalt name-box auto-width, Performance Test live rounds/prompt picker, llama.cpp converter's own Python, and open choices for GitHub quota and extra Basalt converter features move to patch53.
+- **Not run here:** PowerShell execution checks (no `pwsh` in the build environment), live Windows/GPU runs (Basalt 0.8.0 serve/convert, Hold clocks UAC/Task Scheduler, Python 3.14 standalone fetch, 7-Zip `.7z` unwrap, GPU kernel mix on custom GGUF-to-Basalt packs).
+
+## v3.98 Beta patch50
+- **A long line of yours wraps**: a box that opens with a spoken line - the player's own - wraps it at spaces at full size; only a record's own row stays on one line (it held the first row of every box, so a long line of yours shrank its box).
+- **Your lines in the order you said them**: when SkyrimNet asks for your second chunk first, the box shows them in the order asked until the next request shows your words; then the rows move once into the order you said them, each keeping its own time. A line written to the audio log says the order. Characters' lines are placed by their reply, as before.
+- **A spoken line keeps its speed figure** when a thought is voiced between it and its report.
+- **The phase-in slows to rest**: one speed to 0.4 s, then slower over the last half second - 0.9 s in all, the grow and the fade together.
+- **Basalt's CUDA to its version**: the release's line reads the CUDA its own build workflow names ("CUDA 13.0.2 - v0.7.3"), the installed copy the compiler's stamp inside basalt.exe ("CUDA 13.0 (nvcc 13.0.88)"); the CUDA 13 runtime's note says Basalt takes cuBLAS 13 from it.
+- **Drafter speeds in Basalt's Drafter menu**: each drafter's decode speed on that card, for replies and for JSON answers - measured on the card's own replies, or projected (≈) from a measured one by Basalt's own figures for the model. Per-layer embeddings' `ram` says the RAM it takes, read from the pack.
+- **Basalt's menus**: Vision, Drafter and Per-layer embeddings take the whole row and lose their grey "Basalt's default" twin - a card with nothing set shows the option Basalt runs; the other menus' default options are white, as llama.cpp's are.
+- **A server card's one-line menus fit their names**, on llama.cpp's cards and Basalt's: 124 px, longer where the name needs it and the row has room, a letter's width from its label; the list opens leftward, inside the card; a name still too long ends in "…" before the arrow and shows whole on hover ("deepseek-legacy", "engine default", "ngram-map-k4v" ran under the arrow).
+- **The arrow keys step in whole blocks**, as Context size does in 1024s - a tap lands on a clean multiple, a hold creeps: Batch size, Micro-batch size, MoE cache, Generation cap and Reasoning budget in 512s, KV limit per slot and Checkpoint spacing in 1024s; Basalt's VRAM and RAM reserve, Checkpoint pool and Reasoning budget in 512s. Below 0 - -1 and -2 - a tap steps 1.
+- **Save to file in the Payload window**, beside ↺ and ✕ in its Request, JEV and Timed out views: the record as one page - its views, the panel's styles and colours, its pictures inside it - packed alone in a .7z and saved where your browser saves downloads; a picture opens in the reply's field on a click, as in the window. Nothing is kept on the panel's PC. On Remote Access too.
+- **Pictures in the guides**: the Main guide (the eight setup steps on the path a line takes), the TTS, Decision Model, Converter (Build) and Calibration (the way through) guides, and the Sampler Guide - the order the launcher states, nine samplers where it showed six, and Basalt's fixed chain on its tab. A disc is the number of the guide's step that acts there.
+- **Terminal animation speed** on Settings › Customization: a text box's and its contents' apart, 50 % to 200 % (100 % as it is), with OK and Reset (both back to 100 %). A slider moved leaves a grey sphere where the setting stands, gone once OK takes the new place, and OK pulses in yellow until it does. Under them two stand-in Proxy terminals, fed as the terminal is - the proxy's log and the TTS's, each line at its moment - and drawn by its own painter: Current, and Projected at the sliders' speeds. **Instant animation** below the sliders shows boxes and what arrives in them at once, with no animation at all - the sliders, OK and Reset greyed while it is on.
+- **A voiced row keeps its own time**: when a spoken line's audio came back, the time it was asked for took the row's stamp and its new digits phased in on their own; now only its number and speed arrive.
+- **A box fitted to a narrow terminal stays inside it**: it was fitted to the terminal's width with its side padding, so its last letters and its border were cut - in Split View and in any narrow terminal. **And the space under it closes up**: a box scaled down kept its full height in the terminal, so the next box stood further down by what the scale took off - about 16 px under a box of four rows.
+- **The narrator's sample, read right**: a stage direction over 300 characters paired its asterisks across the spoken line after it, so a character's line went out as narration and her sample was taken as the narrator's; a sample heard speaking is never taken as the narrator's.
+- **audio.cpp's "socket send failed" pairs end**: the status check reads the server's answer to its end before hanging up.
+- **The LLM button's launches have their allocator record**, and a fresh panel writes none from the last run's logs.
+- **The update replaces update-helper.py** too: it skipped its own name, though it runs from the update's own folder.
+- **A card switched between engines reads its own engine's runs**, and a reading taken while a server stops is not kept: Terminate on Basalt left "19.3 GiB of this server is in system RAM" on the card's window.
+
+## v3.98 Beta patch49
+- **A card's window keeps its last run after the server stops**: the next start's projection stands above it as one line, as while it loads, and the run under it as it stood while it served - every row, Held on the card and In shared memory as last read, headed by its model, its start and when it went down ("stopped 23:41:07"). A start that failed keeps its report the same way. The full projection is for a card with no run to show. Both engines; Basalt's /metrics parts are kept as last read too.
+- **Targets shows the target selector only, and a new Decisions switch** (Show in this terminal, on by default) shows a decision's other answers - mood, gossip, far, heard, the memory fold and the rest. Targets covers the Meta selector's pick and a decision's speaker and target answers. Both now hide and show the rows already in the terminal, as Thoughts does; the log keeps every row, and a fault row stays in view.
+- **SkyrimNet's narrator sample is narration on every path**: learned from the first line placed wholly in a stage direction, it is named after no one - no pin, no pairing with a waiting dialogue request (which named it after a character three times in the 13 Dec session), no entry in the voice book; its lines read "Narration (<voicetype>)". The names the old pairing wrote at its sample are dropped from the book when it is learned, but the voice's own character's, each said in the panel log.
+- **A cancelled request's SRE mark says its line was carried over**: "(😲 SRE reaction, carried to the next request)" - the line waits for the speaker's next request, as it did; "SRE" in a mark is now a link with the pointer and a glow.
+- **A thought line glows whole on hover**, from its first wave to its last character, as a spoken line does - its words included.
+- **Chip text on the chip's middle**: Thinking, JEV, Timed out and the other chips centre their capitals, not the font's line box (1 px high before).
+- **The terminals' eases at twice the smoothness**: the grow, a row opening, a box reshaping and the glide take one ease-out whose largest step in a 60 Hz frame is half the old one's (6.5% of the motion against 13.4%); the durations are as they were.
+- **Repeat Watch and JEV Diagnostics read on the first visit**: their first read was held while any request of the page was out, so a busy panel showed "Reading the records..." until a scope was pressed.
+- **No false memory warning while a server stops**: the projection waits until the stop has returned and the server's processes hold nothing on the card.
+- **The allocator record's process figures**: kept as read and judged by each report against its own engine's figure; a reading in a process's first 5 seconds - Windows' counters still filling - judges no shortfall, and the record waits for a reading past them.
+- **The TTS server's status check waits for its answer while it speaks** (up to 5 s; the connect stays quick): it read the server as wedged and left two "socket send failed" lines in audio.cpp's log each time.
+- **Faster state reads**: each server's sampler values read once a read, not once per provider (47 log reads became 3). The log readings' cache is locked: a projection failed at a start on "dictionary changed size during iteration".
+- **The update helper names every file it writes**, the manifest included.
+
+## v3.98 Beta patch48
+- **The Basalt report in llama.cpp's form**: Experts, Weights - with the lines inside them: int8 projections, output head, the rest laid out, the token embedding's first rows - Draft head, KV cache (one figure, as llama.cpp's; its ceiling in its tip), Compute and Total, each in Basalt's own words from its start in engine.log; then what is in RAM (experts, checkpoints, token embedding, draft codebooks) and the per-layer table read from the pack; then what Basalt's processes hold on the card and in shared memory, measured as llama.cpp's. "Weights, workspaces and the rest" and "In use on the card" are gone - they counted the whole card, another server on it included; the allocator log keeps the same parts. A Basalt card's menus are as wide as their words ("off (Basalt's default)" was cut).
+- **The Sampler Guide keeps a family's cards together**: each section's cards in named families - Temperature and truncation, Classic penalties, DRY; Model and fit, Context and KV cache, Experts and offload, GPUs, Throughput; Speculation, Draft model, N-gram; Basalt's Model and sampling, Memory, Running - laid out as rows of their own, every card of a row as wide as its share of the row's text so the row ends level; none under 300 px, and a card 660 px or wider sets its text in columns of its own. A resize moves a family's cards among themselves only. N-sigma stands with truncation.
+- **Repeat Watch measures more, and reports on itself and on Fresh Lines.** Each reply's record carries: how much of its spoken line rewords one of its speaker's earlier lines (the share of its content words in one line of a like length, the next-best line's, its word count, how far back) - counted by words, not meaning; the subject it is on (words in two or more NPC lines since the location change, the player's lines left out when they are picked) and how many turns in a row it has held, how many of them the player's; its starred spans inside a sentence, and whether the asterisk rule was in its request; Fresh Lines' version, every field of its version line and its block's size in tokens. The page gains three tiles, a Reworded bar on every rate row, and sections - Reworded lines at 50 to 90%, Held subject, Fresh Lines (versions seen, each note and the reply after it, its run, its cost, with it and without), Asterisks inside sentences per model with the rule and without; a reworded or long-held reply is listed with its chips and facts. The compiled report gains the same sections. Sessions read before patch48 are read again from their payload logs (Read earlier sessions) while those are kept.
+- **Fresh Lines' version line with fields** - 1.0.8's `run`, 1.0.9's `stars` - is taken out before the model, as the bare one was (patch47 left it in), its fields kept; versions are ordered as numbers (1.0.10 after 1.0.9). The asterisk paragraph stays in the request.
+- **What reaches a kept box phases in, whatever it is** - a figure that changes, text at a row's end, an icon, a picture loaded later, a line's speed and its replay link - and what it keeps or loses does not. **A box whose content changes its size eases to it** over the same half second: its edge and tint from its old width, a fitted box's scale from its old one.
+- **Brackets and symbols stand on the row's middle** in the terminals, as the text does - each lifted by its font's own measure.
+- **A TTS line wholly inside a stage direction no longer pins a voice** to a speaker, and the player's name is no longer bound to an NPC's sample.
+- **A load in flight projects nothing**: llama.cpp opens its port only once its model is loaded, so for the whole load the card read as down and its next start was projected against the card the server was filling.
+- **A one-letter spoken line ("A") is placed** where it starts and ends as something said; one inside a sentence is not.
+- **The SRE mark opens its reading**: "(😲 SRE reaction)" - SRE in Scene Reactions' colour - opens the reading that wrote the line. The "no place" mark is gone.
+- **Not run here:** Basalt, your browser's layout and animation, Fresh Lines 1.0.10 in play. Each is your first use.
+
+## v3.98 Beta patch47
+- **Restore default servers can be undone.** Before a restore, the panel keeps the servers as it found them - each one's engine, model, GPU, settings and providers - in `servers-before-restore.json` in its folder; a restore whose copy cannot be written does not happen. **Revert the restore**, beside Restore, puts them back and writes their launchers again; a provider placed on a server since stays where it is, and one on a server the restore made that the copy does not hold goes to the unallocated row - each said. Once reverted, Revert is off until the next restore.
+- **Every option that puts back defaults asks for a held Accept**: Restore default servers and providers, Reset all sampler parameters, a provider's Revert Params, Revert to default launcher, TTS's and the Song Generator's revert, Reset template, Reset the base YAML and Tag Limits' Reset. Accept is red with a red glow and acts only when held for 5 seconds with the cursor on it, counting down in that option's own words ("Restoring default servers in: 5"); let go or move off it and nothing happens. Enter accepts nothing; Escape and Cancel close the window.
+- **TTS's revert asked and then reverted anyway**: its "No, keep mine" answered as a yes. Fixed with the held Accept.
+- **A Start no longer marks another server "launch did not finish"** (your log of 12 Dec, 22:58:45): a card's Start or Stop forgot every server's state, and the next read judged Server 1's Basalt on no answer at all. It forgets its own server's now, and a server with no answer yet is never judged. Basalt's own "ready" line is read as its end of load.
+- **The Basalt report**: its reason is the newest report's (a serving card kept "Basalt is loading"); no Total row - the three parts already add up to "In use on the card"; the third row says what it holds in Basalt's words; the KV says what is held now and its ceiling for its tokens. The next start's projection scales the ceiling.
+- **The TTS player's name follows the dialogue prompt's** on every prompt: a second character played in the same run gets their own name; "Prisoner" is never taken, and seen again it lets the held name go until the new character's name appears. The name typed on the TTS page still wins.
+- **Scene Reactions kept per player.** Each SRE session has its own ID and player and a file in the **Scene Reactions** folder; the panel switches when the prompts name another player - to that player's latest session or a new one - and "Prisoner" starts one awaiting its name. The page shows the live session, an **SRE session** menu (the live one marked; each but the live one deletable, with its confirmation; a choice makes that session live until the name changes) and the log sessions it was played in. Waiting lines survive a restart within 3 minutes; a new log session's journal says what it carried.
+- **A server card remembers its settings for each model**, per card and GPU - MTP, vision, per-layer embeddings, context, samplers and the rest. A model chosen gets its own back; one new to that card and GPU takes the settings of the last model of its type there (same engine, architecture, layers, width and experts, whatever its name), and the Server Terminal says which. The card's own - its GPU, its tensor-parallel pool - stay the card's.
+- **What arrives in a terminal phases in**: a new box fades in over 1 second, growing from its bottom-left corner for the first half; so does anything added to a box later - a spoken line, a thought, a TTS speed, a lip-sync time - while the box eases open to take it. A terminal at its end glides to it. It plays whatever Windows' animation setting is.
+- **The terminals redraw only what changed**: a record no longer re-shades every box as the terminal rolls, so each record parses one box, not 250, and only boxes added or changed are fitted. Measured on a stand-in at 3 records a second: 52 ms per redraw to 18 ms.
+- **performance.log**, one per log session: the page's stalls (a long task, or a frame that did not come) with what the panel's page was doing then - or that it was doing nothing, which points at the browser or the PC - its own slow work, and the panel's slow answers. Every one is written; the slow state read moved here from panel.log, which thinned repeats. Log > Files lists it under Performance.
+- **Not run here:** your PC's browser and Windows animation setting, Scene Reactions in play, Basalt. Each is your first use.
+
+## v3.98 Beta patch46
+- **Basalt's page in the engines' layout** (Settings › Backend Engines › Basalt): two fields as llama.cpp's - **Basalt CUDA** and **CUDA 13 runtime** - each with its line row, what is installed, what it needs and its folder behind its name. **Update** and **Install** open the engines' pop-up - what it fetches, its size and GitHub's sha256 - and the panel installs only what the window named: a newer release published since is said, and nothing is fetched. What did not follow a Basalt install (its converter, its runtime, its Python's packages) is each said, one no longer hiding another.
+- **Basalt's version is read from its own files**: its `BUILD.json` where its archive carries one, else `basalt.exe --version` (0.7.3's archive carries none); the setting that recorded what the panel installed is gone. A basalt.exe Windows cannot start says the CUDA 13 runtime is missing.
+- **The CUDA runtime's version is read from `cudart64_13.dll` itself** - "13.5.76", as NVIDIA writes it - not from the line it was fetched for. The runtime offered is the runtime archive of llama.cpp's newest CUDA 13 build. llama.cpp's and audio.cpp's file versions are read by the same reader now, with no PowerShell.
+- **Update the Converter with Basalt** - a tick at the foot of Basalt's page: Basalt's install or update brings its converter for the same version, whether one was installed before or not; its pop-up says so.
+- **Hub › Converter › Basalt has a Converter field of its own** - Install, Update or Reinstall through the same pop-up. Basalt's release archive carries no converter (its tools/ holds only what the server imports), so it is fetched as llama.cpp's is: from Basalt's repository at your Basalt's version tag - `tools/convert` without its tests, and the `tools/` files it imports - each file checked against its git id, the whole set swapped into `basalt-convert` in the panel's folder. It runs with Basalt's Python as it ships.
+- **The Sampler Guide in two subtabs**, llama.cpp and Basalt, with a **Basalt: model** card that a Basalt card's Model row opens; a jump to a card opens its subtab first. The cards stand in columns, each as tall as its own text.
+- **Performance Test**: the setup column 500 to 560 px, the menus' names whole; each card's state is a label inside the Card menu - free, or what runs on it - and the pill beside it is gone; the model menus are searchable; a Backends run is no longer blocked by two headers that differ - the Match row still says so.
+- **Scene Reactions by conversation** (your log of 12 Dec): each NPC is read after their first reply in a conversation - with that reply, for them alone - then after every SRE Frequency replies of their own (at 3: after their 1st, 4th and 7th). A conversation ends at a dialogue prompt 3 minutes after the last one, or at another place (the location's name before its first comma); what still waited is dropped, and the Overview says why. Readings run one at a time; one that finishes after its conversation ended is not kept.
+- **Every given line is counted** - a line a reply carried was counted nowhere when a later reading replaced it while the reply was out.
+- **Hub's windows close on a click outside them** - Calibration's pool window, the Hub card, Makers and Columns: a press begun and ended outside. A selection let go outside closes nothing; confirmations still close by their buttons.
+- **The large picture window**: its header is the Payload window's - the picture's kind in a colour of its own, its size and file labelled, then the record's state, provider, port, model, time and tokens; the reply is painted as the Vision terminal paints it, and a picture request's reply is in the Payload window too.
+- **A picture's record older than the ring** (about 25 minutes of play) is read from the session's payload log; one that cannot be read says why, instead of loading for ever.
+- **Every terminal tree row is joined**, row to row: typed decisions, targets, actions, folds, repeats and fault rows on the Proxy terminal, and the Calibration terminal's rows.
+- **Not run here:** Basalt, `basalt.exe --version` and the CUDA runtime on Windows; the converter's fetch against GitHub; Scene Reactions in play. Each is your first use.
+
+## v3.98 Beta patch45
+- **The memory before a start, on the card** (both engines). A card that is down shows its next start's projection in its report window: for llama.cpp, llama.cpp's own `llama-fit-params --fit-print` run with the card's arguments (weights, KV cache, recurrent state, compute), and the parts it does not count - the projector and the MTP drafter - as the card's last launch measured them, or from the projector's file and llama.cpp's own size for the MTP state, said as estimates; a part neither gives says it is not counted. The Total reads "of N GiB free" against the card's memory now. When it does not fit, the part whose leaving out alone would let it fit - the projector or the drafter - turns amber, its field on the card glows with "needs about N MiB more than the card has free" and the Server Terminal says it once; when nothing alone would do, the Context field. A warning, not a lock: Start stays live. While the card loads the projection is the report's first line; once it serves it goes. A Basalt card: its pack's header and Basalt's start lines of its last start on the card - weights, the KV for Max context (from the tokens that start held), the draft head (it grows with the context), Basalt's VRAM reserve - the Draft window field marked when the draft head is the part. An MoE pack's experts that go past the card are shown as RAM, then the disk - Basalt's design, not a failure.
+- **Out of memory, said precisely.** A server that dies on CUDA's out-of-memory says what it was doing - encoding a picture, reading a prompt of N tokens, generating, reserving memory at load - for which part, the request, what the card held of what was free at the start, the size llama.cpp asked or that it printed none, and llama.cpp's own words: the report's banner, a row under the part, the card's state beside its port, and its line in the Server Terminal - one wording in all three. The field notice llama.cpp's own line lit (the GPU layers, whatever had run out) is taken down for it. A Basalt start that stopped says Basalt's reason in the same three places; the draft head's what it asked and what was free.
+- **A part the log never named** - one the launch's projection expected (the projector, the MTP state, the draft KV) - says so in amber with its projected size, so a llama.cpp build that stops printing a line shows as a gap.
+- **GitHub's limit, one for the panel.** Every GitHub refusal reads "GitHub's 60 calls an hour for this network are used up - it answers again at HH:MM", for PowerShell, audio.cpp, llama.cpp, Basalt, the Converter and the panel's update alike; nothing is asked of GitHub's API until then. Its release answers are kept in `github-answers.json` beside the panel with the time they were asked, so a restart reads them; the llama.cpp walk reads one page unless a line it needs is not on it; the calls left show in each engine's "?" on Settings › Backend Engines.
+- **Server › Host › Performance Test** (between Server Statistics and JEV Diagnostics): one model's speed on one card - prompt reading, generation, first token, memory, load time, tokens per watt. Three modes: **Model** (by prompt size), **Features** (each stage against Plain - reasoning, prompt cache, KV types, MTP, n-gram, full SWA, parallel requests, vision, answers, engine bench), **Backends** (one model on llama.cpp and on Basalt, matched by both headers, every setting set the same; its Settings table says how alike each is). Each start is a server of the panel's own on the card, on a port of its own, stopped by its pid; the next starts only once the card's memory is back at its baseline. A card with any server running - or a program the panel did not start - is never tested: Run greyed, the card's pill names it, a warning with a link to Server › Servers. The test's Basalt servers keep Basalt's RAM floor of 2048 MiB. The newest 50 results are kept in the panel's `Performance Test` folder; each mode has its Result menu and Compare with. Engine bench runs llama-bench and `basalt-bench --community` as they ship - Basalt's row is written in the Performance Test folder, never Basalt's own. A client's page on its host runs it under Server Card control; a Remote Access viewer reads results only.
+- **Performance Test Guide** in User Guide, after the Sampler Guide - its stage table and its "What identical means" table read the lists the page reads.
+- **Spoken lines are SkyrimNet's lines.** A reply's spoken part is drawn as the lines SkyrimNet sent to be voiced: one row a line, its audio on it - an emphasised word inside a line no longer breaks it into rows. Text no line has covered yet is one row.
+- **The Proxy terminal draws in order, and a box appears once.** One redraw at a time, the feed and its spoken lines in one answer - an older answer never paints over a newer one; a box is patched in place - a row or a figure added to it - never rebuilt, and fades in only the first time its record appears. The same for Thinking, Vision, Audio and the Split View.
+- **A reply's bracket opens with its first text**, marked "streaming", the lines SkyrimNet sends to TTS hanging under it; the record written at the reply's end fills the same bracket. A stream that never finished says so after two minutes.
+- **The page stays quick during play.** A terminal's answer is kept while the files it reads are unchanged - one look at each file's size and time - so the many redraws a turn asks for cost nothing; a server's speeds are read again only when its log has grown; the panel's state profiler runs up to three rounds a session while the reads stay slow.
+- **Basalt's Python: one rule for its button** - Install with no environment, Update in amber when Basalt names other packages or the environment was made with another Python (its pill says which), greyed when current; **Rebuild** appears, in red, only when the environment fails its check (its python.exe does not start, or a package Basalt names is missing).
+- **Basalt's Model menu** labels each pack as llama.cpp's menu does - architecture, MoE or dense, its drafter, vision - the pack's name green; its menu rows say what "not set" means (Basalt's default, or the panel's), Vision lists what the pack's architecture takes (dynamic only where the engine encodes images itself), and a disabled row says what holds for the pack ("no vision in this pack", "mtp - the pack's only drafter").
+- **Two packs of one base share Basalt's cache folder**: they start one after the other, their shared engine.log is packed once, and each card says it shares the folder.
+- **A Basalt card's Launch reads its pack**, not a llama.cpp model it once had.
+- **A card's notice glows on what it names, snug** - a menu, an input, a switch, the port capsule for the card's own state, the GPU line's text - never the whole row.
+- **Host and client: the same panel on both.** Each sees the other's version (Server › Client's drawer, Remote Access's "Host's panel" row), green when it is the same panel - the same release and build - amber when not; while they differ nothing is relayed but the hello. A client's Basalt card is driven from its host under Server Card control.
+- **A TTS start that exits at once says why**, in audio.cpp's or the pack's words, and takes no other start in its place unless audio.cpp named that part.
+- **A TTS warm-up after each TTS server start** - one short line in the newest voice, kept nowhere - so the first line of play is not the slowest; Launch All's "fleet ready" waits for it.
+- **The lip-sync server loads its emotion model at its start**, with the others it remembered.
+- **Basalt's warm-up asks for no thinking.**
+- **The Payload and Vision picture windows close on a click outside them.**
+- **The allocator report's arrow sits centred** between a size and where it went.
+- **The session viewer shows the Vision terminal** - a session's file now carries it, its pictures with the records'.
+- `github-answers.json` and the `Performance Test` folder are per install: in `.gitignore`, and the release manifest never lists them.
+- **Not run here:** the Performance Test, the projections and the out-of-memory words on a real card or Basalt; GitHub's limit against GitHub. Each is the owner's first use.
+
+## v3.98 Beta patch44
+- **Audio models from audio.cpp's newest work** (the upstream check of 11 Dec). None of the three was run here: each is written from audio.cpp's own spec and docs, and its first use is yours.
+- **TTS: LongCat-AudioDiT2 NAR 3.5B** (Meituan; voice cloning from a sample and its transcript, English and Chinese, MIT) is offered and downloadable - F16 (audio.cpp's default) and Q8_0. It is on audio.cpp's main, in no release yet: it runs on the first release after v0.9.8, or a build made from main; a start on an older build goes ahead and says why it may not load. It is large - all of it on the TTS's card - and no speed or memory figure is published.
+- **Song Generator: YuE2 RS-FTW 4.6B** - two more mixes of YuE2 (Q8_0 and BF16), each one self-contained file; the same prompts and settings as YuE2 3B. Also on audio.cpp's main only, said at the start the same way. Its weights are CC BY-NC-SA 4.0. The generator is now listed as **YuE2**, its mixes naming 3B or RS-FTW 4.6B.
+- **Audio Transcription: Cohere Transcribe 2.0** (audio.cpp v0.9.8; Apache-2.0) - 14 languages, Nano (450M, audio.cpp's default) and the 2B, each Q8_0 and BF16. It writes what is said, fillers included; told the language, or Auto. Greek and Vietnamese join the Recognition language menu for it.
+- **ZONOS3-Mini's "Numbers read as written" notice now follows the audio.cpp installed**: it shows on builds before v0.9.8 only - from v0.9.8 audio.cpp rewrites numbers by default (Portuguese excepted, said in the Guide's note). **Reverb-TTS's note** no longer says "in no release yet": v0.9.8 carries it.
+- **The player's name: nothing from another session.** A spoken line in the player's own voice no longer takes last session's player name while this session's prompts have named no one: it carries what they say - "Prisoner", marked as the game's placeholder - and "Player" before any prompt. The name this session's prompts give is used as before.
+- **llama.cpp's newer architectures** (read at b13190): zaya1, raon1 and inkling2_loop join the models whose memory cannot be rewound (the server card's Context checkpoints note); rnd1 is read as a diffusion model.
+- **Basalt, after your test session of 11 December** (none of it run on an RTX 50-series card here - your next session is its test):
+  - **Its memory on the card and in the allocator log.** The panel now asks Basalt's `/metrics` for the format it reads (Basalt answered JSON, and every card said "its /metrics gave no memory figures"); a Basalt launch writes its record in the session's allocator log once it serves; and what Basalt says as it loads - loaded, on the card and in RAM, the RAM floor - is the report's second source.
+  - **Its model named** in the payload and Repeat Watch records, the decision diagnostics, the routing and the statistics.
+  - **Samplers follow the engine.** A provider's dials stay as you set them; on a route to Basalt only what Basalt applies goes out, by Basalt's names - typical sampling and XTC only while the card's More samplers is on. DRY and top-n-sigma, which Basalt has not, are kept on the provider and said once in the panel log. A new dial, **rep** (Basalt's repetition penalty), shows and goes out on a route to Basalt alone. The Repeat Watch records what Basalt applied and what it was sent and does not apply. A field SkyrimNet itself sends passes as it came.
+  - **Its warnings and errors** - RAM low, a request that waited - in servers.log, Log > Errors and the card's Server Terminal, in its own words. **Log > Save** packs the session's lines of Basalt's `engine.log` for each pack a Basalt card runs - the one file the panel reads outside the folders you point it at (the Permission Tree says so).
+  - **A warm-up** once a Basalt launch serves: one request of the panel's own, straight to its port, a few thousand tokens of plain text and one token out; the terminal says how fast it read it, and Launch All's "fleet ready" follows it.
+  - **RAM reserve is 0 unless you set it** - the panel's default, written into Basalt's config (Basalt's own is 2048 MiB); its tooltip says what Basalt's RAM guard does and when a reserve is worth setting.
+  - **A pack's drafter is read where its architecture keeps it** - Gemma 4's assistant drafter inside the pack, Hy4-flash's DFly2, ERNIE's and Inkling's DSpark - and "drafter not read" where the panel cannot tell. The row is now **Drafter**: it picks between two drafters a pack holds; drafting itself is the Draft window.
+  - **The card's number rows behave as llama.cpp's**: the box with its step, the slider under it, the arrow keys over a row, and Max context in taps of 1,024 up to the pack's own context. The sampling rows say the pack's own values ("1.0 - the pack's").
+  - **basalt-kinds.json**: a pack's header is read once and kept, beside model-kinds.json - written by the panel, in no release.
+  - **The Sampler Guide has a Basalt section**, and a Basalt card's bracketed names open it.
+- **Launch is greyed until a server's engine has what it needs, and the reason shows under it** in amber, the Backend Engines page that installs what is missing a blue link. Checked before a start: PowerShell 7 (every launch); for llama.cpp, besides its build, what Backend Engines reads of its backend, and the DLLs its CUDA backend loads - without them llama.cpp loads the model on the CPU; for Basalt, as before.
+- **Hub: an engine row, llama.cpp | Basalt, on Models and on the Converter.** Each page keeps its own choice; Calibration is llama.cpp's.
+  - **Models › Basalt**: the bases are the models Basalt's own list names, one card a repository; Search Hugging Face finds the models that carry a `.basalt` pack (Hugging Face lists no model by its files, so it asks for names holding "basalt", or the name you type); each row's size, drafter and vision are read from its pack's header by ranges - a few KiB, never the whole file; Download fetches a pack, checked against the sha256 Hugging Face publishes, into the Models Folder; **Basalt packs on disk** lists yours.
+  - **Converter › Basalt**: Basalt's own converter, run as it ships with Basalt's Python at a below-normal priority. Sources: a checkpoint folder on this PC, or a base Basalt's docs build in one run (Gemma 4 26B A4B, 31B and 12B with their assistant drafters, Qwen3.6 35B A3B) - its checkpoint fetched into the Converter Work Folder first, each file checked. Each row is one of the converter's own flags; **Check only** is its `--dry-run`. Its lines are kept in the session's basalt-convert log, under Hub & Converter on Log › Files.
+- **Runtimes: llama.cpp's Python and Basalt's Python**, one layout; each package tree folds whole from its head, folded as the page opens. Basalt's page keeps its release and its CUDA runtime.
+- **llama.cpp's other "failed, then recovered" allocations** (read at its master of 11 December): compute buffers reserved again without pipeline parallelism - its allocation lines before it amber with it - and a file read through buffered I/O.
+- **Not in this patch, on the plan:** the out-of-memory report and the memory projection before Start (its showcase first); GitHub's rate limit; the Vision terminal in the session viewer.
+- **Looked at and not added:** VelvetVoice (audio.cpp does not run it - held until it does); YingMusic-Singer-Plus (needs eSpeak-ng installed for English, which audio.cpp's release builds do not carry, and a melody recording - a different tool); Magenta RealTime 3 (accompaniment, no vocals); BS-RoFormer-SW and DBS (stems the panel has no use for); CosyVoice3 / Chatterbox voice conversion (speech, not singing); Libra-TTS and GigaEdge TTS (preset voices); Qwen-Audio-Jev (audio classification).
+
+## v3.98 Beta patch43
+- **Basalt, a second LLM engine (stage 1).** Basalt (github.com/jesdga95/basalt) runs NVIDIA RTX 50-series cards only and loads its own `.basalt` packs, never a GGUF. **Built without a run**: there was no RTX 50-series card and no Windows where it was written, so every part below follows Basalt's own repository (read at 0.7.3) and its first real start is yours.
+- **Server card: Engine, chosen first.** Every card has an Engine menu above Model. Basalt is always listed, greyed with its reason until the server is allocated to an RTX 50-series card and Basalt is installed. With Basalt chosen the card is Basalt's own: its Model menu lists the `.basalt` packs under the Models Folder, and every row is one of Basalt's settings under Basalt's own name - nothing of llama.cpp's card is drawn, and each engine keeps its own settings on the card. The chips under Model (architecture, drafters, vision, per-layer table) are read from the pack's header.
+- **Its launcher and config.** A Basalt card writes a `basalt_config.json` (Basalt's version 2 format) and a launcher that starts `basalt.exe serve` on it, the card's GPU the one card Basalt sees. A start is refused, with the reason, when the card is not an RTX 50-series one, Basalt or its Python is not installed, the CUDA 13 runtime is missing (the DLLs `basalt.exe` asks for are named), or the pack is cut short.
+- **Settings › Backend Engines › Basalt** (between llama.cpp and audio.cpp), three installs, each on its own button: **Basalt** from its GitHub release, checked against GitHub's sha256; **Basalt's Python**, an environment of its own inside Basalt's folder with the packages Basalt's `requirements.txt` names, each wheel fetched from PyPI against the sha256 PyPI publishes - where PyPI has no wheel of a pinned version for the panel's Python, the nearest newer one that has, said on the page (on Python 3.15: MarkupSafe 3.0.4 for 3.0.3, PyYAML 6.0.4 for 6.0.3); the **CUDA 13 runtime**, which Basalt ships without - llama.cpp's CUDA 13 folder when that build is installed, else fetched from llama.cpp's release into Basalt's own folder.
+- **Settings › Folder Settings:** Basalt Folder, under llama.cpp's - the panel's own, as every engine's.
+- **Proxy:** a request for a provider on a Basalt server has the fields Basalt answers with an error left out - mirostat, a sampler order of its own, the extra samplers while More samplers is off on the card, a GBNF grammar while GBNF grammar is off - and the panel log says once which.
+- **Report:** a Basalt server's memory window shows what Basalt itself reports once it serves: experts, KV and the rest on the card, experts in RAM and on the disk.
+- **The player's name.** "Prisoner" is the game's placeholder until a save's name is in, and SkyrimNet writes it in its first prompts; the panel took it as the player's name and never read a prompt for the name again. It is now treated as a placeholder: the panel keeps reading its trusted marks until one gives another name, never puts the placeholder over a name it holds, and uses last session's name meanwhile. Takes already filed under Prisoner stay where they are.
+- **Not in this patch:** a memory projection before Start (with the out-of-memory report, next patch, for both engines); Basalt packs on the Hub; building a pack from your own models; a Basalt section in the guides - each of its settings is explained on its row's tooltip; the Launcher File pages (Creator, Inspector) are llama.cpp's and unchanged - a Basalt card's launcher and config are written by its card alone; no check of a Basalt card's settings against the installed `basalt.exe` (llama.cpp's Validate has no Basalt twin yet); Live Network shows a Basalt server as any other, its engine named on the card only.
+
+## v3.98 Beta patch42
+- **The Proxy terminal no longer freezes when a payload arrives.** Each read of the page asked for the log folder a hundred times and searched it by pattern forty; with a busy disk every one of them waited. The folder is now read once and remembered until it changes, and the launcher folders are read again beside a read, not inside it. On a log folder of 6,000 files a page read's worth of terminal lookups went from 43 ms to under 2 ms here.
+- **Vision Terminal** (Proxy, between Thinking Content and Audio): every request that carried a picture is a bracket - what was asked, its pictures as thumbnails, the reply. A click on a thumbnail opens it large with the reply beside it and the job's other pictures a step away; a click on the header opens the payload window. It has the Thinking terminal's bar - Timestamps, Adjust, Separator, Clear, Full window - and is a feed of the Split View. A picture no longer kept is said in its place. The session viewer does not carry this terminal yet.
+- **Payload window:** a request's pictures stand in a row at the foot of REQUEST PAYLOAD; the request names each in one line where it stood. A click on one shows it in the RESPONSE PAYLOAD field in place of the text, and its X brings the text back.
+- **Log page:** **Save** packs the ticked sessions' logs without their pictures; **Save pictures** packs the pictures in an archive of their own (greyed, with its reason, when the ticked sessions hold none); the viewer's archive keeps its pictures. **Begin a new session** starts fresh log files without a restart - a running server keeps writing its own log under the session it was started in until it is next started. The row's buttons stand apart, each "?" beside its button.
+- **Audio Cache, a character's takes:** the panel's player at the top - pause, seek, the length - loaded with the take you choose; **Open in folder** (Windows' Explorer on the Saved Audio Folder, the take selected; the host's page); **Download**; a wider window with the columns apart, each take's length, the chosen row marked.
+- **Converter:** the Build page's toggles have their "?" beside their words; the strip's words are a white row of their own above a bar of one length; **Threads'** "?" says which tools take it - llama.cpp's Python converter takes no thread count. **Read the source into RAM ahead of the convert** (Options, on by default): while Convert runs, the panel reads the safetensors ahead of llama.cpp's converter in large blocks, within half of the free RAM - the whole source when that holds it - so the converter finds them in memory. The converter itself is not changed.
+- **From the 8-9 December files, now part of the release:** Qwen 4 35B A3B among the Hub's and the Converter's bases; a tokenizer in a repo's subfolder; a stopped Build remembered across sessions with Resume; a Build takes up an earlier Build's work file; a tool's pace on the step line (CPU, reading, writing), counted over the tool's whole process tree; a safetensors index whose total counts tensors its shards leave out is no longer refused; the allocator report shows the MTP state buffer and the vision projector of llama.cpp b13077; an allocation llama.cpp recovers from is a warning, not an error; a server card chooses a model's own projector, MTP head and per-layer table by itself and remembers your choices per model; the per-layer rows show only for a model that has a table; a notice's glow sits on the menu itself.
+- **Not in this patch:** the out-of-memory report and the memory projection before Start, and the GitHub rate-limit handling, stay on the plan for the next one.
+
+## v3.98 Beta patch41
+- **Qwen4 and its kin on the server cards** (llama.cpp b12376 and later): a group **Experts and memory** - **Experts on CPU** (off, all, or the first N layers: `--cpu-moe` / `--n-cpu-moe`), **MoE cache** and its **CPU share** (`--moe-cache-mib`, `--moe-cache-cpu-share`), **Lazy mode** (`--lazy-mode`, for a model with a per-layer embedding table) and **Dense FFN layers on CPU** (`--n-cpu-ffn`); and **Per-layer embeddings** under the vision projector (`--ple`), drawn only for a model that has the table. A row that does nothing for the model or the other settings is dimmed, its reason in its tooltip; a warning only where llama.cpp refuses to start.
+- **The allocator report shows the parts a launch loaded:** the MTP head under Weights, the MoE cache, the experts and layers your settings keep in RAM, and the per-layer embeddings - on disk, read on demand, or held in RAM. None of these raises "RAM Offload Detected!" any more.
+- **The Build page:** part 4 is **Plan**; **Remove the safetensors after build** is a toggle, off by default; the **Build** button stands on the left in its earlier look, a slight glow at rest and the full glow on hover. **Per-layer table as its own file** and **MTP head as its own file** (toggles, off by default, for a model that has them): llama.cpp's converter makes the part a file of its own at Q8_0 and the quants without it, so one serves every quant.
+- **Hub:** a quant's fit on your largest GPU leaves out, once its header is checked, a per-layer table and an MTP head - neither goes on the card.
+- **Calibration > Harvest:** a "?" on each column's title; a row's click opens the pool's window - its figures, and its growth drawn large with each session's date.
+- **Guides:** the Sampler Guide's entries for the new rows; the TTS Guide on thoughts and Skip Narration; the Permission Tree names the Build page's imatrix reads; Clean's and History's words brought up to date.
+
+## v3.98 Beta patch40
+- **The Converter's Build page, made simple.** Four parts, one under another: **1 Quant** - the type, HB16, XL, Vision and Target on one row; **2 Tensors** - the map, and a click on a tensor brings up its precision; **3 Imatrix** - one list, always shown, laid out as the model search's table: the work folder's, the ones added, Hugging Face's, Compute one and None, with the Calibration test under it; **4 Name and result** - the file's name as a text field you can change (a name the Models Folder already has is said under it), the selections (no imatrix said in the warning colour, with what was found for the model), the projected size and BPW, what your precision changes add, what the Build fetches first, the disk and RAM against what is free, Hardware, and Remove the downloaded safetensors. The **Build** button is alone under the field, and looks and lights as the panel's other buttons do.
+- **While a Build runs** a strip at the foot of the window shows the step it is on, its progress bar and Stop, wherever the page is scrolled. **Once it has ended** its Final Check shows under the Build button as ticked rows, as the update window draws its tasks. A Build that stopped says where, with Resume, Restart, Discard and Dismiss. Selecting a model no longer shows its earlier run: the Build line at the top of the page names one that can Resume.
+- **The map's tools are tooltips and notes now:** a cell's tooltip says its family and type first, a family's name its share of the file, a green dot marks what you set and a white dot what HB16 or XL set. **Suggested raises**, under the map, lists the tensors furthest above their kind by the imatrix's own statistics - or by a Calibration test of the model - each with what Q8_0 adds; a name's click selects it on the map.
+- **Target** (llama.cpp b12669 and later): llama-quantize chooses each tensor's type itself to meet a bits-per-weight or a file size, at the lowest error it measures from the imatrix. What you set on the map, HB16 and XL are kept and counted toward it. It needs an imatrix; its state file is kept in the run's folder.
+- **Removed, as asked:** More types, Pin to BF16, Advanced, saved Plans and recipes, Auto-select (the setting too), the map's Showing, List, Colour by, undo and redo, Check and Set by you, the candidates' Accept, 5 Compare whole (and Read in Compare, Make a launcher on the finished card), the Build bar and its Details, the run's card at the top of the page. One Build makes one file: for another type, change the type and build again - the work file is picked up.
+- **llama.cpp:** the DFlash family of drafters - `draft-dflash2` and `draft-lilicorr` - is known; on a build that has llama.cpp's own rule (b12377) every DFlash-family drafter is started with `--spec-type draft-dflash`. **`--ignore-eos` with a grammar** is refused at start since b12489: Launcher Validate and the card's check say so first, in llama.cpp's words. New architectures in the panel's tables, audio ones kept out of the server cards.
+- **TTS: Reverb-TTS** (Software Mansion, 297M, voice cloning from a sample and its transcript, seven languages) is offered and downloadable, Q8_0 by default. It is on audio.cpp's main, in no release yet: it runs on the first release that carries it, or a build made from main; its weights are for non-commercial use.
+- **Skip Narration** (TTS page): with narration and its audio on in SkyrimNet, a narrated line is answered at once with a short silence, so the next spoken line follows without waiting. Set it on both sides: SkyrimNet's narration audio, and this.
+- **Thoughts.** Every character - the player too - has a spoken sample and a thought sample: a thought-only reply uses the thought sample, an inline thought the spoken one as before. A thought-only reply is voiced once (SkyrimNet's own ask withdraws the panel's copy). Its box in the Proxy terminal has a dashed border in the provider's colour mixed with the thought colour. The Audio Cache shows each character's thought sample beside the spoken one.
+- **Fixes:** Scene Reactions' pages follow the running session after a restart; a server's log is remembered from its launch, not searched for on every refresh (the page's state was slowed by it); the page's audit compares one session's dashboard with that session's speech.
+
+## v3.98 Beta patch39
+- **The Converter's Build is one page.** A selected model has two views now, Evaluate and Build. Build holds five numbered sections - 1 Output, 2 Presets, 3 Imatrix, 4 Tensors, 5 Compare - each folding to one line that says what it holds, and the Build bar under them, in view while they scroll. Plan & Build, its Full Build and Calibration test tabs, and Quants are gone as pages; what they did is on this one.
+- **One button builds.** The bar says Ready with the files it makes and their size, or each thing in the way with the button that clears it. **Build** gets what the Build needs first - the model's config and tokenizer, an imatrix chosen on Hugging Face, each checked - then asks once, in one window, and runs by itself. **Details** opens what it does and what it takes: each step, where the imatrix and each preset came from, the drives, the RAM, the hardware, and Remove the downloaded safetensors.
+- **2 Presets** holds HB16, XL, Pin to BF16, **Vision** (moved here from the outputs), Advanced and Plans.
+- **3 Imatrix**: Use one, **Compare two · Calibration test** or None. **Auto-select**, a Converter setting on by default, starts a model with no imatrix chosen with one: one in the work folder that matches it, else the one on Hugging Face linked to it. One found only by its name is never selected. Your choice, and a Calibration test's, stand either way. While Compare two is chosen, the Build waits for the Test's choice.
+- **4 Tensors**: a click on a tensor brings up its precision beside the map - what it is now and why, the types and what each adds. Pick one, then **Accept**. A click on it again changes it, or **Reset to initial**; **Set by you** lists every tensor you set. The keys and undo work as before.
+- **5 Compare** is what Quants read: the quants already made of the model, on Hugging Face and on this PC, read by their headers, with their map, Plan from it, compare and Hash. Nothing there loads a model.
+- **The Final Check.** The Build's last step checks each output's own header against the plan, with no model loaded: every tensor there, each of the type its dry run planned, the file type, the imatrix recorded as used, the file complete, then placed. The results show as bullets in their own field on the Build's card. An output that does not pass is never renamed. The Build no longer loads each output once with llama-bench.
+- **Removed, as asked:** Quants' Measure, Test, Dead tokens, the generation run and the sweep, with the + and ++ marks the sweep set on the map and in Evaluate. Older Quality runs leave History; their records stay in the work folder's jobs, and Clean still lists the files they left. The Calibration test stays.
+- **The Converter Guide** has one Build tab in place of Plan & Build and Quants. The Calibration Guide says where a Test is made now: Build › 3 Imatrix › Compare two.
+
+## v3.98 Beta patch38
+- **The session viewer.** Log > Files has a new button, **Viewer for N sessions (.7z)**. It packs one page, `PandorumLLM-viewer.html`, and a file for each ticked session (`session-<start>.pls`). Open the page in any browser, on a PC or a phone, add the session files with its button or drop them on it - as many as you like - and choose one from its list. It shows that session as the panel does: the Proxy terminal with its rows, chips and Payload viewer, the Thinking terminal, JEV Diagnostics, Repeat Watch and Scene Reactions' Overview. The page is the panel's own page: the same drawing, fed from the file. It asks no panel and no server anything - the file itself tells the browser to refuse every connection - and nothing in it can be changed.
+- **What a session file holds.** That session's prompts and replies in full - the window says so before you make it. Folders, your Windows user name and LAN addresses are removed, as Save removes them. Pictures: the kept ones, or none. A long session is small: 14 hours of play, 120 MB of logs, made a 2.5 MB file.
+- **A terminal in the viewer is read a page at a time** - 250 entries, as the panel's terminal shows - with Older and Newer in its bar; it opens on the newest. A Thinking chip goes to its record's page.
+- **On a phone** the pages are a bar at the bottom, a row's figures fold under its title, and the Payload viewer is a full-screen sheet.
+- **Log > Files: the sessions are a list, and you tick them.** Each row says when the session ran, its hours with play in them, its files and its size; a click on a row shows its files below. **Save N sessions (.7z)** packs the ticked ones - before, Save always took the one shown - and now holds their kept pictures too.
+- **An older session's pictures.** Sessions written before patch36 hold their pictures inside the request log, most of them cut short when they were logged. A whole one is taken into the session's file; a cut one is left out and said as that.
+
+## v3.98 Beta patch37
+- **Scene Reactions has two pages.** Overview is new and comes first: every reading of the session is a card - when and where, the subject, each person it named with their line, and what became of that line: waiting, given to a reply (with a jump to it), replaced by a later reading, or dropped with the scene. A session selector and a filter by name. Settings is the page as it was.
+- **Scene Reactions, stronger.** The last line of the block a character is given now says what the reply opens with, at every strength - before, it only said how the feeling shows, and the model read the block as background. Settings > Wording switches back to the wording before. Your own Reaction Block still replaces both.
+- **Scene Reactions can roll a reaction out** (off until you switch it on). After a reading that stirred someone, SkyrimNet's next "who speaks next" decision is told of it: the subject, the people it stirs, and that one of them has a reason to speak now. The decision model still chooses, and its answer is passed on as it comes. Every reading, or every 2nd to 10th. The hint's text is yours to rewrite. The Overview shows each hint, what the decision answered, and whether it was taken up. The other way in - asking the game to have the character speak at once - is drawn and not built.
+- **Fresh Lines' version line.** Fresh Lines 1.0.6 writes its version on a line of its own in every speech and thought prompt. The panel reads it and removes it before the model, so the model receives what 1.0.5 sent. Repeat Watch says whether Fresh Lines is there: seen with its version, seen with no version told, not yet known, or not seen - with what that can mean (disabled, not installed, overridden, or requests that go round the proxy). While it is not seen, what only means something with the mod is greyed, with the reason beside it.
+- **Lip Sync: Better Facial Animations is a field and a window.** The field says which version is imported and how many sets are held; Check asks Nexus Mods once whether its page holds a newer file than yours, and the answer stays with its time. Install or Update opens a window with the link to the mod's page - or straight to the newer file - and the drop zone. The panel fetches no file from Nexus Mods: you download the archive there and drop it in the window. A failed check keeps the last answer and says why.
+- **Log > Files.** A session's request log is one row with its whole size on disk - its packed part no longer shows as two files under Other - and Scene Reactions' journal has a category of its own.
+
+## v3.98 Beta patch36
+- **The panel's servers end with the panel, however it ends.** Exit, a closed browser and a closed console already stopped them. A panel that crashed, or was ended in Task Manager, left them running. Windows now ends them with it: every LLM server, the TTS server, the Song Generator's and the lip-sync server, and a running Converter tool. An update of the panel and an update of Python keep the servers running, as before, and the panel that comes back takes them over. Exit names what it will stop.
+- **Session logs are much smaller.** The request log (payloads) is packed as it grows - a session's 80 MB becomes about 4 - and every page reads it as before. The TTS server's log leaves out audio.cpp's dump of every line's numbers and its lines for each health check (three quarters of that log and more); Settings > Folders > Log Folder has a switch for the whole log. The same place shows what this session's logs hold and what that is for two hours. Earlier sessions' request logs are packed once, in the background, at the next start.
+- **SkyrimNet's pictures.** A picture sent with a Vision request is kept as a file and shown in the Payload viewer where it stood in the request; a click shows it full size. Settings > Folders > Log Folder > Pictures kept: each kind - scene, location, character, outfit, item, other - on or off, and the newest 1 to 100 of a session (25 by default). A Vision request's record is whole again: it used to be cut off inside its picture.
+- **A loop is not logged whole.** A reply that repeats one word or phrase over and over is written with its tenth repeat and "the model repeated the same ... x1,234 times" - in the terminals, the request's record, the audio log and Repeat Watch. SkyrimNet still receives what the model sent.
+- **The updater takes fleet-panel.py alone.** Drop it on the update window, or pick it with Add file: it is read (never run) to see that it is a PandorumLLM panel, its release, patch and sha256 are shown beside the installed file's, and Update swaps that one file as a release is swapped, with the replaced file kept in the update's backup folder. After it, the update window says under the version that fleet-panel.py was replaced alone, with its date and sha256, until a whole release is installed.
+- **Decision models, said before a build.** A model tagged as a decision model is not always one llama.cpp can answer decisions with. The Converter now says which: a GGUF by its own header, a safetensors model by what the installed converter does with its architecture. One that is not is "tagged decision model - not one for llama.cpp"; it still converts, as a chat model.
+- **Decisions on the wrong model is said.** The Decisions provider on a server whose model is not a decision model shows "not a decision model" on its Live Network box and its Provider card, Recommended setup says so, and the first refused request is one line in the Server Terminal.
+- **The player's thoughts are named as the player.** By the name typed on the TTS page, or the one read from the prompts - not learned from a conversation. They are still not tagged by Player Tag Injection.
+
+## v3.98 Beta patch35
+- **Spoken lines no longer wait for housekeeping.** SkyrimNet now gets each line's audio as soon as it is made. The named copy, the takes' record and the removal of old takes used to run first - and the removal listed the whole Saved Audio Folder on every line, two seconds and more on a well-used folder. Old takes are now removed in the background, without listing the folder for every line.
+- **The Proxy terminal keeps a reply's rows together.** A reply's spoken lines, thought and action could land under another request's row when two requests finished at the same moment (a Dialogue reply's lines under a Decisions row). A reply and the rows under it are written as one.
+- **Live Network, redrawn.** Each GPU stands over its own servers, so links no longer run behind other boxes; a server on no GPU stands under a "no GPU" place. A server's providers are ordered SkyrimNet's own, then each plugin's together, then the panel's own, in as few columns of up to 12 as hold them with plugin groups kept whole. The audio servers pinned to a GPU - TTS, Song Generator, Lip Sync - show beside its LLM servers, each in its launch button's colour, with its ports: hover or click the ports for which one SkyrimNet uses and the address to paste, copied by a click. A running server's title and ports glow.
+- **Providers.** SkyrimNet's new plugin entries are providers: Label-Assist, the five Rumour ones, six Sever ones (SeverActions' single provider is retired), SM-Diary, SM-Memory and SM-Relmap. The plugins' providers are renumbered 1274 to 1297 in SkyrimNet's own order - your config is moved once, with every provider's placement and settings; generate providers.yaml again and pick them again in SkyrimNet. providers.yaml is written in SkyrimNet's current shape and gives Decisions the API style System One (TypeSafe); Sever-Decisions is a chat provider.
+- **No more "Server error" window.** A server's error is a small notice in the bottom left corner (Settings > Customization > Notices switches them off); its line stays in the Server Terminal and Log > Errors. The Server Terminal no longer opens by itself: its dot lights. The old window could not be closed.
+- **Fewer false alarms.** A request llama.cpp refused (a 4xx or 501 answer) is a warning about the request, not a server error. No "launch did not finish" after a Stop, at the next Start, or when the PC wakes from sleep: after a wake the panel says the PC slept and reads its servers again before it calls one lost.
+- **Terminals.** Thinking and JEV chips work on rows that waited at their server (a mark stood between the row's two references). Hovering a provider's payload button glows at once, in the provider's colour. Each terminal keeps its last 250 entries whatever their length. A reply that falls into repeating one word or phrase is shown to its tenth repeat, then one line saying how many times it repeated.
+- **A new install keeps its providers on their ports.** The 30 Nov update's renumbering also ran on a config made from the shipped defaults and moved eight plugin providers onto other providers' ports. It now runs only on a config still on the old ports.
+- **Hub.** The Converter's search has a Decision models box. Decision Model's Name box is sent to Hugging Face, so a name finds every matching model, however old (the list without a name is the newest 1000 a tag).
+- **Converter.** Plan & Build no longer stays on "the converter's Python is being checked" when the page opened before the check ended.
+- **PocketTTS** is one pack with a file a language (English, French, German, Greek, Italian, Portuguese, Spanish); the panel sets the language for audio.cpp from v0.9.6.
+- **The player's thoughts.** SkyrimNet sends them as a voice type of their own with the player's recording; the panel no longer refuses the player's spoken lines as a mixed-up sample.
+- **Song Generator.** The bridge's default port is 8002, SkyrimNet's AceStep Local's own; a config holding the old default 7862 is moved once.
+- **Log page.** Save packs the session chosen above the list, not always the running one. Save no longer damages a binary file in the log folder: it is left out.
+
+## v3.98 Beta patch34
+- **Repeat Watch: a record shown in its request.** A record's row has Show in request: the request it was made from, read from that session's payload log - the system text, the chat history under each message's role, the final instructions. The turn the reply repeated is marked where it stands, with the words the two share; Fresh Lines' block is marked, and the line of it that names that turn; Scene Reactions' block too, where the request carried one. An outline goes to each, and the reply stands under it with the same words marked. It is a report: nothing on it is a field.
+- **Player Tags & Mood.** The Player Tag Injector, Player Mood Evaluation and the tags PTI may choose moved from Audio > TTS to a page of their own, Server > Host > Player Tags & Mood, laid out as Scene Reactions' page. Audio > TTS keeps a line that opens it. Nothing of a saved setting changes.
+- **PTI, PME and SRE have an emoji and a colour of their own** - in Live Network, the Provider page and every terminal. The Proxy terminal's mark for a reaction is SRE's emoji now.
+- **The PandorumLLM terminal.** The PTI / PME terminal is renamed and shows every model job of the panel's own - PTI, PME, SRE, and now the Calibration and Diagnose questions - with what each was asked and answered, and one line for what the panel's scripts did: a repeat the watch found, a reaction Scene Reactions wrote or could not place. Each line opens its record or its request. Its file keeps its name (`_ptipme.log`).
+- **On, and no running server.** A feature of the panel's own that is switched on but not linked to a running server - Scene Reactions, the Player Tag Injector, Player Mood Evaluation - says so once in Log > Errors: it stays inactive until its provider is wired to a server that runs. Player Mood Evaluation no longer asks a server that is not serving.
+- **Scene Reactions under SkyrimNet 0.29.0.** There `## Task` stands near the top of the system message; the built-in insertion point then writes the block at the end of the last message, near the reply. An insertion point you set yourself is used where it stands.
+- **Folder Settings.** The llama.cpp CUDA Folder no longer wears "Mandatory": it is the panel's own folder since patch32.
+
+## v3.98 Beta patch33
+- **Scene Reactions.** A new page, Server > Host > Scene Reactions, on the host's panel only and off until you turn it
+  on. A model on one of your servers reads the scene a dialogue prompt holds, in the background, and names what the
+  people present could hardly overlook - a body in the market, someone walking about unclothed. The character about to
+  speak is then given their own line of it, as a short block in their prompt, so their first words can show it. Nothing
+  of SkyrimNet's or a plugin's is edited, and there is no MO2 mod: the block is added to the request as it passes the
+  proxy.
+- **SRE, a third provider of the panel's own.** The reader is wired to a server in Live Network as PTI and PME are, with
+  its own priority, Thinking and sampler values. Its answer is held to a fixed shape by llama.cpp, and it may name only
+  the people the request itself lists.
+- **You choose where the block goes.** The page shows a dialogue prompt from the proxy's payload log. Select any piece
+  of it - a heading, a sentence, a few characters - and Set insertion point: the block goes on lines of its own before
+  that line, or after it. The built-in place is before SkyrimNet's `## Task`. If an update moves the prompt so the place
+  is no longer found exactly once, nothing is added, the page says so in red, and the request's row in the Proxy
+  terminal is marked.
+- **Reaction Intensity.** A slider of five named steps - Natural, Pronounced, Strong, Overwhelming, Hysterical. The
+  model is given a sentence for the step, never a number. It changes how strong a reaction is, not how often there is
+  one.
+- **Three tests on a logged request,** none of which reaches SkyrimNet or is spoken: Check looks for the insertion point
+  in every dialogue prompt of a session; Read scene asks the reader and shows its answer; Try reply asks the prompt's
+  own server twice, without the block and with it, and shows both replies.
+- **What it keeps to:** it never delays a reply - a request takes the line that is ready; a line is used for one reply
+  and spent when words came back; each reading replaces the lines still waiting; when most of the people near the
+  speaker are others, it is a new scene and what was kept is dropped. The payload log keeps the block's text beside the
+  request that carried it.
+- **Runtimes: an address behind its file's name.** Settings > Backend Engines > Runtimes showed the whole address of
+  Python and PowerShell 7, which can hold your Windows user name. The line now shows the file's name as a button -
+  `pythonw.exe`, `pwsh.exe`, the `powershell` folder; the address is in its tip, on hover and kept open by a click, and
+  a click on the address opens its folder in Windows Explorer.
+
+## v3.98 Beta patch32
+- **The panel keeps its own folders.** Every engine's build - llama.cpp's CUDA, Vulkan, ROCm and SYCL, audio.cpp's CUDA,
+  Vulkan, ROCm and CPU - the logs, providers.yaml's folder, the Converter's work folder, the TTS audio, the Sample
+  Vault, the Song Generator's folder, its Song Vault and its Voice Vault are inside the panel's folder, and no setting
+  moves them. Folder Settings shows each one greyed, with Open folder its one button. An older install's folder set
+  elsewhere is dropped once and said in the panel log, its files left where they are; an engine's field names the folder
+  it was set to, and its Install puts the build in the panel's place.
+- **Models and launchers from any root.** The Models Folder, the TTS, Song Generator, Lip Sync, Transcription and Sample
+  Cleaner folders and the PS1 Launcher Folder stay yours to set - all to one root, some of them, or each its own. Every
+  folder under one is read to its end, and each list takes its own kind of model from the file's header: the language
+  models, the TTS models, the song packages - a TTS Models Folder set to the Models Folder's parent no longer empties
+  the server cards' menus. A tool's folder set above the panel's layout is the one of its name below it. An empty model
+  list says why, on the server card and in the panel log. A path pasted with its quotes is taken without them.
+- **ROCm found, and asked.** With an AMD card and no ROCm Folder, the panel looks - reading only - where AMD's HIP SDK
+  installer and the registered Pythons put ROCm, and shows what it found in a window, each place with its version: Yes
+  sets the ROCm Folder, No is not asked again. Look for ROCm on the ROCm Folder's row looks again.
+- **A server card's default launcher is the card's.** It is built from the card's settings alone: the Server Editor
+  shows it read only, and a default launcher changed outside the panel is not started - Revert to default launcher
+  writes it again. A launcher of your own is loaded on the Server Editor and run where it is: the card reads its
+  settings from it at the Load and before each start, writes its own changes into it, and follows it when it is edited
+  elsewhere. A flag llama.cpp no longer takes is mended in the file, each change written in the Server Terminal old and
+  new; what cannot be accepted is named by its line, with Revert to default launcher under the card's title. A
+  hand-edited launcher an older config held is a launcher of your own in the launcher folder now. The Creator writes
+  into the launcher folder.
+- **The Server Terminal opens for what needs you.** An error, a warning that a server is set up wrong, a warning
+  llama.cpp gives while a model loads, and a provider's third unusable reply in a row open it; a wait in the queue does
+  not. While it is closed, a new warning lights an amber dot on its button, an error a red one.
+- **From the 24 Nov session:** a start step's time is its whole time (a 56 s scan was logged as 0.0s); each speech
+  request carries its arrival number to the engine's queue, which had never seen it; the cards are numbered by their
+  place in the fleet, a card named by hand counted; the slow state read is profiled over 20 reads, its own CPU time
+  beside it; a narration line is labelled Narration (its voice), not the speaker; a version's dotted number is no LAN
+  address in a packed log.
+- **The guides and tooltips follow the pages:** Folder Settings, the TTS, Song Generator and lip-sync folders, the Main,
+  TTS and Converter Guides, Backend Engines, the Creator, the Server Terminal, and the Quants runs, whose "?" says they
+  are Quality runs in History.
+- **Fixed, from this patch's independent review:** a viewer's state carried the folders an older config held and the
+  places ROCm was found, unmasked; a launcher made by the Creator (its `$args_` array) or one with no array was refused
+  at every start - the Creator's array is edited as the panel's own, and a launcher with no array runs as written; a
+  card's settings from before were written into a launcher of your own at its first start - the card takes no setting
+  the file does not hold, and the n-gram sizes are written under their type's own flags; a commented-out flag was
+  mended, refused and read as if it ran; a launcher was judged by the panel's llama.cpp even when it runs one of its
+  own - a build is judged by its own --help, and with none to ask nothing is mended or refused; a launcher is loaded
+  from the launcher folder; the TTS list took song packages and recognisers from a shared root; the launcher list was
+  walked at every state read, and a Settings path check could walk a drive while holding every other request; Revert
+  with nothing saved took your launcher off the card; a speech request that never reached the engine kept its place; the
+  server's memory spilled into shared memory did not open the Server Terminal; a launcher that is not UTF-8 stopped
+  Launch All preparing the others; two launchers of one name in two folders, one hidden; the ROCm window again after a
+  Yes.
+
+## v3.98 Beta patch31
+- **The Converter's pages are merged where they did the same work.** A model has three views: **Evaluate**, **Plan &
+  Build** and **Quants**. Plan & Build is one page - the Plan on the left, The Build on the right, kept in view while
+  the Plan scrolls and placed under it in a narrow window; a Build that is running, stopped or finished shows its card
+  in the Build's place, above the Plan. Its two tabs are Full Build and Calibration test.
+- **The Calibration test is made in one place.** Plan & Build > Calibration test, with **From** as a menu: this model's
+  work file, or a BF16 or F16 GGUF already on this PC. Hub > Calibration's own Test page is gone; its Test button and a
+  text's row lead to the Converter. A finished Test is in the Converter's History with every other run.
+- **One list of tensors to raise.** The Plan's Candidates show a Calibration test's How different beside the imatrix's
+  own ranking, and can be ranked by the Test instead - which is what Raise precision on a Test's card now opens. Accept
+  there sets the map and keeps the picks with the Test. The separate Raise precision window is gone.
+- **Quants: read and measured in one table.** The finished quants of a model - on Hugging Face and on this PC - are
+  listed and ticked once; one row of runs takes the ticked ones: Read headers, Measure, Test. Each quant read is a row
+  with what was measured of it under it. Quality's page is Quants' second half: the test's results, Hardware, Dead
+  tokens and the Sweep.
+- **The Full Build says the Plan's switches.** Under each output a preset is named - HB16, XL - with its tensors, their
+  type and what they add, where it said "1 tensor set by a preset". Start's window, the finished Build's card, History
+  and the run's log carry **The Plan as set**: HB16, XL, Pin, the two Advanced flags, the tensors set on the map, the
+  vision projector - each on or off.
+- **Titles and their contents stand in columns.** A row's title has one width on the Hub and the Converter, so every
+  row's content starts at the same place; the grids of facts use the same column. Rows of one block stand apart -
+  controls no longer touch the row under them. HB16 is a titled row, Off and On.
+- **The Converter is ready when the panel starts again.** What its Python check and the converter's own test found is
+  kept in the work folder and read back, so a restart no longer leaves a safetensors model's Plan and Build waiting for
+  minutes. While something is still waited for, the page says what, which step of how many, and what works meanwhile;
+  Plan & Build's tab says why it waits.
+- **Log > Files: every log has a category.** Allocator, lip sync, the song server, the Hub, updates, packed archives and
+  the rest each have their own, where most landed in "Other".
+- **A long name in an open list slides.** A model name too long for a selector's list moves a character every half
+  second, back and forth, and says itself whole on hover after a second. No slide where the browser asks for reduced
+  motion.
+- **Model labels say how a model attends.** The scanner reads it from the GGUF's header as llama.cpp runs it: ENCODER
+  only where every layer reads its input both ways, TWO-WAY: 6/24 LAYERS where part of them do (LFM3 d1), CAUSAL on a
+  causal decision model - on the model lists, the Hub's rows and cards, and the server card's report, with llama.cpp's
+  own words for the rule. A decision model's card no longer says "Thinking: switchable": it writes no text.
+- **An update's own terminal stays out of the way.** Python's Update starts minimised and closes by itself; the panel
+  says what happened on the Python field after it starts again - the version it runs on now, or winget's error with its
+  own last lines. The window stays only when the update failed.
+- **Every model selector shows what is on the disk.** A recogniser's or the cleaner's file on this PC is offered
+  whatever was read of its publisher, as the song tools' are; a server's projector or draft model that is not in the
+  scanned folders stands as its own option instead of reading "Disabled".
+- **Proxy terminal: a spoken line is never drawn twice.** A line SkyrimNet asks the speech server for is placed by its
+  words alone - whatever the reply's format, quotes, brackets, dashes or none - and drawn inside the reply's own text,
+  on the row that says those words: its audio, speed and mood on that row. A reply's spoken line adds no row; a row is
+  repeated only where the model wrote it twice.
+- **Proxy terminal: what the proxy saw of a reply is a mark, not a row.** The amber rows under a request are gone. A
+  mark stands at the end of the row already there - (⏳ 2.1 s) waited beyond llama.cpp's own time, (✂ 512 tok) cut at its
+  limit, (🧠 n tok) every token spent thinking, (∅) an empty reply, (🧩 token) a template token in the reply, (🐢 41 tok/s)
+  under half the server's usual speed - with the full sentence on hover and in servers.log as before.
+- **"llama.cpp read a prompt again from its start" is said only where something could have kept it.** A server launched
+  with no context checkpoints and no prompt cache reads every prompt whole by design; the report stays for a server
+  launched with one of them.
+- **A held line names the switch.** When a spoken line waits behind a spoken thought, its line says which of the two
+  rules on TTS > Thought Audio would have let it through - Cut for a thought already playing, Drop for one not started -
+  while that rule is off.
+- **The page's state is faster.** A launcher is read once and again only when its file changes; a server's newest log is
+  found once, not by listing the log folder at every ask; the per-process memory read while the song server runs is held
+  as the cards' own is.
+- **Packed logs mask LAN addresses.** An address of the local network in a packed log is written as "LAN address 1",
+  "LAN address 2" - the same address the same number through one archive.
+- **PandorumLLM.exe (a new exe).** PowerShell 7 missing: **Install PowerShell 7** starts winget in its own window, as
+  Python's Install does, beside the link and the panel's own copy. No winget on the PC: Microsoft's two pages for it -
+  App Installer in the Microsoft Store, and "install winget" - as links; nothing is run. An Install that left its row
+  missing says so, with winget's own log folder to open. The window follows each monitor's own scaling. Python is looked
+  for on PATH alone, a 32-bit Python is not taken for one the Converter's packages are made for, and a registry path
+  with a variable in it is read as Windows reads it. The exe still downloads nothing, starts nothing hidden and watches
+  no process.
+- **Fixed, left open by patch30's review:** a log folder with `&` in its path no longer breaks Python's Update; a
+  comparison's record names no type and no quant, as it made neither; Compare only of two imatrix files asks for no
+  converter and no llama-quantize.
+- **The Converter Guide and the Calibration Guide follow the pages**: five tabs for the Converter - Start, Evaluate,
+  Plan & Build, Quants, If something stops.
+- **Fixed, from this patch's independent review:** a spoken line that names its reply kept no audio in the Proxy
+  terminal when the line before it, of the same speaker, was in no reply; a reply's rows are cut where SkyrimNet had
+  already cut its lines, so several lines of one sentence each have their row; the Hub counted every layer of a model on
+  Hugging Face as two-way (its ranged read hands no per-layer list) - it says TWO-WAY with no count there; the
+  launcher's window is laid out where Windows puts it when the scale changes; after a restart the Converter no longer
+  waits all session for a test that a Python lacking packages will never run; the candidates ranked by a Test answer for
+  every tensor, not the first 64; the Calibration test's form asks for the model's tensors alone, so Compare only of two
+  imatrix files is offered without the converter; a Remote Access viewer reads a Test's tensors furthest apart again,
+  read only; a reply that ended for length with no limit sent is worded as that; four of the panel's own files have
+  their log category; a hold names Cut only where Cut would have cut.
+
+## v3.98 Beta patch30
+- **Compare only** - beside Start on both doors of the Calibration test: How different on its own. The same A and B, a
+  text's imatrix computed first, and the run ends there: no test quant, no KL, no verdict, no imatrix chosen for the
+  Plan. Two imatrix files need no tool of llama.cpp's and take seconds. Its card carries on to the full Test with the
+  same A and B, picking up an imatrix it computed.
+- **Plan names the tensors furthest above their own kind.** An imatrix's Statistics now rank each tensor against the
+  median of its own kind (an attention tensor is not weighed against a feed-forward one) - the map's overlay, and under
+  it **Candidates**: the 6, 10 or 20 furthest above by the activations' sum or by Kurtosis, with what Q8_0 or BF16 would
+  add to each output, and Accept to put the picked ones on the map. A Test's card opens the same list for its own A or
+  B. It is a ranking from the calibration text and measures no quant - Measure the raise does that.
+- **The Full Build says what it is made with.** Under the imatrix and under each output: the imatrix as the Calibration
+  test chose it (with that verdict's figures), or chosen on Plan against the Test's choice, or computed in the Build;
+  the tensors the Test raised, what they add, and whether that raise was measured; a type the Test did not measure; what
+  the Plan sets by hand or by a preset; and in amber a raise accepted on the Test and since set back. The same on the
+  finished Build's card ("Made with"), in History, and at the head of the run's log.
+- **A run's Start is one laid-out window** - for Build, Quality, the Calibration test, Compare only and Measure the
+  raise: its title with the model, then Steps (a step already made marked done, a warning in amber), Outputs, Writes
+  (each drive, red where it is short), Runs on (threads, cards, the servers on them - the panel stops none) and the
+  run's rules. Start glows; Cancel and closing the window start nothing.
+- **The Converter's update shows on llama.cpp's page.** When a llama.cpp update brings the Converter to the same build,
+  its progress, its end or its failure is drawn under llama.cpp's own, with Stop; Hub > Converter shows it as before.
+- **A downloaded or added imatrix is on the Calibration test's A and B lists at once** - no page reload.
+- **Runtimes: the Converter's set unfolds.** The row "N more that these need" under a Python line is a button: every
+  other package of the set, its release and what it was in the set before. Folded as the page opens.
+- **The Permission Tree is up to date and fits the page.** Its lines say what the panel does today - the Hub, the
+  Converter and Calibration, the runtimes, the session logs, and "Where anything comes from": each host, what comes from
+  it and how it is checked. The host's lines are in six groups, and a branch splits into columns where the page has
+  room.
+- **audio.cpp v0.9.6: VoxMel 0.6B**, a new TTS family (English and Mandarin, clones from a sample and its transcript),
+  and **Inworld's Voice Isolator** as a third choice of the Voice Sample Cleaner ("Isolate the voice": keeps the
+  foreground voice, removes background sound). M5-TTS needs no hand-made build any more; Drama 3 takes the voice-cache
+  setting from v0.9.6.
+- **What audio.cpp says of a model is on that model's field.** Under its languages and licence - now rows of the field
+  itself, on TTS, Audio Transcription, the Song Generator and the cleaner - a short notice for each caveat audio.cpp
+  documents, shown only where it holds (MOSS-TTS-Nano's Q8_0 on a CUDA or ROCm card, Kitten's Q4 file and its
+  unvalidated backends, numbers read as written, and so on), and audio.cpp's own status (Experimental, Community port).
+  The words are behind each "?", and the Guide's model card lists every one with when it holds.
+- **The audio servers' boxes show what each server's process holds** - on the card and in shared memory, by Windows' GPU
+  counters - for the TTS, song and lip-sync servers, as a llama.cpp server's report does.
+- **Fixed: a session in which only speech was served is kept as a used one.** With SkyrimNet using the panel's TTS proxy
+  alone, a session held no log the count took for work, so it was pruned with the empty starts. A spoken line in the
+  audio log now counts.
+- **Fixed, from this patch's independent review of patch29's later work:** Python's Update is refused while the Lip Sync
+  server runs - it runs on the panel's own Python and would have ended with the panel, though the window said the
+  servers keep running; stop it, update, start it again. winget is run only from Windows' own WindowsApps folder, never
+  by a name found beside the panel. PowerShell 7's Install stops if GitHub's latest is no longer the version its window
+  named. The tidy of the panel's own PowerShell copies leaves any other folder in `powershell\` alone.
+- **Second build (23 Nov). Fixed: the page asked Hugging Face by itself.** In patch30's first build the Voice Sample
+  Cleaner's file list was read from its publishers on the page's own state - every fifteen minutes, with no one asking.
+  The state reads the lists the panel holds and asks no one, as before; a Download asks.
+- **Second build. Fixed: a song tool's file on this PC is always offered.** The Voice Extractor's selector read "the
+  file list could not be read from the publisher" - with its file on disk and chosen - whenever the publisher's list was
+  not held. A file in the tool's own folder is listed and can be chosen whatever was read of the publisher; a tool with
+  no file says "not downloaded", and "could not be read" only when a read failed.
+
+## v3.98 Beta patch29
+- **PandorumLLM.exe checks what the panel needs before it starts anything** - Python 3.10 or later, PowerShell 7, the
+  panel's own files, a folder it can write. All four found: the panel starts at once, as before. One missing: a window
+  shows the four in the panel's own look - text buttons with their glow, the section strips, the pills - each in its own
+  field with its state, what was looked for, and its button: **Install Python** (winget, Windows' own installer, in its
+  own window; python.org's link beside it), PowerShell 7's latest release on GitHub, Open this folder - and Check again,
+  Open as text and Start. Python is found by its own registry entries, so one installed without "Add to PATH" is found;
+  Windows' Store shortcut for python.exe is not taken for Python; of several Pythons, a finished 3.10 to 3.15 is taken
+  before a newer one. Only Python or the panel's own file missing stops Start. The exe downloads nothing itself and runs
+  nothing to find a version. StartPandorumLLM.bat checks the same four and prints the same list.
+- **PowerShell 7 installed and updated by the panel - the latest release, as the panel's own copy.** When it is missing,
+  the Start-up checks have **Install**: Microsoft's own zip from PowerShell's latest GitHub release, checked against the
+  SHA-256 that release publishes, unpacked into PandorumLLM\powershell\<version>, then run as a launch runs it. One
+  confirmation, which says each step. Nothing is installed into Windows and no administrator rights are asked; a
+  PowerShell you already have is left as it is, and the panel runs its own copy once it has one. (Microsoft publishes no
+  MSI installer from PowerShell 7.7 on; the zip follows every release.)
+- **Settings › Backend Engines › Runtimes**: PowerShell 7 and Python, drawn as llama.cpp and audio.cpp are - each a
+  field with its name, its Install or Update button beside it, a row for its line with what is published, "Installed"
+  and its version and "Update available!", and its notes. The latest versions are asked as the page opens, with the
+  panel's other update checks. Install and Update open the engines' own window: the current and the available version,
+  the file and what it is checked against. PowerShell 7's update is unpacked beside the copy in use, so running servers
+  keep theirs and the next launch runs the new one; the older copy is removed once nothing runs it; Remove the panel's
+  copy goes back to the PowerShell installed in Windows. **Python** has a row for each version the Converter's packages
+  exist for, from the one in use up, and the one an update takes shows those packages under it, each with its version
+  and what it was. **Python's Update** takes the newest of them winget carries: it closes PandorumLLM - the servers keep
+  running - lets winget install it in a window of its own, and starts PandorumLLM again; the panel cannot replace the
+  Python it runs on while it runs.
+- **Python 3.15.** The Converter's packages now exist for Python 3.10 to 3.15: 3.15's set is 3.14's but for torch
+  2.15.0, numpy 2.5.5, sentencepiece 0.2.3, protobuf 7.36.2 and pyyaml 6.0.4 - the releases that have a file for it. The
+  sets for 3.10 to 3.14 are unchanged. The launcher installs 3.15 (python-winget.txt) and, of several Pythons, takes a
+  finished 3.10 to 3.15 first.
+- **The payload window remembers its size.** Drag its corner and it opens at that size from then on, in this browser; ↺
+  in its header puts the default back - 88 % of the page's height and 16:9 of it wide, 1,540 px at the least.
+- **A Separator can carry a name**, shown in its line. **Remove Manual Separators** and **Revert Clear** appear when you
+  hover Separator and Clear: the first takes the separators out of the terminal, the second shows again what a Clear
+  hid. Each is greyed, with its reason, when it would do nothing. The log files keep every line.
+- **A respelt line shows the reply's own words.** SkyrimNet sends "Jarl" to the TTS as "Yarl"; under its reply the Proxy
+  terminal now shows the sentence as the reply wrote it. The Audio terminal still shows what was sent to the TTS.
+- **The proxy says what it saw of a reply**, as a row under its record and a notice in the Server Terminal: cut at the
+  card's Generation cap or at the limit SkyrimNet asked for; every token spent thinking; an empty reply; a template
+  token in the text; a reply ended for length under its limit; time spent beyond llama.cpp's own for the prompt and the
+  reply, with the server's slots and what was there at once; a reply at under half the server's usual speed while alone
+  there; SkyrimNet giving up three times in a row; llama.cpp's own context shift; the TTS slower than it plays. It
+  changes no reply and no setting.
+- **A server's memory as Windows counts it.** The allocation report shows what the server's process holds on the card
+  and in shared memory, and says "Shared memory in use" when the card holds over 256 MiB less than the server asked of
+  it - part of it is in system RAM, which is slow.
+- **User Guide › Calibration Guide**: Start, Harvest, Compose, Texts, Imatrix, Test, Results, If something stops. The
+  Converter Guide says what Calibration changed in the Converter.
+- **Fixed: restarts of the panel no longer delete a session's logs.** Since patch28 "Session logs kept" (30) counted
+  every start of the panel as a session, so thirty starts that served nothing deleted the proxy log of the session
+  played before them. The count is now taken among the sessions in which the proxy served a request or a server was
+  started; a start that did neither is counted apart and pushes none of them out. What patch28 already deleted is not
+  brought back. 0 keeps every session, as before.
+
+## v3.98 Beta patch28
+- **The payload window, 16:9.** It takes 88 % of the browser window's height first, and is 16:9 of that wide, never more
+  than 94 % of the window's width - 876 px on a 1900 × 560 window, where it was 657.
+- **Every log in the log folder again, each named by its session.** A file's name starts with the date and time its
+  session began - 20261120-211405_panel.log, 20261120-211405_srv_s1_1.log. The folders patch19 to patch27 made are left
+  as they are: Log › Files lists them among the sessions, each with its loose files, and the sessions kept count them
+  too. JEV Diagnostics' and the repeat watch's records keep their own count of 50.
+- **Save this session** on the Log page: this session's files, a log a server it took over from an earlier session still
+  writes, and the files kept across sessions, each as it was when packing reached it, in one .7z you download. Each file
+  is cleaned of your user name and folders as panel.log is - the terminals' feeds and records as content, so a word that
+  is also your user name stays; a .json file stays JSON. Packed a block at a time. On the host only.
+- **tts-identity.log, one per session** - <session>_tts-identity.log. The shared file is left for you to delete; nothing
+  writes it again.
+- **No user name from audio.cpp's temp folder.** audio.cpp's TMP and TEMP, and the folder the TTS listener keeps
+  SkyrimNet's voice references in, are PandorumLLM\audio.cpp\temp; an audio.cpp update keeps it. A cached reference
+  still in Windows' temp folder is dropped, and SkyrimNet sends it again.
+- **ZONOS3's and ZONOS2's speaker encoder on the TTS's own card** from audio.cpp v0.9.5 - on the CPU, the first line in
+  a new voice took 8 to 10 s. Their VRAM need counts it.
+- **Drop and Cut** under NPC thought Audio on the TTS page, each a switch, both off, for the thoughts the panel voices
+  with NPC thought Audio on - never a clicked one or the forced player thought. Drop: a spoken thought not started is
+  dropped when a game line is queued after it. Cut: a thought playing when the next line is ready fades out over 0.3 s,
+  unless it ends within 2 s; one whose turn comes while a ready line waits is not made.
+- **LS takes Terminate's red pulse**, as TTS and SG.
+- **No "ResizeObserver loop completed with undelivered notifications"** when the Audio columns split or join, or the
+  server cards change their column count: each fits in the next frame.
+- **A line SkyrimNet respells keeps its reply.** SkyrimNet sends "Jarl" to the TTS as "Yarl"; a chunk that differs from
+  a sentence of its reply by one word in four is placed on it, and the payload window no longer lists that sentence as
+  never requested.
+- **fleet.log in the order things happened.** The fleet launcher's lines are written as it prints them, the TTS server's
+  start line at its start, and an exit or a retry in its first seconds there too.
+- **TCP_NODELAY on the lip-sync server's connections**, beside their keepalive: an answer longer than one segment leaves
+  at once. Protocol version 3 keeps versions 1 and 2's sizes rule.
+- **Every installed audio.cpp on the TTS and Song Generator pages**, a row each - CUDA, Vulkan, ROCm, CPU - with what it
+  runs on, its kind and version: green when current, amber with a static glow when an update waits, the build the page
+  runs marked "in use". A build that is not installed is shown only when the page needs it, in red.
+- **Separator and Clear on the Dashboard's terminals** - Proxy, Thinking Content, Audio and PTI / PME. A Separator draws
+  a line with the date and time; Clear empties the terminal, after a restart too. The log files keep every line. On the
+  host only.
+
+## v3.98 Beta patch27
+- **Better Facial Animations 7.0.0.** The lip-sync server takes its new Performance model, its Ultra Performance model
+  and its Emotion Performance model. A name BFA has given to different models over its versions is told apart by the
+  model's own tensors, so every BFA version from 4.3.2.3 to 7.0.0 is served from its own imported set - 6.1.2's
+  Performance model too. A file in a layout the panel has not read is not served, and says why.
+- **Protocol version 3, for BFA Remote Bridge 1.7.** The lip-sync server keeps a line's state between its runs, so a run
+  of BFA 7's Performance model carries about 70 KB instead of 15 MB. Keep line state, on Audio > Lip Sync, turns it off
+  from the server's next start. Bridges on versions 1 and 2 are answered as before. The server's figures every five
+  minutes add the time to receive a run and to send its answer, and the lines held.
+- **The Dictionary's bin and undo.** A row's bin greys it where it stands and takes the word out at once; its circular
+  arrow puts it back. The undo stays until you leave the TTS page or reload it.
+- **Phonon-2's Hotwords at the foot of the Dictionary**, a row each with the same bin and undo, folded until you open
+  them, and greyed with the reason while the recogniser chosen takes none.
+- **LS beside SG in the Launch cluster**: it starts and stops the lip-sync server, with the same lights. The row is
+  tighter, a running server's gear turns behind its word, and a shadow round the letters keeps them readable.
+- **Checkpoint spacing** on the server card - llama.cpp's --checkpoint-min-step - next to Context checkpoints; left
+  empty, llama.cpp's own 8192 applies. Both are greyed, with the reason, for a model llama.cpp makes no checkpoints for;
+  Checkpoint spacing also while Context checkpoints is 0, and on a llama.cpp build without the flag.
+- **A server card's numbers are held to llama.cpp's own limits, and to nothing tighter.** A typed value past what
+  llama.cpp takes goes back to its limit; a value past the slider that llama.cpp takes is kept. The Server Editor's Save
+  stops on a value llama.cpp refuses at start, and Validate lists the values past a card's usual range.
+- **The Sampler Guide**: entries for Model, Reasoning effort, N-gram template and Context checkpoints; KV cache
+  (offload) says what --cache-ram is - llama-server's prompt cache in system RAM; the n-gram and drafter ranges are
+  llama.cpp's own. Every server card row that writes a flag has its blue reference.
+
+## v3.98 Beta patch26
+- **The TTS page's choosers in one column.** The TTS chooser is labelled Text-to-speech, as Audio Transcription's is
+  under it, and the two stand at the same place and width.
+- **Audio Transcription can be Disabled**, the first choice on its selector: no recogniser is loaded at the TTS start,
+  none is learned, and transcripts already known are still sent. Choosing its family again brings back the file it had.
+  A TTS that needs a transcript says to choose one, and its start is refused with the same words.
+- **A release dropped on the panel's updater.** The version button opens the updater whatever GitHub says, with a drop
+  zone and Add file. A release's zip, dropped or picked, is read before anything changes - it opens whole, no path leads
+  out of the panel's folder, every file matches its manifest, and the version inside is shown, an older one with a
+  warning - and Update installs it as a download is installed. The repo zip is refused as the source.
+- **Update the Converter with llama.cpp**, a tick at the foot of Settings > Backend Engines > llama.cpp: once the
+  Converter is installed, llama.cpp's own update fetches the Converter's files for the same build, its window saying so.
+- **The Dictionary** on Audio > TTS: Skyrim's words, how the TTS is to say them, and how a recogniser may write them.
+  Spoken as goes to the TTS in the word's place - in every line and in the voice sample's transcript; Heard as is put
+  back as the word in each transcript learned. One list for every TTS and every recogniser, shipped with 48 words to
+  tune by ear; Revert to defaults keeps it. **Heard as suggestions** under it offer what the transcripts hold that
+  sounds like a word, to add or ignore - nothing changes until one is clicked.
+- **The TTS page's sections fold**, each by a click on its band, and stay as you leave them; the ones you seldom change
+  start folded. A folded section's warning shows on its band.
+- **The Audio pages in columns.** On a screen wide enough for another 860 px column - about 2,000 px of window - TTS,
+  Song Generator and Lip Sync stand in two or more columns, each its own card as tall as what it holds, each section
+  whole.
+- **History lists the runs that finished**, on the Converter page and in the Calibration page's Tests; each model's
+  latest run, however it ended, stays on its own page.
+- **Update available on a TTS model file its publisher replaced.** A file that is no longer the size its publisher's
+  list states stays Present and selectable, and is marked Update available - in the download window too, where a tick
+  replaces it.
+- **Phonon-2's Hotwords reach a TTS on another PC**, with the TTS's other settings; and an abandoned update's staging
+  folder is cleared from a Log folder of your own too.
+
+## v3.98 Beta patch25
+- **Recommended Setup and a decision model.** A server whose model says in its own header that it is a decision model
+  takes the Decisions provider and nothing else - a decision model writes no text. The largest, next largest and
+  smallest are picked among the servers that run a general model, so a small decision model no longer takes Meta and the
+  utility providers. With only decision models, the other providers wait in Unallocated, and the preview says so.
+- **The Converter page kept.** Hub > Converter opens as you left it, after the panel restarts too: the model selected
+  and its view, and each model's own Plan, imatrix, Compute one's text, Build tab, Calibration test and Quality choices,
+  kept in the work folder's converter-state.json - each page writes the models it changed, so two tabs keep each
+  other's. A model whose source is no longer on this PC keeps them, and its card says so.
+- **Each model's latest run on its page**, older than the 40 newest runs too - those 40 still the ones that Resume; an
+  older card offers Restart. A dismissed run's card stays put away.
+- **History** at the bottom of the Converter page: every run - Builds, Quality runs, Tests and raise measurements -
+  newest first, one line each: what it was, its model, its outputs, how it ended, when and how long it took. A click
+  opens its card under it, read only - a Test's own buttons stay on its own page. The Calibration page's Tests' history
+  is the same list, its Tests alone.
+- **Whose provider each Live Network box is**, in its top right corner: core, plugin - the plugin named in its tip - or
+  PandorumLLM for PTI and PME, each in its own colour with a slight glow. A provider you added has none.
+- **Clean, a tree.** Each kind a root, its folders, its files, in a window most of the screen high. A click selects a
+  row and everything under it - a kind's root, all its files - and another click clears them; the selected names glow. A
+  held file is greyed and never selected. Clean All and Delete selected as before.
+- **The Server Terminal, a button** beside Restore default servers: closed when the page opens, a click opens and closes
+  it, and a new error or warning opens it - a page left open across a panel restart too. Eight lines high again until
+  its corner is dragged: since patch18 it took the window's height.
+- **audio.cpp v0.9.5's voices.** Audio8 TTS Realistic 0.6B, and M5-TTS 50M VoiceClone - held until audio.cpp's next
+  release, as it is on audio.cpp's main branch alone; a build made from it runs it. M5-TTS is told its language: the
+  Recognition language where it speaks that one, else English. ZONOS3-Mini's backbone by its new name, and both ZONOS
+  voices released in v0.9.5. Kitten TTS 2's first release is v0.9.3.
+- **The Voice Sample Cleaner** (MossFormer2 SE and SR, audio.cpp v0.9.5) under Audio Transcription on the TTS page:
+  Remove noise, Restore high frequencies, or Both. Each voice sample is cleaned once as the Sample Vault takes it in,
+  and every clone, transcript and prepared voice uses the cleaned copy; the vault keeps the plain copy beside a cleaned
+  one, in its plain folder, so another choice or Off makes it again from that. Its models come from its own Download,
+  into the Sample Cleaner folder. A cleaning that fails leaves the plain copy until the TTS server starts again, said
+  once; an audio.cpp build that exits at its start with the cleaner loaded starts again without it, and its field says
+  so.
+- **Drama 3's V2.** Jmica replaced Drama 3's files with V2 under V1's names: a V1 file is marked Obsolete on the TTS
+  page and in the download dialog, and its Download fetches V2 in its place. A file is here only at the size its
+  publisher lists. The file the TTS server runs is not replaced while it runs - stop the server first.
+- **The Full Build holds what a rule moves.** llama-quantize counts a kind's tensors only where its mix types them, so a
+  rule on one attn_v - or, on a dense model, one ffn_down, ffn_gate or ffn_up - moved every later tensor of that kind.
+  The rest of the kind is now held at the type the main type's mix gives it, settled with llama-quantize's own dry runs,
+  and the Build stops if one would still move. Measure the raise holds them alike, and the Plan's map marks them.
+- **audio.cpp's updates install again.** audio.cpp prints its device list as one object; the panel read a bare list, so
+  every audio.cpp install on a GPU line found no card and kept the old engine.
+
+## v3.98 Beta patch24
+- **How different, readable.** Each box says its figure - how far its tensor is from 1.00, in thousandths (3 is 0.997, 111
+  is 0.889) - blank where it rounds to none. A click pins the tensor's details under the map until another box or
+  Escape: its figure and place ("the most different of 410"), the tokens each imatrix saw it on, each one's strongest
+  column and its share - and the figure without them - and the type each test quant gave it. A viewer's card reads them
+  too.
+- **Raise precision.** The boxes at 100 or more glow. A glowing box, or Raise precision (N) beside the median, opens a
+  window: what it means, then each tensor's figure, its type in the test quant and in each output of the Plan, its
+  choice there, and Q8_0 and BF16 with what each adds to its own size - llama-quantize counts only the tensors it types
+  itself, so a raise can move the later tensors of its kind in the Full Build, as Plan's map and size show. Accept sets
+  the picks on the model's Plan - undone there like any choice - and keeps them with the Test, so Carry on with the Full
+  Build brings them; an earlier raise left unpicked is set back. Close changes nothing. A box the Plan raises is
+  outlined.
+- **Measure the raise.** Once a done Test keeps a raise: one quant of its type from the imatrix it chose, the raised
+  tensors at their types and the later tensors of their kinds kept at the test quant's own, so it measures the raise
+  alone; then on each text the reference again and both quants' KL, compared chunk by chunk. The Test's card shows "A
+  raised - 6 tensors at Q8_0" beside A and B, with its verdict against A and how many tensors the Full Build's mix moves.
+  Its time is said before Start and while it runs.
+- **The verdict, with its error.** The KL passes read every chunk of a held-out text. Each text's line says "A lower by
+  0.029 ± 0.012, in 38 of 64 chunks" - each chunk's own KL from llama-perplexity's running means, compared - or "no
+  difference" within two errors; Same top token the same way. A chunk's own figure carries the rounding of the means it
+  is worked from, larger the later the chunk: the error comes from blocks of chunks, a chunk inside its rounding is too
+  close to tell, and where the rounding is most of the error the line says "too fine to call". The table shows the median
+  beside the mean, and llama-perplexity's ± beside each figure.
+- **The better imatrix, chosen.** A done Test chooses the entry it measured lower over the providers' texts, each by its
+  share of the composed text - the control shown, not counted - as the model's Plan > imatrix, kept with its record: a
+  page opened later or reloaded chooses it too, and a choice made by hand stays until the next Test of the model ends.
+  The card says it; Plan's list marks it.
+- **Each provider measured as sent.** Compose holds out each provider's own newest session, from its share of the text
+  alone, and writes its held-out text from that session's payload records - each request's messages and reply as
+  SkyrimNet sent them, taken evenly through the session, up to 256 chunks. A session the log folder no longer keeps is
+  measured on its lines, as before, and the card says so. A text with no general part takes its control from the
+  general set Compose names; with none, the card says there is no control. A text composed before keeps its held-out
+  files.
+- **Test at another type** on a finished Test's card opens Hub > Calibration > Test with its file and its two imatrices,
+  the type to choose: no imatrix is computed again.
+- **Pack its files** on a Test's card once it has ended: its record (each path its last name), its log, its texts and
+  held-out files, both imatrices and their records into `jobs\<id>\<id>-files.7z` - 7-Zip where this PC has it, else a
+  .zip - with pack.txt listing each file's size and sha256 and what was left out: the model, the test quants, the KL
+  bases. It packs on its own while the card says Packing; Open its folder shows it in Explorer.
+
+## v3.98 Beta patch23
+- **The Converter takes every idle card by default.** Converter Options' GPUs are All - every card switched on that the
+  last detection found, of one build (CUDA's where an NVIDIA card is here), the default; a choice of none from before is
+  read as All - CPU only, or the cards ticked. A card a fleet, TTS, song or lip-sync server runs on - a server pinned to
+  no card on every card it takes - is flagged ("Server 1 runs on it - left out") and left out; every card chosen busy,
+  the step runs on the CPU and says so as its warning.
+- **Each llama.cpp step reads its cards as it starts.** Resume, or the next step, runs on the cards chosen now; each
+  step's row says where it runs. A run whose step started elsewhere says so in the Hardware field and the Options line:
+  Stop, then Resume, to move it.
+- **Hardware** on the Build page's two tabs, Hub > Calibration's Test and Quality: each card's memory free, its PCIe
+  link and its BF16 rate; the RAM and its speed; the CPU; the GPUs row; where the model sits - all on the cards, part
+  in RAM, or past the RAM - and each choice (the CPU, each card, every card) with its time; a click chooses it.
+- **The time.** Before Start, from this PC's own figures - the NVIDIA driver's multiprocessors and clock, nvidia-smi's
+  PCIe link, Windows' RAM speed, CPU clock and drive kind; nothing installed or fetched. While a step runs, its time left
+  at its own pace, and the run's: "A's imatrix: chunk 9 of 1024 - about 50 min left at this pace, the run about 1 h 21
+  min".
+- **Restart** on a stopped Full Build, Calibration test (either door) and Quality run: a new run with its settings, on
+  the cards and options chosen now. Its preview says each step - to run, or picked up whole from the stopped run (an
+  imatrix from the same text and chunks, a test quant from the same imatrix and type, an output placed); one
+  confirmation; its unfinished files removed as Discard removes them, and its card put away. Resume stays.
+- **A Start on a card a Converter run uses asks first.** Launch All, the LLM button, a card's Start and the TTS, song and
+  lip-sync servers' Start start nothing and show the run - its bar and time - and each server with its card, model and
+  providers, the held ones in the warning colour: OK, Launch Servers on Free GPUs, Show the run. Every Start path holds
+  a server on a held card; when the run ends, the pop-up says its cards are free. Show the run, and the Converter's own
+  Show, land on the run's card.
+- **A hover tip stays through a redraw**: a running bar no longer makes it blink, and the header's notes and the version
+  badge are drawn only when they change.
+
+## v3.98 Beta patch22
+- **The menus show whole names and their groups.** The page's drawn dropdowns show each group's heading above its rows -
+  the Calibration test's "Texts - its imatrix computed first" and "Imatrix files", Compute one's "From your sessions",
+  "Where to get one today" and "Your own", the Song Generator's vaults - and a model picker's search hides them while it
+  narrows the list. The Calibration test's menus and Compute one's Text are as wide as their widest row, so names that
+  differ only at their end read whole; the bar says its whole chosen name on hover.
+- **The Calibration test is the comparison alone** (Build > Calibration test and Hub > Calibration > Test): the file -
+  on the Build page the BF16 the download and the convert make, on Hub > Calibration a BF16 or F16 GGUF on this PC - A
+  and B, each an imatrix file or a text (its imatrix computed from that file), and the quant type: IQ3_XXS, Q3_K_M,
+  Q4_K_M, Q5_K_M or Q6_K.
+  - Set, not asked: both quants are made from the file and measured against it, on each provider's held-out session of
+    a compared text's own composed text - else of the newest composed text - one that no compared text was made from,
+    the general text's held-out part as the control. The form says it as Measured on, and Start is refused when that
+    changed since the preview. A text's imatrix is computed in chunks of 512 tokens. A and B the same are refused.
+  - Gone: the temporary Q8_0, a Q8_0 as the file, C, the quants on this PC, Reference, Chunk length, Measured on's menu,
+    and the Test's own "Remove the downloaded safetensors" chip - the safetensors stay, and the Full Build's chip
+    decides.
+  - A stopped Test from patch21 with a choice a Test no longer has is started again, not resumed; the work file it made
+    is picked up.
+- **Compute one from the work file only** (Plan > imatrix): its From and the temporary Q8_0 are gone. A stopped Build
+  whose Compute one named a Q8_0 computes on the work file when resumed. Quality's Q8_0 reference stays.
+
+## v3.98 Beta patch21
+- **Build's two tabs, Full Build and Calibration test, and one Start** (Hub > Converter > Build). Full Build is the Build
+  as it was; its button is **Start** now, for either tab, and its confirmation names what that process will do.
+- **The Calibration test of the Converter's model:** Hub > Calibration's Test, made from the model selected in the
+  Converter - a model on Hugging Face as safetensors too. The Full Build's own download, Gemma 4's config, convert and
+  work file check run first, skipped where the work file is already made - by a Full Build or a Calibration test of
+  this model, the file its check read; then each text's imatrix, How different, one
+  test quant per entry and the KL. Its entries are Plan's imatrix files and Texts' texts. Its card is the Build's -
+  Resume, Discard, Dismiss and its log - with the Test's results under it.
+  - The work file stays in the work folder's `bf16\`, as a Full Build's does; Clean removes it.
+  - A text's imatrix is kept in the work folder's `imatrix\computed\<test>\`, its result beside it in Plan's list.
+  - **Carry on with the Full Build** on a done Test: the Full Build tab, the same model and plan, with the imatrix the
+    Test measured lower chosen on Plan.
+  - A Full Build of the same model picks up the work file its Calibration test made - the convert shown as done by that
+    Test, the Build starting at the work file's check. Its record names the source, and the file must be the one that
+    Test's check read (its size and time); any other work file of that name is refused as before.
+  - The downloaded safetensors go once the Test's quants have been measured, when the Build's "Remove the downloaded
+    safetensors" chip is on.
+- **Hub > Calibration > Test:** every Test's record listed, newest first - the dismissed ones too - with its type, its
+  reference, each entry's KL against A's and its state; each opens its full results.
+- **Test's reference: the work file or a Q8_0,** as Quality's - the work file by default, which makes no temporary Q8_0;
+  a Q8_0 source is its own reference. What it runs and the disk figure say which; the result keeps it.
+- **Compose offers a free name:** a name already in `calib\` offers the first free one - `-2`, `-3`... before `.txt`, a
+  name ending in `-N` counting on from N - beside the Name field. Make works it out again, so nothing is ever written
+  over; the same text as one already there is not written again, and says so.
+- **Compute one's chunks follow the text:** the chosen text's own chunk count - the whole text - until a number is typed;
+  the size level only warns when a text is under it. Test's text entry uses the whole text too.
+
+## v3.98 Beta patch20
+- **Hub > Calibration**, a third subtab of the Hub, the host's alone: texts for imatrices, made from what SkyrimNet sends
+  each provider - collected and kept as an imatrix wants them.
+  - **Harvest:** one switch, off by default. On, it reads the sessions' payload records not read yet, then each record
+    as the panel writes it, until it is turned off - local files only. One pool a provider in the Converter work folder's
+    `calib\pools`; each distinct line once, a line that differs only by its numbers counted once, in the order first
+    seen; replies kept, reasoning as a kind of its own; each provider's requests and tokens counted. Each pool shows its
+    chunks, its growth per session, its repeats, its prompt's versions, its replies, its spread and a state.
+  - **Compose:** a text for the providers one model serves - a server as the routing has it now, or providers by hand.
+    Shares by workload, tempered (the square root), with Equal and By workload, ½×, 1× or 2× each, and at least 1/64 of
+    the text for every provider with text; Equal under 5 sessions. Minimal, Optimal or Maximum by the model - dense with
+    one provider, several, or a MoE - or a number. A general text's share (25% by default), each line once across the
+    pools, reasoning by each provider's thinking, the newest session held out for Test. Its manifest in `calib\manifests`.
+  - **Texts:** the composed texts, with Use in Converter, Test and Delete, and a note when their server answers other
+    providers now; the general sets from huggingface.co - froggeric/imatrix's five, and eaddario's English sets as the
+    revision that published them as text has them - each fetched only on Get and checked against its published checksum.
+  - **Test:** two or three entries - a text, an imatrix file or a quant on this PC - their quants made straight from a
+    BF16, F16 or Q8_0 GGUF of the model here (no download, no convert, no Build), measured with llama-perplexity's KL
+    divergence on each provider's held-out session; How different (the imatrices' correlation, tensor by tensor) and each
+    imatrix's coverage before any quant. The Converter's own job, with Resume; its files in the work folder's `test\`,
+    Clean's kind Test. A text's result shows on Texts and in Compute one's list, an imatrix file's in Plan's list.
+  - **The Converter sees it:** Compute one's text list is Texts' list, grouped; its chunks are the whole text up to the
+    size level; a MoE imatrix's experts are counted after it is computed.
+- **Plan > imatrix finds what Hugging Face has not linked yet:** a repo named for the model with an imatrix in it - an i1
+  repo whose card is not filled in yet - is listed, "found by its name - not linked to this model on Hugging Face"; every
+  linked quantization repo's file list is read, not the 16 most downloaded; at most 24 are read by their header and the
+  rest counted; **Look again** asks anew past the 15-minute keep, and an answer older than that is asked again when its
+  line is drawn.
+- **Build says when there is no imatrix:** a row where its step would stand - "none: the outputs are static quants" -
+  with what Plan found; a Build's card says "no imatrix - static quants".
+- **The model check's pass, plainly:** "✅ model <file> passed its check"; the card's note "✅ model file checked", its "?"
+  saying what is read and that the verdict is kept in model-hashes.json, in the panel's own folder.
+- **Grey descriptions behind a "?"** on the pages the first sweep did not reach: JEV Diagnostics, Repeat Watch, Launcher
+  Creator, the TTS and song GPU fields, Lip Sync's drop zone, a test provider, Base YAML, Customize, and Logs' Files,
+  Errors and Debug - and the Duplicate models window and the Song prompts line.
+
+## v3.98 Beta patch19
+- **One log folder per session.** Each panel session writes its logs into a folder of its own in the log folder, named by
+  the date and time the panel started - `logs\2026-11-14_10-14-09\`: panel.log, the error log, fleet.log and
+  servers.log, the allocator log, every server's log, the terminal feeds, the payloads, the debug and compiled reports.
+  What is kept across sessions stays in the log folder itself: the servers' pid files, the TTS and song records, the
+  updater's log, JEV Diagnostics' and the repeat watch's records. A server left running by an earlier session is still
+  found, its log read and its window stopped, in that session's folder.
+- **The newest 30 sessions are kept** - Settings > Folder Settings, "Session logs kept"; blank or 0 keeps every one. At
+  each start the oldest folders past the count go, never the running session's and never one a server still writes its
+  log into. The logs from before this patch go as the oldest session; nothing is moved.
+- **Log > Files by session:** this session's files, an earlier session's, or what the log folder itself keeps.
+- **Recommended setup asks first.** It shows every change it would make - each server's card, each provider's move and
+  priority, and what it leaves - and saves it only on Apply. On a PC with a second PC set up it rearranges only the
+  providers already on this PC's servers, unless the others are ticked in: one click had put every provider of a
+  three-PC setup on one PC.
+- **Untagged RP models**, a tag on Hub > Models and Hub > Converter, on from the start: models with none of the tags,
+  built on a model the search found or by a maker on the Makers list (beside it). The Converter finds a kept model's
+  BF16 GGUF through its own quantizations. It replaces the Models page's Also row.
+- **A sort re-orders what was found** at once, and every Hub list starts at Recently created.
+- **The updater** writes its log and its result in the panel's log folder - the one the Log folder setting names.
+
+## v3.98 Beta patch18
+- **The model file is checked before a server starts.** Each model, draft model and vision projector a server card names
+  is read for what an unfinished download or copy leaves behind:
+  - its header read to its end, and its length against what its table declares;
+  - every part of a split model;
+  - a downloader's work file beside it (.part, .crdownload, .aria2, .!qB and the like);
+  - ranges of unwritten zero bytes - 4 KiB read in every 8 MiB of tensor data, a zero run followed to its exact ends and
+    judged by its shape.
+  A file a download did not finish is refused: its card's Launch is greyed with the reason behind "?", Check again beside
+  it, and Launch All holds that server alone. Zeros that cover whole tensors - as a publisher can ship them - only warn.
+  One file at a time, in the background: when it is chosen, at the panel's start, and whenever it changes. A thin bar
+  under its select shows the check; LLM and Launch All wait for it. Verdicts are kept, so a restart reads nothing again.
+- **Verify models** (Settings > Folder Settings, under the Models folder): each GGUF there against the file of its name and
+  size Hugging Face publishes, by its sha256. A file the Hub downloaded verifies from its download's record with no read.
+  A file that differs is said on the card that names it; the check above decides what starts.
+- **Stop closes the server's own window**, and the card's **Terminal** brings that window to the front - it did nothing. A
+  server that exited after it loaded says so on its card, with its exit code.
+- **Stop and Terminate do what they say, or say why not.** Each server's window is reached by the process id kept when it
+  was opened, and ended with the server under it without asking Windows' WMI - on a PC whose WMI failed, Stop and
+  Terminate left a server running and said nothing. A port's owner is read through netstat when WMI answers nothing -
+  for Stop, Terminate, the port check and the audio servers' stops alike. What Windows refuses, and anything still
+  holding the port after a Stop, is said on the server's card and in the Server Terminal.
+- **Server Terminal** on the Servers page: what the servers report this session - errors red, warnings amber, each on the
+  card field it names with its few words, and a window for an error. **The fleet terminal is the panel's own**: kept
+  across a reload, every server's start, stop and hold in it, written to fleet.log; servers.log holds the LLM servers'
+  story.
+- **Each log line where it belongs:** panel.log no longer copies the TTS's, the song server's, the lip-sync's or the
+  proxy's lines; the proxy's own failures are in its dashboard log; a song job writes the song log alone.
+- **llama.cpp's version releases read right:** "version: 1.0.0-dev (build 12376, ...)" is b12376, not b1, so the update
+  offer, the DRY window check, the decision pill and the Converter's build are right again.
+- **Audio Transcription:** a branch selector and its field on the TTS page; Phonon-2, a sixth branch, with hotwords - the
+  voice's own name added for each transcript.
+- **ZONOS3-Mini and ZONOS2**, two TTS for audio.cpp's first release after v0.9.4, listed and greyed until it is installed.
+  audio.cpp's version is read from the build itself.
+- **Hub:** models found through a tagged parent, or by a maker on the Makers list (editable); the date column shows Updated
+  or Created, chosen in its heading.
+- **Hub > Converter's report:** every fallback counted and reconciled with llama-quantize's own count, shown as more bits
+  and a size cost, with its layers; every tool's command line and exit in the job's log.
+- **Sizes** say GiB, MiB and KiB everywhere - the numbers as before - with Hugging Face's decimal figure beside its own.
+- **The song lists** are read when Download is pressed, and kept on disk for the labels.
+- **The debug report** has its card back on Log > Diagnostics, with Copy and Save to logs; the page recording folds its
+  polls; reads no longer wait behind a save; the port probes are judged against the control and run side by side.
+
+## v3.98 Beta patch17
+- **In-game song settings.** A section of its own on the Song Generator page for the songs SkyrimNet asks for: the
+  bridge's switches, "sing in the requesting NPC's voice", and two new settings. **Voice Method**, for ACE-Step:
+  Third-party converter - the song is made, then its vocals are re-sung by the Voice Converter chosen, as the other
+  generators' are - or ACE-Step voice reference, the sample as ACE-Step's reference audio. The first converter
+  downloaded is chosen and the method follows it, as it follows a converter chosen later; with none, ACE-Step uses its
+  voice reference and the converter's option says "No converter selected". **Panel song control**: each SkyrimNet song draws
+  one instrument - lute, drum or flute, by weights you set with sliders (60, 30, 10 to begin with) - and is made from
+  the panel's own prompts in place of SkyrimNet's style line and avoid list: one instrument, played live, dry, no studio
+  sound. The bard's mood from SkyrimNet's line and the singer's voice are kept; the drawn instrument is never in the
+  negative. The prompts are shown for the generator the song server runs, read-only until Edit, with Undo a step at a
+  time, the built-in one a click away, and the tags the generator reads - a click adds a tag, a second takes it out. SkyrimNet's whole style line is in the song log now.
+- **Audio Transcription.** The recogniser that writes each voice sample's transcript is a model of its own, in its own
+  folder (Models\Transcription), with its own field on the TTS page and its own Download - a TTS install no longer
+  fetches SenseVoice into every TTS's folder. Five to choose from, each with a note of what its licence allows:
+  SenseVoice-Small, Canary-180M-Flash, Parakeet-TDT 0.6B v3, Qwen3-ASR 0.6B and CrisperWhisper 2.0 (which writes down
+  every "uh" and repeated word). The one chosen is loaded beside the TTS model, with its own language and options. A TTS
+  that needs transcripts shows in red while none is downloaded.
+- **Duplicate models.** At each start the panel looks through its model folders for the same file, byte for byte, in
+  more than one place - the SenseVoice copies earlier TTS installs left are the first: one moves into the Transcription
+  folder, the rest are offered. A window lists each copy beside the one that stays, ticked for the Recycle Bin; an
+  Ignore tick is remembered. A copy a launcher, a server card or a setting uses is never offered, and one a launcher
+  names by its file name alone keeps every copy of that name. Apply reads each ticked copy again against the one that
+  stays before it goes; where Windows cannot put a copy in the Recycle Bin, Windows asks before deleting it.
+- **Hub › Converter:** the Python environment's Install waits, greyed and in red, until llama.cpp's converter is
+  installed - the Python is made for it and tested with it.
+- **No WIP label** on any TTS: they have all worked.
+- **Fixed:** a "?" clicked open no longer gets the same words again as a hover tip over it. The song bridge's switches -
+  the bridge itself, each generator's AceStep bridge, "sing in the requesting NPC's voice" - could not be switched off:
+  the off was kept as text that read as on.
+
+---
+
+## v3.98 Beta patch16
+- **ROCm and SYCL.** Settings › Backend Engines has a ROCm and a SYCL field for llama.cpp and a ROCm field for
+  audio.cpp, each read from the engine's releases as the CUDA lines are: llama.cpp's ROCm build at the ROCm it was built
+  against, its SYCL build, and audio.cpp's own ROCm test build. Each installs into its own folder. AMD's ROCm libraries
+  are the user's to install from AMD; set where they are as the ROCm Folder on Settings › Folder Settings - the panel
+  looks nowhere else, and puts their DLL folders on the ROCm builds' PATH. SYCL's runtime is in its zip; it needs
+  Intel's graphics driver.
+- **Which card runs which build.** An AMD card runs ROCm, and an Intel card SYCL, when that build is installed, has what
+  it needs and lists the card; otherwise Vulkan, as before. NVIDIA is unchanged. Their pins are HIP_VISIBLE_DEVICES and
+  ONEAPI_DEVICE_SELECTOR (level_zero), matched to the card at every launch. Servers sharing an Intel card start one
+  after another, as on a Vulkan card that does not report its free memory. Tensor parallelism runs on ROCm and SYCL,
+  with flash attention on.
+- **What a build needs, before it is installed.** Each field and the download window say what the build needs that this
+  PC lacks, in red, with a blue link where the dependency's publisher states a checksum - AMD's ROCm packages, Intel's
+  graphics driver: the NVIDIA driver's CUDA for a CUDA line, the Vulkan loader (1.2 or newer), AMD's ROCm of the major
+  the build was made for and at least its minor, and every file its ggml-hip.dll imports, an Intel GPU the SYCL build
+  lists, and Microsoft's VC++ runtime for every llama.cpp build. Each line is red by its own build's needs; Install or
+  Update stays faded only while no line can be installed, so an older NVIDIA driver still installs CUDA 12.4, and the
+  download window chooses the newest line this PC can run. The installed build keeps running; when it can no longer
+  run - a ROCm Folder moved to a new major - its field says so, without fading the way to a new one.
+- **The new build is asked before it replaces the old.** An install unpacks beside the engine's folder, asks the new
+  build to list this PC's cards, and moves it in only when it does. When it does not, the installed build is untouched,
+  the reason is shown - the build's own words, or Windows' when it cannot start - and the downloaded archives are kept,
+  so a retry fetches nothing again. A move that fails half way, on a file held open, puts the old build back.
+- **Fixed:** a llama.cpp or audio.cpp folder set outside the panel's own was not named by its role in the log or on a
+  Remote Access page; it is now, as every folder is. A Remote Access page is no longer given the path of the file the
+  panel runs from.
+
+---
+
+## v3.98 Beta patch15
+- **CUDA lines read from each engine's releases.** Settings › Backend Engines and the download dialogs show the Windows
+  x64 CUDA builds the engine publishes, each with its runtime archive - llama.cpp's 12.4 and 13.5 today, audio.cpp's
+  12.4 and 13.3 - and follow the engines when they change; the TTS page's install takes its engine from the same lines,
+  and a line's words come from its CUDA version. Each line is its toolkit's newest complete build: a release still
+  uploading its files drops no line. A build on a line no longer built (llama.cpp's 13.3 or 13.4) stays and runs: its
+  label says so, and Update installs the newest line of the same CUDA major (13.4 to 13.5); with none of its major left,
+  the field says so for both engines, the dialog preselects nothing and asks for a line, and the TTS page's install
+  keeps the engine and downloads the voice. A first install is offered the newest line; the song tools' downloads keep
+  their first file chosen. While github.com does not answer, the field and the dialog say so - there is no fixed list to
+  fall back on - and it is asked again after a minute.
+- **What the dialog lists is what is installed.** The installs fetch the file the dialog listed, and its runtime, from
+  the release it was listed from; the second look at the release list they made is gone. The status of Backend Engines,
+  the TTS page and the Song Generator asks github.com only while its page is on screen.
+- **Descriptions behind "?".** The grey description text on Hub › Converter, Hub › Models, Settings › Backend Engines,
+  Settings › Permissions (Remote Access, Trust my host, Client Settings and each client's switches), Proxy › Proxy
+  Setup's Client Panels and the TTS page (the recogniser, Stored transcripts, the TTS Audio Queue) moved into the "?"
+  beside its title, chip or button. Status, warnings, errors, notices and the prompts that say what to do next stay on
+  the page; the user guides are unchanged.
+- **A click on a "?" shows its explanation.** It showed nothing, and on a switch's label it toggled the switch. It now
+  shows the explanation and does nothing else; a button's "?" sits beside it, as a disabled button takes no click. Tab
+  reaches each "?", Enter or Space shows its explanation and Escape closes it, and a screen reader reads each tooltip
+  with its element.
+
+---
+
+## v3.98 Beta patch14
+- **Two new TTS: XTTS v2 and Ming 3.0 TTS 0.5B.** Each clones from the NPC's voice sample and needs audio.cpp v0.9.3.
+  XTTS v2 clones from the sample alone - it reads no transcript, so none is learned for it - and comes in three
+  packages, Q8_0, Q4_K_M and the original: each download fetches its vocoder and mel_norms.bin into the same folder, each
+  checked against its published checksum,
+  and the TTS model list names the vocoder as XTTS v2's, not as a voice. Its packages are onicubag's, as audio.cpp's own
+  spec names them. Ming 3.0 TTS takes the sample's transcript when it is known and the sample is 10 s or less - its
+  context is shared with the sample's sound; a retry asks for another take. BF16 is its default, Q8_0 beside it.
+  SkyrimNet's sampler sliders are not sent to Ming: its temperature is its flow's, and it has no top-k. Both are marked
+  WIP.
+- **A refusal named by a model of several words is read.** audio.cpp names an option it refuses as "unknown XTTS v2
+  request option: max_tokens"; the panel read a one-word name only, so the line failed instead of being sent again
+  without the option.
+- **New song generator: YuE2 3B.** Full songs - vocals and instruments - from your lyrics and a style, in English, as
+  long as the lyrics. Three mixes: the default (Q8_0 main model, F16 VAE, ~8.7 GB of VRAM), the smallest (Q4_0) and BF16
+  (with the F32 VAE, ~12.2 GB), the figures the publisher's. Its four sidecar files are checked against their git blob
+  ids. Song Creator has no Seconds field for it. Its AceStep bridge switch is on by default. A mix picked in the Song
+  Generator Server's Model selector is the one that runs - MiniMax's too, when the generator changes with it.
+- **Vevo2 sings in the requesting NPC's voice.** Vevo2 is a second Voice Converter beside Seed-VC: the Voice Converter
+  selector lists both converters' files, and the one chosen re-sings every song put into a voice - the Voice field,
+  SkyrimNet's Bard Singing in the singer's own voice, and Convert Voice. Vevo2 converts the song's vocals and keeps its
+  style and its key, 30 s at a time, so a long song keeps its words; the vocals are laid back over the instrumental, as
+  with Seed-VC. The song server loads the chosen converter
+  alone; a choice changed while it runs is said as a restart. Each converter has its own download.
+- **Hub › Converter's Clean.** A Clean button, left of the selected model's views - or beside Model with none selected -
+  opens the work folder's large files: safetensors, BF16 work files and downloaded GGUF sources, imatrices, and
+  Quality's Q8_0 references and KL-divergence bases, each kind with its size and its own button, a check box a file,
+  Clean All and Delete selected. Each delete asks once, naming the count and the size, then is permanent. Plans,
+  calibration texts, jobs and records stay, a model's small files stay so its card still reads, the Models folder is
+  never touched, and nothing is deleted while a Build, a Quality run, a download or a Quants read is running. A stopped
+  Build's or Quality run's files are held while it can Resume - Dismiss its card to free them - and a new Quality run of
+  that model waits for it too. The Hub's log records each clean.
+- **The tensor map wraps into bands.** The layers wrap into bands as wide as the box, each with its layer numbers and
+  every family's row, stacked downwards - the Plan's map, a quant's map on Quants and the statistics' overlay. A drag, a
+  family's name and a layer's number select across the bands. The map's and the List view's windows are twice as tall,
+  and the List view keeps a height of its own.
+- **"another type..." opens its menu** on the Plan's type picker: the bar no longer clips it.
+
+---
+
+## v3.98 Beta patch13
+- **Quality tests a quant on a card of your choice.** Pick a card, tick the quants and press Test - no text of yours is
+  needed. Each quant runs alone, on that card itself - one llama.cpp cannot use stops it there, in llama.cpp's words:
+  llama-fit-params first (a quant that does not fit every layer on the card says so, and nothing more runs for it), then
+  a reply to a built-in prompt of each main RP label - input, knowledge, scene memory, prose, flow, stability - the
+  first load checking every tensor's data with llama.cpp's own --check-tensors, then llama-bench's speeds. Each reply is
+  judged by stated checks - names copied whole, lore answered, a long scene's details recalled, no reserved token, no
+  loop, no broken character, an end of its own - and a cell opens the reply. Nothing is compared with a reference. The
+  measures against a reference stay below it, and with no text the Text line says what a text is for and how long it
+  must be.
+- **The Hub and the Converter keep their own log** - `logs\<stamp>_hub.log`, one a session: a search's list that failed
+  or came back full, a read that did not load, every download's and install's start, end and failure (failures in the
+  error log too), pip's last words when it fails, a check of the converter or its Python that finds a problem, and every
+  Build step. Nothing of yours is in it: the panel's folders by their role (`<Models folder>`, `<work folder>`), a path
+  in your home folder as `%USERPROFILE%` and its file's name, any other path by its last name, your user name and this
+  PC's name as `%USERNAME%` and `%COMPUTERNAME%`, no address's query or login, nothing you typed into a search. A
+  Build's own log is written the same way, and its card opens it ("Its log"). The Remote Access mask reads a text by the
+  same rules: your home folder, user name and PC name hidden whole, a path with spaces, brackets or an apostrophe too -
+  and a spoken line or a terminal's feed keeps its own words.
+- **panel.log is cut at a start once it passes 8 MB** (the one before kept as panel.1.log), and a warning that comes
+  again is counted instead of written each time. The download progress lines left it.
+- **The state read waits on no port.** With servers stopped, every state read waited ~0.35 s a stopped port - up to 1.4
+  s. It answers from the last probe now; a port is asked on its own thread, and a change reaches the page at once.
+- **Hub › Converter's search finds a base's own models.** A switched-on base asks first for its own finetunes, merges
+  and - of BF16 GGUFs - quantizations, then its architecture's lists; every list in pages. The Hub's tags are on
+  Sources - Roleplay, Creative Writing and Storytelling on, Uncensored off, as on Models - each a filter on every list,
+  and a found row shows its tags. A list that failed or came back full is said beside the rows.
+- **The found lists, the tensor map and its List view resize from their bottom-right corner;** the height dragged is the
+  most a list takes, kept in settings; a click there without a drag keeps nothing. Every Hub field draws its scrollbars
+  at all times - not only while the mouse is over it - and the map says Shift + wheel scrolls across.
+- **The payload window fills the browser window,** never wider than 4:3, on the host's page and a viewer's alike.
+- **A dropdown with no room below its field opens above it,** every one in the panel; the Converter's step boxes cut
+  none - Plans' Saved showed only "a saved plan...". Saved's menu is as wide as its plans' names.
+- **A drop holding no file says so** ("the browser was handed no file - drag it from File Explorer") on Lip Sync and the
+  Converter's zones.
+- **Add manually's folder picker** reads the drive letters only on its Drives view: a sleeping network drive held every
+  click.
+- **Fixed:** Provider › Providers stayed empty when a provider with Thinking on had no server.
+
+---
+
+## v3.98 Beta patch12
+- **Hub › Converter installs its own converter and Python.** Its Converter and Python lines are fields like the
+  engines' on Settings › Backend Engines - each with its labels, an Install, Update or Reinstall button and the engines'
+  download pop-up - and they show their true state at all times.
+  - **Python:** the converter's packages - torch, transformers 5.15.0 and the rest, ~155 MB to download and ~0.7 GB
+    installed - at the versions the panel's own lock names, each fetched from PyPI's file host and checked against the
+    sha256 the lock carries, into an
+    environment of the panel's own beside the converter (`llama.cpp-convert-python`), made from the Python the panel
+    runs on. pip installs those files alone, offline, and the new environment takes the old one's place only once every
+    package imports and the converter's own test passes. Nothing is installed into your own Python.
+  - The field lists every package with the version the lock names and the one installed, and llama.cpp's own pin where
+    the lock goes beyond it - transformers, for Gemma 4, and on Python 3.14 protobuf, whose version 4 does not import
+    there. A package that is there but does not import is said so, with its error; one that imports with a part of
+    it that does not is noted. A panel update with a new lock offers Update.
+  - A step that needs what is missing - a safetensors model's Evaluate, its probe, its Build - does not start: it says
+    what is missing and links to the field. A BF16 GGUF needs neither.
+  - Settings › Folder Settings' Converter Python and llama.cpp Source Folder are blank by default and say what blank
+    means: the panel's own. A value is your own environment or checkout, used instead and never changed.
+  - The converter's Python always runs in UTF-8 mode, so a token outside the Windows code page cannot stop it.
+  - What stops the install is said before anything downloads: a Python the packages are not made for (before 3.10 or
+    after 3.14, free-threaded, 32-bit, or a release a package excludes), an embedded Python, a drive without room, or,
+    on Windows with long paths off, a panel folder too deep for the paths torch and transformers write.
+  - Stop ends the install at any step - its download, the environment's making, pip, its test - and the environment in
+    place serves on.
+- **The panel needs Python 3.10 or later**, and says so at start when it is older.
+- **Every size the panel shows is binary** - 1 MB is 1,048,576 bytes, as Windows Explorer counts. The Converter's steps,
+  the downloads' progress and the refusals read as the page does, so one file no longer shows as 33 MB in one place and
+  31 MB in another. The song generators' catalogue sizes are turned from their publishers' decimal figures.
+- **User Guide:** a new **Hub Guide** for Hub › Models, and the **Converter Guide** rewritten in sub-tabs that follow
+  the page - Start, Evaluate, Quants, Plan, Build, Quality, If something stops - every page and field it names a link.
+- A Hub card says where a download goes: placed in the Models Folder by family and size. Converter Options' hints name
+  the tools they cover.
+
+## v3.98 Beta patch11
+- **Hub › Converter's Quality.** The selected model has a fifth view, **Quality**: this PC's quants measured against
+  the model's reference with llama.cpp's own llama-perplexity and llama-completion.
+  - **The reference and the text:** the work file - a Build's BF16, or a BF16 GGUF source - or an all-Q8_0 build of it,
+    made by llama-quantize and kept in the work folder's `quality/` with the work file it was made from - one of an
+    earlier work file is made again, and a base of it is not used; a text of `calib/`, its chunks of 512 tokens,
+    64 unless set. The reference's log-probabilities over it, the base, are written once by `--kl-divergence-base` and
+    read by every measure; their size is said before they are written, Remove takes them away, and a base of another
+    reference, text or chunks is said so and not used.
+  - **KL divergence:** each GGUF of the model on this PC with the reference's vocabulary - `--kl-divergence` on the
+    base, then its own pass over the text - with llama.cpp's Mean, Maximum and 99.9% KLD, Same top p, RMS Δp, the PPL
+    ratio, and the top token's mean probability. A pass whose statistics llama.cpp's log lost as it exited is measured
+    again, three passes in all; one they never arrive for is kept nowhere.
+  - **Dead tokens:** the reserved block - the tokens named `<unusedN>`, their `tokenizer.ggml.token_type` beside them -
+    its peak and its mass at every position, from each model's own pass; and a generation run: llama-completion with
+    the model's chat template, thinking off, the design's stand-in samplers (min_p 0.00, llama.cpp's defaults for the
+    rest), each editable, a system prompt, a GBNF grammar or a JSON schema of `calib/` - the reserved tokens in what it
+    wrote counted, their longest run and where the first came, its text kept to read; one llama.cpp ends in an error
+    keeps what it wrote, the error and its exit code beside it. A count or a measure of a file changed since is greyed.
+  - **The sweep:** one label group at a time at Q2_K, the rest at Q8_0 - its build, its KL and its own pass, then the
+    build removed, one on disk at a time - static or with an imatrix of the work folder. A group's share of the summed
+    Mean KLD sets its labels' mark, ++ from 20% and + from 5%: on the Plan's map and list and in Evaluate's tables, its
+    share on the label's title; one sweep a model.
+  - **Runs** are jobs of the Converter's, as Builds are: one at a time with Builds and the Converter's downloads, said
+    before they start with the disk each step writes - the base's room checked at llama-perplexity's own count of its
+    chunks - Stop, Resume at the step it was on, Dismiss and Discard, offered too where a run's unfinished Q8_0
+    reference stands in the way; their scratch removed as each step ends and where the panel finds a run interrupted, a
+    Q8_0 reference stopped half-way removed with it. A viewer sees the run read only.
+- **The TTS menu's size ranges at all times.** The TTS page asks the panel for the listing of each pack it shows without
+  a range - host only, in the background, one pack at a time, each once a run, never at start - so the menu and the TTS
+  model field show the sizes from the first look, not only once the download dialog has been opened.
+- The work folder's `calib/` takes a GBNF grammar (.gbnf) and a JSON schema (.json) beside the texts; a schema is read
+  as JSON when it is added.
+- An evaluation the Converter keeps is handed out with its marks read again: a sweep that ends after it shows at once.
+- One place for a source's work file (`conv_work_where`), the Build's and Quality's; one way to a llama.cpp tool on the
+  cards Converter Options allows (`_cb_tool_for`, `_cb_fit`, `_cb_dev`, `conv_gpu_ids`), the imatrix's and Quality's;
+  one Q8_0 of the work file (`_cb_q8`, `conv_q8_bytes`), the imatrix's temporary one and Quality's reference; one walk
+  of the imatrix folder (`conv_im_files`); `conv_tool` writes a tool's standard output to a file where that is what the
+  tool makes, its standard error beside the run folder, and links each name once.
+
+## v3.98 Beta patch10
+- **Hub › Converter's Quants.** The selected model has a fourth view, **Quants**: what its published and local quants
+  did, read by their headers on demand.
+  - **Listed:** its quantization repos on Hugging Face, imatrix and static, each with its GGUFs - no call per repo; the
+    GGUFs on this PC whose header names it (its repo's address, `general.name`, or `general.basename` with
+    `general.size_label`); and the repos or .gguf files you add, kept in the work folder's `quants.json`.
+  - **Read on demand:** ticked one by one or a main type in every repo, at most 64 a read; Read headers says first
+    what it reads, by ranged reads; one read at a time in the background with progress and Stop - a Build may run
+    meanwhile, and the view asks again when it is opened while one runs.
+  - **Each quant:** size, BPW, main type (`general.file_type`, named by the installed llama-quantize, else by
+    b12079's llama.h), the head's and embeddings' types and HB16, the imatrix keys, Gemma 4's head_count_kv, the
+    fallbacks inferred, its tensors against the work file's, and its name against its tensors - i1 without an imatrix,
+    hb16 without a BF16 head, XL with no XL family above its main type's own mix.
+  - **Map** of any quant, read only; **compare** two, type by type; **tensor hashes**, sha256 over a tensor's bytes by
+    one ranged read a tensor, token_embd and output.weight offered first - the same hash is the same bytes, different
+    ones settle nothing, and general.file_type and quantization_version show beside them. A hash's reads from
+    Hugging Face are a download of the page's: one at a time beside a Build's download and the Converter's fetches.
+  - **Plan from it:** its main type the plan's, the presets off, and your choices where it differs from that type's
+    mix - the mix asked again until nothing moves; it says how many tensors it reproduces. Undo puts the plan back.
+- **The imatrix computed in a Build.** Compute one, beside the imatrices found and added: a calibration text dropped
+  on the imatrix's zone (a .txt now), from the work file or a temporary Q8_0, a set number of chunks. The Build's
+  imatrix step makes the temporary Q8_0 when asked, runs llama-fit-params on the cards Converter Options allows - a
+  warning, never a stop, when it cannot fit - and llama-imatrix, the text handed by its bare name so the imatrix
+  records no folder of this PC; reads and matches the file, keeps it in the imatrix folder's `computed/` and passes it
+  to every output. The Plan's check runs without it, and says which main types' mixes change with one; their types
+  as the mix without one gives them are no difference there, and their map keeps the estimate. A Build the panel was
+  stopped during, and every Dismiss and Discard, leave no temporary Q8_0 or imatrix scratch behind.
+- **An imatrix's statistics:** `llama-imatrix --show-statistics` on any imatrix in the work folder, read where it is -
+  its per-layer and per-tensor table, and the map's overlay by ∑ E[A²] or Gain, a tensor without an entry grey; a
+  table it prints before it stops on a layer gap is kept, with its warning - or its exit code, where llama.cpp's log
+  lost that line as the tool exited. llama.cpp's numbers; the panel suggests nothing.
+- **The vision projector as an output of its own:** offered for a safetensors source with a vision tower its converter
+  knows (`MMPROJ_MODEL_MAP`) and a processor config; off, BF16, F16 or Q8_0; made by the converter's `--mmproj` from
+  the clean config, its header verified, placed with the first output - not load-tested, as llama-bench loads a model.
+  One whose header is not a projector's stays `.part`, and its Build's Discard removes it.
+- **Converter Options' GPUs:** the cards an imatrix run may use, pinned as launchers pin them; none, the CPU. A card
+  switched off since is marked on the Options line, and unticked there. The Build's start card names what runs on
+  them - the servers pinned to them or pooling them, the TTS and song servers - and the panel stops none.
+- **Done** offers Evaluate for each output: its header read, in Quants.
+- One reader of a GGUF's tensor offsets for every caller (`gguf_parts_read`'s `where`), one alignment rule
+  (`gguf_alignment`), one path to a backend's llama.cpp tools (`conv_llama_tool`), one llama-quantize argument list
+  (`conv_quant_args`); This PC's BF16 sources read each GGUF's first pairs once (`conv_gguf_kv`); an imatrix added
+  and a calibration text added, one pick-up and one keeping (`_conv_staged`, `_conv_keep`), a name cut to fit keeping
+  its ending (`conv_safe_name`), a second of it too; a header's `block_count` held to its tensors.
+- A name the panel keeps a file by - an imatrix, a calibration text, Lip Sync's imports - is never one of Windows'
+  device names: COM0, COM5 to COM9, LPT0, LPT3 to LPT9 and their superscript-digit forms are refused now too, as CON,
+  PRN, AUX, NUL, COM1 to COM4, LPT1 and LPT2 were.
+
+## v3.98 Beta patch9
+- **Hub › Converter's Build.** The selected model has a third view, **Build**: what the Plan says, made into GGUFs.
+  - **What it takes, first:** each step, what each drive needs against its free space - one drive counted once - and
+    the RAM; **Start Build** asks once, naming everything it will do.
+  - **The download** (Hugging Face): the shards the index's weight_map names - .safetensors files alone - and the files
+    beside them - config, tokenizer, chat template, README - at the repo's root only, never code or a pickle, each
+    checked against its sha256 or git blob id, into the work folder. A BF16 GGUF's parts the same way, wherever the repo
+    keeps them.
+  - **Gemma 4's config:** nothing is written when llama.cpp's converter gets both values as the weights give them; a
+    value lost or wrong is written at the config's root with its partner, the original kept as `config.json.clean`,
+    the written config probed again, and the original put back once the convert ends.
+  - **The convert:** llama.cpp's own `convert_hf_to_gguf.py`, run as its own by the Converter Python with `-I`,
+    offline, in an empty folder, `--outtype` the source's own, into the work folder's `bf16/`.
+  - **The work file checked:** its header whole and its size all it declares; its architecture, type, blocks, head,
+    embeddings and vocabulary; Gemma 4's head_count_kv one value per layer, as each layer's attn_k gives it; its
+    tensors those the plan was made on; and llama-quantize's dry run reads it. Ticked, the downloaded safetensors are
+    removed once the first output has loaded - nothing else is ever deleted.
+  - **Each output:** its dry run with the plan's rules and the imatrix; quantized into the Models Folder as
+    `<name>.gguf.part`, at the Converter's threads and priority, `--max-buffer-size` half the free RAM up to
+    llama.cpp's 8192 MiB; verified - every tensor's type its dry run's, general.file_type, the imatrix's four keys, its
+    size, llama-quantize's "did not find weights" lines; loaded once on the CPU with each installed llama.cpp's
+    llama-bench, the file mapped; renamed and placed by the Sort button's rule, the folder's other files left where
+    they are. The imatrix is handed over by its file's name, so the output records no folder of this PC.
+  - **Done:** each output with its size, BPW, where it went and its load test; **Make a launcher** (a new Launcher
+    Creator template, the model filled in); **Plan on the work file**.
+- **One Build at a time,** on the Converter's own download, while the panel runs: **Stop** ends its own tool, and so
+  does closing the panel's page. Its record and log stay in the work folder's `jobs/`: a Build stopped or interrupted
+  resumes at the step it was on, unless its folders have moved since. A Gemma 4 config it wrote is put back when it is
+  found interrupted, or dismissed. **Discard its unfinished files** removes the `.part` files it began and puts its
+  card away; a Build that would write over another's unfinished file says whose it is, and offers that Build's
+  Discard. A step short of disk does not start; short of RAM, it says so.
+- **The engine lock:** a running Build holds the llama.cpp builds whose tools it runs - their updates are refused - and a
+  Build does not start while llama.cpp is being installed.
+- **Remote Access:** a viewer's Hub › Converter shows the host's Build, read only, its paths masked. A viewer's page
+  no longer asks the host's progress door while the host downloads or builds - the host refused it every 0.7 s,
+  and the loop never ended; the state the panel pushes carries the progress.
+- **Converter Options** on the status card: threads, and below-normal priority, on by default.
+- The Converter's names and imatrix downloads narrate in the panel's log, as its fetch does - they were in the TTS
+  terminal. A verdict with no build read says "this llama.cpp" once. The converter's runs write no `__pycache__` into
+  the folder they run from (`-B`) - an owner's own llama.cpp checkout among them.
+
+## v3.98 Beta patch8
+- **Hub › Converter, less crowded.** The Sources box is laid out as Hub › Models: the bases as boxes with **This PC**
+  first, then the kinds, then the sort, the name and Search on one row. Found is a list of its own on the Hub's grid:
+  a model's name opens its card, and a click anywhere else on its row selects it. The status is one line per part -
+  the converter, the Python, this PC - opened only where something needs doing. The selected model has one card with
+  **Evaluate | Plan**.
+- **Only full-precision language models are listed.** Left out: weights quantized any way but FP8 (by their
+  quantization_config, or integer weights - bitsandbytes, GPTQ, AWQ), a drafter or MTP head, a vision tower or
+  projector alone, an imatrix, and a GGUF that is not BF16 or holds no model. A row goes before it is drawn where the
+  search's answer says so, and once read where its config, index or header does; Found counts what it left out. This
+  PC is read the same way.
+- **Plan.** One set of tensor choices and one or more main types, each its own GGUF.
+  - **Main types** as base boxes - Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S and IQ4_XS first, the rest of your
+    llama-quantize's own list under More main types - each with its size, BPW and file name. A float type, a type that
+    needs an imatrix while none is chosen, and one llama-quantize would stop on are refused, with the reason.
+  - **Presets:** HB16 (on: the head alone at BF16, one anchored rule); XL (Q6_K or Q8_0 for attention and the FFN's
+    gate and up, raising only, a family whose rows would fall back skipped and said); Pin (any family to BF16); and
+    llama-quantize's `--pure` and `--leave-output-tensor`.
+  - **The map:** families by layers, a cell a tensor, coloured by its bits, marked where you or a preset set it, where
+    llama.cpp falls back and where a type needs an imatrix; the tensors outside the blocks in a strip above. Select
+    with a click, a drag, a family's or a layer's name, shift for a range; set a type from the picker or with keys 1 8 6
+    5 4, and 0 to clear your choice; undo and redo. **The list** shows the same, a row a tensor.
+  - **Totals** per output: its size, BPW, the difference from a plain build of its type and what HB16 costs, with a
+    bar of where the bytes go.
+  - **The work file's tensors:** a BF16 GGUF's own; for safetensors, llama.cpp's own converter names them from the
+    headers before anything is converted - for a repo on Hugging Face once its config and tokenizer files are fetched,
+    each checked, into the work folder.
+  - **Estimates, then llama-quantize's word.** Until checked, the types are the panel's reading of llama.cpp b12079's
+    mix, marked as estimates. **Check with llama-quantize** runs its dry run for every output on a BF16 GGUF on this PC
+    and lists each difference: a fallback, a tensor kept as stored, a rule that matched nothing, a needed imatrix, a
+    choice below that output's mix. **Check again** runs it anew; a renamed output keeps its check.
+  - **Names** in your pattern, `<repo name>.[i1-]<TYPE>[-hb16].gguf`, XL as Q5_K_XL where it raised something, each
+    editable and checked against the others and the Models Folder.
+  - **Saved plans** in the work folder, applied to another finetune with the choices that name nothing listed; your
+    recipes built in - 31B dense Q5_K_M + Q6_K, Qwen 3.5 27B Q6_K + Q8_0, 26B A4B Q5_K_M - each HB16.
+- **The imatrix.** Found in the model's own repo and its quantization repos, never a base model's or a sibling's. A GGUF
+  imatrix is read by its header and matched against the work file's tensors - names, row lengths, experts - before
+  any download; choosing one fetches it, checked against its sha256, into the work folder. Or drop one on the Plan's
+  zone, add one by hand, or choose none. One imatrix serves every output, i1 in every name.
+- **One drop zone.** Lip Sync's drop zone and its sending one file at a time are one piece, which the Converter's
+  imatrix shares.
+- **Evaluate** reads llama-quantize's keep rule by ggml's own dimensions: a tensor stored [n, 1] - a Qwen MoE's
+  shared-expert gate - is kept as stored, as llama-quantize keeps it. A model whose shards do not hold the tensors its
+  index names is refused in llama.cpp's converter's own words.
+- Build - download, convert, quantize, verify and place - comes next.
+
+## v3.98 Beta patch7
+- **Hub › Models | Converter.** The Hub has two subtabs again. Models is the page it was, with its language and
+  decision models. Converter is new, and is the host's alone: it turns a full-precision model into GGUF files. This
+  patch brings its converter, its sources and Evaluate; Plan and Build follow in the next patches. A model's card on
+  Models has **Open in Converter** when the repo holds safetensors or a BF16 GGUF.
+- **Sources.** Hugging Face, searched when you press Search: by name, by kind - Safetensors, BF16 GGUF - and by the
+  Hub's bases, a base switched on listing the models its size fits. Each row says whether llama.cpp converts it, read
+  when it comes into view: green, amber or red with the reason - gated, its own code (auto_map), quantized weights
+  (FP8 is amber: the converter dequantizes it), an architecture the converter lacks, or a file the converter reads
+  missing. This PC lists the safetensors folders and
+  the BF16 GGUFs - by their headers, never their names - in the Models Folder and the Converter Work Folder. A name
+  opens the Hub's model card in the Converter's mode: its README, and beside it what converting needs.
+- **Converter settings.** Settings › Folder Settings has three new rows for the Hub's Converter. The Converter Work
+  Folder holds its downloads and work files: by default `Converter` in the panel's folder, with its padlock, and never
+  inside the Models Folder. Converter Python is the python.exe of your own Python environment, which the Converter
+  runs llama.cpp's converter with and installs nothing into. The llama.cpp Source Folder is optional: a llama.cpp
+  checkout of your own, whose converter is then used instead of the one the panel fetches. Every change to them is
+  logged.
+- **llama.cpp's own converter, for your llama.cpp.** The Converter runs `convert_hf_to_gguf.py` from llama.cpp's source
+  for the build you have installed. llama.cpp's release zips do not include it, so the panel fetches it from GitHub
+  once you confirm: about 140 files, each checked against GitHub's git id before any of them is put in place, into
+  `llama.cpp-convert` beside the llama.cpp folders. If your llama.cpp is updated, the Converter names the mismatch and
+  offers the newer converter. With a llama.cpp Source Folder set, its converter is used instead, and its commit is
+  compared with your binaries'.
+- **Your Python, checked and left as it is.** The Converter Python is checked for what the converter imports - torch,
+  transformers, numpy, sentencepiece, protobuf, tqdm, PyYAML and requests - against llama.cpp's own pins. A version
+  other than the pin is named, and a missing package comes with the one pip command for it alone, at llama.cpp's pin;
+  the panel installs nothing. The converter's own `--print-supported-models` then proves it runs. **Check again**
+  reads both afresh, in the background - after a pip install, say.
+- **Gemma 4's two values, probed before a download.** For a Gemma 4 model, your Python loads its config.json through
+  the converter's own code and says where `global_head_dim` and `num_global_key_value_heads` come from, or that one is
+  lost on the way - which differs between transformers 4.57.6 and 5.15. Nothing is written yet.
+- **Evaluate.** A source - a safetensors repo or folder, or a BF16 GGUF - is read without its weights: config.json,
+  the safetensors index and headers, or the GGUF's header. Evaluate shows what it is (architecture, family, licence),
+  its shape (parameters total and active, layers with their kinds, KV heads read from the weights, context, experts,
+  MTP, a vision tower), its integrity (shards, sizes, tokenizer, chat template), its head and embeddings with the head
+  check, and whether llama.cpp converts it, each reason green, amber or red. Every tensor is listed with its family,
+  what llama-quantize does with it, and its RP label.
+- **HB16, in figures.** Evaluate names what HB16 pins - output.weight when the model stores lm_head, else token_embd -
+  as the one rule it compiles to, and what it costs at Q8_0, Q6_K, Q5_K_M and Q4_K_M, until the plan is checked.
+- **RP labels.** Each tensor's main job, worded for roleplay: [prose] the head, [scene memory] attention in the
+  full-attention layers, [flow] attention in the sliding layers, [knowledge] FFN and experts, [stability] the early
+  dense ffn_down, [input] the input embeddings, [kept] routers and norms. The legend gives each label's basis. A label
+  decides nothing, and carries no + or ++ until a measurement sets it.
+- **What it takes.** The download, the work file and the convert's memory, beside this PC's free space and RAM.
+- **Converter Guide.** A new page in the User Guide: what the Converter reads and runs, where its converter comes from,
+  why it installs nothing into your Python, the verdicts, Gemma 4's two values, HB16 and the RP labels.
+- **The Hub card's HB16 lines pin the head alone.** A model card's quantization plan names HB16 as the one rule it is -
+  `^output\.weight$=bf16` when lm_head is stored, else `^token_embd\.weight$=bf16` - no longer the two flags, and no
+  longer both tables of a model with a head of its own. Its per-layer embeddings line no longer says no flag reaches
+  them: `--token-embedding-type` does, which is why HB16 names token_embd by its own rule.
+- **The Gemma 4 notes follow your llama.cpp.** A card's notes on Gemma 4's two values know per_layer_config, which
+  transformers 5.15 writes and llama.cpp's converter reads from b10382, and no longer give fixed numbers for a config
+  that has none: the values come from the weights.
+- **An imatrix is no model, whatever precision it names.** An imatrix named after the precision it was computed at -
+  `-BF16.imatrix.gguf` - is no longer offered as a BF16 file on a model's card, nor as a source in Hub › Converter.
+
+## v3.98 Beta patch6
+- **Validate runs before a launcher is written.** In the Launcher Creator, Save and Create launcher run Validate first
+  and show its result: an error stops Create launcher, and Save keeps your draft and says what Validate found. A
+  server card's launcher editor runs Check before Save, and stops on a value llama.cpp refuses at start; Open and
+  Revert still take a launcher as it is, so an old one can be opened and corrected.
+- **Model families as the files name them.** A model's family comes from its own header: the architecture, then the
+  family member its lineage names - its name, its base models, its tags. LiquidAI's d1-3B runs on llama.cpp's lfm2
+  architecture and names LFM2.5-2.6B-Base as its base, so it reads LFM2.5; d1-2B reads LFM3, where every lfm* used to
+  read LFM2. LFM2.5, Qwen 3.5 and Qwen 3.8, and the Mistral, NeMo and Yi builds on llama, are told apart the same way,
+  and a Nemotron is no longer taken for NeMo. More of llama.cpp's architectures are named, among them LFM2 MoE, LFM3
+  and ModernBERT. The family folders of the download tree follow; the Sort button moves a model sorted under its old
+  family only when you press it. Each model is read again once, as it carries a new field.
+- **Where the family shows.** A server card's architecture report names the family the model menu names, then
+  llama.cpp's architecture: LFM2.5 (lfm2), LFM3 (lfm3). The hybrid label is on LFM2's MoE and LFM3 as well, and its
+  tooltip speaks of the cache and of LFM2.5's reasoning only where they apply. The Hub names the family the same way:
+  a decision row once its details are read, a model card, a file's Check - read from the header it reads, or from
+  Hugging Face's own fields when it reads none, where they name an architecture llama.cpp knows.
+- **ENCODER on the Hub's decision models.** A decision model that reads its input both ways wears the ENCODER label
+  the model menu shows, under its name, on its card and among the decision models on disk.
+- **A decision model's own check.** A decision model's card on the Hub reads its decision GGUF whole - the header
+  and the tensor names, no weights - and says under DECISION CHECK what llama.cpp would refuse it for, in llama.cpp's
+  own words: a missing systemone template, a token or key its type needs, a decision head of the wrong size or
+  missing a tensor. A file's Check marks a refused file, the decision models on disk say refused, and a server card
+  whose model is one names it before you start it.
+- **A server card that is not running shows what llama.cpp refuses at start.** Patch5's negative window reached the
+  card's state but not the card: one that is not running draws no status pill, and the notice went with it. It shows
+  beside the port now, the whole of it on its tooltip.
+
+## v3.98 Beta patch5
+- **A negative window in a launcher is named.** llama.cpp refuses --dry-penalty-last-n and --repeat-last-n below 0
+  since b10273, and b12020 does not start with either at -1 - launchers the Launcher Creator's DRY card wrote in
+  patch2 and patch3 carry it. On b10273 or newer, a server card says so before you start it; the launcher check names
+  it, the Launcher Creator's Validate marks it an error, and a launch that died on it says why. The panel changes
+  nothing in the file: set the window to the context size, or remove the line.
+- **Decision models on the Hub, from anyone.** The Decision models box at the start of the Hub's bases switches the
+  page to llama.cpp's decision models, on any base: its box glows violet and the bases wait as you left them. Search
+  lists the models on Hugging Face tagged decision-model or System One, of the kinds you switch on - Original,
+  Finetune, Merge - in English or naming no language, and ggml-org's collection every time. A model stays once one of
+  its GGUFs, its own or a quantization's, carries llama.cpp's decision keys in its header, read for the rows in view -
+  LiquidAI's d1-3B by its d1-3B-GGUF; one whose GGUFs are read without them leaves the list, and one not read to the
+  end shows a ?, with why. Columns: Type, Encoder, Size, Base, Languages, Images, License, GGUF, Updated,
+  Downloads and Likes, chosen in Customize Columns and kept apart from the language models'. Its card has the README,
+  the header's facts, whether your llama.cpp answers /v1/systemone, and the GGUFs to download, checked against Hugging
+  Face's sha256. The models on disk follow the mode. On Remote Access a viewer reads them too, and downloads nothing.
+- **Hub: Name contains.** The rows a name filter brings into view have their details read, as scrolled ones do.
+- **Removed: Hub > Decision Model.** Its list of five, Scan for new models and the daily automatic scan - the Hub
+  asks ggml-org's collection on every decision search - and its own downloader: the Hub is one page with no sub-tabs,
+  and one downloader. The daily scan's switch leaves older configs as they load; decision-models.json is no longer
+  read or written. The guides, the permission texts and Remote Access's list say Hub.
+- **Remote Access: a model card names no folder of the host's.** A viewer's model card showed where the host keeps
+  its models; it is hidden, as on the file list.
+
+## v3.98 Beta patch4
+- **DRY's main switch.** The DRY popup on a provider card has a switch at its top. Off, the panel sends none of its
+  four values: as with blank fields, SkyrimNet's own DRY passes as it came, and the server's own applies when it sends
+  none. The values stay in their fields for when it is on again. On Server Side the card's DRY chip reads "dry off"
+  while it is off.
+- **Set same as --ctx-size on Server.** A toggle in the DRY popup: the provider's penalty last-n follows the context
+  size of the server it is on - the server card's --ctx-size, or, when its launcher sets none, the size the running
+  server reports. A changed --ctx-size, or a provider moved to another server, takes effect on the next line, with no
+  restart. Until the server has loaded, no window is sent.
+- **No -1 for DRY's window.** llama.cpp refuses a negative window since PR #26524 (about b10273): a provider with
+  penalty last-n -1 got HTTP 400 on every line. The field takes 0 and up; a -1 already saved becomes the toggle
+  above. The Launcher Creator's DRY block writes the template's own --ctx-size as its window, and writes it again
+  when the size is changed; a template with no --ctx-size gets a comment saying llama.cpp's default window, 64
+  tokens, applies. The Sampler Guide's DRY penalty last-n and Repeat last-n cards say what llama.cpp takes now.
+  N-sigma keeps its -1, which is off.
+- **The DRY popup** opens just below its chip and moves with the page when it scrolls, kept inside the window, above
+  the chip when there is no room below. Its flag links glow half as much on hover.
+- **NPC Target Selector: an open floor taken by another NPC is a judgement call.** When nobody was owed a reply and
+  an NPC other than the one who spoke last took the floor, only their Interjection guidance makes the pick right. An
+  NPC the last line names - aloud, in someone else's words - taking the floor stays Followed the cues, under a
+  category of its own. Earlier logs are read the same way.
+- **Server > Host > Repeat Watch.** A page beside JEV Diagnostics, on the host's panel only. Every Dialogue and Combat
+  reply is kept in a record per session, not only the repeats: who said it, what it said again and how close, what
+  came since its speaker last spoke, and what its request carried - the history, the final instructions and the
+  samplers, DRY's among them. The page gives the share of replies that repeated a line or a thought, word for word
+  among them, per model and per provider; the same split by what came since the speaker's last turn and by DRY as
+  sent; and each repeat, opening on the reply, the turn it repeated and its request's figures. Compile report writes
+  it all as Markdown into the log folder. Read earlier sessions makes records from the payload logs of sessions from
+  before this version.
+- **SkyrimNet's and Fresh Lines' parts named.** Where their own words mark them, a record also names the prompt
+  kind, Fresh Lines' notes, SkyrimNet's parts of the final instructions and the history by form, and the page splits
+  the rates by them. A heading your prompt files have changed is shown as not found, never guessed.
+- **The repeat row opens its record.** The Proxy terminal's 🔁 row has a Repeat Watch chip that opens the reply's
+  record in its session. The row itself is unchanged: thoughts while the terminal shows them.
+- **A refused request in Log > Errors.** Every request llama.cpp refuses is filed in Log > Errors in llama.cpp's own
+  words, once per message, with its provider and server - llama-server writes nothing of a request it refuses before
+  starting on it, so a provider llama.cpp turned away used to leave its NPCs silent with nothing on the page. When the
+  field llama.cpp names is one the panel set, the line says which and its value: a provider's sampler, or DRY's Set
+  same as --ctx-size on Server.
+- **Lip Sync import.** An import reads as finished only once it has cleared its folders: in the moment between,
+  files dropped on the page that it had just imported could be imported a second time.
+
+## v3.98 Beta patch3
+- **NPC Target Selector: joining a line said to someone else is a judgement call.** Another NPC joining a line said
+  to the player, or to an NPC who is not a candidate, moves from Followed the cues to Judgement call, for review: only
+  their Interjection guidance makes it right, and the panel cannot read guidance.
+- **In a scene, not addressed or named.** An NPC SkyrimNet tags [IN SCENE] - one that, in SkyrimNet's own words,
+  speaks only if addressed by name - chosen when nothing was said to it and nobody else named it is Against the cues.
+  A name in the stage directions between asterisks, or in the NPC's own line, is no address, and a name is read as
+  written: "in general" does not address General Tullius. The line is read whole, however long.
+- **The last line's speaker again.** When no NPC who can answer owes a reply and the NPC who said the last line speaks
+  again - SkyrimNet reading "No one has spoken yet" with that line last, as in the question before Serana's third
+  washroom line, or an exchange still naming an earlier line to the player - the decision is a judgement call. Earlier
+  logs are read anew.
+- **The tags and the strictness kept.** Each speaker decision's record keeps the candidates' tags, whom the last line
+  addressed and SkyrimNet's speaker-selection strictness, read from its instructions. The report names each prompt
+  version's strictness, with its own figures when the decisions in scope span several, and the card names the
+  strictness in scope - read again from the instructions whenever a log is read, so older logs show it too.
+
+## v3.98 Beta patch2
+- **The repeat watch.** A spoken reply that says again what its speaker already said - a line, or a thought - gets a
+  row under its record in the Proxy terminal: how many of the speaker's turns back, how close ("word for word", "88% the
+  same", "17 words of it word for word"), and "nothing new since Serana last spoke" or "nothing said to Serana since
+  Serana last spoke" when the request shows it. The reply itself reaches SkyrimNet as llama.cpp wrote it. Thoughts are
+  watched while the terminal shows them.
+- **DRY's penalty last-n takes -1**, the whole context - the only window that reaches what a SkyrimNet character said,
+  behind thousands of tokens of final instructions. N-sigma takes its -1 (off) as well. The Sampler Guide names both,
+  and the field refused them. Allowed length and penalty last-n go out as whole numbers, as llama.cpp reads them, and
+  inf or nan in any sampler field is refused rather than stored.
+- **The launcher's DRY block** looks back over the whole context instead of 2048 tokens, which in a SkyrimNet dialogue
+  prompt are its final instructions alone. The Sampler Guide's DRY cards say so, and that DRY for SkyrimNet is set on
+  the provider that speaks.
+
+## v3.98 Beta patch1
+- **The TTS audio queue.** Lines no longer pause every two or three: a line waits only while the panel's own audio
+  still plays ahead of it, at most 12 seconds. Every line SkyrimNet asks for joins one queue in the order SkyrimNet
+  plays it, and the panel's own audio takes its place in that order: a thought plays straight after its reply's last
+  line, never between its lines or over the next speaker. Your own spoken line waits its turn too - ahead of a thought
+  that has not started. The queue is a new field on Audio › TTS: each line with its speaker, its reply's record, its
+  place in that reply and its time, each thought after its own reply, what sounds now lit. Click ▶ on a line to hear
+  it on that page: it pulses red, counts down the game audio playing now - "(Game audio playing 3.0s)" - and plays
+  when that ends. A Remote Access page has the queue as Audio › TTS Queue. A spoken line in the terminals shows its
+  place in its reply (#2), and a click on one plays in the queue as well.
+- **A line's speaker is its reply's**, not its voice file's: a narration in SkyrimNet's narrator voice, or a voice two
+  characters share, belongs to the reply it is part of - its mood, its place and its thought follow it.
+- **No more 1.5-second wait before a line** for a mood that was never coming - a line that already carries its tag, or
+  whose reply has ended, goes at once.
+- **A thought is made after its reply's lines**, so the reply's next lines no longer queue behind it in the engine.
+- **A spoken line's speed is its own.** A thought's report written between a line and its own no longer lends the line
+  its speed - the narration line said 5.48x.
+- **Damaged voice transcripts are dropped.** A transcript holding what was left of the recogniser's punctuation
+  ("perio>", "<com") is no longer sent with every line on that voice; it is learnt again.
+- **A runaway-prone sample is named.** A voice that runs past the end of its lines far more often than every other voice
+  is said once in the Audio Terminal, with what to check: its transcript in tts-ref-text.json, word for word, and a
+  clean end to the clip.
+- Thought Audio's Delay field: the queue reckons a line starts this long after it is handed to SkyrimNet.
+
+## v3.98 Beta
+The public release of the v3.97 cycle - v3.97 Beta patch1 to patch8 below: lip sync for Better Facial Animations with
+the BFA Remote Bridge and its protocol version 2, one providers.yaml for a host and its clients, the Network Guide,
+four more TTS, one download tree, the memory decisions folded - and:
+- **The Proxy terminal no longer fills with another day's lines.** A panel left running for days writes several days
+  into one log, and the logs stamp the time without the date: once the last of the night's records scrolled out, the
+  night's spoken lines were taken for the newest and stacked at the bottom of the terminal, and the Audio terminal put
+  the night's lines below the morning's. The terminals now tell the days apart.
+- **When SkyrimNet cancels a reply, llama.cpp stops working on it.** SkyrimNet drops a reply when a turn is taken over
+  or purged; llama.cpp went on with the abandoned prompt - 26 seconds on one - while the server's next request waited.
+  The proxy now ends the call the moment SkyrimNet goes, and the record says "cancelled by SkyrimNet" (its payload:
+  CANCELLED) instead of completed. A cancelled call is left out of the statistics.
+- **Only this PC's pages can read the servers.** A launcher the panel writes adds `--cors-origins localhost` when the
+  llama.cpp build has the flag, so a web page open in a browser cannot read a server's replies or its slots.
+- **No call to huggingface.co at start.** The TTS menu's size labels appear once a TTS's download list has been read.
+- **The review's fixes.** A value written into a launcher can no longer run as a command - a model file named with
+  `$( )` or a backtick, or a relayed label with a curly quote. A browser's request is accepted only from the panel's
+  own page, not from any page on this PC or the LAN. Remote Access no longer receives the install folder, launcher
+  paths or model paths still in its data, nor paths in the Audio terminal and spoken-line feeds, and paths with spaces
+  or forward slashes are hidden whole. The Proxy TTS port takes no web page's request. A request with a negative length
+  is refused. Nothing is downloaded without its published checksum: a small file Hugging Face keeps outside LFS is
+  checked against its git blob id. A repository file name cannot step outside its folder.
+- **From patch8's two hotfixes:** audio.cpp v0.9.2-drama3-base-small is read as itself, so Drama 3 is no longer greyed,
+  and no TTS is greyed for its audio.cpp release any more - a start on an older one says why in the Audio Terminal and
+  Log › Errors. Dialogue Only keeps Combat. The TTS Guide names the repositories, each with the TTS it is for, and
+  builds no commands. The TTS menu shows each TTS's speed (rt:⚡ 1.50x), the mean of its latest 100 lines, lines under
+  two seconds of audio not counted. The Proxy terminal's previous-session head no longer floods it at 399 lines.
+- audio.cpp v0.9.3 (Drama 3 in a regular release) and llama.cpp b12004 were checked: nothing changes for the panel.
+- The launcher is rebuilt as 3.98.
+
+---
+
+## v3.97 Beta patch8
+- **BFA Remote Bridge 1.3: protocol version 2.** The lip-sync server speaks versions 1 and 2 and answers each
+  connection in the version it opened with, so a version 1 bridge is served as before. With a Remote PC set, bridge
+  1.3.0 finds the server with its Server address left empty: it asks over UDP on the lip-sync port, and only the
+  Remote PC is answered, at most once a second. A version 2 bridge tells the server when lines got the game's own lip
+  sync and why: a warning in the lip-sync log, and the latest shown on Audio › Lip Sync until the next line is served.
+  The HELLO line and Audio › Lip Sync name the protocol version the bridge spoke. The port check covers the port's UDP,
+  and the texts say to allow TCP and UDP. A HELLO that lists no sizes gets BFA 4.3.2.3's in version 2 too.
+- **The TTS menu fits.** Audio › TTS's TTS menu and the Song Generator's menus open as wide as their widest row, up to
+  the window's edge, and a name is never cut short. A greyed TTS says "needs audio.cpp" and the release; its tooltip
+  says the rest.
+- **TTS and Song Generator in alphabetical order** - both menus and the TTS Guide.
+- **The guides lead with the panel's own way.** The TTS Guide's steps are the audio.cpp Install and the TTS Download.
+  The by-hand way sits in a By hand fold at the foot of each step, closed until opened. Its commands are built by the
+  panel for this PC's folders, to copy and paste: Windows' own curl.exe, https only, into the folder the Download
+  uses, each file checked against the SHA-256 Hugging Face publishes and removed if it does not match. A file whose
+  SHA-256 the panel has not read gets no command. A Remote Access page names none of the host's folders. The Main
+  Guide's first step names Hub › LLM's Download; the SG Guide names its folders and the audio.cpp release as the
+  panel has them.
+- **The TTS Download follows the TTS Models Folder.** A folder moved with the padlock is where downloads land, and an
+  install no longer sets it back.
+- **One download tree.** A model from Hub › LLM or the Decision Model page lands in its family, then its size -
+  Models\LLM\Gemma 4\31B - with its vision projector beside it; a drafter in its family's Drafts; a decision model
+  in Models\LLM\Decision\<family>\<size>. A "/" in a family's name is a "-". A model whose header names no family
+  stays in its repository's folder. TTS and Song Generator packages go in their family, then their size or variant:
+  Higgs TTS 3\4B, Qwen3-TTS\1.7B Base, MioTTS\Codec, Drama 3\Small, ACE-Step 1.5\Turbo. Files in the old
+  folders keep working where they are. Settings › Folder Settings' Show what would move sorts what is already on
+  disk the same way, with the server cards and the TTS selection re-pointed; nothing is overwritten, and each file
+  left in place says why. The Auto-sort switch, which did nothing, is gone.
+- **Memory decisions in the Proxy terminal.** For SkyrimNet's memory questions only the memories recalled are rows;
+  every support_m answer goes into one row that says what it holds - "support_m: 5 checked, 2 yes", or "no memory
+  recalled - support_m: 21 checked, all no". A click opens it, every support_m row in number order, and a second
+  closes it. A decision's rows sharing a name run in number order: m2 before m10.
+- **Dialogue Only** in the Proxy terminal's Providers menu, below All off: only Dialogue and UT are shown, the button
+  lit while they are; pressed again, every provider is shown.
+- **The Providers and Servers menus are buttons only:** All off centred on top, the servers three to a row; what each
+  menu shows is in its button's tooltip.
+- **Fixed:** the SG Guide's Song Vault folder lost its backslash. A Remote Access page's copy of the state no longer
+  carries the Song Generator's folders.
+
+## v3.97 Beta patch7
+- **Guides link the pages they name.** The Main Guide's step descriptions, the Decision Model Guide, the TTS Guide and
+  the SG Guide's three tabs: a page named in them is a link that opens it, and lights the card or field it names.
+  Page paths use one separator, ›.
+- **Start-up checks.** The panel checks PowerShell 7 and every port it will use as it starts - its providers, each
+  server card's port, Proxy TTS, the audio.cpp and song servers, the song bridge and lip sync - and checks a server's
+  port again just before its launch - one card's Start and Launch All alike. A problem opens a notice over the page:
+  for PowerShell, what failed and where to
+  get it; for a taken port, what uses it, what holds it (the program, its path and the service that runs it, or
+  Windows' reserved ranges), the PowerShell command that stops it, copied with a click, and a button to the setting
+  that changes the port, with what must follow in SkyrimNet. The panel stops nothing and changes no port by itself.
+  Check again does not count the ports the panel itself listens on, and an address this PC does not have is said as
+  that, not as a taken port. A server Launch All held - its port taken, a check failed - starts with its own Start once
+  that is fixed.
+- **PowerShell named when it fails.** Every PowerShell call goes through one runner, and a failure says which
+  PowerShell and Windows' own words, instead of a bare "[WinError 2]". A launch that cannot start says so on its card
+  instead of waiting on "allocating". The self-test asks PowerShell 7 as well as Windows PowerShell.
+- **One panel per PC.** On Windows a second panel can no longer open ports the first one holds: the panel takes its
+  own port before anything else starts, and a start that loses it closes. The LAN server ports open at once instead
+  of about 17 s each.
+- **New TTS: Kitten TTS 2, CosyVoice3, MOSS-TTS-Nano 100M and Drama 3.** Each clones from the NPC's voice sample.
+  Drama 3 is one TTS with two download sources - Jmica/Drama-3-GGUF's four packages and pentacoxian-dev's Drama3-small
+  - listed together in its download dialog, each file labelled and named with its repository. Kitten TTS 2, CosyVoice3
+  and Drama 3 clone from the sample and what it says, so a voice's first line waits for its transcript; CosyVoice3
+  falls back to cloning from the sound alone. A TTS that needs a newer audio.cpp than the one installed is greyed with
+  the release it needs; Drama 3 needs v0.9.2-drama3-base-small. All four are marked WIP.
+- **audio.cpp v0.9.2.** Every TTS keeps 16 voices prepared on v0.9.2 or newer, so NPCs taking turns no longer
+  re-encode their voice on about a third of lines. The TTS server's load shows as a percentage on the TTS page and in
+  the Audio Terminal. v0.9.2-drama3-base-small counts as newer than v0.9.2, so the update is offered. Two request
+  fields the server never read are no longer sent. A build that refuses the prepared-voice options is started again
+  without them, until audio.cpp is updated.
+- **Vision_Quality replaces InjuryEngine.** SkyrimNet has a new provider, Vision - Quality: the panel ships it as
+  Vision_Quality on port 1273 (🖼️), and Recommended setup places it as it places Vision. InjuryEngine, which no
+  SkyrimNet entry uses, is removed from existing configs on the next start, placed or not. Its name in providers.yaml
+  is VisionQuality-1273-PandorumLLM.
+- **Audio › Lip Sync.** The picker's button reads Add manually. After an import, one notice under the drop zone says
+  each source was transferred and scanned, and what it added - the per-file detail stays in the sets below. Patch1's
+  lip-sync folder offer is gone; its setting is dropped as the config loads, and nothing in the folder is touched.
+- **Lip Sync from the Remote PC.** The gaming PC's own Remote Access page has Audio › Lip Sync: drop Better Facial
+  Animations' download there, or choose its archive with Add mod, and it is sent to the host and imported as the
+  host's own import is. The host's sets show read-only; the lip-sync server stays on the host's page. A DLL sent from
+  the Remote PC is kept only when Windows finds it signed by Microsoft Corporation, as BFA's are; any other is left
+  out, and the notice says why. No other viewer can import. The host's and the Remote PC's uploads no longer clear
+  each other's.
+- **BFA Remote Bridge 1.2.** The server serves BFA with its Force CPU setting on or off: a HELLO that lists no sizes
+  gets BFA 4.3.2.3's for its V3 and Sentiment models, and the row says "built with BFA 4.3.2.3's sizes". A detail or
+  an error sent to the bridge is one line, without ONNX Runtime's addresses. "Different file" names the BFA versions
+  this PC holds, the server string carries the ONNX Runtime version, Audio › Lip Sync says when the gaming PC runs a
+  BFA version no imported set is, and the texts say each call waits 1000 ms on the bridge. A frame of a newer
+  protocol version is read whole before the server answers that it speaks version 1, so a newer bridge's fall back
+  to version 1 is not lost to a reset connection.
+- **Direct requests in the Proxy terminal.** A request the Remote PC sends to a server's own port, not through a
+  provider, shows as ⇄ Direct Server N with its tokens, speeds and reply - a decision's answers as Decisions rows
+  show them - and the pair in the payload viewer; it counts in no provider's statistics. A Servers button beside
+  Providers picks which servers' rows are shown. A request sent on the host itself to 127.0.0.1 goes straight to
+  llama-server and is not seen.
+- **Audio on a client, from the host.** Client Settings has Audio control, with TTS, Song Generator and Lip Sync
+  beneath it, each switched on by itself and asked first; each needs the client's Trust my host, as the other two
+  controls do. Audio has Host and Client tabs: Client shows a client's own Audio page - read-only without Audio
+  control, its switched-on parts usable. The host can start and stop those servers, choose their models from the
+  client's own lists, and set their ports, cards and other settings. Updates, installs, downloads, folders and files
+  stay on the client, and so do the PTI and PME prompts, the TTS settings that decide what happens to files, song
+  making and the song tools, the audio cache and the calibration record. A take, an audition or a song played in the
+  host's frame plays on the host.
+- **The launch buttons' gears.** The gears that turn under LLM, TTS and SG while their servers run no longer reach
+  into the fleet terminal: the terminal and the page below start beneath them.
+- **Names from outside stay text.** A file name with a double quote in it - from an imported archive, or a file
+  listed on Hugging Face - can no longer reach out of a tooltip or a field on the page: the page's one escaper
+  escapes the quote too.
+- **Fixes from the logs.**
+  - The page catches the end of an install: after a llama.cpp or audio.cpp update or a model download, the labels
+    and lists refresh at once instead of up to a minute later. llama.cpp's update checks the new build before it says
+    done.
+  - SkyrimNet's "Hello." probe with a silent voice sample is a probe, like ping: the SkyrimNet Ping setting answers it,
+    and it no longer names voices, enters the name list or the Sample Vault, or shows as a Higgs error.
+  - The Sample Vault keeps only voices: a silent sample, or one under a second, is not adopted.
+  - SkyrimNet's custom player voice is the player's: the player is named as the player, not "Custom Player Wav", and
+    the NPC names that had been pointed at the player's sample are dropped from the audio cache as it loads.
+  - A voiced thought shows its TTS speed in the Proxy terminal again.
+  - The TTS server is asked for the model it was started with, and the TTS page says when a restart is needed to
+    use the one chosen - choosing another TTS no longer fails lines with "unknown model id".
+  - A reply whose internal thought is never closed shows and voices the thought as a thought.
+  - The naming reasons are written to panel.log once a line, not on every ask; the forced player thought's origin is
+    declared; the first slow state call is profiled once a session, its slowest parts written to panel.log.
+
+## v3.97 Beta patch6
+- **One providers.yaml for the whole fleet.** On a host with client panels, Generate now writes one file for all of
+  them: each provider points at the PC it is placed on, and its name stays the same, so SkyrimNet's choice of provider
+  for each job keeps working. No more editing endpoints by hand in SkyrimNet. The file waits while a registered client
+  is not Active or doesn't trust the host, or a provider is placed twice - and says which.
+- **Each provider placed once.** SkyrimNet can hold a provider only once, so a provider placed on one panel is greyed
+  on the others' Live Network, marked 🔗 Host or 🔗 Client N, and can't be placed there. One placed twice (from before,
+  or while a PC was offline) shows red on both. This works between a host and a client that trusts it (Trust my host),
+  on the host's pages and the client's own.
+- **Find Providers.yaml and Write.** For Mod Organizer: pick any folder - the drive, your modlists' folder, the modlist,
+  or a folder in its overwrite - and the panel finds `<modlist>\overwrite\SKSE\Plugins\SkyrimNet\config\Providers.yaml`,
+  and nothing else. Write puts the new providers in it, keeps your own providers, and keeps the old file beside it as a
+  backup. Several modlists are listed by name to pick from.
+- **providers.yaml on the gaming PC.** With two PCs, the gaming PC opens the panel's Remote Access page and, on Proxy ›
+  SkyrimNet YAML, adds its own Providers.yaml (button or drop box) and downloads the new one. Only the Remote PC gets
+  this; other viewers don't. The host stores nothing the gaming PC sends.
+- **SkyrimNet YAML Guide.** A new User Guide tab: what providers.yaml is, every button, the three ways to deliver it,
+  the fleet rules, backups, and what each refusal means. Every button on Proxy › SkyrimNet YAML has a tooltip now, and
+  the card's "?" opens the guide.
+- **Main Guide.** Click a step to see what to do, listed below the steps; each step has its own Go there button. Step 7
+  ticks itself once the modlist holds the current providers.yaml, or once the gaming PC has downloaded it. Step 6 says
+  what blocks the file and turns red when it's out of date.
+- **Network Guide** follows: Find and Write on one PC, download on the gaming PC for two, and one file from the host
+  for a host with clients.
+- **Add providers.yaml** now takes only a file named Providers.yaml with SkyrimNet's provider list, and says why when
+  it refuses one.
+
+## v3.97 Beta patch5
+- **Network Guide.** A new User Guide tab for setting up across PCs: one PC, a gaming PC and an AI PC, a host with
+  client panels, or the gaming PC as host with a second PC as its client. Each setup has a diagram of what runs where
+  and the ports between, its steps in order with every page they name a link, and an explanation of host and client
+  panels, the two addresses, Remote Access, Trust my host, Client Settings and the ports. The Main Guide links to it.
+- **Hub on Remote Access, read-only.** A viewer can search Hub › LLM, open model cards, model trees and file lists,
+  check a file's header and open the model on huggingface.co. Downloads, Hub › Decision Model and the models on disk
+  stay on the host, and the host's folders are never shown.
+- **Model cards look as they do on Hugging Face.** A card's own styles now apply the way Hugging Face applies them, so
+  cards no longer show background frames and colours Hugging Face doesn't.
+- **Audio plays where you click.** A spoken line, a thought or a song clicked in the Audio Terminal plays on the PC
+  whose page was clicked - the host's page or a Remote Access page.
+- **Sample Vault player.** The Sample Vault has the Song Vault's player, on Audio › TTS. On a Remote Access page,
+  Audio has a Sample Vault tab beside the Song Generator, and every song and sample has a save button: the browser
+  puts the file in that PC's Downloads folder (or asks where, as it is set). The panel never learns where it goes.
+- **Lip sync.** Audio › Lip Sync shows the version of the BFA Remote Bridge it last heard from. A slow call is now
+  described in the bridge's own words: the bridge waits up to its Timeout (1000 ms by default), and past it BFA drops
+  that line and the game's own lip sync plays. The page now matches the TTS page: banded sections, white titles, and
+  the explanations in "?" tooltips.
+- **Hub › Decision Model** gets the same treatment: the intro and the OpenJev note are tooltips now.
+- **Fixes.**
+  - Detect IP address now lists this PC's main network address first.
+  - The PC IP Addresses link on Audio › Lip Sync opens Proxy › Proxy Setup, where the card is.
+  - Remote Access no longer claims a restart is needed - it takes effect at once.
+  - A Remote Access viewer on the Audio tab is no longer sent back to Proxy.
+
+## v3.97 Beta patch4
+- **New providers.**
+  - **InjuryEngine** (port 1273) for the Injury Engine plugin, 🩸 in blood red. It arrives unallocated, like every new
+    provider.
+  - **Test1, Test2 and Test3**, for trying things out. They have no port until you give one on the Providers page,
+    are never written to providers.yaml (add them to SkyrimNet yourself), and always sit at the bottom of the
+    Providers page, below any provider a later update adds. They can't be removed.
+- **Lip sync, for BFA Remote Bridge 1.1:**
+  - the bridge's latest status check, with its counters, shows on Audio › Lip Sync;
+  - the log lines show the bridge's whole name and counters, up to 120 characters;
+  - the lip-sync log's start line gives the time in UTC, as the bridge logs it;
+  - a slow call and a model the server can't serve are described as the bridge handles them: it answers without the
+    server, and the game's own lip sync plays that line;
+  - a model already loaded is served at once while another connection's model is still loading.
+
+## v3.97 Beta patch3
+- **The lip-sync server shows what it does.** Audio › Lip Sync has a new Activity list, and the lip-sync log says more:
+  - each stretch of speech the bridge sends, as one line: which models, how many calls, how fast;
+  - a warning when a call is slow enough for the bridge to answer without the server, so that line gets the game's
+    own lip sync (corrected in patch4);
+  - every error with its reason, including what a DirectX "device removed" or out-of-memory code means;
+  - each connection's end and why (closed, reset, lost, the server stopping), with what it served;
+  - the open connections on the page: who, since when, calls, failures, the last call.
+- **No more "Chinese" in the lip-sync log.** Those lines were ONNX Runtime's English warnings, written in UTF-16 on
+  Windows and read as UTF-8. They are now decoded, and repeats are folded into one line with a count. The runtime's
+  warnings (about FP16 constant folding) are switched off; its errors still show, and go to Log › Errors.
+- **Fixed: the worker's next message could be lost after a runtime warning** (one "loaded" line showed as raw text).
+- **Fixed: a quiet bridge's connection was closed after 10 minutes,** so the first line after a pause had to reconnect.
+  Connections now stay open, and TCP keepalive finds a gaming PC that has gone (corrected in patch4).
+
+## v3.97 Beta patch2
+- **Import BFA's files on Audio › Lip Sync.** Drop its archive from Nexus Mods (.7z or .zip), its folder or single
+  files on the page, or choose them on this PC.
+  - The panel recognises BFA's four models, its ONNX Runtime and its licence texts, and leaves the rest out (the plugin,
+    the .bin files, meshes). The report says what was kept and why anything was left out.
+  - Each model is read before it is kept and labelled: role, precision, BFA version. One whose tensors differ from what
+    BFA sends is marked.
+  - Archives are unpacked by the panel itself, no 7-Zip needed. A .rar has to be unpacked first.
+  - Each BFA version becomes its own set in Models\LipSync. The server picks the copy that matches the gaming PC's file,
+    so two PCs on different BFA versions both work. Sets can be removed from the page.
+  - The patch1 "Lip-sync folder" setting is gone. If you had one set, the page offers to import it once.
+- **Removed: Hub › Lip Sync Model and the per-role model choice.** BFA supplies its own models; only those run now.
+- **Audio › Lip Sync reworked** around the import: Import, then the sets in Models\LipSync, then the server.
+
+## v3.97 Beta patch1
+- **Lip sync for Better Facial Animations, run on this PC** (Audio › Lip Sync). BFA runs NVIDIA's Audio2Face-3D models
+  on the gaming PC's card every time an NPC speaks. With the BFA Remote Bridge, a separate SKSE plugin, they run here
+  and only the motion goes back.
+  - The panel runs your own copy of BFA's folder: its ONNX Runtime and its models. Nothing is bundled.
+  - It runs in a process of its own, on the card you pick (DirectML, so NVIDIA, AMD and Intel alike) or, with Run on
+    CPU, on this PC's processor.
+  - Its port (7871) takes the gaming PC under the Remote IP, as the provider ports do.
+  - The page shows what is loaded, who connected, calls and timings, and the card's VRAM. A self-test runs each model
+    here and over the loopback and compares the two.
+  - It can start with Launch All. Terminate and Exit stop it. Its log is in the Audio Terminal, in orange.
+- **The model each role runs.** By default each role runs BFA's own file. You can pick another in its place:
+  - NVIDIA's full-precision originals of the Old and Sentiment models;
+  - any other model that takes and returns exactly what BFA's does. This is checked when it loads, and a model that
+    doesn't fit is refused with the reason.
+  - Labels show the maker, precision and version, and whether a model is gated or unchecked.
+- **Hub › Lip Sync Model.** It lists:
+  - the models that can stand in for BFA's own, and the near ones that cannot, with why;
+  - Hugging Face's own sizes and SHA-256 for each, and whether your copy matches.
+  - Download puts a model in Models\LipSync, checked against its sha256.
+  - Gated models are linked: sign in and download them on Hugging Face.
+  - A scan looks for more.
 
 ## v3.97 Beta
 The public release of the v3.96 cycle - v3.96 Beta patch1 to patch3 below: AMD

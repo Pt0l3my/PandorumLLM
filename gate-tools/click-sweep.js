@@ -49,7 +49,7 @@ function sandbox() {
     getComputedStyle: () => ({ getPropertyValue: () => "" }),
     performance: { now: () => 0 },
     // the three values the panel injects into the page before serving it
-    __TSKINDS__: [], __MOODS__: {}, __PROVMARKS__: [],
+    __TSKINDS__: [], __MOODS__: {}, __PROVMARKS__: [], __HUBSORT__: { default: "createdAt", key: {} }, __SAMPLERCHAIN__: [],
     addEventListener(t, fn) { (globalThis.__clicks = globalThis.__clicks || []).push([t, fn]); }, removeEventListener() {}, dispatchEvent() {},
   };
   ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx; ctx.top = ctx;

@@ -135,69 +135,6 @@
     },
     {
       "id": "prov12",
-      "title": "IntelEngine",
-      "port": 1262,
-      "thinking": false,
-      "priority": 1,
-      "emoji": "🛰️",
-      "diaryGrammar": false
-    },
-    {
-      "id": "prov13",
-      "title": "SeverActions",
-      "port": 1263,
-      "thinking": false,
-      "priority": 1,
-      "emoji": "🔧",
-      "diaryGrammar": false
-    },
-    {
-      "id": "prov14",
-      "title": "NE-Composer",
-      "port": 1264,
-      "thinking": false,
-      "priority": 1,
-      "emoji": "🎼",
-      "diaryGrammar": false
-    },
-    {
-      "id": "prov15",
-      "title": "NE-Director",
-      "port": 1265,
-      "thinking": false,
-      "priority": 1,
-      "emoji": "🎬",
-      "diaryGrammar": false
-    },
-    {
-      "id": "prov16",
-      "title": "AE-Impulse",
-      "port": 1266,
-      "thinking": false,
-      "priority": 1,
-      "emoji": "💥",
-      "diaryGrammar": false
-    },
-    {
-      "id": "prov17",
-      "title": "AE-Resolve",
-      "port": 1267,
-      "thinking": false,
-      "priority": 1,
-      "emoji": "⚖️",
-      "diaryGrammar": false
-    },
-    {
-      "id": "prov18",
-      "title": "Relationships",
-      "port": 1268,
-      "thinking": false,
-      "priority": 1,
-      "emoji": "💘",
-      "diaryGrammar": false
-    },
-    {
-      "id": "prov19",
       "title": "Decisions",
       "port": 1269,
       "thinking": false,
@@ -206,18 +143,82 @@
       "diaryGrammar": false
     },
     {
-      "id": "prov20",
+      "id": "prov13",
+      "title": "Vision_Quality",
+      "port": 1273,
+      "thinking": false,
+      "priority": 1,
+      "emoji": "🖼️",
+      "diaryGrammar": false
+    },
+    {
+      "id": "prov14",
+      "title": "AE-Impulse",
+      "port": 1274,
+      "thinking": false,
+      "priority": 1,
+      "emoji": "💥",
+      "diaryGrammar": false
+    },
+    {
+      "id": "prov15",
+      "title": "AE-Resolve",
+      "port": 1275,
+      "thinking": false,
+      "priority": 1,
+      "emoji": "⚖️",
+      "diaryGrammar": false
+    },
+    {
+      "id": "prov16",
       "title": "BioForge",
-      "port": 1270,
+      "port": 1276,
       "thinking": false,
       "priority": 1,
       "emoji": "🧬",
       "diaryGrammar": false
     },
     {
+      "id": "prov17",
+      "title": "IntelEngine",
+      "port": 1277,
+      "thinking": false,
+      "priority": 1,
+      "emoji": "🛰️",
+      "diaryGrammar": false
+    },
+    {
+      "id": "prov18",
+      "title": "Label-Assist",
+      "port": 1278,
+      "thinking": false,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "🔖"
+    },
+    {
+      "id": "prov19",
+      "title": "NE-Composer",
+      "port": 1279,
+      "thinking": false,
+      "priority": 1,
+      "emoji": "🎼",
+      "diaryGrammar": false
+    },
+    {
+      "id": "prov20",
+      "title": "NE-Director",
+      "port": 1280,
+      "thinking": false,
+      "priority": 1,
+      "emoji": "🎬",
+      "diaryGrammar": false
+    },
+    {
       "id": "prov21",
       "title": "PE-Letters",
-      "port": 1271,
+      "port": 1281,
       "thinking": false,
       "priority": 1,
       "emoji": "✉️",
@@ -225,12 +226,221 @@
     },
     {
       "id": "prov22",
+      "title": "Rumour-Quest",
+      "port": 1282,
+      "thinking": false,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "🗺️"
+    },
+    {
+      "id": "prov23",
+      "title": "Rumour-Retell",
+      "port": 1283,
+      "thinking": false,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "🦜"
+    },
+    {
+      "id": "prov24",
+      "title": "Rumour-Screen",
+      "port": 1284,
+      "thinking": false,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "🚦"
+    },
+    {
+      "id": "prov25",
+      "title": "Rumour-Seed",
+      "port": 1285,
+      "thinking": false,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "🌱"
+    },
+    {
+      "id": "prov26",
+      "title": "Rumour-Settle",
+      "port": 1286,
+      "thinking": false,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "📌"
+    },
+    {
+      "id": "prov27",
+      "title": "Sever-Assessments",
+      "port": 1287,
+      "thinking": true,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "🎯"
+    },
+    {
+      "id": "prov28",
+      "title": "Sever-Background",
+      "port": 1288,
+      "thinking": true,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "🧾"
+    },
+    {
+      "id": "prov29",
+      "title": "Sever-Banter",
+      "port": 1289,
+      "thinking": true,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "🃏"
+    },
+    {
+      "id": "prov30",
+      "title": "Sever-Decisions",
+      "port": 1290,
+      "thinking": true,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "🔀"
+    },
+    {
+      "id": "prov31",
+      "title": "Sever-Stories",
+      "port": 1291,
+      "thinking": true,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "📖"
+    },
+    {
+      "id": "prov32",
+      "title": "Sever-Summaries",
+      "port": 1292,
+      "thinking": true,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "📝"
+    },
+    {
+      "id": "prov33",
+      "title": "SM-Diary",
+      "port": 1293,
+      "thinking": false,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "📔"
+    },
+    {
+      "id": "prov34",
+      "title": "SM-Memory",
+      "port": 1294,
+      "thinking": false,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "🕯️"
+    },
+    {
+      "id": "prov35",
+      "title": "SM-Relmap",
+      "port": 1295,
+      "thinking": false,
+      "priority": 1,
+      "diaryGrammar": false,
+      "custom": false,
+      "emoji": "🕸️"
+    },
+    {
+      "id": "prov36",
+      "title": "Relationships",
+      "port": 1296,
+      "thinking": false,
+      "priority": 1,
+      "emoji": "💘",
+      "diaryGrammar": false
+    },
+    {
+      "id": "prov37",
       "title": "Rel-Judge",
-      "port": 1272,
+      "port": 1297,
       "thinking": false,
       "priority": 1,
       "emoji": "💞",
       "diaryGrammar": false
+    },
+    {
+      "id": "prov41",
+      "title": "maras_evaluations",
+      "port": 1298,
+      "thinking": false,
+      "priority": 1,
+      "emoji": "💍",
+      "diaryGrammar": false
+    },
+    {
+      "id": "prov42",
+      "title": "maras_matchmaking",
+      "port": 1299,
+      "thinking": false,
+      "priority": 1,
+      "emoji": "💑",
+      "diaryGrammar": false
+    },
+    {
+      "id": "prov43",
+      "title": "familiarity_assess",
+      "port": 1300,
+      "thinking": false,
+      "priority": 1,
+      "emoji": "🤝",
+      "diaryGrammar": false
+    },
+    {
+      "id": "prov38",
+      "title": "Test1",
+      "port": 0,
+      "thinking": false,
+      "priority": 1,
+      "emoji": "1️⃣",
+      "diaryGrammar": false,
+      "custom": false,
+      "test": "Test1"
+    },
+    {
+      "id": "prov39",
+      "title": "Test2",
+      "port": 0,
+      "thinking": false,
+      "priority": 1,
+      "emoji": "2️⃣",
+      "diaryGrammar": false,
+      "custom": false,
+      "test": "Test2"
+    },
+    {
+      "id": "prov40",
+      "title": "Test3",
+      "port": 0,
+      "thinking": false,
+      "priority": 1,
+      "emoji": "3️⃣",
+      "diaryGrammar": false,
+      "custom": false,
+      "test": "Test3"
     }
   ]
 }
