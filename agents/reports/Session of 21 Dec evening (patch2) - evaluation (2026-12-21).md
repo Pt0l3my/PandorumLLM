@@ -46,7 +46,7 @@ Status: findings, 21 Dec 22:52-22:58. Nothing recorded as an item or built. The 
 - ActionEval: median 4.1 s, p95 16.8 s, worst 125 s, for 4 tokens of reply. 210 requests over 10 s, 14 over 60 s; the worst
   at 18:26-18:30, when 4 Diary and 4 Charbio requests (up to 3,000+ tokens each) came at once.
 - The prompt cache cannot help: 3 of 1,354 prompts reused anything; about 9% of the text repeats a recent request's start.
-- The second 3090 (gpu1) held 0 MiB in every allocator record.
+- Corrected 22 Dec: the second 3090 (gpu1) held the TTS server, 12,135 to 12,193 MiB, in the allocator's later records; only those written before the TTS had started say 0 MiB.
 
 ## Other faults
 

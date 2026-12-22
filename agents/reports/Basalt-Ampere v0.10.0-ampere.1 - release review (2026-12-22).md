@@ -39,6 +39,7 @@ here; its own workflow packs `basalt-v0.10.0-ampere.1-windows-x64.zip`, the name
   model's reserve and 1 GiB more. A reserve that is set as a number is kept to the MiB. Qwen4 (`qwen4exp`) packs only.
 - It is there for speed: a long part that had to lend expert slots then reads in memory of its own. In the session of 21 Dec 186 parts lent
   slots: they needed 3.45 GiB, 3.62 GiB was free and 1.68 GiB of it had to stay free.
+- Corrected 22 Dec 18:01: the TTS server ran on the other RTX 3090 (gpu1), not beside Server 3 (gpu2). What follows holds for a set-up where they share a card.
 - **It matters where something else shares the card.** In that session the TTS server ran on the same RTX 3090 and Server 3's reserve was empty
   ("700 MiB (the model's default)"): the same read would leave the TTS about 170 MiB.
 - **Recorded** as patch3 item 22 (the owner, 01:56: a smooth transition whatever a user set in v3.99): the panel writes the number this build needs by itself, so
