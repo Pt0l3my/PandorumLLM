@@ -16,6 +16,9 @@ button.on{color:var(--acc);text-shadow:0 0 10px var(--acc),0 0 22px var(--acc)}
 button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
 .bar{display:flex;flex-wrap:wrap;gap:2px 10px;margin:6px 0 4px -10px;align-items:center}.bar i{flex:1}
 #netgraph{background:#101114;border-radius:12px;box-shadow:0 0 14px 2px #000;padding:14px 10px 22px;overflow-x:auto}
+.term{background:#101114;border-radius:12px;box-shadow:0 0 14px 2px #000;padding:14px 16px;margin:0;overflow-x:auto;font:13px/1.6 Consolas,"DejaVu Sans Mono",monospace;color:#e8ecf2}.term .st{color:#4dd8e6}.term .bx{display:block;margin:0 0 8px}
+.ad{cursor:pointer;color:#7fd1ff;text-decoration:underline dotted;text-underline-offset:3px;border-radius:4px}.ad:hover,.ad:focus-visible{text-shadow:0 0 9px #7fd1ff;outline:0}.ad.ok{color:var(--acc);text-shadow:0 0 9px var(--acc);text-decoration:none}
+.guide{max-width:820px}.guide h3{margin:0 0 6px}.guide h3:not(:first-child){margin-top:18px}.guide p{max-width:none}
 figure{margin:0 0 14px}figcaption{font-weight:700;margin:0 0 4px}.shots img{display:block;border-radius:10px}
 #hw{margin:4px 0 12px;min-height:26px}
 #hw .gputitle{font-size:18.4px}
@@ -84,6 +87,17 @@ html = '''<!DOCTYPE html>
 <p>Drawn by the panel's own page, with made-up lines. The same rule puts Player tags, Repeat Watch and a reply's labels back on their rows.</p>
 <div class="shots"><figure><figcaption>Today</figcaption><div class="scroll"><img src="''' + pic("rq-now.png") + '''" width="1246" alt="Two spoken lines, each with its Request button on a line of its own under it"></div></figure>
 <figure><figcaption>Proposed</figcaption><div class="scroll"><img src="''' + pic("rq-fix.png") + '''" width="1246" alt="The same two lines, each with its Request button right after its number"></div></figure></div>
+<h2>Start-up lines: both addresses, a click copies</h2>
+<p>Each server's start line gives the address it listens on and, beside it, this PC's own on the network. Made-up address.</p>
+<pre class="term" id="addrs"></pre>
+<h2>TTS Guide: Higgs</h2>
+<div class="field guide"><h3>4 &nbsp;Point SkyrimNet at the panel</h3>
+<p>In SkyrimNet, <b>Voice \u203a Text-to-Speech</b>: set <b>TTS Engine</b> to <b>Higgs</b> and its endpoint to <span class="ad" data-ad="http://192.168.1.20:7860">http://192.168.1.20:7860</span>. Higgs is the choice whichever TTS runs here: the panel puts each line into the form that TTS reads. An older SkyrimNet with no Higgs in its list: Chatterbox.</p>
+<p>XTTS does not work: it speaks its own protocol, not the one the panel serves.</p>
+<h3>5 &nbsp;Audio tags, if you want them</h3>
+<p>Emotions, whispering, a laugh, a change of pitch. Two switches:</p>
+<p><b>1. In SkyrimNet,</b> turn audio tags on in the Higgs tab. SkyrimNet then tells your dialogue model which tags to write; you add no prompt of your own.</p>
+<p><b>2. Here,</b> set Audio Tags on the TTS page to <i>Pass them to the engine</i>. A tag the TTS cannot act on is taken out, never read aloud.</p></div>
 <h2>The menus, each on its page</h2>
 <div class="fields">
 <div class="field"><h3>TTS Server</h3><small>Audio \u203a TTS</small><div id="mt"></div></div>

@@ -174,3 +174,21 @@ function flash(id, p, no) {
 document.addEventListener("click", (e) => { const b = e.target.closest("#netgraph [data-part]"); if (b) flash(partAt(partOf(b.dataset.part)), partOf(b.dataset.part), false); });
 ["tts", "sg", "ls"].forEach(started);
 addEventListener("resize", draw); draw(); document.fonts && document.fonts.ready.then(draw);
+// the start-up lines: the log keeps the local address, the page draws this PC's own beside it; a click copies the one clicked
+const AD = (a) => '<span class="ad" role="button" tabindex="0" title="click to copy" data-ad="' + a + '">' + a + "</span>";
+const LAN = (p) => " (" + AD("http://192.168.1.20:" + p) + ")", T0 = (t) => '<span class="st">[' + t + "]</span> ";
+document.getElementById("addrs").innerHTML = [
+  [T0("20:55:01.10") + "\u2705 Proxy TTS ready for voice synthesis", T0("20:55:01.10") + "* Listening on " + AD("http://0.0.0.0:7860") + LAN(7860) + " (point SkyrimNet here)", T0("20:55:01.11") + "* Forwarding to " + AD("http://127.0.0.1:1240")],
+  [T0("20:55:09.42") + "\u2705 TTS server serving on " + AD("http://127.0.0.1:1240") + " - Higgs TTS 3 ready for voice synthesis"],
+  [T0("20:55:12.08") + "\u2705 Server 1 serving on " + AD("http://127.0.0.1:1236") + LAN(1236) + " - loaded in 9.4 s"],
+  [T0("20:55:20.73") + "\u2705 SG server serving on " + AD("http://127.0.0.1:7861") + " - SkyrimNet reaches it at " + AD("http://0.0.0.0:8002") + LAN(8002)],
+  [T0("20:55:22.31") + "\u2705 Lip sync listening on " + AD("0.0.0.0:7871") + " (" + AD("192.168.1.20:7871") + ") - DirectML 0"]
+].map((x) => '<span class="bx">' + x.join("\n") + "</span>").join("");
+function copyAd(a) {
+  const done = () => { const t = a.dataset.ad; a.classList.add("ok"); a.textContent = "copied"; a.style.display = "inline-block"; a.style.minWidth = a.dataset.w + "px"; setTimeout(() => { a.classList.remove("ok"); a.textContent = t; a.style.minWidth = ""; }, 900); };
+  a.dataset.w = Math.round(a.getBoundingClientRect().width);
+  const old = () => { const r = document.createElement("textarea"); r.value = a.dataset.ad; document.body.append(r); r.select(); try { document.execCommand("copy"); done(); } catch (e) {} r.remove(); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(a.dataset.ad).then(done, old); else old();
+}
+document.addEventListener("click", (e) => { const a = e.target.closest(".ad"); if (a && !a.classList.contains("ok")) copyAd(a); });
+document.addEventListener("keydown", (e) => { if (e.target.matches && e.target.matches(".ad") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); copyAd(e.target); } });
