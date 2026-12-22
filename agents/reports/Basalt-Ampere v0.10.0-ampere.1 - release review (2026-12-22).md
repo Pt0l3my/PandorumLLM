@@ -43,7 +43,10 @@ here; its own workflow packs `basalt-v0.10.0-ampere.1-windows-x64.zip`, the name
   ("700 MiB (the model's default)"): the same read would leave the TTS about 170 MiB.
 - **Recorded** as patch3 item 22 (the owner, 01:56: a smooth transition whatever a user set in v3.99): the panel writes the number this build needs by itself, so
   that the field means the same on every Basalt, and no expert slot is given up for it. No warning and nothing to set by hand.
-- **Until then:** install this Basalt-Ampere after patch3. With v3.99, VRAM reserve 1,700 on the card keeps the room there is today.
+- **Until then:** best installed after patch3. Before it, on v3.99 Beta: VRAM reserve 1,700 on the card keeps the room there is today (emptied again after patch3).
+- **Going back:** the panel installs a build's newest release alone, over the last one (`basalt_install_worker`), so the way back is a copy of the build's folder made
+  before the update, with its server stopped.
+- **Defaults** compared between both versions' configuration pages: none that a Qwen4 pack with a DFlash2 drafter meets has changed beside the reserve.
 - The engine's log lines the panel reads are the same; its patterns were run on the new wordings.
 
 ## On the 24 GB card
