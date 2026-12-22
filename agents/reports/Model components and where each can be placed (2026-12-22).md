@@ -7,7 +7,7 @@ step with the server card both ways. 20:20: "also allow them to be dragged and d
 LLM box)".
 
 Read in source, not run: llama.cpp main `107750a` (22 Dec), Basalt main `4927d6f` (22 Dec) and Basalt-Ampere v0.10.0-ampere.1, audio.cpp main `488cdc6f` (21 Dec).
-Working drawing: "Model components showcase" (`showcases/model-components/`). Nothing is built and nothing is recorded as an item.
+Working drawing: "Model components showcase" (`showcases/model-components/`). Recorded as v3.99 patch6's items 10-17 (22 Dec 22:39); not built.
 
 ## Words
 
