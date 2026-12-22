@@ -72,17 +72,30 @@ These are judgements from what each engine does, except the KV figures above. No
 
 ## Proposed design
 
-1. A server box holds its model's box; the box holds a row for each component: name, place in the hardware's colour, size. A model box folds to its title.
-2. A row's click opens the hardware menu: each place with capacity, free space, what the move costs, and the reason where it cannot go. Dragging a row onto a hardware box
-   does the same; a wrong place turns red with the same reason. The row stays in its model's box.
-3. Components that can be divided (experts, layers) also get a slider: how many layers sit in RAM.
-4. An SSD box joins the hardware row.
-5. **One place holds each setting: the server card's.** A menu, a drop and the card write the same field, so there is nothing to keep in step. What each component may do
-   comes from one table by engine, architecture and build, read by page and server alike, as `NET_WHY` is today.
-6. A change waits for the server's next start: marked on the row, with Restart and Undo.
-7. New settings on the llama.cpp card: KV cache in, Vision projector on, Draft model on. On Basalt's: `kv-resident`, shown for the models that take it.
-8. Sizes: measured at the last start where there is one (the allocation report), else from the file's header and marked as an estimate.
-9. On Remote Access the boxes are shown, not changed.
+First drawn on Live Network. The owner, 22 Dec 20:51: "it might be a better idea to keep this isolated from live network, and keep live network as server and hardware
+allocations and their providers. this way we wouldn't need to limit both sides." - and: "Could create Server Cards and Component Placement subtab within Server > Host >
+Servers, however this would be a toggle rather than switching pages", "the slots, and the servers page button and the terminal stay there regardless which on the user is
+on." Drawn again so.
+
+1. **Two views of Server > Host > Servers:** Server Cards and Component Placement, switched at the end of the page's row. The slot count, the row's buttons and the Server
+   Terminal stay where they are; only what is under them changes. The view last used is remembered. Launch History goes with the cards.
+2. **Live Network is not changed:** it says which card a server runs on. In Component Placement that card is shown and not set.
+3. **Hardware across the top**, staying in sight as the page scrolls: each card, CPU + RAM, SSD; free and total, and who holds what. Pointing at one lights the components on it.
+4. **A box for each model**, its components as boxes inside: name, size, place in the hardware's colour. One that never moves is dim, its tooltip saying why.
+5. **A click opens the hardware menu:** each place with free and total, what the move costs, and why it cannot go there. **A drag onto hardware does the same;** a wrong place turns
+   red with the reason. The component stays in its model's box.
+6. **Components that can be divided** (experts, layers) also get a slider: how many layers sit in RAM.
+7. **Lines:** one from each piece of hardware to a model where the way is clear; a component pointed at draws its own.
+8. **One place holds each setting.** The placement settings the server cards have today stay on them, and both views write the same field. New ones - KV cache, vision projector
+   and draft model on llama.cpp, `kv-resident` on Basalt - are in Component Placement alone. A card gets one line under its allocation: how many components sit where, and the way there.
+9. What a component may do comes from one table by engine, architecture and build, read by page and server alike, as `NET_WHY` is today.
+10. A change waits for the server's next start: marked on the component, with Restart and Undo.
+11. **Audio models with parts of their own** (Drama 3, ZONOS and others) have a box here too, writing TTS Parameters' own settings.
+12. Sizes: measured at the last start where there is one (the allocation report), else from the file's header and marked as an estimate.
+13. A client's servers, driven from the host, get the same two views. Remote Access does not show the Servers page, so nothing changes there.
+
+**The title.** Component Placement: it says what the page is for, and pairs with Server Cards. Model Component Network would read as a second Live Network, and "network" on the
+panel means servers, providers and ports.
 
 ## To settle when it is planned
 
