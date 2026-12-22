@@ -35,7 +35,7 @@ Read: three sessions' scene journals and the readings' requests (21 Dec 17:38, 1
    character read less than 3 minutes before.
 6. **The intensity pushes it too.** "Pronounced" asks for stronger feelings in the same prompt that decides whether there is anything to feel.
 
-## Proposed (patch3 item 19, not recorded)
+## Proposed (recorded as patch3 item 19, approved 22 Dec 01:19)
 
 **A. A subject and a verdict on every reading** (the owner's idea). The answer's shape makes the reader decide before it writes:
 - `subject`: one to three words, an earlier subject's own words when it is the same thing;
