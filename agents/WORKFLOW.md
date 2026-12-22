@@ -52,7 +52,9 @@ the owner wins - and the notes are corrected.
   a full patch pack"): the agent decides at each build, without asking.
   - Once the tree is staged and gated: `python3 -I agents/pack-need.py <staged tree> <the last full pack>` - `origin/main` while the public release is the last one,
     else that pack's own tree.
-  - It says the .py alone: hand over `fleet-panel.py` and its sha256, no zips, no second gate run on a release tree.
+  - It says the .py alone: hand it over as its named zip (the owner, 04:42), no release or repo zip, no second gate run on a release tree:
+    `python3 -I agents/pack-py.py <fleet-panel.py> <folder>` makes `PandorumLLM-v3_99-Beta-patch3-update.zip` - the name from the file's own release tag,
+    `fleet-panel.py` alone inside, under that name - and prints both sha256. Update shows the inner file's. A full pack is the same name without `-update`.
   - It names files (update helper, launchers, templates, the launcher's source): the full pack, as below, and tell him which files made it one.
   - A public release is always the full pack. The gate, the planted faults, the changelog, the history and the notes are done for every patch either way.
 - **The full patch** (a full pack or a public release; its checks for every patch): work on copies of `fleet-panel.py` and `gate.py`; the gate run twice with
