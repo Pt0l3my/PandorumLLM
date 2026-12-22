@@ -80,10 +80,10 @@ html='''<title>v3.99 patch3 showcase</title>
 <style>'''+hft+tag+css+'''</style>
 <main>
 <h1>v3.99 patch3 showcase</h1>
-<p class="lead">Drawn with the panel's own styles. New: Speech Speed with Pause Speed, Skip pauses and a Voice Cleaner, and the Voice Viewer. Everything below it is approved.</p>
+<p class="lead">Drawn with the panel's own styles. New: the Voice Cleaner, Speech Speed and the Voice Viewer. Everything below it is approved.</p>
 
-<h2>Speech Speed and the Voice Viewer</h2>
-<p class="lead">The sliders work while a line plays. Audio Speed has a better method than the one you heard before. In the panel the menu lists your saved lines; here it holds two demo voices and any WAV you load. The Voice Cleaner needs your GPU, so it cannot be heard here.</p>
+<h2>Voice Cleaner, Speech Speed and the Voice Viewer</h2>
+<p class="lead">The TTS page with only the parts that change. Choose a Voice Cleaner at the top, press Download, and its model, GPU and switch come to life. The cleaners cannot be heard here: they need your GPU. The sliders and the viewer work on two demo voices or a WAV you load.</p>
 <div id="spd"></div>
 
 <h2>Speed labels</h2>
