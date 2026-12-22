@@ -71,9 +71,6 @@ h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:38px 0 4px}
 .mm .r.on{text-shadow:0 0 8px rgba(63,221,120,.55)}
 .mm .n{font-weight:700}.mt{font-weight:600;margin:20px 0 6px}
 .tsl .dr{display:inline-flex;align-items:center;height:11px;margin-left:5px;padding:0 4px;border-radius:4px;font-size:8px;line-height:1;letter-spacing:.03em;background:rgba(224,95,216,.16);color:#f08be9;text-shadow:0 0 5px rgba(224,95,216,.5)}
-.ab{background:#0b0c0e;border-radius:10px;box-shadow:0 0 12px 2px #000;padding:14px 16px;display:grid;gap:10px}
-.ab .row{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap}.ab .l{color:var(--dim);min-width:58px}.ab .go{padding:4px 0;min-width:52px;text-align:left}
-.ab .prog{margin-top:2px}.ab .prog>span{transition:none}.ab .note{color:var(--dim);font-size:13px;min-height:1.5em}
 .tb{border-radius:10px;box-shadow:0 0 12px 2px #000;overflow:hidden;margin-bottom:6px}
 @media (max-width:520px){.win{padding:14px 12px}.box{padding:8px}}
 @media (prefers-reduced-motion:no-preference){.prog>span{transition:width .2s linear}}
@@ -83,11 +80,11 @@ html='''<title>v3.99 patch3 showcase</title>
 <style>'''+hft+tag+css+'''</style>
 <main>
 <h1>v3.99 patch3 showcase</h1>
-<p class="lead">Drawn with the panel's own styles. New: Audio Speed, to listen to. Everything below it is approved.</p>
+<p class="lead">Drawn with the panel's own styles. New: Pause Speed beside Audio Speed, working and to listen to. Everything below it is approved.</p>
 
-<h2>Audio Speed</h2>
-<p class="lead">The same line through today's method, the proposed one, and simply played faster or slower, which moves the pitch. Switch while it plays: the place in the line is kept. Headphones show the difference best, on s, sh and f sounds. The voices are audio.cpp's demo samples.</p>
-<div class="ab" id="ab"></div>
+<h2>Audio Speed and Pause Speed</h2>
+<p class="lead">Move the sliders while the line plays. Audio Speed uses the new method. Pause Speed changes only the quiet stretches of 0.12 s or more, marked green below, and Skip pauses cuts them out. You can also load a WAV the panel has saved.</p>
+<div id="spd"></div>
 
 <h2>Speed labels</h2>
 <p class="lead">Right after the name: average prompt reading, average reply speed, and the drafter as a small badge inside. The Basalt figures are from this PC's logs; the GGUF ones are examples.</p>
@@ -161,25 +158,7 @@ function cards(){document.getElementById("cards").innerHTML=C.map(function(c,i){
  return '<div class="scard"><div class="t">'+c.t+'</div><div class="m">'+c.m+'</div><div class="set"><span title="Page-locked RAM for the points a prompt can resume from. One extra block is kept for the save in progress.">Checkpoint pool</span><span class="cur">'+c.on+' checkpoints</span></div><div class="menu">'
  +c.ns.map(n=>'<button class="opt'+(n===c.on?" on":"")+'" data-card="'+i+'" data-n="'+n+'"><span>'+n+' checkpoints</span>'+(n===c.best?'<span class="mk">best here</span>':"")+(n===c.def?'<span class="df">Basalt</span>':"")+'<span class="r">'+Math.round((n+1)*c.one).toLocaleString("en-GB")+' MiB</span></button>').join("")+'</div></div>';}).join("");}
 draw();cards();
-const SPK={v:"v1",p:125,m:"today",buf:{},ctx:null,src:null,t0:0,off:0,on:false,busy:false};
-const ABM=[["orig","Original"],["today","Today"],["new","Proposed"],["raw","Played at speed"]];
-function abFile(m){return "snd/"+SPK.v+(m==="orig"||m==="raw"?"-0":"-"+SPK.p+"-"+m)+".wav";}
-function abLen(m,b){return b.duration*(m==="raw"?1:abRate(m));}
-function abRate(m){return m==="orig"?1:SPK.p/100;}
-async function abBuf(f){if(!SPK.buf[f]){const r=await fetch(f);if(!r.ok)throw new Error(f);SPK.buf[f]=await SPK.ctx.decodeAudioData(await r.arrayBuffer());}return SPK.buf[f];}
-function abPos(){return SPK.on?SPK.off+(SPK.ctx.currentTime-SPK.t0)*abRate(SPK.m):SPK.off;}
-function abStop(){if(SPK.src){SPK.src.onended=null;try{SPK.src.stop();}catch(e){}SPK.src=null;}SPK.on=false;}
-async function abPlay(at){const m=SPK.m;try{SPK.ctx=SPK.ctx||new (window.AudioContext||window.webkitAudioContext)();await SPK.ctx.resume();const b=await abBuf(abFile(m));if(m!==SPK.m)return;abStop();
-  const o=Math.max(0,m==="raw"?at:at/abRate(m));SPK.src=SPK.ctx.createBufferSource();SPK.src.buffer=b;SPK.src.playbackRate.value=m==="raw"?abRate(m):1;SPK.src.connect(SPK.ctx.destination);SPK.off=at>=abLen(m,b)-.05?0:at;SPK.src.start(0,SPK.off?o:0);SPK.t0=SPK.ctx.currentTime;SPK.on=true;SPK.err="";
-  SPK.src.onended=function(){abStop();SPK.off=0;abDraw();};}catch(e){abStop();SPK.err="The sample did not load - reload the page.";}abDraw();abTick();}
-function abTick(){const p=document.querySelector("#ab .prog>span");if(p){const b=SPK.buf[abFile(SPK.m)];p.style.width=(b?Math.min(100,100*abPos()/abLen(SPK.m,b)):0)+"%";}if(SPK.on)requestAnimationFrame(abTick);}
-function abSeg(k,list,cur){return '<span class="seg">'+list.map(x=>'<button data-ab="'+k+'" data-n="'+x[0]+'" class="'+(String(x[0])===String(cur)?"on":"")+'" aria-pressed="'+(String(x[0])===String(cur))+'">'+x[1]+'</button>').join("")+'</span>';}
-function abDraw(){document.getElementById("ab").innerHTML='<div class="row"><span class="l">Voice</span>'+abSeg("v",[["v1","Man"],["v2","Woman"]],SPK.v)+'</div><div class="row"><span class="l">Speed</span>'+abSeg("p",[[90,"-10%"],[110,"+10%"],[125,"+25%"]],SPK.p)+'</div><div class="row"><span class="l">Method</span>'+abSeg("m",ABM,SPK.m)+'</div><div class="row"><button class="go" data-ab="play">'+(SPK.on?"Stop":"Play")+'</button></div><div class="prog"><span></span></div>'+(SPK.err?'<div class="note" role="status">'+SPK.err+'</div>':"");}
-document.getElementById("ab").addEventListener("click",function(e){const b=e.target.closest("button");if(!b)return;const k=b.dataset.ab,was=SPK.on,at=abPos();
-  if(k==="play"){if(was){abStop();SPK.off=0;abDraw();abTick();}else abPlay(0);return;}
-  if(k==="v"){abStop();SPK.off=0;SPK.v=b.dataset.n;}else if(k==="p"){abStop();SPK.off=at;SPK.p=+b.dataset.n;}else{abStop();SPK.off=at;SPK.m=b.dataset.n;}
-  abDraw();if(was)abPlay(SPK.off);const f=document.querySelector('#ab [data-ab="'+k+'"][data-n="'+b.dataset.n+'"]');if(f)f.focus();});
-abDraw();
+__SPEED__
 const NM=__NM__;
 function tag(k,v,t){return '<span class="tsl tsl'+k+'"'+(t?' title="'+t+'"':"")+'>'+v+'</span>';}
 const ROCKET=String.fromCodePoint(0x1F680);
@@ -195,5 +174,7 @@ pc=PCSS.replace(":root",":host"); pc=re.sub(r"/\*.*?\*/","",pc,flags=re.S); pc=r
 J=lambda x:json.dumps(x).replace("</","<\\/")
 for k,v in (("PC",pc),("TB",TB),("TN",TN),("AB",AB),("AN",AN)): SH=SH.replace("__%s__"%k,J(v))
 html=html.replace("</script>\n",SH+"</script>\n").replace("__NM__",json.dumps(NM))
+HERE=os.path.dirname(os.path.abspath(__file__))
+html=html.replace("__SPEED__","".join(open(os.path.join(HERE,f),encoding="utf-8").read().replace("\\\\u","\\u") for f in ("speedjs.js","spdpage.js")))
 open("index.html","w",encoding="utf-8").write(html)
 print(len(html))
