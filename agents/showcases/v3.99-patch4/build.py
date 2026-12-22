@@ -16,16 +16,19 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-o
 #netgraph{background:#101114;border-radius:12px;box-shadow:0 0 14px 2px #000;padding:14px 10px 22px;overflow-x:auto}
 #netgraph .netwrap{min-width:980px;overflow:visible}
 /* the proposal's own rules */
-.netbox.aud.tag{padding:14px 12px 5px;cursor:grab}
-.netbox.aud.tag .nborig{position:absolute;top:3px;right:11px;font-size:9px;line-height:1;font-weight:600}
-.netbox.aud.tag .nbaud{line-height:1.2}
-.netbox.aud.part{min-width:160px}.netbox.aud.part .nbaud-t{font-size:12px}
-.netbox.aud.part.in{margin-left:18px;min-width:154px}
+.netaudc{display:flex;gap:26px;align-items:flex-start;background:#0c0f14;border-radius:12px;box-shadow:0 0 14px -2px rgba(0,0,0,.8);padding:14px 18px 16px}
+.netbox.aud.tag{padding:5px 12px 4px;cursor:grab;min-width:196px}
+.netbox.aud.tag .nbaud{line-height:1.25}
+.nbhw{display:flex;justify-content:space-between;align-items:baseline;gap:14px;font-size:10px;line-height:1.2;font-weight:600;white-space:nowrap}
+.nbhw .nborig{font-size:9px}
+.netbox.aud.part .nbaud-t{font-size:12px}
+.netbox.aud.part.in{margin-left:18px;min-width:178px}
 .netbox.aud.part.in::before{content:"";position:absolute;left:-11px;top:-9px;width:9px;height:calc(50% + 9px);border-left:1.5px solid var(--nbc);border-bottom:1.5px solid var(--nbc);border-bottom-left-radius:6px;opacity:.55;pointer-events:none}
 .netbox.aud.part.in + .netbox.aud.part.in::before{top:calc(-50% - 8px);height:calc(100% + 8px)}
 .netbox.aud.dragging::before{display:none}
 .netbox.aud.part.run .nbaud-t{color:color-mix(in srgb,var(--nbc) 72%,#fff);text-shadow:0 0 7px color-mix(in srgb,var(--nbc) 60%,transparent)}
-.netdock.over.yes{box-shadow:0 0 18px 2px var(--acc)!important}.netdock.over.no{box-shadow:0 0 18px 2px var(--err)!important}
+.netbox.aud.ack .nbhw span:first-child{text-shadow:0 0 9px currentColor,0 0 3px currentColor}
+.netdock{transition:box-shadow .3s}.netdock.over.yes{box-shadow:0 0 18px 2px var(--acc)!important}.netdock.over.no{box-shadow:0 0 18px 2px var(--err)!important}
 #said{min-height:1.6em;margin:10px 2px 0;color:var(--dim);max-width:none}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px;align-items:start}
 .field{background:var(--card);border-radius:12px;box-shadow:0 0 12px 1px #000;padding:16px 18px}
@@ -44,20 +47,21 @@ html = '''<!DOCTYPE html>
 <meta name="claude:search" content="Showcase of a control panel's Live Network page: every audio model as a box under the graphics card it runs on, with menus that move the boxes between cards. Dark interface, working menus, today and proposed side by side.">
 <style>
 ''' + root + "\n" + net + own + '''</style></head><body><main>
-<h1>Audio models and the CPU in Live Network</h1>
+<h1>The Audio cluster and the CPU in Live Network</h1>
 <p>Drawn by the panel's own functions. The places are made up, so that each case shows. Drag an audio box onto a card or the CPU, or change a menu below.</p>
 <div class="bar"><button data-view="now">Today</button><button data-view="new">Proposed</button><i></i>
 <button data-up="tts" data-name="TTS server"></button><button data-up="sg" data-name="Song Generator"></button></div>
 <div id="netgraph"></div><p id="said" role="status"></p>
 <h2>How it reads</h2>
 <ul>
-<li><b>Drag and drop:</b> a box goes to the card or CPU it is dropped on, or onto the column under it. The place is saved, its menu follows, and it counts from that server's next start.</li>
-<li><b>A server takes its models with it</b>, but for those given a place of their own. A model dropped on its server's card goes with the server again.</li>
-<li><b>Dropped anywhere else</b> it stays where it was: an audio model always runs somewhere.</li>
-<li><b>One column under each card</b>, by type: TTS and its models, Song Generator and its models, Lip Sync. Set in: loaded in the server above it.</li>
-<li><b>The CPU</b> always has its box: name, cores, threads and RAM, in yellow. The fourth card, yellow today, takes the next colour.</li>
-<li><b>Not on the CPU:</b> the Song Generator, Voice Extractor and Voice Converter. The box glows red and says why.</li>
-<li><b>Lit</b> while it is loaded there. <b>No box</b> for a model that is off, disabled or not downloaded.</li>
+<li><b>One cluster,</b> a column for each type: TTS, Song Generator, Lip Sync. The models are linked under the server they are loaded in. No box ever leaves it.</li>
+<li><b>Drag a box</b> onto a card or the CPU: it goes back to its place, linked to that hardware. Both light up for a moment, its second row changes, and its menu follows.</li>
+<li><b>Second row:</b> what runs it, in that card's own colour, or the CPU in yellow; and the "audio" ID. A press on a box lights up its hardware.</li>
+<li><b>A server takes its models with it</b>, but for those given hardware of their own. A model dropped on its server's card goes with the server again.</li>
+<li><b>Lit title:</b> loaded there now. A change counts from that server's next start.</li>
+<li><b>The CPU</b> always has its box: name, cores, threads and RAM, in yellow.</li>
+<li><b>Not on the CPU:</b> the Song Generator, Voice Extractor and Voice Converter. The CPU glows red and says why.</li>
+<li><b>No box</b> for a model that is off, disabled or not downloaded.</li>
 </ul>
 <h2>The menus, each on its page</h2>
 <div class="fields">

@@ -27,30 +27,33 @@ function partPort(p) {
 }
 function partTip(p) {
   const run = UP[p.of || p.id], on = loaded(p);
-  const how = "Drag it onto a card" + (cpuNo(p) ? "" : " or the CPU") + (p.of ? "; onto its server's card, and it goes with the server again." : ": its models go with it, but for those with a place of their own.");
-  return (p.of ? p.what + "\n" : "") + (p.alone ? "Lit while it runs." : on ? "Loaded here now." : run ? "Moved: it runs here from the next start." : "Not running: this is where it goes at the next start.") + "\n" + how;
+  const how = "Drag it onto a card" + (cpuNo(p) ? "" : " or the CPU") + " to change what runs it" + (p.of ? "; onto its server's, and it goes with the server again." : ": its models go with it, but for those with hardware of their own.");
+  return (p.of ? p.what + "\n" : "") + (p.alone ? "Lit while it runs." : on ? "Loaded there now." : run ? "Changed: it runs there from the next start." : "Not running: this is what runs it at the next start.") + "\n" + how;
 }
 // why a box cannot go to the CPU, or ""
 function cpuNo(p) {
   return p.id === "sg" ? "the song server runs on cards alone" : p.of === "sg" ? "the song server cannot put one of its models on the CPU" : "";
 }
-function netAudBox(gid) {
-  const now = VIEW === "now", here = PARTS.filter((p) => (now ? !p.of : true) && partAt(p) === gid);
-  if (!here.length || now && gid === "cpu") return "";
-  // one column, by type: a server with its models on this card right under it, then those of a server on another card
-  const rows = [];
-  ["tts", "sg", "ls"].forEach(function (k) {
-    const s = here.find((p) => p.id === k), ms = here.filter((p) => p.of === k);
-    if (s) rows.push([s, ""]);
-    ms.forEach((p) => rows.push([p, s ? " in" : " out"]));
-  });
-  return '<div class="netcol netaud" data-nb="aud:' + esc(gid) + '" data-drop="gpu" data-id="' + esc(gid) + '">' + rows.map(function (r) {
-    const p = r[0], c = "var(--lc-" + p.key + ")", port = p.of ? '<span class="nbp">' + (p.alone ? "on demand" : ":" + partPort(p)) + "</span>"
-      : p.ports.map((x, i) => '<span class="nbp' + (i ? "" : " ans") + '">:' + x + "</span>").join(" ");
-    return '<div class="netbox aud' + (now ? "" : " tag") + (p.of ? " part" + r[1] : "") + (loaded(p) ? " run" : "") + '" data-kind="aud" data-part="' + p.id + '" title="' + esc(now ? "" : partTip(p)) + '" style="--nbc:' + c
-      + ";box-shadow:0 0 0 1px color-mix(in srgb, " + c + " " + (p.of ? 16 : 24) + "%, transparent), 0 0 14px -3px " + c + '">'
-      + (now ? "" : '<span class="nborig" style="color:' + AUD_TAG + ";text-shadow:0 0 4px " + AUD_TAG + '8c">audio</span>')
-      + '<div class="nbaud"><span class="nbaud-t">' + p.title + '</span><span class="nbports">' + port + "</span></div></div>";
+const hwCol = (id) => id === "cpu" ? CPU_COL : ["#4da3ff", "#3fd68f", "#ff5dc8"][G.findIndex((g) => g.id === id)];
+function audBox(p) {
+  const c = "var(--lc-" + p.key + ")", at = partAt(p), port = p.of ? '<span class="nbp">' + (p.alone ? "on demand" : ":" + partPort(p)) + "</span>"
+    : p.ports.map((x, i) => '<span class="nbp' + (i ? "" : " ans") + '">:' + x + "</span>").join(" ");
+  return '<div class="netbox aud tag' + (p.of ? " part in" : "") + (loaded(p) ? " run" : "") + '" data-kind="aud" data-part="' + p.id + '" title="' + esc(partTip(p)) + '" style="--nbc:' + c
+    + ";box-shadow:0 0 0 1px color-mix(in srgb, " + c + " " + (p.of ? 16 : 24) + "%, transparent), 0 0 14px -3px " + c + '"><div class="nbaud"><span class="nbaud-t">' + p.title
+    + '</span><span class="nbports">' + port + '</span></div><div class="nbhw"><span style="color:' + hwCol(at) + '">' + (at === "cpu" ? "CPU" : esc(gpuText(G.find((g) => g.id === at), " ")))
+    + '</span><span class="nborig" style="color:' + AUD_TAG + ";text-shadow:0 0 4px " + AUD_TAG + '8c">audio</span></div></div>';
+}
+// the cluster: a column a type - a server, its models linked under it. A box never leaves it; its second row says what runs it
+function netAudCluster() {
+  return '<div class="netaudc">' + ["tts", "sg", "ls"].map((k) => '<div class="netcol netaud">' + audBox(partOf(k)) + PARTS.filter((p) => p.of === k).map(audBox).join("") + "</div>").join("") + "</div>";
+}
+function netAudBox(gid) {                 // as the panel draws them today: under their card
+  const here = PARTS.filter((p) => !p.of && partAt(p) === gid);
+  if (VIEW !== "now" || !here.length || gid === "cpu") return "";
+  return '<div class="netcol netaud" data-nb="aud:' + esc(gid) + '">' + here.map(function (p) {
+    const c = "var(--lc-" + p.key + ")";
+    return '<div class="netbox aud' + (loaded(p) ? " run" : "") + '" style="--nbc:' + c + ";box-shadow:0 0 0 1px color-mix(in srgb, " + c + " 24%, transparent), 0 0 14px -3px " + c
+      + '"><div class="nbaud"><span class="nbaud-t">' + p.title + '</span><span class="nbports">' + p.ports.map((x, i) => '<span class="nbp' + (i ? "" : " ans") + '">:' + x + "</span>").join(" ") + "</span></div></div>";
   }).join("") + "</div>";
 }
 const AUD_TAG = "#5eead4", CPU_COL = "#f0d429";
@@ -66,7 +69,7 @@ const COL4 = "#f0d429";                                   // the fourth card's c
 function draw() {
   state.gpus = VIEW === "new" ? G.concat([CPUBOX]) : G;
   const el = document.getElementById("netgraph"), keep = el.scrollLeft;
-  el.innerHTML = buildNet().replace('<div class="nb-r">#</div>', '<div class="nb-r">CPU</div>').split(COL4).join(CPU_COL).replace(/<div class="netband netpark"[^]*?<\/div><\/div>$/, "</div>");
+  el.innerHTML = buildNet().replace('<div class="nb-r">#</div>', '<div class="nb-r">CPU</div>').split(COL4).join(CPU_COL).replace(/<\/div><div class="netband netpark"[^]*?<\/div><\/div>$/, (VIEW === "new" ? netAudCluster() : "") + "</div></div>");
   const w = el;
   netEqualize(); drawNetLines();
   const L = document.getElementById("netlines"); L.innerHTML = L.innerHTML.split(COL4).join(CPU_COL); w.scrollLeft = keep;
@@ -94,7 +97,7 @@ document.addEventListener("click", (e) => {
 // the drag, as Live Network's own boxes have it: the box in the hand, its gap held open, the card under it lit
 let D = null;
 const say = (t, bad) => { const m = document.getElementById("said"); m.textContent = t; m.style.color = bad ? "var(--warn)" : "var(--dim)"; };
-const zoneAt = (x, y) => { const u = document.elementFromPoint(x, y); return u && u.closest("#netgraph [data-drop=gpu]"); };
+const zoneAt = (x, y) => { const u = document.elementFromPoint(x, y); const c = u && u.closest("#netgraph .netclu"); return c && c.querySelector("[data-drop=gpu]"); };
 const hwName = (id) => id === "cpu" ? "the CPU" : gpuText(G.find((g) => g.id === id), " ");
 function noGo(p, id) {
   if (id === "cpu" && cpuNo(p)) return cpuNo(p);
@@ -130,6 +133,15 @@ document.addEventListener("pointerup", (e) => {
     say(hwName(id) + "  \u2190  " + p.title + (p.of && !PLACE[p.set] ? ", with its server again" : "") + (p.alone || loaded(p) ? "" : UP[p.of || p.id] ? " - from the next start of " + (p.key === "sg" ? "the song server" : p.key === "ls" ? "Lip Sync" : "the TTS server") : "") + ".");
   }
   draw();
+  if (id) flash(id, p, !!no);
 });
+// the acknowledgement: the hardware and the box's second row light up for a moment
+function flash(id, p, no) {
+  const h = document.querySelector('#netgraph .netdock[data-id="' + id + '"]'), b = document.querySelector('[data-part="' + p.id + '"]');
+  h.classList.add("over", no ? "no" : "yes"); if (!no) b.classList.add("ack");
+  setTimeout(() => { h.classList.remove("over", "no", "yes"); b.classList.remove("ack"); }, 1400);
+}
+// a press without a drag: what runs this box, lit
+document.addEventListener("click", (e) => { const b = e.target.closest("#netgraph [data-part]"); if (b && VIEW === "new") flash(partAt(partOf(b.dataset.part)), partOf(b.dataset.part), false); });
 ["tts", "sg", "ls"].forEach(started);
 addEventListener("resize", draw); draw(); document.fonts && document.fonts.ready.then(draw);
