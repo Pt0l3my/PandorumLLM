@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 09:10 UTC.
+Updated 2026-12-22 09:17 UTC.
 
 ## Versions
 
@@ -33,11 +33,9 @@ Updated 2026-12-22 09:10 UTC.
 - **Open plan:** [plans/v3.99-patch5.md](plans/v3.99-patch5.md) - item 1: Live Network on one grid, each cluster an area of its own, hardware and servers at the top, the providers on no server always the last band, laid out again for the window's width and height, the audio boxes at the providers' size (drawn,
   "v3.99 patch5 showcase"); item 2: a reply's own words ("failed", "error") never colour its row red; item 3: a model's speed label from its first answer, direct requests and the warm-up counted. Item 4:
   what each box may be linked to, one table (no provider and no LLM server on the CPU; a provider let go on a card loses its server today). Item 5: Repeat Watch,
-  Scene Reactions and On Their Mind on Remote Access, their settings the host's alone. All five approved (1-3 08:33, 4 08:51, 5 09:04). Not built: the build waits for his word to start.
-- **Found in the 22 Dec morning log (patch3), offered as patch5 items, not answered:** (a) Launch All let the free RAM fall to 1,063 MiB, just over the 1 GiB where Basalt stops a running request: the TTS server's load
-  takes 5.3 GiB for about 20 s and gives it back, the panel reckons with the 180 MiB it keeps, and it loads beside another server; (b) with two llama.cpp servers each card's sweep, every 8 s, reads both model
-  headers whole again: `_VR_SCAN` keeps one file and `gguf_skip_array` reads string by string (2.9 million reads in the profile of a 5.2 s state read). Small: the TTS token cap's estimate is never in charge (old runaways
-  hold its headroom at 3.71, a line held at the guard is not scored); Verify of the panel's Python finds no core.msi in the installer's layout; Basalt's AVX-512 note stands in the error log.
+  Scene Reactions and On Their Mind on Remote Access, their settings the host's alone. Items 6-10, found in the 22 Dec morning log: 6 Launch All starts the TTS and the
+  song server first, which only pass through RAM; 7 a model file's header read once with two llama.cpp servers; 8 the TTS token cap's estimate in charge again; 9 Verify of the panel's Python; 10 Basalt's AVX-512 note no
+  error. All ten approved (1-3 08:33, 4 08:51, 5 09:04, 6-10 09:15). Not built: the build waits for his word to start.
 - **Offered, open:** a hotfix of the public v3.99 Beta for two of patch4's faults: no voice in SkyrimNet from a folder with a space in its path (item 9), the GGUF -> Basalt tab's stop (item 11). ExLlamaV3
   as a third engine: not taken (06:42).
 - **Open:** a line in the public v3.99 notes about Basalt-Ampere's smaller free room (offered 22 Dec 02:00, not answered); a log set with Server 1 at 2,400 MiB of
