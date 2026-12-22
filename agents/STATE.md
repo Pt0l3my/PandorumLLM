@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 08:23 UTC.
+Updated 2026-12-22 08:28 UTC.
 
 ## Versions
 
@@ -30,7 +30,7 @@ Updated 2026-12-22 08:23 UTC.
   pack (`agents/pack-need.py`; WORKFLOW, section 3); full packs for those and for public releases. The last full pack is v3.99 Beta (`main`); patch3 differs from it
   in the panel and texts alone, so the .py was enough. The .py goes out as a zip with a name of its own (04:42; `agents/pack-py.py`):
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
-- **Open plan:** [plans/v3.99-patch5.md](plans/v3.99-patch5.md) - item 1: Live Network on one grid, laid out again for the window's width and height, the audio boxes at the providers' size (drawn,
+- **Open plan:** [plans/v3.99-patch5.md](plans/v3.99-patch5.md) - item 1: Live Network on one grid, each cluster an area of its own, what has no link always the last band, laid out again for the window's width and height, the audio boxes at the providers' size (drawn,
   "v3.99 patch5 showcase"); item 2: a reply's own words ("failed", "error") never colour its row red; item 3: a model's speed label from its first answer, direct requests and the warm-up counted. All three
   wait for the owner's yes. Not built.
 - **Offered, open:** a hotfix of the public v3.99 Beta for two of patch4's faults: no voice in SkyrimNet from a folder with a space in its path (item 9), the GGUF -> Basalt tab's stop (item 11). ExLlamaV3
