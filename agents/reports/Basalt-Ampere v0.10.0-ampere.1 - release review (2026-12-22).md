@@ -1,6 +1,6 @@
 # Basalt-Ampere v0.10.0-ampere.1 - release review
 
-22 December 2026, 01:26-01:40 UTC. Asked for by the owner. Read from the release page and the tag's source (`724df566`); nothing of it was
+22 December 2026, 01:26-01:47 UTC. Asked for by the owner. Read from the release page and the tag's source (`724df566`); nothing of it was
 run. The release's list of files could not be read (the fetch service's limit, twice), so the archive's name and sha256 are not confirmed
 here; its own workflow packs `basalt-v0.10.0-ampere.1-windows-x64.zip`, the name the panel looks for.
 
@@ -53,7 +53,8 @@ here; its own workflow packs `basalt-v0.10.0-ampere.1-windows-x64.zip`, the name
 - Gemma 4 31B: 20.6 GiB before its context (its docs, on 32 GB): no room for a usual context on 24 GB.
 - The Qwen4 35B-A3B pack in use needs no new conversion. Of the fixes, a stale pointer in the hyper-connection reads below sm_90 (`2d26a13f8`)
   touches packs with 8-bit copies beside int8 matrices; whether this pack was one of them was not looked into.
-- The checkpoint pool's rule is unchanged: under two checkpoints the pool is off or the start is refused.
+- The checkpoint pool's rule is unchanged: it runs with one checkpoint and the block for a save; a pool with no room for both stops the start
+  (patch3 item 6 holds as written).
 
 ## Order
 
