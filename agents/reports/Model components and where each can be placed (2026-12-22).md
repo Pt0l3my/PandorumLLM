@@ -81,8 +81,9 @@ on." Drawn again so.
    Terminal stay where they are; only what is under them changes. The view last used is remembered. Launch History goes with the cards.
 2. **Live Network is not changed:** it says which card a server runs on. In Component Placement that card is shown and not set.
 3. **Hardware across the top**, staying in sight as the page scrolls: each card, CPU + RAM, SSD; free and total, and who holds what. Pointing at one lights the components on it.
-4. **A box for each model**, its components as boxes inside: name, size, place in the hardware's colour. One that never moves is dim, its tooltip saying why.
-5. **A click opens the hardware menu:** each place with free and total, what the move costs, and why it cannot go there. **A drag onto hardware does the same;** a wrong place turns
+4. **A box for each model**, with its total, its components as boxes inside: name, quant or type with the size, one fact (layers, context, experts), place in the hardware's colour.
+   One that never moves is dim; its details say why.
+5. **A click opens the component's details and the hardware menu:** each place with free and total, what the move costs, and why it cannot go there. **A drag onto hardware does the same;** a wrong place turns
    red with the reason. The component stays in its model's box.
 6. **Components that can be divided** (experts, layers) also get a slider: how many layers sit in RAM.
 7. **Lines:** one from each piece of hardware to a model where the way is clear; a component pointed at draws its own.
@@ -93,6 +94,27 @@ on." Drawn again so.
 11. **Audio models with parts of their own** (Drama 3, ZONOS and others) have a box here too, writing TTS Parameters' own settings.
 12. Sizes: measured at the last start where there is one (the allocation report), else from the file's header and marked as an estimate.
 13. A client's servers, driven from the host, get the same two views. Remote Access does not show the Servers page, so nothing changes there.
+
+**What each component says** (the owner, 22 Dec 21:05: "can you add more details to each components? such as what quant, size, etc."):
+
+| Component | On its box | In its details | Read from |
+| --- | --- | --- | --- |
+| Layers, shared weights, backbone | quant, size, layers | the types in it, parameters and bits each, a layer's size, layers on the card | the file's header |
+| Experts | quant, size, how many | layers in a finer format, experts a layer and used a token, one expert's size, how many on the card | the header, the last start |
+| KV cache | type, size, context | K and V type, slots, size per 1,000 tokens, tokens in use | the card, the last start, the running server |
+| Vision projector, image encoder | quant, size, layers | file, weights and work memory, largest picture | its header, the last start |
+| Draft model | quant, size, layers | file, weights, its own KV cache, most tokens drafted | its header, the card, the last start |
+| Prompt cache, conversations | type, size, limit | how many full contexts fit, the SSD's limit | the card |
+| N-gram table, token embedding | quant, size, rows | shape | the header |
+| Checkpoints, work buffers | size | one checkpoint's size; batch and micro-batch | the card, the last start |
+| Codec, voice encoder | quant, size | sample rate | the model's files and the TTS Parameters in force |
+
+- A GGUF's header and a pack's `meta` both name each tensor's type, shape and bytes, so a component's quant and size are exact. The panel reads those headers today but keeps the whole
+  file's quant alone: the same read has to add them up by component.
+- A quant is the type that holds most of that component's weights; others are named beside it.
+- **In use now** shows while the server runs: llama.cpp's `/slots`, Basalt's `/metrics` (tokens the running requests hold).
+- **Left out:** how many prompts llama.cpp's cache holds. It writes that at trace level alone, so a normal log does not have it.
+- A component the model does not have is not shown. A figure that is not known yet is left out, not guessed.
 
 **The title.** Component Placement: it says what the page is for, and pairs with Server Cards. Model Component Network would read as a second Live Network, and "network" on the
 panel means servers, providers and ports.
