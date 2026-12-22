@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 01:48 UTC.
+Updated 2026-12-22 02:03 UTC.
 
 ## Versions
 
@@ -11,12 +11,14 @@ Updated 2026-12-22 01:48 UTC.
   spoken lines) and 18 (Voice Viewer), approved 22 Dec 01:07. All items of patch3 are approved, 19 with Scene Reactions (01:19); the build waits for the owner's word.
 - **Recorded:** Scene Reactions by subject and verdict (patch3 item 19):
   `reports/Scene Reactions - too many, too alike, too many dropped (2026-12-22).md`.
-- **Basalt-Ampere:** v0.10.0-ampere.1 reviewed (`724df566`, 22 Dec): the panel runs it unchanged; the three refusals lapse with it by
-  themselves; Mistral 5 Nano with MXFP4 experts is still refused below sm_89 - one row more proposed. Report:
+- **Basalt-Ampere:** v0.10.0-ampere.1 reviewed (`724df566`, 22 Dec): the three refusals lapse with it by themselves; Mistral 5 Nano
+  with MXFP4 experts is still refused, and prompts may use the VRAM reserve (patch3 items 21, 22): install it after patch3. Report:
   `reports/Basalt-Ampere v0.10.0-ampere.1 - release review (2026-12-22).md`.
 - **Recorded:** On Their Mind (OTM), patch3 item 20 (`reports/On Their Mind - characters who say what is going on with them (2026-12-22).md`).
-- **Waiting for the owner's word:** the showcase's look of On Their Mind and of Scene Reactions; two Basalt-Ampere items (a mark for Mistral 5
-  Nano's MXFP4 experts; the VRAM reserve on a shared card); the start of patch3's build.
+- **Recorded:** patch3 items 21 (Mistral 5 Nano marked on Basalt-Ampere), 22 (the VRAM reserve means the same on every Basalt) and 23 (every
+  v3.99 Beta setting carries over, with a gate section of its own).
+- **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
+- **Waiting for the owner's word:** the showcase's look of On Their Mind and of Scene Reactions; the start of patch3's build.
 - **Public:** v3.99 Beta (tag `v3.99-beta` at `5d8004f`, moved by the owner 14:50; the GitHub release, latest, carries rebuild
   2's zip `3b91dc41…8340a4` and its sha256 file, checked 14:53). Its notes' install paragraph still says "Install into a new
   folder" - the owner to replace it with the in-place line. `main` = `5d8004f`, the repo zip's tree byte for byte. v3.98

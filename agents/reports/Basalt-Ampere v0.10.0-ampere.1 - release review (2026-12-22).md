@@ -30,7 +30,7 @@ here; its own workflow packs `basalt-v0.10.0-ampere.1-windows-x64.zip`, the name
 - So a Mistral 5 Nano pack with MXFP4 experts - the published one, and the panel's own conversion - should load and exit at its first prompt over
   32 tokens (320 with experts off the card). A mixed pack without MXFP4 takes another path.
 - v0.7.2 did not know the architecture, so the panel said "runs from Basalt 0.9.0". On v0.10.0-ampere.1 it would now show the pack as fine.
-- **Proposed:** one row more, for MXFP4 experts, up to ((0, 10, 0), 1).
+- **Recorded** as patch3 item 21: one row more, for MXFP4 experts, up to ((0, 10, 0), 1).
 
 ## New: prompts may use the VRAM reserve
 
@@ -41,10 +41,9 @@ here; its own workflow packs `basalt-v0.10.0-ampere.1-windows-x64.zip`, the name
   slots: they needed 3.45 GiB, 3.62 GiB was free and 1.68 GiB of it had to stay free.
 - **It matters where something else shares the card.** In that session the TTS server ran on the same RTX 3090 and Server 3's reserve was empty
   ("700 MiB (the model's default)"): the same read would leave the TTS about 170 MiB.
-- **For now:** VRAM reserve 1,700 on Server 3 keeps the room there is today. All 10,240 expert slots still fit: 20.96 GiB free, 16.88 GiB of slots.
-- **Proposed:** where Basalt-Ampere 0.10.0 or later runs a Qwen4 pack with an empty reserve on a card that also holds the TTS server or another
-  server, a yellow mark at VRAM reserve with the number to set (the model's own and 1 GiB); the reserve's row and its guide say what an
-  empty field means on this build.
+- **Recorded** as patch3 item 22 (the owner, 01:56: a smooth transition whatever a user set in v3.99): the panel writes the number this build needs by itself, so
+  that the field means the same on every Basalt, and no expert slot is given up for it. No warning and nothing to set by hand.
+- **Until then:** install this Basalt-Ampere after patch3. With v3.99, VRAM reserve 1,700 on the card keeps the room there is today.
 - The engine's log lines the panel reads are the same; its patterns were run on the new wordings.
 
 ## On the 24 GB card
@@ -58,4 +57,4 @@ here; its own workflow packs `basalt-v0.10.0-ampere.1-windows-x64.zip`, the name
 
 ## Order
 
-Update Basalt-Ampere from the panel's Engines page; no patch is needed for it. Not to load on it until the row is built: Mistral 5 Nano.
+v3.99 Beta patch3 first, then Basalt-Ampere from the panel's Engines page (corrected 02:02: first said to need no patch).

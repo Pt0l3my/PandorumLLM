@@ -7,7 +7,7 @@ const net=await (async()=>{await p.evaluate(()=>showTab("network"));await p.wait
 console.log(JSON.stringify(net,null,1).slice(0,3500));
 await p.evaluate(()=>{showTab("servers");showSsub("sre");});await p.waitForTimeout(1500);
 const out=await p.evaluate(()=>{
- const S=String.fromCodePoint,L=S(0x27E6),R=S(0x27E7),OT=S(0x1F5EF,0xFE0F),HG=S(0x23F3);
+ const S=String.fromCodePoint,L=S(0x27E6),R=S(0x27E7),OT=S(0x1F64B),HG=S(0x23F3);
  const T=["[14:31:10.92] "+OT+" OTM             [1238]    1480 /    94          tok   5120 / 168 tps     0.861 sec  "+L+"1411"+R,
   "[14:31:20.44] "+S(0x1F4AC)+" Dialogue        [1236]   13820 /   104          tok   6190 /  96 tps     3.240 sec  "+L+"1412"+R];
  const d=document.createElement("pre");d.className="tail";document.body.appendChild(d);let term="";try{paintProxy(d,T.join("\n"),"","");term=d.innerHTML;}catch(x){term="ERR "+x;}d.remove();
