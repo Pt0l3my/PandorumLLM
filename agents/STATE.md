@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 01:07 UTC.
+Updated 2026-12-22 01:17 UTC.
 
 ## Versions
 
@@ -9,6 +9,8 @@ Updated 2026-12-22 01:07 UTC.
   `reports/audio.cpp v0.9.9 - release review (2026-12-21).md`. Its four proposals are v3.99 patch3's items 11-14 (approved 22 Dec 00:07).
 - **Recorded:** v3.99 patch3 items 15 (Audio Speed, its cuts planned together), 16 (Pause Speed, Skip pauses), 17 (Voice Cleaner for the
   spoken lines) and 18 (Voice Viewer), approved 22 Dec 01:07. All 18 items of patch3 are approved; the build waits for the owner's word.
+- **Proposed:** Scene Reactions by subject and verdict (patch3 item 19), for the owner's word:
+  `reports/Scene Reactions - too many, too alike, too many dropped (2026-12-22).md`.
 - **Public:** v3.99 Beta (tag `v3.99-beta` at `5d8004f`, moved by the owner 14:50; the GitHub release, latest, carries rebuild
   2's zip `3b91dc41…8340a4` and its sha256 file, checked 14:53). Its notes' install paragraph still says "Install into a new
   folder" - the owner to replace it with the in-place line. `main` = `5d8004f`, the repo zip's tree byte for byte. v3.98
