@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 23:33 UTC.
+Updated 2026-12-22 23:43 UTC.
 
 ## Versions
 
@@ -42,7 +42,7 @@ Updated 2026-12-22 23:33 UTC.
   pack (`agents/pack-need.py`; WORKFLOW, section 3); full packs for those and for public releases. The last full pack is v3.99 Beta (`main`); patch3 differs from it
   in the panel and texts alone, so the .py was enough. The .py goes out as a zip with a name of its own (04:42; `agents/pack-py.py`):
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
-- **Open plan:** [plans/v3.99-patch6.md](plans/v3.99-patch6.md) - twenty-one items, all approved (1-9 by 22 Dec 19:26, 10-17 at 22:39: Live Network's links, colours, titles, Component Placement; 18-21 at 23:10: the plugins' names and pages, the Provider page by plugin, new plugins read); the ninth is the three start scripts, so a full pack. Not to be built before the owner says so; item 2's button and item 20's page get a drawing first. Offered, not recorded (23:26): four more places whose lines or trees are not clean, and the Setup Helper's white arrowheads (the components report, point 16).
+- **Open plan:** [plans/v3.99-patch6.md](plans/v3.99-patch6.md) - twenty-two items, all approved (1-9 by 22 Dec 19:26, 10-17 at 22:39: Live Network's links, colours, titles, Component Placement; 18-21 at 23:10: the plugins' names and pages, the Provider page by plugin, new plugins read; 22 at 23:43: the panel's other lines and trees); the ninth is the three start scripts, so a full pack. Not to be built before the owner says so; item 2's button and item 20's page get a drawing first.
 - **Gemma 4 26B A4B on Basalt-Ampere, RTX 3090: runs right** (his logs of 22 Dec 15:24). Three small faults of patch5 found in them - the speed read sent to a decision model, Verify's false "differs" for the panel's Python, a kept setting's
   words: [plans/v3.99-patch5.md](plans/v3.99-patch5.md), at its end. Four more from his other PC's logs (18:06): Verify across two drives, the Quality check's figures not in the logs and only for the pack just built, Draft window's default. All are items of patch6 now.
 - **Offered, open:** a hotfix of the public v3.99 Beta for two of patch4's faults: no voice in SkyrimNet from a folder with a space in its path (item 9), the GGUF -> Basalt tab's stop (item 11). ExLlamaV3
