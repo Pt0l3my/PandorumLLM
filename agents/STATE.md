@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 06:45 UTC.
+Updated 2026-12-22 06:47 UTC.
 
 ## Versions
 
@@ -34,7 +34,7 @@ Updated 2026-12-22 06:45 UTC.
   item 8: start lines with this PC's address, a click copies. All eight approved 06:04; item 9, from a user's
   logs: no voice in SkyrimNet when the panel's folder has a space in its path (public v3.99 Beta has it), widened 06:15 to any folder a user can name in Windows, normal use only (06:18); hotfix or patch4, his to say;
   item 10: EXL3 as a source in the Basalt Converter, drawn; item 11: that tab breaks once a GGUF is picked (since patch51,
-  public v3.99 Beta too), waits for his word. ExLlamaV3 as a third engine: not taken (06:42). The build waits for his word to start.
+  public v3.99 Beta too). All eleven approved 06:47. ExLlamaV3 as a third engine: not taken (06:42). The build waits for his word to start.
   Item 1's layout settled 05:21; drawn for the owner ("v3.99 patch4 showcase"). Not built.
 - **Open:** a line in the public v3.99 notes about Basalt-Ampere's smaller free room (offered 22 Dec 02:00, not answered); a log set with Server 1 at 2,400 MiB of
   checkpoints; a session with the Voice Cleaner on and off at +25%.
