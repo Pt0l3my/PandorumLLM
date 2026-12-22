@@ -385,6 +385,8 @@ circle.netline.trace{fill:#b5f320;stroke:none!important}
 .netbox.prov.hasorig{padding-top:5px}.netbox.prov.hasorig .nb-r{margin-top:9px}.netbox.prov .nb-t,.netbox.prov .nb-t>span:first-child{line-height:16px}
 /* the two gaps the cards' links run in: drawNetLines */
 .netcrow{margin-top:var(--nl,32px)}.netmain{gap:var(--na,48px)}
+/* an audio server's tree is one line of its own: netTrees */
+.nettree{opacity:.6;transition:opacity .15s}.lift .nettree{opacity:.2}.netwrap:not(.today) .netbox.aud.part::before{display:none}
   .pgpeek { position:fixed; z-index:10002; width:min(560px, 92vw); max-height:80vh; overflow:auto;
             background:var(--bg); border-radius:12px; padding:10px 12px 12px;
             box-shadow:0 0 16px 5px #000, 0 10px 30px rgba(0,0,0,.75); }
@@ -535,7 +537,8 @@ function menu(){const o=$("cpmenu");if(o)o.remove();if(!open)return;const[s,c]=g
 // its own in each, so two never lie on each other. At rest a link ends on the model's box; a component pointed at has its own to its box, hardware all of its.
 // ONE GAP wherever links run, as wide as its lanes need: under the hardware, between the models' boxes, at both sides. None run between
 // hardware boxes side by side, so those stand as close as components do; a second row of hardware is passed at its sides
-let STEP=8;function ducts(){const w=$("cpv").clientWidth;if(!w)return;STEP=w<600?3.5:w<1000?6:8;$("cpv").style.setProperty("--duct",(HK.length-1)*STEP+20+"px")}
+// a link stays out of the boxes it joins: it leaves from the outline's outer edge and its dot stands on the box it goes to (22 Dec 23:26)
+const DOT=3;let STEP=8;function ducts(){const w=$("cpv").clientWidth;if(!w)return;STEP=w<600?3.5:w<1000?6:8;$("cpv").style.setProperty("--duct",(HK.length-1)*STEP+20+"px")}
 function lines(k,hw,pre){const v=$("cpl"),N=$("cpv").getBoundingClientRect();if(!N.width)return;v.setAttribute("width",N.width);v.setAttribute("height",N.height);
  const at=e=>{const r=e.getBoundingClientRect();return{x:r.left-N.left,y:r.top-N.top,w:r.width,h:r.height,r:r.right-N.left,b:r.bottom-N.top,e}};
  const rows=L=>{const o=[];L.forEach(b=>{const l=o[o.length-1];if(l&&Math.abs(l.y-b.y)<6){l.L.push(b);l.b=Math.max(l.b,b.b)}else o.push({y:b.y,b:b.b,L:[b]})});return o};
@@ -545,16 +548,16 @@ function lines(k,hw,pre){const v=$("cpl"),N=$("cpv").getBoundingClientRect();if(
  const gut=r=>[[r.L[0].x/2,r.L[0].x]].concat(r.L.slice(1).map((b,i)=>[(r.L[i].r+b.x)/2,b.x-r.L[i].r]),[[r.L[r.L.length-1].r+Math.min(DU,W-r.L[r.L.length-1].r)/2,Math.min(DU,W-r.L[r.L.length-1].r)]]);
  const near=(r,x)=>gut(r).filter((g,i,a)=>!H.includes(r)||!i||i===a.length-1).reduce((a,g)=>Math.abs(g[0]-x)<Math.abs(a[0]-x)?g:a);
  // from a piece of hardware down to a row of models: every corridor on the way, every row passed by its nearest gutter
- const way=(h,row,x)=>{const i=H.findIndex(r=>r.L.some(b=>b.e.dataset.h===h)),b=H[i].L.find(b=>b.e.dataset.h===h),all=H.concat(M),last=all.indexOf(row),P=[[b.x+b.w/2,b.b]];
+ const way=(h,row,x)=>{const i=H.findIndex(r=>r.L.some(b=>b.e.dataset.h===h)),b=H[i].L.find(b=>b.e.dataset.h===h),all=H.concat(M),last=all.indexOf(row),P=[[b.x+b.w/2,b.b+1]];
   for(let j=i;j<last;j++){const lo=all[j].b,hi=j===H.length-1?floor:all[j+1].y,top=j>=H.length&&lo<floor?floor:lo,y=(top+hi)/2+off(h,hi-top),nx=j+1===last?x:(g=>g[0]+off(h,g[1]))(near(all[j+1],x));P.push([P[P.length-1][0],y],[nx,y])}return P};
  const draw1=P=>{P=P.filter((p,i)=>!i||Math.abs(p[0]-P[i-1][0])+Math.abs(p[1]-P[i-1][1])>.5);P=P.filter((p,i)=>!i||i===P.length-1||!(Math.abs(p[0]-P[i-1][0])<.5&&Math.abs(p[0]-P[i+1][0])<.5||Math.abs(p[1]-P[i-1][1])<.5&&Math.abs(p[1]-P[i+1][1])<.5));
   let d="M"+P[0].map(z=>z.toFixed(1)).join(" ");for(let i=1;i<P.length-1;i++){const[a,b,c]=[P[i-1],P[i],P[i+1]],A=Math.hypot(b[0]-a[0],b[1]-a[1]),C=Math.hypot(c[0]-b[0],c[1]-b[1]),r=Math.min(7,A/2,C/2),f=(q,l)=>[b[0]+(q[0]-b[0])*r/l,b[1]+(q[1]-b[1])*r/l].map(z=>z.toFixed(1)).join(" ");d+="L"+f(a,A)+"Q"+b.map(z=>z.toFixed(1)).join(" ")+" "+f(c,C)}
   return d+"L"+P[P.length-1].map(z=>z.toFixed(1)).join(" ")};
- const toBox=(h,s)=>{const row=M.find(r=>r.L.some(b=>b.e.dataset.s===s.id));if(!row)return"";const b=row.L.find(b=>b.e.dataset.s===s.id),hs=HK.filter(q=>s.c.some(c=>parts(c).some(p=>p[0]===q)));const x=b.x+b.w*(hs.indexOf(h)+1)/(hs.length+1),y=Math.max(b.y,floor);ends.push([h,x,y]);return draw1(way(h,row,x).concat([[x,y]]))};     // a box whose top has gone under the hardware keeps its links: they end at the strip's edge, over what is still in sight of it
- const toPart=(h,s,c,i,m)=>{const row=M.find(r=>r.L.some(b=>b.e.dataset.s===s.id));if(!row)return"";const j=row.L.findIndex(b=>b.e.dataset.s===s.id),b=row.L[j],q1=at(q(`.cp[data-k="${key(s,c)}"]`)),y=q1.y-(m>1?4+i*5.5:7);if(q1.b<floor+4)return"";
-  if(y<floor+2){const x=q1.x+q1.w*(i+1)/(m+1);ends.push([h,x,floor]);return draw1(way(h,row,x).concat([[x,floor]]))}
-  const G=gut(row),g=q1.x+q1.w/2<b.x+b.w/2?G[j]:G[j+1],gx=g[0]+off(h,g[1]),x=q1.x+q1.w*(i+1)/(m+1);ends.push([h,x,q1.y]);return draw1(way(h,row,gx).concat([[gx,y],[x,y],[x,q1.y]]))};
- let ends=[],o="";const put1=(h,d,w,a,g)=>{if(d)o+=`<path data-h="${h}" d="${d}" fill="none" stroke="${HW[h].c}" stroke-width="${w}" opacity="${a}"${g?` style="filter:drop-shadow(0 0 4px ${HW[h].c})"`:""}/>`;ends.forEach(([h,x,y])=>o+=`<circle cx="${x}" cy="${y}" r="${g?3.4:2.6}" fill="${HW[h].c}" opacity="${a}"/>`);ends=[]};
+ const toBox=(h,s)=>{const row=M.find(r=>r.L.some(b=>b.e.dataset.s===s.id));if(!row)return"";const b=row.L.find(b=>b.e.dataset.s===s.id),hs=HK.filter(q=>s.c.some(c=>parts(c).some(p=>p[0]===q)));const x=b.x+b.w*(hs.indexOf(h)+1)/(hs.length+1),y=Math.max(b.y,floor)-DOT;ends.push([h,x,y]);return draw1(way(h,row,x).concat([[x,y]]))};     // a box whose top has gone under the hardware keeps its links: they end at the strip's edge, over what is still in sight of it
+ const toPart=(h,s,c,i,m)=>{const row=M.find(r=>r.L.some(b=>b.e.dataset.s===s.id));if(!row)return"";const j=row.L.findIndex(b=>b.e.dataset.s===s.id),b=row.L[j],q1=at(q(`.cp[data-k="${key(s,c)}"]`)),y=q1.y-(m>1?8.5+i*4:10);if(q1.b<floor+4)return"";
+  if(y<floor+2){const x=q1.x+q1.w*(i+1)/(m+1);ends.push([h,x,floor-DOT]);return draw1(way(h,row,x).concat([[x,floor-DOT]]))}
+  const G=gut(row),g=q1.x+q1.w/2<b.x+b.w/2?G[j]:G[j+1],gx=g[0]+off(h,g[1]),x=q1.x+q1.w*(i+1)/(m+1);ends.push([h,x,q1.y-DOT-1]);return draw1(way(h,row,gx).concat([[gx,y],[x,y],[x,q1.y-DOT-1]]))};
+ let ends=[],o="";const put1=(h,d,w,a,g)=>{if(d)o+=`<path data-h="${h}" d="${d}" fill="none" stroke="${HW[h].c}" stroke-width="${w}" opacity="${a}"${g?` style="filter:drop-shadow(0 0 4px ${HW[h].c})"`:""}/>`;ends.forEach(([h,x,y])=>o+=`<circle cx="${x}" cy="${y}" r="${DOT}" fill="${HW[h].c}" opacity="${a}"/>`);ends=[]};
  const quiet=!!(k||hw);HK.forEach(h=>put1(h,S.filter(s=>s.c.some(c=>parts(c).some(p=>p[0]===h))).map(s=>toBox(h,s)).join(""),1.8,quiet?.16:.72));
  if(hw)put1(hw,S.map(s=>s.c.map(c=>{const p=parts(c),i=p.findIndex(p=>p[0]===hw);return i<0?"":toPart(hw,s,c,i,p.length)}).join("")).join(""),2,1,1);
  else if(k){const[s,c]=get(k),p=pre?[[pre]]:parts(c);p.forEach(([h],i)=>put1(h,toPart(h,s,c,i,p.length),2.4,1,1))}
@@ -1146,6 +1149,8 @@ const DUCT = 8;                                             // from one lane to 
 function ductWays(rows, links) {
   const taken = rows.map(function () { return []; }), runs = Array.from({ length: rows.length + 1 }, function () { return []; });
   const over = function (k) { return rows[k - 1].b; }, under = function (k) { return rows[k].t; };
+  // the room for lanes between two rows: clear of the boxes above, and below also of the dots of what arrives there
+  const foot = rows.map(function (q, k) { return links.some(function (l) { return l.to === k; }) ? DUCT * 2 : DUCT; });
   // where others leave and arrive, by row: a way down close beside one could lie on it
   const pins = rows.map(function () { return []; });
   links.forEach(function (l) { pins[l.at].push([l, l.x, 14]); pins[l.to].push([l, l.tx, 22]); });
@@ -1222,7 +1227,7 @@ function ductWays(rows, links) {
       return c;
     };
     const cost = function (r) { return L.reduce(function (a, q) { return q === r ? a : a + bad(r, q) + bad(q, r); }, 0); };
-    const fit = k ? Math.max(1, Math.floor((under(k) - over(k) - DUCT * 1.5) / DUCT) + 1) : 1;               // as many lanes as stand DUCT apart
+    const fit = k ? Math.max(1, Math.floor((under(k) - over(k) - DUCT - foot[k]) / DUCT) + 1) : 1;               // as many lanes as stand DUCT apart
     let best = null;
     for (let n = 1; n <= L.length; n++) {
       for (let from = 0; from < Math.min(n, 3); from++) {
@@ -1241,7 +1246,7 @@ function ductWays(rows, links) {
   links.forEach(function (l) {
     l.pts = [[l.x, l.y]];
     l.legs.forEach(function (g) {
-      const t = over(g.k), b = under(g.k), of = g.r.n || 1, y = (t + b) / 2 + (g.r.lane - (of - 1) / 2) * Math.min(DUCT, (b - t - DUCT * 1.5) / Math.max(1, of - 1));
+      const t = over(g.k) + DUCT, b = under(g.k) - foot[g.k], of = g.r.n || 1, y = (t + b) / 2 + (g.r.lane - (of - 1) / 2) * Math.min(DUCT, (b - t) / Math.max(1, of - 1));
       if (Math.abs(g.a - g.b) > .5) l.pts.push([g.a, y], [g.b, y]);
     });
     l.pts.push([l.tx, l.ty]);
@@ -1269,7 +1274,7 @@ function linesNew() {
   wrap.style.removeProperty("--nl"); wrap.style.removeProperty("--na");
   // the gap under the hardware is NET_LINK, and between two rows NET_AREA, while their links have room there; more links, and it grows for all of them
   let g = netWays(wrap);
-  const need = [0, 1].map(function (odd) { return netMax(g.lanes.filter(function (n, k) { return k && k % 2 === odd; })) * DUCT + DUCT; });
+  const need = [1, 2].map(function (foot, odd) { return (netMax(g.lanes.filter(function (n, k) { return k && k % 2 === odd; })) + foot) * DUCT; });
   if (need[1] > NET_LINK || need[0] > NET_AREA) {
     wrap.style.setProperty("--nl", Math.max(NET_LINK, need[1]) + "px"); wrap.style.setProperty("--na", Math.max(NET_AREA, need[0]) + "px");
     g = netWays(wrap);
@@ -1279,16 +1284,35 @@ function linesNew() {
   svg.innerHTML = g.links.map(function (l) {
     const e = l.pts[l.pts.length - 1], at = '" data-a="' + l.from + '" data-b="' + l.end + '" ';               // a dot where it arrives
     return '<path class="netline' + at + 'fill="none" stroke="' + l.ink + '" stroke-width="2"' + (l.dash ? ' stroke-dasharray="6 4"' : "") + ' d="' + ductPath(l.pts) + '"/>'
-      + '<circle class="netline' + at + 'cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" r="3" fill="' + l.ink + '"/>';
-  }).join("");
+      + '<circle class="netline' + at + 'cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" r="' + NET_DOT + '" fill="' + l.ink + '"/>';
+  }).join("") + netTrees(wrap);
   netWay();
   const lit = netLit ? Date.now() - netLit.at : 0;
   if (lit > 0 && lit < 7400) netTrace(netLit.kind, netLit.id, lit);
 }
+// A LINK STAYS OUT OF THE BOXES IT JOINS (the owner, 22 Dec 23:26): it leaves from the outer edge of a box's outline, and its dot stands on the
+// outline of the one it goes to. A pooled server's outline is the dashed one round it
+const NET_DOT = 3;
+const netRim = function (el) { return el.classList.contains("tp") ? 5 : el.classList.contains("netdrop") ? 0 : 1; };
+// AN AUDIO SERVER'S TREE, one line from its box to each of its models': no joint, so no gap
+function netTrees(wrap) {
+  const o = wrap.getBoundingClientRect(), dx = wrap.scrollLeft - o.left, R = 6, out = [];
+  wrap.querySelectorAll(".netbox.aud:not(.part)").forEach(function (b) {
+    const a = b.getBoundingClientRect(), x = a.left + dx + 9, d = [];
+    let y = 0;
+    for (let q = b.nextElementSibling; q && q.classList.contains("part"); q = q.nextElementSibling) {
+      const p = q.getBoundingClientRect(), to = p.left + dx - 1;
+      y = (p.top + p.bottom) / 2 - o.top;
+      d.push("M" + x.toFixed(1) + " " + (y - R).toFixed(1) + "Q" + x.toFixed(1) + " " + y.toFixed(1) + " " + (x + R).toFixed(1) + " " + y.toFixed(1) + "L" + to.toFixed(1) + " " + y.toFixed(1));
+    }
+    if (d.length) out.push('<path class="nettree" fill="none" stroke-width="1.5" style="stroke:var(--lc-' + AUD_LC[b.dataset.id] + ')" d="M' + x.toFixed(1) + " " + (a.bottom - o.top + 1).toFixed(1) + "L" + x.toFixed(1) + " " + (y - R).toFixed(1) + d.join("") + '"/>');
+  });
+  return out.join("");
+}
 // the links and their ways, from where the boxes stand: rows of cards and of servers by turns, each with what no link may cross
 function netWays(wrap) {
   const o = wrap.getBoundingClientRect(), ink = hwInk(), pool = netPools(), rows = [], put = {}, links = [], drops = [];
-  const at = function (el) { const r = el.getBoundingClientRect(), x = wrap.scrollLeft - o.left; return { l: r.left + x, r: r.right + x, t: r.top - o.top, b: r.bottom - o.top, w: r.width, x: (r.left + r.right) / 2 + x }; };
+  const at = function (el) { const r = el.getBoundingClientRect(), x = wrap.scrollLeft - o.left; return { l: r.left + x, r: r.right + x, t: r.top - o.top, b: r.bottom - o.top, w: r.width, x: (r.left + r.right) / 2 + x, rim: netRim(el) }; };
   const box = function (k) { const el = wrap.querySelector('[data-nb="' + k + '"]'); return el && at(el); }, rail = wrap.querySelector(".netrail"), end = rail ? at(rail).l : wrap.scrollWidth;
   wrap.querySelectorAll(".netrow").forEach(function (row) {
     const free = row.querySelector(".netfree"), stop = free ? at(free).l : end, foot = at(row).b;       // foot: the free area beside the groups may be the taller
@@ -1304,9 +1328,9 @@ function netWays(wrap) {
     (pool[s.id] || (s.gpuId ? [s.gpuId] : [])).forEach(function (g) {
       const a = "gpu:" + g, p = box(a);
       if (!p || !(a in put) || !(to in put)) return;
-      links.push({ from: a, at: put[a], x: p.x, y: put[to] > put[a] ? p.b : p.t, w0: p.w, end: to, to: put[to], tx: q.x, ty: q.t, w: q.w, ink: ink[g] || own, dash: !!pool[s.id] });
+      links.push({ from: a, at: put[a], x: p.x, y: put[to] > put[a] ? p.b + p.rim : p.t - p.rim, w0: p.w, end: to, to: put[to], tx: q.x, ty: q.t - q.rim - NET_DOT, w: q.w, ink: ink[g] || own, dash: !!pool[s.id] });
     });
-    if (d && (s.providers || []).length) drops.push({ from: to, end: "drop:" + s.id, ink: own, pts: [[q.x, q.b], [q.x, d.t]] });
+    if (d && (s.providers || []).length) drops.push({ from: to, end: "drop:" + s.id, ink: own, pts: [[q.x, q.b + q.rim], [q.x, d.t - NET_DOT]] });
   });
   const lanes = links.length ? ductWays(rows, links) : [];
   return { links: links.concat(drops), lanes: lanes };
@@ -1550,7 +1574,7 @@ const SETS = {
 const NEW = ["#4da3ff", "#3fd68f", "#ffb3b3", "#2f9c95", "#9a8c3c", "#b06d76"], NOW = ["#4da3ff", "#3fd68f", "#ff5dc8", "#ffa94d", "#b78bff", "#ff7f6e"], CARD_COLS = NEW.slice();
 let set = "three", pc = "host", old = false, held = {};
 const post = async () => ({}), load = async () => {}, netLog = (t) => { $("ln-say").textContent = t; };
-function drawNetLines() { if (old) { linesToday(); $("netwrap").classList.add("today"); } else linesNew(); }
+function drawNetLines() { $("netwrap").classList.toggle("today", old); if (old) linesToday(); else linesNew(); }
 function renderNetwork() { if (netDrag && netDrag.moved) return; const was = netPlaces(); netDraw(was); }
 // one copy of a set-up each, so a drag stays until its set-up is opened anew
 function pick() { const k = pc === "client" ? "client" : set; state = held[k] = held[k] || Object.assign({}, base, JSON.parse(JSON.stringify(SETS[k][1]())));
