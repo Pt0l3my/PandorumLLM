@@ -20,14 +20,16 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-o
 .netbox.aud.tag .nborig{position:absolute;top:3px;right:11px;font-size:9px;line-height:1;font-weight:600}
 .netbox.aud.tag .nbaud{line-height:1.2}
 .netbox.aud.tag .nbhw{position:absolute;top:3px;left:12px;font-size:9px;line-height:1;font-weight:600;white-space:nowrap}
+.old .netbox.prov{gap:12px 14px!important;padding:12px 56px 12px 14px!important;flex-wrap:wrap}
 .netbox.aud.ack .nbhw{text-shadow:0 0 9px currentColor,0 0 3px currentColor}
 .netbox.aud.part{min-width:160px}.netbox.aud.part .nbaud-t{font-size:12px}
+.netaudone .netcrow{margin-top:4px}
 .netbox.aud.part.in{margin-left:18px;min-width:154px}
 .netbox.aud.part.in::before{content:"";position:absolute;left:-11px;top:-9px;width:9px;height:calc(50% + 9px);border-left:1.5px solid var(--nbc);border-bottom:1.5px solid var(--nbc);border-bottom-left-radius:6px;opacity:.55;pointer-events:none}
 .netbox.aud.part.in + .netbox.aud.part.in::before{top:calc(-50% - 8px);height:calc(100% + 8px)}
 .netbox.aud.dragging::before{display:none}
 .netbox.aud.part.run .nbaud-t{color:color-mix(in srgb,var(--nbc) 72%,#fff);text-shadow:0 0 7px color-mix(in srgb,var(--nbc) 60%,transparent)}
-.netdock{transition:box-shadow .3s}.litline{filter:drop-shadow(0 0 5px currentColor)}.netlines{z-index:2!important}.netdock.over.yes{box-shadow:0 0 18px 2px var(--acc)!important}.netdock.over.no{box-shadow:0 0 18px 2px var(--err)!important}
+.netdock{transition:box-shadow .3s}.netdock.over.yes{box-shadow:0 0 18px 2px var(--acc)!important}.netdock.over.no{box-shadow:0 0 18px 2px var(--err)!important}
 #said{min-height:1.6em;margin:10px 2px 0;color:var(--dim);max-width:none}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px;align-items:start}
 .field{background:var(--card);border-radius:12px;box-shadow:0 0 12px 1px #000;padding:16px 18px}
@@ -47,23 +49,21 @@ html = '''<!DOCTYPE html>
 <style>
 ''' + root + "\n" + net + own + '''</style></head><body><main>
 <h1>Audio models and the CPU in Live Network</h1>
-<p>Two readings of one column, no space of its own in either. The places are made up. Drag an audio box onto a card or the CPU, or change a menu below.</p>
-<div class="bar"><button data-view="now">Today</button><button data-view="srv">A: under its server's card</button><button data-view="one">B: one column for all</button><i></i>
+<p>Drawn by the panel's own functions. The places are made up, so that each case shows. Drag an audio box onto a card or the CPU, or change a menu below.</p>
+<div class="bar"><button data-view="now">Today</button><button data-view="one">Proposed</button><i></i>
 <button data-up="tts" data-name="TTS server"></button><button data-up="sg" data-name="Song Generator"></button></div>
 <div id="netgraph"></div><p id="said" role="status"></p>
-<h2>What differs</h2>
-<div class="fields">
-<div class="field"><h3>A: under its server's card</h3><p style="margin:6px 0 0">The TTS, Song Generator and Lip Sync hang from the card that runs them, and go to another when dropped there. Their models never leave them: a drop only changes the hardware a model is linked to, named in its box when it is not that card.</p></div>
-<div class="field"><h3>B: one column for all</h3><p style="margin:6px 0 0">All audio boxes stay together, beside the cards, whatever runs them. A drop never moves a box, the servers' neither. Each names its hardware.</p></div>
-</div>
-<h2>The same in both</h2>
+<h2>How it reads</h2>
 <ul>
-<li><b>Stacked by type:</b> TTS and its models, Song Generator and its models, Lip Sync.</li>
-<li><b>In each box:</b> the title and ports, the "audio" ID, and what runs it, in that card's own colour or the CPU's yellow. A drop or a press shows its line to the hardware for a moment.</li>
+<li><b>One audio column,</b> by type: TTS and its models, Song Generator and its models, Lip Sync. No lines to the cards or the CPU.</li>
+<li><b>Drag a box</b> onto a card or the CPU: it goes back to its place and names that hardware. Both light up for a moment, and its menu follows.</li>
+<li><b>In each box:</b> the title and ports, the "audio" ID, and what runs it, in that card's own colour or the CPU's yellow.</li>
 <li><b>A server takes its models with it</b>, but for those given hardware of their own. A model dropped on its server's card goes with the server again.</li>
 <li><b>Lit title:</b> loaded there now. A change counts from that server's next start.</li>
 <li><b>Not on the CPU:</b> the Song Generator, Voice Extractor and Voice Converter. The CPU glows red and says why.</li>
 </ul>
+<h2>Provider boxes: the port at the edge</h2>
+<p>A rule for the Provider page's cards also reached these boxes and kept 56 px free on their right. Without it the port ends where the origin does, and the boxes are lower. "Today" above has the old ones.</p>
 <h2>The menus, each on its page</h2>
 <div class="fields">
 <div class="field"><h3>TTS Server</h3><small>Audio \u203a TTS</small><div id="mt"></div></div>
