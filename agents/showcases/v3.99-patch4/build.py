@@ -16,11 +16,17 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-o
 #netgraph{background:#101114;border-radius:12px;box-shadow:0 0 14px 2px #000;padding:14px 10px 22px;overflow-x:auto}
 #netgraph .netwrap{min-width:980px;overflow:visible}
 /* the proposal's own rules */
-.netbox.aud.part{padding:5px 12px;min-width:160px}
-.netbox.aud.part .nbaud-t{font-size:12px;font-weight:600}
-.netbox.aud.part.in{margin-left:18px;min-width:154px}
-.netbox.aud.part.in::before{content:"";position:absolute;left:-11px;top:-9px;width:9px;height:calc(50% + 9px);border-left:1.5px solid var(--nbc);border-bottom:1.5px solid var(--nbc);border-bottom-left-radius:6px;opacity:.6;pointer-events:none}
-.netbox.aud.part.in + .netbox.aud.part.in::before{top:calc(-50% - 8px);height:calc(100% + 8px)}
+.netaudband{margin-top:64px}
+.netaudc{display:flex;gap:26px;align-items:flex-start;background:#0c0f14;border-radius:12px;box-shadow:0 0 14px -2px rgba(0,0,0,.8);padding:16px 18px}
+.netaudc .netcol.netaud{gap:9px}
+.netbox.aud.two{padding:14px 12px 7px;min-width:214px}
+.netbox.aud.two .nborig{position:absolute;top:3px;right:11px;font-size:9px;line-height:1;font-weight:600}
+.netbox.aud.two .nbrun{font-size:11px;margin-top:1px;color:color-mix(in srgb,var(--g) 78%,#fff);cursor:pointer;width:max-content}
+.netbox.aud.two .nbrun:hover{text-shadow:0 0 7px var(--g)}
+.netbox.aud.part .nbaud-t{font-size:12px}
+.netbox.aud.part.in{margin-left:18px;min-width:196px}
+.netbox.aud.part.in::before{content:"";position:absolute;left:-11px;top:-10px;width:9px;height:calc(50% + 10px);border-left:1.5px solid var(--nbc);border-bottom:1.5px solid var(--nbc);border-bottom-left-radius:6px;opacity:.55;pointer-events:none}
+.netbox.aud.part.in + .netbox.aud.part.in::before{top:calc(-50% - 9px);height:calc(100% + 9px)}
 .netbox.aud.part.run .nbaud-t{color:color-mix(in srgb,var(--nbc) 72%,#fff);text-shadow:0 0 7px color-mix(in srgb,var(--nbc) 60%,transparent)}
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px;align-items:start}
 .field{background:var(--card);border-radius:12px;box-shadow:0 0 12px 1px #000;padding:16px 18px}
@@ -39,23 +45,25 @@ html = '''<!DOCTYPE html>
 <meta name="claude:search" content="Showcase of a control panel's Live Network page: every audio model as a box under the graphics card it runs on, with menus that move the boxes between cards. Dark interface, working menus, today and proposed side by side.">
 <style>
 ''' + root + "\n" + net + own + '''</style></head><body><main>
-<h1>Every audio model in Live Network</h1>
-<p>Drawn by the panel's own functions. The places are made up, so that each case shows. Change a menu below and its box moves. Hover a box for what it does and where its menu is.</p>
+<h1>An Audio cluster in Live Network</h1>
+<p>Drawn by the panel's own functions. The places are made up, so that each case shows. Change a menu below and the box's second row follows.</p>
 <div class="bar"><button data-view="now">Today</button><button data-view="new">Proposed</button><i></i>
 <button data-up="tts" data-name="TTS server"></button><button data-up="sg" data-name="Song Generator"></button></div>
 <div id="netgraph"></div>
 <h2>How it reads</h2>
 <ul>
-<li><b>Colour</b> names the server a model belongs to: the TTS's or the Song Generator's.</li>
-<li><b>Set in under its server</b> when both are on the same card. On another card it stands by itself, with its server's port.</li>
-<li><b>Lit</b> while it is loaded. Otherwise the box shows where it goes at the next start.</li>
+<li><b>First row:</b> the server or model, and its ports.</li>
+<li><b>Second row:</b> what runs it, in that card's own colour, or the CPU. A press opens its menu.</li>
+<li><b>"audio"</b> in the corner, where providers have core, plugin or PandorumLLM.</li>
+<li><b>Set in</b> under the server it is loaded in, whichever card runs it.</li>
+<li><b>Lit</b> while it is loaded. Otherwise the second row is where it goes at the next start.</li>
 <li><b>No box</b> for a model that is off, disabled or not downloaded.</li>
-<li><b>A CPU box</b> appears only while something runs there. The TTS or Lip Sync on the CPU stands under it too; today they have no box.</li>
+<li><b>No lines to the cards</b>, and nothing audio under them any more.</li>
 </ul>
 <h2>The menus, each on its page</h2>
 <div class="fields">
 <div class="field"><h3>TTS Server</h3><small>Audio \u203a TTS</small><div id="mt"></div></div>
-<div class="field"><h3>Song Generator Server</h3><small>Audio \u203a Song Generator</small><div id="ms"></div></div>
+<div class="field"><h3>Song Generator Server</h3><small>Audio \u203a Song Generator</small><div id="ms"></div><h3 style="margin-top:22px">Lip Sync</h3><small>Audio \u203a Lip Sync</small><div id="ml"></div></div>
 </div>
 <h2>What each one runs in</h2>
 <div class="scroll"><table><thead><tr><th>Model</th><th>Runs in</th><th>GPU menu today</th><th>After</th></tr></thead><tbody>

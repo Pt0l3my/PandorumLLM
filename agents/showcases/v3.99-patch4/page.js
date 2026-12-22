@@ -22,30 +22,42 @@ function partPort(p) {
   if (partAt(p) === "cpu" && CPU_OWN.includes(p.id)) return String(Number(partOf("tts").ports[1]) + 1);
   return partOf(p.of || p.id).ports.slice(-1)[0];
 }
+const GCOL = { g0: "#4da3ff", g1: "#3fd68f", g2: "#ff5dc8", cpu: "#c9d1dc" };        // each card's colour, as its box in Live Network has it
+const AUD_TAG = "#5eead4";
 function partTip(p) {
   if (!p.of) return "";
-  const at = partAt(p), cpu = at === "cpu", run = UP[p.of];
-  return p.what + "\n" + (p.alone ? "Lit while it runs. " : cpu ? "On the CPU, in the small server beside the TTS's (:" + partPort(p) + "). " : "Loaded in " + HOST[p.of] + " (:" + partPort(p) + "), on this card. ")
-    + (p.alone ? "" : run ? "Loaded now." : "Not running: this is where it goes at the next start.") + "\nIts card: Audio \u203a " + (p.of === "sg" ? "Song Generator" : "TTS") + ", " + p.menu + ".";
+  const cpu = partAt(p) === "cpu", run = UP[p.of];
+  return p.what + "\n" + (p.alone ? "Lit while it runs." : (cpu ? "On the CPU, in the small server beside the TTS's (:" + partPort(p) + "). " : "Loaded in " + HOST[p.of] + ". ")
+    + (run ? "Loaded now." : "Not running: this is where it goes at the next start."));
 }
-function netAudBox(gid) {
-  const now = VIEW === "now", here = PARTS.filter((p) => (now ? !p.of : true) && partAt(p) === gid);
-  if (!here.length || now && gid === "cpu") return "";
-  // a server, its models on the same card right under it; then the models whose server stands on another card
-  const rows = [];
-  here.filter((p) => !p.of).forEach((s) => rows.push([s, ""], ...here.filter((p) => p.of === s.id).map((p) => [p, " in"])));
-  here.filter((p) => p.of && !here.includes(partOf(p.of))).forEach((p) => rows.push([p, " out"]));
-  return '<div class="netcol netaud" data-nb="aud:' + esc(gid) + '">' + rows.map(function (r) {
-    const p = r[0], c = "var(--lc-" + p.key + ")", run = p.alone ? false : UP[p.of || p.id];
-    const port = p.of ? (p.alone ? '<span class="nbp">on demand</span>' : '<span class="nbp">:' + partPort(p) + "</span>")
-      : p.ports.map((x, i) => '<span class="nbp' + (i ? "" : " ans") + '">:' + x + "</span>").join(" ");
-    return '<div class="netbox aud' + (p.of ? " part" + r[1] : "") + (run ? " run" : "") + '" title="' + esc(partTip(p)) + '" style="--nbc:' + c
-      + ";box-shadow:0 0 0 1px color-mix(in srgb, " + c + " " + (p.of ? 16 : 24) + "%, transparent), 0 0 14px -3px " + c + '"><div class="nbaud"><span class="nbaud-t">' + p.title
-      + '</span><span class="nbports">' + port + "</span></div></div>";
+function runBy(p) {
+  const at = partAt(p), g = G.find((x) => x.id === at);
+  return '<div class="nbrun" data-goto="m-' + p.id + '" style="--g:' + GCOL[at] + '" title="' + esc("What runs it. A press opens its menu: Audio \u203a " + (p.key === "sg" ? "Song Generator" : p.key === "ls" ? "Lip Sync" : "TTS"))
+    + '">' + (at === "cpu" ? "CPU" : esc(gpuText(g, " "))) + "</div>";
+}
+function audBox(p) {
+  const c = "var(--lc-" + p.key + ")", run = p.alone ? false : UP[p.of || p.id];
+  const port = p.of ? (p.alone ? '<span class="nbp">on demand</span>' : '<span class="nbp">:' + partPort(p) + "</span>")
+    : p.ports.map((x, i) => '<span class="nbp' + (i ? "" : " ans") + '">:' + x + "</span>").join(" ");
+  return '<div class="netbox aud two' + (p.of ? " part in" : "") + (run ? " run" : "") + '" title="' + esc(partTip(p)) + '" style="--nbc:' + c + ";box-shadow:0 0 0 1px color-mix(in srgb, " + c + " "
+    + (p.of ? 16 : 24) + '%, transparent), 0 0 14px -3px ' + c + '"><span class="nborig" style="color:' + AUD_TAG + ";text-shadow:0 0 4px " + AUD_TAG + '8c">audio</span>'
+    + '<div class="nbaud"><span class="nbaud-t">' + p.title + '</span><span class="nbports">' + port + "</span></div>" + runBy(p) + "</div>";
+}
+// the cluster: a column a server, its models set in under it whatever runs them
+function netAudCluster() {
+  return '<div class="netband netaudband"><div class="netaudc">' + PARTS.filter((p) => !p.of).map((s) =>
+    '<div class="netcol netaud">' + audBox(s) + PARTS.filter((p) => p.of === s.id).map(audBox).join("") + "</div>").join("") + "</div></div>";
+}
+function netAudBox(gid) {                 // as the panel draws them today: under their card
+  const here = PARTS.filter((p) => !p.of && partAt(p) === gid);
+  if (VIEW !== "now" || !here.length) return "";
+  return '<div class="netcol netaud" data-nb="aud:' + esc(gid) + '">' + here.map(function (p) {
+    const c = "var(--lc-" + p.key + ")";
+    return '<div class="netbox aud' + (UP[p.id] ? " run" : "") + '" style="--nbc:' + c + ";box-shadow:0 0 0 1px color-mix(in srgb, " + c + " 24%, transparent), 0 0 14px -3px " + c
+      + '"><div class="nbaud"><span class="nbaud-t">' + p.title + '</span><span class="nbports">' + p.ports.map((x, i) => '<span class="nbp' + (i ? "" : " ans") + '">:' + x + "</span>").join(" ") + "</span></div></div>";
   }).join("") + "</div>";
 }
 const G = [{ id: "g0", name: "RTX 5090", index: 0, mem: "32607 MiB" }, { id: "g1", name: "RTX 3090", index: 1, mem: "24576 MiB" }, { id: "g2", name: "RTX 3090", index: 2, mem: "24576 MiB" }];
-const CPUBOX = { id: "cpu", name: "CPU", index: "", mem: "16 cores" };
 const P = (id, title, port, emoji) => ({ id: id, title: title, port: port, emoji: emoji, origin: "core" });
 var state = { settings: PLACE, slots: [], unallocated: [], panelProviders: [], gpus: G, routing: [
   { id: "s1", label: "Server 1: RTX 5090", port: 1236, gpuId: "g0", providers: [P("d", "Dialogue", 1251, "\uD83D\uDCAC"), P("c", "Combat", 1253, "\u2694\uFE0F")] },
@@ -53,10 +65,8 @@ var state = { settings: PLACE, slots: [], unallocated: [], panelProviders: [], g
   { id: "s3", label: "Server 3: RTX 3090", port: 1238, gpuId: "g2", providers: [P("m", "Memory", 1254, "\uD83E\uDDE0"), P("a", "Actions", 1252, "\uD83C\uDFAF")] }] };
 var netBusy = false, MARK = {};
 function draw() {
-  const cpu = VIEW === "new" && PARTS.some((p) => partAt(p) === "cpu");
-  state.gpus = cpu ? G.concat([CPUBOX]) : G;
   const el = document.getElementById("netgraph"), keep = el.scrollLeft;
-  el.innerHTML = buildNet().replace('<div class="nb-r">#</div>', "").replace(/<div class="netband netpark"[^]*?<\/div><\/div>$/, "</div>");
+  el.innerHTML = buildNet().replace(/<div class="netband netpark"[^]*?<\/div><\/div>$/, (VIEW === "new" ? netAudCluster() : "") + "</div>");
   const w = el;
   netEqualize(); drawNetLines(); w.scrollLeft = keep;
   document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === VIEW));
@@ -66,15 +76,18 @@ function menuRow(p) {
   const main = !p.of, fresh = p.of && !p.has;
   const same = p.of === "sg" ? "Same as the Song Generator" : "Same as the TTS";
   const opts = (main ? "" : '<option value="">' + same + "</option>") + G.map((g) => '<option value="' + g.id + '">' + esc(gpuText(g)) + "</option>").join("")
-    + (p.of === "tts" ? '<option value="cpu">CPU' + (p.alone ? "" : " - in the small server beside the TTS") + "</option>" : "");
-  return '<div class="mrow"><label for="m-' + p.id + '">' + esc(main ? (p.id === "sg" ? "GPU for the song server" : "GPU for TTS") : p.menu) + (fresh ? '<span class="fresh">new</span>' : "") + "</label>"
+    + (p.of === "tts" ? '<option value="cpu">CPU' + (p.alone ? "" : " - in the small server beside the TTS") + "</option>" : p.id === "ls" ? '<option value="cpu">CPU</option>' : "");
+  return '<div class="mrow"><label for="m-' + p.id + '">' + esc(main ? (p.id === "sg" ? "GPU for the song server" : p.id === "ls" ? "GPU" : "GPU for TTS") : p.menu) + (fresh ? '<span class="fresh">new</span>' : "") + "</label>"
     + '<select id="m-' + p.id + '" data-set="' + p.set + '">' + opts + "</select></div>";
 }
 document.getElementById("mt").innerHTML = PARTS.filter((p) => p.key === "tts").map(menuRow).join("");
 document.getElementById("ms").innerHTML = PARTS.filter((p) => p.key === "sg").map(menuRow).join("");
+document.getElementById("ml").innerHTML = menuRow(partOf("ls"));
 document.querySelectorAll("select[data-set]").forEach((s) => { s.value = PLACE[s.dataset.set]; });
 document.addEventListener("change", (e) => { const k = e.target.dataset.set; if (k) { PLACE[k] = e.target.value; VIEW = "new"; draw(); } });
 document.addEventListener("click", (e) => {
+  const r = e.target.closest("[data-goto]");
+  if (r) { const m = document.getElementById(r.dataset.goto); m.scrollIntoView({ block: "center" }); m.focus(); return; }
   const b = e.target.closest("[data-view],[data-up]"); if (!b) return;
   if (b.dataset.view) VIEW = b.dataset.view; else UP[b.dataset.up] = !UP[b.dataset.up];
   draw();
