@@ -34,7 +34,8 @@ function partTip(p) {
 function cpuNo(p) {
   return p.id === "sg" ? "the song server runs on cards alone" : p.of === "sg" ? "the song server cannot put one of its models on the CPU" : "";
 }
-const hwCol = (id) => id === "cpu" ? CPU_COL : ["#4da3ff", "#3fd68f", "#ff5dc8"][G.findIndex((g) => g.id === id)];
+const LIVE = () => G.filter((g) => g.enabled !== false);
+const hwCol = (id) => id === "cpu" ? CPU_COL : ["#4da3ff", "#3fd68f", "#ff5dc8"][LIVE().findIndex((g) => g.id === id)] || "var(--dim)";
 function audBox(p) {
   const c = "var(--lc-" + p.key + ")", at = partAt(p), now = VIEW === "now", port = p.of ? '<span class="nbp">' + (p.alone ? "on demand" : ":" + partPort(p)) + "</span>"
     : p.ports.map((x, i) => '<span class="nbp' + (i ? "" : " ans") + '">:' + x + "</span>").join(" ");
@@ -52,8 +53,25 @@ function netAudBox(gid) {                      // as the panel draws them today,
 // one column of them all, in the cards' own band: no box above it, no line to it, no space of its own
 const netAudOne = () => '<div class="netclu netaudone"><div class="netcrow"><div class="netcol netaud">' + audStack(["tts", "sg", "ls"]) + "</div></div></div>";
 const AUD_TAG = "#5eead4", CPU_COL = "#f0d429";
-const G = [{ id: "g0", name: "RTX 5090", index: 0, mem: "32607 MiB" }, { id: "g1", name: "RTX 3090", index: 1, mem: "24576 MiB" }, { id: "g2", name: "RTX 3090", index: 2, mem: "24576 MiB" }];
-const CPUBOX = { id: "cpu", name: "AMD Ryzen 9 9950X", index: "", mem: "16 cores \u00b7 32 threads \u00b7 64 GiB RAM" };
+const G = [{ id: "g0", name: "RTX 5090", index: 0, mem: "32607 MiB", uuid: "GPU-xxxxxxxx-0" }, { id: "g1", name: "RTX 3090", index: 1, mem: "24576 MiB", uuid: "GPU-xxxxxxxx-1" }, { id: "g2", name: "RTX 3090", index: 2, mem: "24576 MiB", uuid: "GPU-xxxxxxxx-2" }];
+const CPUBOX = { id: "cpu", name: "AMD Ryzen 9 9950X", index: "", mem: "16 cores \u00b7 32 threads \u00b7 64 GiB RAM", sig: "Family 26 Model 68 Stepping 0" };
+// the button and its list, as gpusCard draws them; the processor is one row more
+let OPEN = true;
+const GPU_ICO = '<svg viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="1.15"><path d="M0.4 0.7h1.4v12.6" stroke-linecap="round"/><rect x="3.4" y="1.7" width="19" height="9.2" rx="1.2"/><circle cx="8.2" cy="6.3" r="2.4"/><circle cx="13.4" cy="6.3" r="2.4"/><circle cx="18.6" cy="6.3" r="2.4"/><path d="M6.2 10.9v1.7h7.2v-1.7"/></svg>';
+function hwRow(g, cpu) {
+  const off = g.enabled === false;
+  return '<div class="row' + (off ? " off" : "") + '" style="margin:4px 0"><span class="gputog">'
+    + swToggle(!off, 'data-hw="' + g.id + '" title="' + (off ? (cpu ? "disabled - audio models cannot be put on it" : "disabled - servers cannot be allocated to it") : "enabled") + '"') + "</span>"
+    + '<span class="chip"' + (cpu ? ' style="color:' + CPU_COL + '"' : "") + ">" + (cpu ? "CPU" : "#" + g.index) + "</span><b>" + esc(cpu ? g.name : "NVIDIA GeForce " + g.name) + "</b>"
+    + '<span class="hint">' + esc(g.mem) + '</span><span class="hint uuid"' + (cpu ? ' title="the processor\u2019s model ID: the same on every one of its model, no serial number"' : "") + ">" + esc(cpu ? g.sig : g.uuid) + "</span></div>";
+}
+function hwCard() {
+  const now = VIEW === "now";
+  return '<span class="gpuwrap"><span class="label hdg gputitle' + (OPEN ? " on" : "") + '" id="hwbtn" role="button" tabindex="0" title="show or hide this PC\u2019s '
+    + (now ? "graphics cards" : "graphics cards and processor") + '">' + GPU_ICO + "<span>" + (now ? "PC GPUs" : "Hardware") + "</span></span>"
+    + (OPEN ? '<span class="gpupop"><div class="row" style="margin-bottom:8px"><button class="stop" title="reads the cards again; does nothing in this mock-up">Detect GPUs</button></div>'
+      + G.map((g) => hwRow(g)).join("") + (now ? "" : hwRow(CPUBOX, true)) + "</span>" : "") + "</span>";
+}
 const P = (id, title, port, emoji) => ({ id: id, title: title, port: port, emoji: emoji, origin: "core" });
 var state = { settings: PLACE, slots: [], unallocated: [], panelProviders: [], gpus: G, routing: [
   { id: "s1", label: "Server 1: RTX 5090", port: 1236, gpuId: "g0", providers: [P("d", "Dialogue", 1251, "\uD83D\uDCAC"), P("c", "Combat", 1253, "\u2694\uFE0F")] },
@@ -63,12 +81,17 @@ var netBusy = false, MARK = {};
 const COL4 = "#f0d429";                                   // the fourth card's colour today, the CPU's own from now on
 function draw() {
   state.gpus = VIEW !== "now" ? G.concat([CPUBOX]) : G;
+  document.getElementById("hw").innerHTML = hwCard();
   const el = document.getElementById("netgraph"), keep = el.scrollLeft;
   el.innerHTML = buildNet().replace('<div class="nb-r">#</div>', '<div class="nb-r">CPU</div>').split(COL4).join(CPU_COL).replace(/<\/div><div class="netband netpark"[^]*?<\/div><\/div>$/, (VIEW === "one" ? netAudOne() : "") + "</div></div>");
   const w = el;
   el.classList.toggle("old", VIEW === "now");
   netEqualize(); drawNetLines();
   const L = document.getElementById("netlines"); L.innerHTML = L.innerHTML.split(COL4).join(CPU_COL); w.scrollLeft = keep;
+  document.querySelectorAll("select[data-set] option").forEach((o) => {        // a card or the CPU turned off cannot be chosen; what stands on it stays
+    const h = o.value === "cpu" ? CPUBOX : G.find((g) => g.id === o.value), off = !!h && h.enabled === false && VIEW !== "now";
+    o.dataset.t = o.dataset.t || o.textContent; o.disabled = off && o.parentNode.value !== o.value; o.textContent = o.dataset.t + (off ? " - off in Live Network \u203a Hardware" : "");
+  });
   document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === VIEW));
   document.querySelectorAll("[data-up]").forEach((b) => { b.classList.toggle("on", UP[b.dataset.up]); b.textContent = b.dataset.name + (UP[b.dataset.up] ? " running" : " stopped"); });
 }
@@ -84,6 +107,15 @@ document.getElementById("mt").innerHTML = PARTS.filter((p) => p.key === "tts").m
 document.getElementById("ms").innerHTML = PARTS.filter((p) => p.key === "sg").map(menuRow).join("");
 document.getElementById("ml").innerHTML = menuRow(partOf("ls"));
 document.querySelectorAll("select[data-set]").forEach((s) => { s.value = PLACE[s.dataset.set]; });
+document.addEventListener("change", (e) => {
+  const id = e.target.dataset.hw; if (!id) return;
+  const h = id === "cpu" ? CPUBOX : G.find((g) => g.id === id); h.enabled = e.target.checked;
+  const on = PARTS.filter((p) => partAt(p) === id).map((p) => p.title);
+  say((id === "cpu" ? "CPU" : gpuText(h, " ")) + "  " + (h.enabled ? "enabled" : "disabled" + (on.length && VIEW !== "now" ? " - " + on.join(", ") + (on.length > 1 ? " stay" : " stays") + " on it until moved" : "")));
+  draw();
+});
+document.addEventListener("click", (e) => { if (e.target.closest("#hwbtn")) { OPEN = !OPEN; draw(); } else if (OPEN && !e.target.closest(".gpuwrap,[data-view],label") && !e.target.matches("input")) { OPEN = false; draw(); } });
+document.addEventListener("keydown", (e) => { if (e.target.id === "hwbtn" && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); OPEN = !OPEN; draw(); document.getElementById("hwbtn").focus(); } });
 document.addEventListener("change", (e) => { const k = e.target.dataset.set; if (k) { PLACE[k] = e.target.value; VIEW = "one"; draw(); } });
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-view],[data-up]"); if (!b) return;
@@ -108,7 +140,7 @@ document.addEventListener("pointermove", (e) => {
   if (!D) return;
   if (!D.on) {
     if (Math.hypot(e.clientX - D.x, e.clientY - D.y) < 4) return;
-    D.on = true;
+    D.on = true; OPEN = false; document.querySelectorAll(".gpupop").forEach((x) => x.remove());      // the list out of the way of the drop
     const g = document.createElement("div"); g.className = "netghost"; g.style.cssText = "width:" + D.w + "px;height:" + D.h + "px"; D.el.before(g);
     D.el.classList.add("dragging"); D.el.style.cssText += ";width:" + D.w + "px;position:fixed;z-index:999;pointer-events:none;margin:0";
   }

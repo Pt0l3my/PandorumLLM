@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 05:23 UTC.
+Updated 2026-12-22 05:35 UTC.
 
 ## Versions
 
@@ -28,7 +28,8 @@ Updated 2026-12-22 05:23 UTC.
   in the panel and texts alone, so the .py was enough. The .py goes out as a zip with a name of its own (04:42; `agents/pack-py.py`):
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
 - **Open plan:** [plans/v3.99-patch4.md](plans/v3.99-patch4.md) - item 1: every audio model a compact box in Live Network, in one audio column by type, named for the hardware that runs it and changed by a drop, with no lines - and a GPU menu for the five without one; item 2: the CPU's own
-  box there, and yellow for the CPU everywhere; item 3: a provider box's port at its edge.
+  box there, and yellow for the CPU everywhere; item 3: a provider box's port at its edge;
+  item 4: the PC GPUs button becomes Hardware, with the CPU, its switch and its ID in the list.
   Item 1's layout settled 05:21; drawn for the owner ("v3.99 patch4 showcase"). Not built.
 - **Open:** a line in the public v3.99 notes about Basalt-Ampere's smaller free room (offered 22 Dec 02:00, not answered); a log set with Server 1 at 2,400 MiB of
   checkpoints; a session with the Voice Cleaner on and off at +25%.

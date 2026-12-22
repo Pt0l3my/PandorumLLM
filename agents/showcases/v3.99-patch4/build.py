@@ -3,6 +3,7 @@ css = open("panel.css", encoding="utf-8").read().split("\n")
 a = next(i for i, l in enumerate(css) if "Live Network: top-down layout" in l); b = next(i for i, l in enumerate(css) if ".netline.trace {" in l)
 net = "\n".join(l for l in css[a:b] if not re.match(r"\s*\.(tpgpu|tpnote|tpck|pcell|tpgpus)", l))
 root = "\n".join(css[0:8])
+hw = open("hw.css", encoding="utf-8").read()          # the button's, its list's and the switch's own rules
 own = r'''
 *{box-sizing:border-box}
 :root{color-scheme:dark;--restglow:0 0 12px -2px rgba(0,0,0,.85)}
@@ -14,6 +15,11 @@ button.on{color:var(--acc);text-shadow:0 0 10px var(--acc),0 0 22px var(--acc)}
 button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
 .bar{display:flex;flex-wrap:wrap;gap:2px 10px;margin:6px 0 4px -10px;align-items:center}.bar i{flex:1}
 #netgraph{background:#101114;border-radius:12px;box-shadow:0 0 14px 2px #000;padding:14px 10px 22px;overflow-x:auto}
+#hw{margin:4px 0 12px;min-height:26px}
+#hw .gputitle{font-size:18.4px}
+.gpupop .chip{min-width:42px;box-sizing:border-box}
+.gpupop button.stop{color:var(--txt);padding:6px 9px;margin-left:-9px}
+@media(max-width:760px){.gpupop{min-width:0;max-width:calc(100vw - 32px);overflow-x:auto}}
 #netgraph .netwrap{min-width:980px;overflow:visible}
 /* the proposal's own rules */
 .netbox.aud.tag{padding:14px 12px 5px;cursor:grab}
@@ -47,12 +53,20 @@ html = '''<!DOCTYPE html>
 <title>v3.99 patch4 showcase</title>
 <meta name="claude:search" content="Showcase of a control panel's Live Network page: every audio model as a box under the graphics card it runs on, with menus that move the boxes between cards. Dark interface, working menus, today and proposed side by side.">
 <style>
-''' + root + "\n" + net + own + '''</style></head><body><main>
+''' + root + "\n" + net + "\n" + hw + own + '''</style></head><body><main>
 <h1>Audio models and the CPU in Live Network</h1>
 <p>Drawn by the panel's own functions. The places are made up, so that each case shows. Drag an audio box onto a card or the CPU, or change a menu below.</p>
 <div class="bar"><button data-view="now">Today</button><button data-view="one">Proposed</button><i></i>
 <button data-up="tts" data-name="TTS server"></button><button data-up="sg" data-name="Song Generator"></button></div>
+<div id="hw"></div>
 <div id="netgraph"></div><p id="said" role="status"></p>
+<h2>The Hardware button</h2>
+<ul>
+<li><b>PC GPUs is now Hardware,</b> with the same symbol. The CPU stands under the cards: its switch, name, cores, threads and RAM, and its ID.</li>
+<li><b>The ID is safe to show.</b> It is the model's family, model and stepping: the same on every processor of that model. No serial number is read.</li>
+<li><b>Switch off:</b> audio models can no longer be put on the CPU. Its box leaves Live Network and its entry in the menus below greys out. What runs on it stays until it is moved, as with a card.</li>
+<li><b>Not touched by it:</b> the parts of an LLM a server card puts in RAM, and the Converter. Those are set on their own pages.</li>
+</ul>
 <h2>How it reads</h2>
 <ul>
 <li><b>One audio column,</b> by type: TTS and its models, Song Generator and its models, Lip Sync. No lines to the cards or the CPU.</li>
