@@ -51,15 +51,23 @@ Working drawing: "Model components showcase" (`showcases/model-components/`). No
   4.7 with 128K. Prompt reading stays close (4,345 against 4,183 tok/s at 128K).
 - With `kv-resident`, only the positions past N go to RAM, so a short conversation costs nothing.
 
-## audio.cpp and lip sync
+## Audio: audio.cpp and lip sync
 
-| Component | Server's hardware | Another card | CPU + RAM | SSD | On the panel today |
-| --- | --- | --- | --- | --- | --- |
-| A whole model | default | yes | most | no | yes (Live Network's menus) |
-| Experts: Drama 3, ZONOS 2 and 3, Ming3, others | yes | no | by layer | yes | TTS Parameters |
-| Codec: Drama 3, Irodori | default | no | yes | no | TTS Parameters |
-| Voice encoder: ZONOS 2 and 3 | yes | no | default | no | TTS Parameters |
-| Higgs; the lip-sync model | moves whole | moves whole | moves whole | no | yes |
+| Server | Component | Server's card | Another card | CPU + RAM | SSD | Setting |
+| --- | --- | --- | --- | --- | --- | --- |
+| TTS | Experts: Drama 3, ZONOS 2 and 3, Ming3, others | yes | no | by layer | yes | `disk_experts`, `cpu_expert_layers` (TTS Parameters) |
+| TTS | Codec: Drama 3, Irodori | default | no | yes | no | `codec_backend` (TTS Parameters) |
+| TTS | Voice encoder: ZONOS 2 and 3 | yes | no | default | no | `encoder_backend` (TTS Parameters) |
+| TTS | Every other part: backbone, all of Higgs | default | no | no | no | with the server, in Live Network |
+| TTS | Transcription, Voice Cleaner, Sample Cleaner, Voice Check | default | yes, of the same build | in a small server of its own | no | `asrGpuId`, `lineCleanGpuId`, `cleanGpuId`, `checkGpuId` |
+| TTS | Voice Splitter | any card | any card | yes | no | `splitGpuId`; a run of its own each time |
+| Song | Text encoder: ACE Music | default | no | yes | no | `exec_plan` (`text_encoder`); its token embedding is on the CPU already on a CUDA card |
+| Song | Every other part: language model, diffusion model, decoder | default | no | no | no | Memory saver: each loaded only while it is needed |
+| Song | Voice Extractor, Voice Converter | default | yes, of the same build | no | no | `songSepGpuId`, `songVcGpuId` |
+| Lip sync | Lip model, sentiment model | together | together | together | no | `a2fGpuId`, `a2fCpu` |
+
+- ACE Music's Memory saver at 1 puts its text encoder on the CPU too, but also caps the decoder's tiles at 64 frames; `exec_plan` moves the encoder alone.
+- MiniMax Music 3, YuE2, ACE-Step 1.5 and HeartMuLa have parts of their own (a language model, a diffusion or flow model, a decoder) and no option that moves one.
 
 ## Which moves are worth making
 
@@ -80,7 +88,8 @@ on." Drawn again so.
 1. **Two views of Server > Host > Servers:** Server Cards and Component Placement, switched at the end of the page's row. The slot count, the row's buttons and the Server
    Terminal stay where they are; only what is under them changes. The view last used is remembered. Launch History goes with the cards.
 2. **Live Network is not changed:** it says which card a server runs on. In Component Placement that card is shown and not set.
-3. **Hardware across the top**, staying in sight as the page scrolls: each card, CPU + RAM, SSD; free and total, and who holds what. Pointing at one lights the components on it.
+3. **Hardware across the top**, staying in sight as the page scrolls: each card, CPU + RAM, SSD. The name, under it free and total, the bar, who holds what: always one line each and never
+   beside each other, so every box is as high as the next (the owner, 21:12: "I would rather keep the boxes stacked"); a longer name is cut and shown whole on hover. The menu the same. Pointing at one lights the components on it.
 4. **A box for each model**, with its total, its components as boxes inside: name, quant or type with the size, one fact (layers, context, experts), place in the hardware's colour.
    One that never moves is dim; its details say why.
 5. **A click opens the component's details and the hardware menu:** each place with free and total, what the move costs, and why it cannot go there. **A drag onto hardware does the same;** a wrong place turns
@@ -91,7 +100,9 @@ on." Drawn again so.
    and draft model on llama.cpp, `kv-resident` on Basalt - are in Component Placement alone. A card gets one line under its allocation: how many components sit where, and the way there.
 9. What a component may do comes from one table by engine, architecture and build, read by page and server alike, as `NET_WHY` is today.
 10. A change waits for the server's next start: marked on the component, with Restart and Undo.
-11. **Audio models with parts of their own** (Drama 3, ZONOS and others) have a box here too, writing TTS Parameters' own settings.
+11. **The whole Audio cluster under the LLM servers** (the owner, 21:12: "I think we could add them all (SG and lip sync and their components)"): TTS, Song Generator and Lip Sync, each with its
+    model's components and, under them, the other models in that server - Transcription, the cleaners, Voice Check, Voice Splitter, Voice Extractor, Voice Converter. The components write the
+    Audio page's own settings; the other models write the setting their Live Network box has. The servers' own hardware stays Live Network's.
 12. Sizes: measured at the last start where there is one (the allocation report), else from the file's header and marked as an estimate.
 13. A client's servers, driven from the host, get the same two views. Remote Access does not show the Servers page, so nothing changes there.
 

@@ -185,10 +185,11 @@ main{padding:0!important;display:block}
 #cpl{position:absolute;left:0;top:0;pointer-events:none;z-index:6;overflow:visible}
 .cphw{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:12px 24px;padding:8px 0 14px;background:linear-gradient(var(--bg) 88%,transparent)}
 .hwb{flex:1 1 190px;background:#12161d;border-radius:10px;padding:8px 12px 9px;box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 24%,transparent),0 0 14px -3px var(--c);transition:box-shadow .15s,opacity .15s}
-.hwb b{font-size:12.5px;font-weight:600;color:#e8ecf2}.hwb em{float:right;font-style:normal;font-size:12px;color:var(--dim)}
+.hwb{min-width:0}.hwb b,.hwb em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hwb b{font-size:12.5px;font-weight:600;color:#e8ecf2}.hwb em{font-style:normal;font-size:12px;color:var(--dim)}
 .hwm{display:flex;gap:2px;height:6px;margin:7px 0 5px;border-radius:3px;overflow:hidden;background:#232831}.hwm i{display:block;background:var(--c);transition:width .25s}
 .hwb small{display:block;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cpms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:18px;align-items:start;margin-top:26px}
+.cpms{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;margin-top:26px}
+.cprow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:18px;align-items:start}
 .cpm{background:var(--card);border-radius:14px;padding:13px 15px 15px;box-shadow:0 0 16px -2px rgba(0,0,0,.95)}
 .cph{display:flex;align-items:baseline;gap:10px}.cph b{font-size:16px;font-weight:600}.cph span{font-size:12px;color:var(--dim)}.cph .ink{color:var(--c);text-shadow:0 0 8px color-mix(in srgb,var(--c) 60%,transparent);font-weight:600;margin-left:auto;cursor:help}
 .cpf em{float:right;font-style:normal;font-weight:500;font-size:12px;color:var(--dim)}.cpf{font-size:13px;font-weight:600;color:var(--ok);margin:3px 0 10px;overflow-wrap:anywhere}
@@ -199,6 +200,7 @@ main{padding:0!important;display:block}
 .cp:hover,.cp.open,.cp:focus-visible{box-shadow:0 0 0 1px var(--c),0 0 14px -2px var(--c);outline:0}
 .cp strong{display:block;font-size:12.5px;font-weight:600;color:#c9d1dc;line-height:1.4;font-variant-numeric:tabular-nums}.cp small{display:block;font-size:12px;color:var(--dim);line-height:1.35;margin-bottom:2px}.cp.lock{cursor:pointer;opacity:.66}.cp.lock:hover,.cp.lock.open{opacity:1}
 .cp.pend{box-shadow:0 0 0 1px var(--warn),0 0 12px -2px var(--warn)}
+.cpgh{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--dim);margin:5px 2px -3px}
 .cps{display:flex;gap:2px;height:4px;border-radius:2px;overflow:hidden;margin-top:6px}
 .cpp{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:11px 0 0;font-size:13px;color:var(--warn)}
 .cpp button{background:none;border:0;font:600 13px/1.3 inherit;font-family:inherit;color:var(--acc);cursor:pointer;padding:6px 8px;text-shadow:0 0 10px color-mix(in srgb,var(--acc) 60%,transparent)}.cpp button+button{color:var(--dim);text-shadow:none}
@@ -210,8 +212,8 @@ main{padding:0!important;display:block}
 #cpmenu .cpd{display:flex;justify-content:space-between;align-items:baseline;padding:3px 10px 0;font-size:13.5px}#cpmenu .cpd em{font-style:normal;font-size:12px;color:var(--dim)}
 #cpmenu dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:6px 0 8px;padding:0 10px 10px;box-shadow:0 1px 0 #232831}#cpmenu dt{font-size:12px;color:var(--dim)}#cpmenu dd{margin:0;font-size:12.5px;font-weight:600;overflow-wrap:anywhere}#cpmenu .cpn{margin:0;padding:2px 10px 6px;font-size:12.5px;color:var(--dim)}.cpn span{font-weight:600;color:color-mix(in srgb,var(--c) 80%,#fff);margin-right:4px}
 #cpmenu{position:absolute;z-index:40;width:min(392px,100%);background:#14171d;border-radius:12px;box-shadow:0 0 26px 6px #000,0 0 0 1px #262b34;padding:8px}
-.cpo{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:8px;padding:8px 10px;min-height:44px;cursor:pointer;word-spacing:0}
-.cpo b{font-size:13px;font-weight:600}.cpo em{float:right;font-style:normal;font-size:12px;color:var(--dim)}.cpo small{display:block;font-size:12px}
+.cpo{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:8px;padding:5px 10px 6px;min-height:44px;cursor:pointer;word-spacing:0}
+.cpo b,.cpo em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cpo b{font-size:13px;font-weight:600}.cpo em{font-style:normal;font-size:12px;color:var(--dim)}.cpo small{display:block;font-size:12px}
 .cpo.on b{color:color-mix(in srgb,var(--c) 80%,#fff);text-shadow:0 0 9px var(--c)}.cpo:not([disabled]):hover b,.cpo:focus-visible b{text-shadow:0 0 10px #fff}.cpo:focus-visible{outline:0}
 .cpo[disabled]{opacity:.45;cursor:default}.fine{color:var(--ok)}.slow{color:var(--warn)}.nope{color:var(--dim)}
 .cpst{display:flex;align-items:center;gap:10px;padding:8px 10px 4px;font-size:13px}.cpst input{flex:1;accent-color:var(--acc)}
@@ -272,47 +274,69 @@ main{padding:0!important;display:block}
 <script>
 {
 const $=i=>document.getElementById(i),q=(s,r=document)=>r.querySelector(s),qa=(s,r=document)=>[...r.querySelectorAll(s)],f1=x=>x>=100?String(Math.round(x)):x.toFixed(1);
-const HW={c1:{n:"Graphics card 1",s:"Card 1",cap:32,base:1.4,c:"#4da3ff"},c2:{n:"Graphics card 2",s:"Card 2",cap:24,base:.6,c:"#c77dff"},ram:{n:"CPU + RAM",s:"RAM",cap:96,base:21,c:"#eab308"},ssd:{n:"SSD",s:"SSD",cap:1863,base:1240,c:"#5eead4"}},HK=Object.keys(HW);
-const net="the server's card is set in Live Network",noSsd="this engine cannot keep it on the SSD",ramOnly="kept in RAM: no setting moves it";
-// a component: name, GiB, place, d = its quant or type, and one fact, i = its details, to = what each place means, no = why it cannot go there, lock = why it never moves, part = what of it can sit elsewhere
+const HW={c1:{n:"Graphics card 1",s:"Card 1",cap:32,base:1.4,c:"#4da3ff"},c2:{n:"Graphics card 2, a maker's long model name with every suffix",s:"Card 2",cap:24,base:.6,c:"#c77dff"},c3:{n:"Graphics card 3",s:"Card 3",cap:24,base:.4,c:"#ff8a5c"},ram:{n:"CPU + RAM",s:"RAM",cap:96,base:21,c:"#eab308"},ssd:{n:"SSD",s:"SSD",cap:1863,base:1240,c:"#5eead4"}},HK=Object.keys(HW);
+const G="fine",Y="slow",noSsd="this engine cannot keep it on the SSD",ramOnly="kept in RAM: no setting moves it",withL="goes where its layers are",one="the server runs on one card";
+const dfl=["default",G],stage="loaded and freed with the whole song model: Memory saver decides when";
+// a component: name, GiB, place, d = its quant or type, and one fact, i = its details, to = what a place means, no = why it cannot go there (own = the server's
+// card, oc = another card), lock = why it never moves, part = what of it can sit elsewhere, more = another model in that server
+const helper=(id,n,q,g,f,i,o)=>Object.assign({id,n,g,at:"own",more:1,d:[q,f],i:()=>[["Quant",q]].concat(i),to:{own:dfl,oc:["frees the server's card",G],ram:["in a small server of its own: slower",Y]},no:{ssd:noSsd}},o);
 const S=[
 {id:"s1",n:"Server 1",e:"llama.cpp",port:1236,m:"Dense-19B-Q6_K",hw:"c1",c:[
- {id:"w",n:"Layers",g:14.4,at:"c1",d:["Q6_K","40 layers"],i:c=>[["Quant","Q6_K, norms F32"],["Weights","18.8 B, 6.6 bits each"],["A layer","369 MiB"],["On the card",c.part.of-c.part.k+" of 40 layers"]],part:{of:40,k:0,by:"Layers in RAM",to:"ram"},to:{c1:["all on the card","fine"],ram:["the CPU computes them: much slower","slow"]},no:{c2:net,ssd:noSsd}},
- {id:"kv",n:"KV cache",g:2.5,at:"c1",d:["f16","16K context"],i:()=>[["Type","K f16, V f16"],["Context","16,384 tokens, 1 slot"],["1,000 tokens","156 MiB"],["In use now","9,210 tokens, 56 %"]],to:{c1:["default","fine"],ram:["the CPU then does the attention: much slower","slow"]},no:{c2:"goes where its layers are",ssd:"llama.cpp has this on Linux and macOS only"}},
- {id:"v",n:"Vision projector",g:.9,at:"c1",d:["F16","24 layers"],i:()=>[["Quant","F16"],["File","Dense-19B-mmproj"],["Weights","0.7 GiB"],["Work memory","0.2 GiB"],["Pictures","up to 1,024 px"]],to:{c1:["default","fine"],c2:["frees card 1, text unchanged","fine"],ram:["slower pictures, text unchanged","slow"]},no:{ssd:noSsd}},
- {id:"d",n:"Draft model",g:1.5,at:"c1",d:["Q8_0","12 layers"],i:()=>[["Quant","Q8_0"],["File","Dense-19B-draft-Q8_0"],["Weights","1.2 GiB"],["Its KV cache","0.3 GiB, f16"],["Drafts","up to 16 tokens"]],to:{c1:["default","fine"],c2:["frees card 1, drafts cross between the cards","slow"],ram:["usually too slow to help","slow"]},no:{ssd:noSsd}},
- {id:"pc",n:"Prompt cache",g:8,at:"ram",disk:60,d:["f16","about 3 contexts"],i:c=>[["Holds","KV of earlier prompts, f16"],["Limit in RAM","8,192 MiB"],["A full context","2.5 GiB"],["On the SSD",c.at==="ssd"?"up to 60 GiB":"off"]],to:{ram:["default","fine"],ssd:["RAM first, what it drops goes to the SSD","fine"]},no:{c1:ramOnly,c2:ramOnly}},
+ {id:"w",n:"Layers",g:14.4,at:"own",d:["Q6_K","40 layers"],i:c=>[["Quant","Q6_K, norms F32"],["Weights","18.8 B, 6.6 bits each"],["A layer","369 MiB"],["On the card",c.part.of-c.part.k+" of 40 layers"]],part:{of:40,k:0,by:"Layers in RAM",to:"ram"},to:{own:["all on the card",G],ram:["the CPU computes them: much slower",Y]},no:{oc:"the server's card is set in Live Network",ssd:noSsd}},
+ {id:"kv",n:"KV cache",g:2.5,at:"own",d:["f16","16K context"],i:()=>[["Type","K f16, V f16"],["Context","16,384 tokens, 1 slot"],["1,000 tokens","156 MiB"],["In use now","9,210 tokens, 56 %"]],to:{own:dfl,ram:["the CPU then does the attention: much slower",Y]},no:{oc:withL,ssd:"llama.cpp has this on Linux and macOS only"}},
+ {id:"v",n:"Vision projector",g:.9,at:"own",d:["F16","24 layers"],i:()=>[["Quant","F16"],["File","Dense-19B-mmproj"],["Weights","0.7 GiB"],["Work memory","0.2 GiB"],["Pictures","up to 1,024 px"]],to:{own:dfl,oc:["frees the server's card, text unchanged",G],ram:["slower pictures, text unchanged",Y]},no:{ssd:noSsd}},
+ {id:"d",n:"Draft model",g:1.5,at:"own",d:["Q8_0","12 layers"],i:()=>[["Quant","Q8_0"],["File","Dense-19B-draft-Q8_0"],["Weights","1.2 GiB"],["Its KV cache","0.3 GiB, f16"],["Drafts","up to 16 tokens"]],to:{own:dfl,oc:["frees the server's card, drafts cross between cards",Y],ram:["usually too slow to help",Y]},no:{ssd:noSsd}},
+ {id:"pc",n:"Prompt cache",g:8,at:"ram",disk:60,d:["f16","about 3 contexts"],i:c=>[["Holds","KV of earlier prompts, f16"],["Limit in RAM","8,192 MiB"],["A full context","2.5 GiB"],["On the SSD",c.at==="ssd"?"up to 60 GiB":"off"]],to:{ram:dfl,ssd:["RAM first, what it drops goes to the SSD",G]},no:{own:ramOnly,oc:ramOnly}},
  {id:"te",n:"Token embedding",g:.5,at:"ram",d:["Q6_K","131K tokens"],i:()=>[["Quant","Q6_K"],["Shape","131,072 \u00d7 5,120"]],lock:"llama.cpp always keeps it in RAM: the card would gain very little"},
- {id:"wb",n:"Work buffers",g:1.1,at:"c1",d:["","micro-batch 512"],i:()=>[["Micro-batch","512 tokens"],["Batch","2,048 tokens"],["Measured","at the last start"]],lock:"sit where the computing happens"}]},
+ {id:"wb",n:"Work buffers",g:1.1,at:"own",d:["","micro-batch 512"],i:()=>[["Micro-batch","512 tokens"],["Batch","2,048 tokens"],["Measured","at the last start"]],lock:"sit where the computing happens"}]},
 {id:"s2",n:"Server 2",e:"Basalt",port:1237,m:"MoE-35B-A3B-NVFP4.basalt",hw:"c2",c:[
- {id:"sw",n:"Shared weights",g:2.5,at:"c2",d:["NVFP4, FP8","40 layers"],i:()=>[["Quant","NVFP4, output layer FP8"],["Layers","40"],["Drafter","0.6 GiB of it, NVFP4"]],lock:"always on the server's card"},
- {id:"x",n:"Experts",g:16.9,at:"c2",d:["NVFP4","10,240 experts"],i:c=>[["Quant","NVFP4 in all 40 layers"],["Experts","256 a layer, 8 used a token"],["One expert","1.7 MiB"],["On the card",(10240-c.part.k*256).toLocaleString("en-GB")+" of 10,240"]],part:{of:40,k:10,by:"Layers' worth in RAM",to:"ram"},to:{c2:["as many as fit, the hottest first","fine"],ram:["the CPU computes these: slower","slow"]},no:{c1:"needs both cards in one server",ssd:"only what fits in neither is read from the SSD"}},
- {id:"kv",n:"KV cache",g:2.2,at:"c2",d:["int8","197K context"],i:()=>[["Type","int8"],["Context","196,608 tokens, 1 request"],["1,000 tokens","11.5 MiB"],["In use now","31,400 tokens, 16 %"]],to:{c2:["default","fine"],ram:["crosses to the card for every token: much slower","slow"]},no:{c1:"goes where its layers are",ssd:"in Basalt's source, not in a release yet"}},
- {id:"ng",n:"N-gram table",g:10.7,at:"ssd",d:["IQ4_NL","128 M rows"],i:()=>[["Quant","IQ4_NL"],["Rows","128 M, 90 bytes each"]],to:{ram:["read faster","fine"],ssd:["default: takes no RAM","fine"]},no:{c1:"RAM or SSD only",c2:"RAM or SSD only"}},
- {id:"cv",n:"Conversations",g:6,at:"ram",disk:50,d:["int8","limit 6,144 MiB"],i:c=>[["Holds","KV of idle conversations, int8"],["Limit in RAM","6,144 MiB"],["On the SSD",c.at==="ssd"?"up to 50 GiB":"off"]],to:{ram:["default","fine"],ssd:["RAM first, then the SSD","fine"]},no:{c1:"Basalt parks them in RAM or on the SSD",c2:"Basalt parks them in RAM or on the SSD"}},
+ {id:"sw",n:"Shared weights",g:2.5,at:"own",d:["NVFP4, FP8","40 layers"],i:()=>[["Quant","NVFP4, output layer FP8"],["Layers","40"],["Drafter","0.6 GiB of it, NVFP4"]],lock:"always on the server's card"},
+ {id:"x",n:"Experts",g:16.9,at:"own",d:["NVFP4","10,240 experts"],i:c=>[["Quant","NVFP4 in all 40 layers"],["Experts","256 a layer, 8 used a token"],["One expert","1.7 MiB"],["On the card",(10240-c.part.k*256).toLocaleString("en-GB")+" of 10,240"]],part:{of:40,k:10,by:"Layers' worth in RAM",to:"ram"},to:{own:["as many as fit, the hottest first",G],ram:["the CPU computes these: slower",Y]},no:{oc:"needs both cards in one server",ssd:"only what fits in neither is read from the SSD"}},
+ {id:"kv",n:"KV cache",g:2.2,at:"own",d:["int8","197K context"],i:()=>[["Type","int8"],["Context","196,608 tokens, 1 request"],["1,000 tokens","11.5 MiB"],["In use now","31,400 tokens, 16 %"]],to:{own:dfl,ram:["crosses to the card for every token: much slower",Y]},no:{oc:withL,ssd:"in Basalt's source, not in a release yet"}},
+ {id:"ng",n:"N-gram table",g:10.7,at:"ssd",d:["IQ4_NL","128 M rows"],i:()=>[["Quant","IQ4_NL"],["Rows","128 M, 90 bytes each"]],to:{ram:["read faster",G],ssd:["default: takes no RAM",G]},no:{own:"RAM or SSD only",oc:"RAM or SSD only"}},
+ {id:"cv",n:"Conversations",g:6,at:"ram",disk:50,d:["int8","limit 6,144 MiB"],i:c=>[["Holds","KV of idle conversations, int8"],["Limit in RAM","6,144 MiB"],["On the SSD",c.at==="ssd"?"up to 50 GiB":"off"]],to:{ram:dfl,ssd:["RAM first, then the SSD",G]},no:{own:"Basalt parks them in RAM or on the SSD",oc:"Basalt parks them in RAM or on the SSD"}},
  {id:"v",n:"Image encoder",g:.9,at:"ram",d:["F16","27 layers"],i:()=>[["Quant","F16"],["Mode","dynamic"]],lock:"waits in RAM and goes to the card for each picture"},
  {id:"ck",n:"Checkpoints",g:4,at:"ram",d:["","118 MiB each"],i:()=>[["Pool","4,096 MiB"],["One checkpoint","118 MiB"]],lock:ramOnly},
  {id:"te",n:"Token embedding",g:.5,at:"ram",d:["FP8","248K tokens"],i:()=>[["Quant","FP8"],["Shape","248,320 \u00d7 2,048"]],lock:"Basalt always keeps it in RAM"}]},
-{id:"tts",n:"TTS",e:"audio.cpp",port:8080,m:"MoE-speech-Q4",hw:"c1",c:[
- {id:"b",n:"Backbone",g:1.6,at:"c1",d:["Q4_K","28 layers"],i:()=>[["Quant","Q4_K, norms F32"],["Layers","28"]],lock:"always on the TTS server's hardware, set in Live Network"},
- {id:"x",n:"Experts",g:5.2,at:"c1",d:["Q4_K","1,792 experts"],i:()=>[["Quant","Q4_K"],["Experts","64 a layer, 28 layers"],["One expert","3.0 MiB"]],to:{c1:["fits: fastest","fine"],ram:["the CPU computes them: slower","slow"],ssd:["read as they are needed: slower","slow"]},no:{c2:"the TTS server runs on one card"}},
- {id:"co",n:"Codec",g:.7,at:"c1",d:["F16","44.1 kHz"],i:()=>[["Quant","F16"],["Sound","44.1 kHz"]],to:{c1:["default","fine"],ram:["the CPU makes the sound: slower","slow"]},no:{c2:"the TTS server runs on one card",ssd:noSsd}}]}];
+{id:"tts",au:1,n:"TTS",e:"audio.cpp",port:1240,m:"MoE-speech-Q4",hw:"c1",c:[
+ {id:"b",n:"Backbone",g:1.6,at:"own",d:["Q4_K","28 layers"],i:()=>[["Quant","Q4_K, norms F32"],["Layers","28"]],lock:"always on the TTS server's hardware, set in Live Network"},
+ {id:"x",n:"Experts",g:5.2,at:"own",d:["Q4_K","1,792 experts"],i:()=>[["Quant","Q4_K"],["Experts","64 a layer, 28 layers"],["One expert","3.0 MiB"]],to:{own:["fits: fastest",G],ram:["the CPU computes them: slower",Y],ssd:["read as they are needed: slower",Y]},no:{oc:one}},
+ {id:"co",n:"Codec",g:.7,at:"own",d:["F16","44.1 kHz"],i:()=>[["Quant","F16"],["Sound","44.1 kHz"]],to:{own:dfl,ram:["the CPU makes the sound: slower",Y]},no:{oc:one,ssd:noSsd}},
+ helper("asr","Transcription","Q8_0",.8,"25 languages",[["Used for","each voice sample's transcript"]],{at:"ram"}),
+ helper("line","Voice Cleaner","F16",.1,"every spoken line",[["Used for","each spoken line"]]),
+ helper("clean","Sample Cleaner","F16",.3,"once a sample",[["Used for","a sample, as it enters the vault"]]),
+ helper("check","Voice Check","F32",.1,"every take",[["Used for","scoring a take against its sample"]]),
+ helper("split","Voice Splitter","F32",.2,"a run of its own",[["Used for","samples with two speakers"]])]},
+{id:"sg",au:1,n:"Song Generator",e:"audio.cpp",port:7861,m:"Song-3.5B-Q8_0",hw:"c3",c:[
+ {id:"lm",n:"Language model",g:3.4,at:"own",d:["Q8_0","36 layers"],i:()=>[["Quant","Q8_0"],["Layers","36"],["Does","plans the song from the words"]],lock:stage},
+ {id:"dit",n:"Diffusion model",g:2.6,at:"own",d:["Q8_0","24 layers"],i:()=>[["Quant","Q8_0"],["Layers","24"],["Does","makes the sound's outline"]],lock:stage},
+ {id:"te",n:"Text encoder",g:1.2,at:"own",d:["F16","24 layers"],i:()=>[["Quant","F16"],["Does","reads the caption and lyrics"]],to:{own:dfl,ram:["read once a song: little lost",G]},no:{oc:one,ssd:noSsd}},
+ {id:"vae",n:"Decoder",g:.4,at:"own",d:["F16","48 kHz stereo"],i:()=>[["Quant","F16"],["Sound","48 kHz stereo"]],lock:stage},
+ helper("sep","Voice Extractor","F16",.9,"vocals from a song",[["Used for","taking the vocals out"]],{no:{ram:"the song server cannot put one of its models on the CPU",ssd:noSsd}}),
+ helper("vc","Voice Converter","F32",.8,"sings in a voice",[["Used for","a song in a sample's voice"]],{no:{ram:"the song server cannot put one of its models on the CPU",ssd:noSsd}})]},
+{id:"ls",au:1,n:"Lip Sync",e:"ONNX Runtime",port:7871,m:"V3 set",hw:"c3",c:[
+ {id:"l",n:"Lip model",g:.3,at:"own",d:["fp16","moves the face"],i:()=>[["Precision","fp16"],["File","a2f3_fp16.onnx"],["Gives","30 frames a second"]],lock:"both models run on Lip Sync's hardware, set in Live Network: a card or the CPU"},
+ {id:"se",n:"Sentiment model",g:.3,at:"own",d:["fp16","hears the mood"],i:()=>[["Precision","fp16"],["File","emotion_fp16.onnx"]],lock:"both models run on Lip Sync's hardware, set in Live Network: a card or the CPU"}]}];
+S.forEach(s=>s.c.forEach(c=>{if(c.at==="own")c.at=s.hw}));
+const kind=(s,h)=>h===s.hw?"own":h[0]==="c"?"oc":h;
 const all=()=>S.flatMap(s=>s.c.map(c=>[s,c])),key=(s,c)=>s.id+"."+c.id,val=c=>c.at+(c.part?":"+c.part.k:""),get=k=>all().find(([s,c])=>key(s,c)===k),was={},def={};
 all().forEach(([s,c])=>was[key(s,c)]=def[key(s,c)]=val(c));let open=null;
 const parts=c=>c.part?[[c.at,c.g*(1-c.part.k/c.part.of)],[c.part.to,c.g*c.part.k/c.part.of]].filter(x=>x[1]>0):c.disk&&c.at==="ssd"?[["ram",c.g],["ssd",c.disk]]:[[c.at,c.g]];
 const held=()=>{const u={};HK.forEach(h=>u[h]={sum:HW[h].base,by:[]});S.forEach(s=>HK.forEach(h=>{const g=s.c.reduce((a,c)=>a+parts(c).filter(p=>p[0]===h).reduce((x,p)=>x+p[1],0),0);if(g>.05){u[h].by.push([s.n,g]);u[h].sum+=g}}));return u};
+const say=(u,h)=>u[h].by.map(([n,g])=>n+" "+f1(g)).concat("other "+f1(HW[h].base)).join(" \u00b7 ");
 const place=c=>{const p=parts(c);return p.map(([h,g],i)=>`<span style="--c:${HW[h].c}">${i&&!c.part?"then ":""}${HW[h].s}${c.part&&p.length>1?" "+f1(g):""}</span>`).join(" ")};
-function why(c,h){if(c.lock)return c.lock;if(c.no&&c.no[h])return c.no[h];const mine=parts(c).filter(x=>x[0]===h).reduce((a,x)=>a+x[1],0),left=HW[h].cap-held()[h].sum+mine;return left<c.g?"needs "+f1(c.g)+" GiB, "+f1(Math.max(0,left))+" free":""}
+function why([s,c],h){if(c.lock)return c.lock;const n=(c.no||{})[kind(s,h)];if(n)return n;const mine=parts(c).filter(x=>x[0]===h).reduce((a,x)=>a+x[1],0),left=HW[h].cap-held()[h].sum+mine;return left<c.g?"needs "+f1(c.g)+" GiB, "+f1(Math.max(0,left))+" free":""}
 function put(k,h,n){const c=get(k)[1];if(c.part)c.part.k=n!=null?n:h===c.part.to?c.part.of:0;else c.at=h;draw()}
 function draw(){const u=held();
- $("cphw").innerHTML=HK.map(h=>{const x=HW[h],w=g=>Math.max(.6,g/x.cap*100);return`<div class="hwb" data-h="${h}" style="--c:${x.c}"><b>${x.n}</b><em>${f1(x.cap-u[h].sum)} of ${f1(x.cap)} GiB free</em><div class="hwm">${u[h].by.map(([n,g],i)=>`<i style="width:${w(g)}%;opacity:${1-i*.22}"></i>`).join("")}<i style="width:${w(x.base)}%;opacity:.3"></i></div><small>${u[h].by.map(([n,g])=>n+" "+f1(g)).concat("other "+f1(x.base)).join(" \u00b7 ")}</small></div>`}).join("");
- $("cpms").innerHTML=S.map(s=>{const ch=s.c.some(c=>was[key(s,c)]!==val(c));return`<div class="cpm" data-s="${s.id}"><div class="cph"><b>${s.n}</b><span>${s.e} \u00b7 Port ${s.port}</span><span class="ink" style="--c:${HW[s.hw].c}" title="The server's own card, set in Live Network">${HW[s.hw].s}</span></div><div class="cpf">${s.m}<em>${f1(s.c.reduce((a,c)=>a+parts(c).reduce((x,p)=>x+p[1],0),0))} GiB in all</em></div><div class="cpg">${s.c.map(c=>{const k=key(s,c),p=parts(c);return`<div role="button" tabindex="0" class="cp${c.lock?" lock":""}${was[k]!==val(c)?" pend":""}${open===k?" open":""}" data-k="${k}" style="--c:${HW[p[0][0]].c}"><b>${c.n}</b><strong>${c.d[0]?c.d[0]+" \u00b7 ":""}${f1(c.g)} GiB</strong><small>${c.d[1]}</small>${place(c)}${p.length>1&&c.part?`<div class="cps">${p.map(([h,g])=>`<i style="width:${g/c.g*100}%;background:${HW[h].c}"></i>`).join("")}</div>`:""}</div>`}).join("")}</div>${ch?`<div class="cpp">Takes effect at the next start<button data-go="${s.id}">Restart ${s.n}</button><button data-undo="${s.id}">Undo</button></div>`:""}</div>`}).join("");
+ $("cphw").innerHTML=HK.map(h=>{const x=HW[h],w=g=>Math.max(.6,g/x.cap*100);return`<div class="hwb" data-h="${h}" style="--c:${x.c}"><b title="${x.n}">${x.n}</b><em>${f1(x.cap-u[h].sum)} of ${f1(x.cap)} GiB free</em><div class="hwm">${u[h].by.map(([n,g],i)=>`<i style="width:${w(g)}%;opacity:${1-i*.22}"></i>`).join("")}<i style="width:${w(x.base)}%;opacity:.3"></i></div><small title="${say(u,h)}">${say(u,h)}</small></div>`}).join("");
+ const box=s=>{const ch=s.c.some(c=>was[key(s,c)]!==val(c));return`<div class="cpm" data-s="${s.id}"><div class="cph"><b>${s.n}</b><span>${s.e}${s.port?" \u00b7 Port "+s.port:""}</span><span class="ink" style="--c:${HW[s.hw].c}" title="The server's own card, set in Live Network">${HW[s.hw].s}</span></div><div class="cpf">${s.m}<em>${f1(s.c.reduce((a,c)=>a+parts(c).reduce((x,p)=>x+p[1],0),0))} GiB in all</em></div><div class="cpg">${s.c.map((c,i)=>{const k=key(s,c),p=parts(c);return`${c.more&&!s.c[i-1].more?'<div class="cpgh">Other models in this server</div>':""}<div role="button" tabindex="0" class="cp${c.lock?" lock":""}${was[k]!==val(c)?" pend":""}${open===k?" open":""}" data-k="${k}" style="--c:${HW[p[0][0]].c}"><b>${c.n}</b><strong>${c.d[0]?c.d[0]+" \u00b7 ":""}${f1(c.g)} GiB</strong><small>${c.d[1]}</small>${place(c)}${p.length>1&&c.part?`<div class="cps">${p.map(([h,g])=>`<i style="width:${g/c.g*100}%;background:${HW[h].c}"></i>`).join("")}</div>`:""}</div>`}).join("")}</div>${ch?`<div class="cpp">Takes effect at the next start<button data-go="${s.id}">Restart ${s.n}</button><button data-undo="${s.id}">Undo</button></div>`:""}</div>`};
+ $("cpms").innerHTML=[0,1].map(a=>`<div class="cprow">${S.filter(s=>!!s.au===!!a).map(box).join("")}</div>`).join("");
  cards();menu();lines()}
 // THE CARDS HOLD THE SAME SETTINGS: what the panel's card already has is written there, and its own line says where the components are
 function cards(){S.slice(0,2).forEach((s,i)=>{const n={};s.c.forEach(c=>parts(c).forEach(([h])=>n[h]=(n[h]||0)+1));const L=$("cpline-"+(i+1)),H=HK.filter(h=>n[h]).map(h=>`${n[h]} on ${HW[h].s}`.replace("on RAM","in RAM")).join(", ")+` - <a role="button" tabindex="0" data-view="place" data-at="${s.id}">Component Placement</a>`;if(L.dataset.h!==H){L.dataset.h=H;L.innerHTML=H}});   // written only when it changed: a field left by a click on this link redraws first
  const w=get("s1.w")[1],pc=get("s1.pc")[1];$("f-ngl").value=w.part.k?w.part.of-w.part.k:99;$("f-disk").value=pc.at==="ssd"?"D:\\Prompt cache":"";$("f-ple").value=get("s2.ng")[1].at==="ram"?"ram":"direct";$("f-kv").value=get("s2.x")[1].part.k===get("s2.x")[1].part.of?"0":""}
 function menu(){const o=$("cpmenu");if(o)o.remove();if(!open)return;const[s,c]=get(open),el=q(`.cp[data-k="${open}"]`),u=held(),m=document.createElement("div");m.id="cpmenu";
- m.innerHTML=`<div class="cpd"><b>${c.n}</b><em>${f1(c.g)} GiB</em></div><dl>${c.i(c).map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>`+(c.lock?`<p class="cpn">${place(c)} ${c.lock[0].toUpperCase()+c.lock.slice(1)}.</p>`:HK.map(h=>{const x=HW[h],on=parts(c).some(p=>p[0]===h),no=on?"":why(c,h),t=(c.to||{})[h];return`<button class="cpo${on?" on":""}" data-h="${h}" style="--c:${x.c}"${no?" disabled":""}><b>${x.n}</b><em>${f1(x.cap-u[h].sum)} of ${f1(x.cap)} GiB free</em><small class="${no?"nope":t?t[1]:""}">${no||(t?t[0]:"")}</small></button>`}).join(""))+(c.part?`<div class="cpst"><label for="cprg">${c.part.by}</label><input id="cprg" type="range" min="0" max="${c.part.of}" value="${c.part.k}"><b id="cpn">${c.part.k} of ${c.part.of}</b></div>`:"");
+ m.innerHTML=`<div class="cpd"><b>${c.n}</b><em>${f1(c.g)} GiB</em></div><dl>${c.i(c).map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>`+(c.lock?`<p class="cpn">${place(c)} ${c.lock[0].toUpperCase()+c.lock.slice(1)}.</p>`:HK.map(h=>{const x=HW[h],on=parts(c).some(p=>p[0]===h),no=on?"":why([s,c],h),t=(c.to||{})[kind(s,h)];return`<button class="cpo${on?" on":""}" data-h="${h}" style="--c:${x.c}"${no?" disabled":""}><b title="${x.n}">${x.n}</b><em>${f1(x.cap-u[h].sum)} of ${f1(x.cap)} GiB free</em><small class="${no?"nope":t?t[1]:""}">${no||(t?t[0]:"")}</small></button>`}).join(""))+(c.part?`<div class="cpst"><label for="cprg">${c.part.by}</label><input id="cprg" type="range" min="0" max="${c.part.of}" value="${c.part.k}"><b id="cpn">${c.part.k} of ${c.part.of}</b></div>`:"");
  $("cpv").appendChild(m);const N=$("cpv").getBoundingClientRect(),r=el.getBoundingClientRect();m.style.left=Math.max(0,Math.min(r.left-N.left,N.width-m.offsetWidth))+"px";m.style.top=r.bottom-N.top+7+"px";
  const g=$("cprg");if(g){g.oninput=()=>$("cpn").textContent=g.value+" of "+c.part.of;g.onchange=()=>put(open,null,+g.value)}}
 // one line a server and a place at rest; a component pointed at draws its own
@@ -334,8 +358,8 @@ document.addEventListener("click",e=>{const t=e.target,v=t.closest("[data-view]"
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&open){const k=open;open=null;draw();q(`.cp[data-k="${k}"]`).focus()}if((e.key==="Enter"||e.key===" ")&&e.target.matches("a[data-view],.cp")){e.preventDefault();e.target.click()}});
 document.addEventListener("pointerover",e=>{if(drag&&drag.g)return;const c=e.target.closest(".cp"),h=e.target.closest(".hwb"),V=$("cpv");V.classList.toggle("dimmed",!!h);qa(".cp").forEach(x=>x.classList.toggle("hot",!!h&&parts(get(x.dataset.k)[1]).some(p=>p[0]===h.dataset.h)));lines(c?c.dataset.k:open||undefined)});
 document.addEventListener("pointerdown",e=>{const c=e.target.closest(".cp");moved=false;if(c&&e.button===0&&!get(c.dataset.k)[1].lock)drag={k:c.dataset.k,x:e.clientX,y:e.clientY,el:c}});
-document.addEventListener("pointermove",e=>{if(!drag)return;const c=get(drag.k)[1];if(!drag.g){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;open=null;const m=$("cpmenu");if(m)m.remove();drag.g=document.createElement("div");drag.g.id="ghost";document.body.appendChild(drag.g);$("cpv").classList.add("lift");drag.el.classList.add("from");qa(".hwb").forEach(h=>{if(!why(c,h.dataset.h))h.classList.add("can")})}
- const h=(document.elementFromPoint(e.clientX,e.clientY)||document.body).closest(".hwb");qa(".hwb").forEach(x=>x.classList.remove("yes","no"));const no=h?why(c,h.dataset.h):"";if(h)h.classList.add(no?"no":"yes");drag.h=h&&!no?h.dataset.h:null;drag.g.innerHTML=c.n+(no?`<small>${no}</small>`:"");drag.g.style.left=Math.min(e.clientX+14,innerWidth-drag.g.offsetWidth-8)+"px";drag.g.style.top=e.clientY+12+"px"});
+document.addEventListener("pointermove",e=>{if(!drag)return;const sc=get(drag.k),c=sc[1];if(!drag.g){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;open=null;const m=$("cpmenu");if(m)m.remove();drag.g=document.createElement("div");drag.g.id="ghost";document.body.appendChild(drag.g);$("cpv").classList.add("lift");drag.el.classList.add("from");qa(".hwb").forEach(h=>{if(!why(sc,h.dataset.h))h.classList.add("can")})}
+ const h=(document.elementFromPoint(e.clientX,e.clientY)||document.body).closest(".hwb");qa(".hwb").forEach(x=>x.classList.remove("yes","no"));const no=h?why(sc,h.dataset.h):"";if(h)h.classList.add(no?"no":"yes");drag.h=h&&!no?h.dataset.h:null;drag.g.innerHTML=c.n+(no?`<small>${no}</small>`:"");drag.g.style.left=Math.min(e.clientX+14,innerWidth-drag.g.offsetWidth-8)+"px";drag.g.style.top=e.clientY+12+"px"});
 const end=()=>{if(!drag)return;const d=drag;drag=null;if(!d.g)return;moved=true;setTimeout(()=>moved=false,0);d.g.remove();$("cpv").classList.remove("lift");if(d.h)put(d.k,d.h);else draw()};
 document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
 $("f-ngl").onchange=e=>{const w=get("s1.w")[1];w.part.k=Math.max(0,Math.min(w.part.of,w.part.of-(+e.target.value||0)));draw()};
@@ -361,12 +385,17 @@ const T=[["llama.cpp",[
 ["N-gram table (three models)","no","no","yes","default","RAM reads it faster"],
 ["Parked conversations","no","no","yes","yes","none while replying"],
 ["Checkpoints, token embedding","no","no","always","no",""]]],
-["audio.cpp and lip sync",[
-["A whole model","default","yes","yes, most models","no","CPU: slower"],
-["Experts (Drama 3, ZONOS, Ming3 and others)","yes","no","yes, by layer","yes","slower"],
-["Codec (Drama 3, Irodori)","default","no","yes","no","slower sound"],
-["Voice encoder (ZONOS 2 and 3)","yes","no","default","no","only when a voice is first read"],
-["Higgs, lip sync","moves whole","moves whole","moves whole","no",""]]]];
+["Audio: audio.cpp and lip sync",[
+["TTS: experts (Drama 3, ZONOS, Ming3)","yes","no","yes, by layer","yes","slower"],
+["TTS: codec (Drama 3, Irodori)","default","no","yes","no","slower sound"],
+["TTS: voice encoder (ZONOS 2 and 3)","yes","no","default","no","only when a voice is first read"],
+["TTS: every part of Higgs","default","no","no","no","the whole server moves, in Live Network"],
+["Transcription, the cleaners, Voice Check","default","yes","yes, in a small server of its own","no","another card: none. CPU: slower"],
+["Voice Splitter","any card","any card","yes","no","a run of its own each time"],
+["Songs: text encoder (ACE Music)","default","no","yes","no","read once a song"],
+["Songs: every other part","default","no","no","no","Memory saver loads each one only while it is needed"],
+["Voice Extractor, Voice Converter","default","yes","no","no","another card: none"],
+["Lip sync: lip and sentiment models","together","together","together","no","CPU: slower"]]]];
 document.getElementById("tabs").innerHTML=T.map(([n,r])=>`<h3>${n}</h3><div class="scroll"><table><thead><tr><th>Component</th><th>The server's card</th><th>Another card</th><th>CPU and RAM</th><th>SSD</th><th>Cost of moving it</th></tr></thead><tbody>${r.map(x=>`<tr>${x.map((t,i)=>`<td class="${i>0&&i<5?(/^no$/.test(t)?"n":"y"):""}">${t}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`).join("");
 }
 
