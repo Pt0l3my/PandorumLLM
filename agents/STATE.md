@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 09:17 UTC.
+Updated 2026-12-22 10:56 UTC.
 
 ## Versions
 
@@ -18,9 +18,12 @@ Updated 2026-12-22 09:17 UTC.
 - **Recorded:** patch3 items 21 (Mistral 5 Nano marked on Basalt-Ampere), 22 (the VRAM reserve means the same on every Basalt) and 23 (every
   v3.99 Beta setting carries over, with a gate section of its own).
 - **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
-- **Latest built and delivered:** v3.99 Beta patch4 (`v3.99-p4 Beta`, 22 Dec 06:48-08:08; [plans/v3.99-patch4.md](plans/v3.99-patch4.md), Build at its end) - all eleven items but
+- **Latest built and delivered:** v3.99 Beta patch5 (`v3.99-p5 Beta`, 22 Dec 09:18-10:52; [plans/v3.99-patch5.md](plans/v3.99-patch5.md), Build at its end) - all ten items; `fleet-panel.py` alone, as
+  `PandorumLLM-v3_99-Beta-patch5-update.zip`. sha256 `f1d2892e2c57d4630382cdd4a20a66a70838d58c70b6332a5905bf9bc73a7af2`, at [`code/fleet-panel.py`](../code/fleet-panel.py). Gated. Not on main, no tag, no public release. Waits for his
+  test: Launch All's order with his RAM, the graph at his window's size, Verify of the panel's Python, Remote Access on his second PC.
+- **Built before it:** v3.99 Beta patch4 (`v3.99-p4 Beta`, 22 Dec 06:48-08:08; [plans/v3.99-patch4.md](plans/v3.99-patch4.md), Build at its end) - all eleven items but
   item 9's three start scripts; `fleet-panel.py` alone, as `PandorumLLM-v3_99-Beta-patch4-update.zip`. sha256
-  `6a00d1cce662024b1cfd7080ad3f2f01b9ac596980ad7cbf52e8a1f6e6af5963`, at [`code/fleet-panel.py`](../code/fleet-panel.py). Gated. Not on main, no tag, no public release.
+  `6a00d1cce662024b1cfd7080ad3f2f01b9ac596980ad7cbf52e8a1f6e6af5963`. Gated. Not on main, no tag, no public release.
   Waits for his word: the start scripts for a folder with "[ ]" or "!" in its name (stopped by the session's permission rules; a full pack with them). Waits for his test: a model on a second
   card, the CPU server, a real EXL3 conversion, the processor's ID.
 - **Built before it:** v3.99 Beta patch3 (`v3.99-p3 Beta`, 22 Dec 02:03-04:10; [plans/v3.99-patch3.md](plans/v3.99-patch3.md)) - all 23 items, patch2's fixes in it. sha256
@@ -30,12 +33,7 @@ Updated 2026-12-22 09:17 UTC.
   pack (`agents/pack-need.py`; WORKFLOW, section 3); full packs for those and for public releases. The last full pack is v3.99 Beta (`main`); patch3 differs from it
   in the panel and texts alone, so the .py was enough. The .py goes out as a zip with a name of its own (04:42; `agents/pack-py.py`):
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
-- **Open plan:** [plans/v3.99-patch5.md](plans/v3.99-patch5.md) - item 1: Live Network on one grid, each cluster an area of its own, hardware and servers at the top, the providers on no server always the last band, laid out again for the window's width and height, the audio boxes at the providers' size (drawn,
-  "v3.99 patch5 showcase"); item 2: a reply's own words ("failed", "error") never colour its row red; item 3: a model's speed label from its first answer, direct requests and the warm-up counted. Item 4:
-  what each box may be linked to, one table (no provider and no LLM server on the CPU; a provider let go on a card loses its server today). Item 5: Repeat Watch,
-  Scene Reactions and On Their Mind on Remote Access, their settings the host's alone. Items 6-10, found in the 22 Dec morning log: 6 Launch All starts the TTS and the
-  song server first, which only pass through RAM; 7 a model file's header read once with two llama.cpp servers; 8 the TTS token cap's estimate in charge again; 9 Verify of the panel's Python; 10 Basalt's AVX-512 note no
-  error. All ten approved (1-3 08:33, 4 08:51, 5 09:04, 6-10 09:15). Not built: the build waits for his word to start.
+- **Open plan:** none; the next items open patch6. Left from patch5: item 8's margin, 1.30 built where 1.50 cut the fewest good lines (three in 20,000) - the owner's word. Its replay corrected in the plan.
 - **Offered, open:** a hotfix of the public v3.99 Beta for two of patch4's faults: no voice in SkyrimNet from a folder with a space in its path (item 9), the GGUF -> Basalt tab's stop (item 11). ExLlamaV3
   as a third engine: not taken (06:42).
 - **Open:** a line in the public v3.99 notes about Basalt-Ampere's smaller free room (offered 22 Dec 02:00, not answered); a log set with Server 1 at 2,400 MiB of
@@ -54,7 +52,7 @@ Updated 2026-12-22 09:17 UTC.
   Build) - `fleet-panel.py` alone, for the owner's own install (the owner, 16:50: "now release all this as a single py update
   just for me"), applied through Update › choose file. sha256 `54ce9f65f7492307d350d2b7c6ee8a7ada6b6a86ef357ec3689eeaa5e3f47a5d`.
   Not on main, no tag, no public release.
-- **On this branch:** v3.99 Beta patch4 at [`code/fleet-panel.py`](../code/fleet-panel.py). Main stays at v3.99 Beta, rebuild 2 (`97da06f8…4fc35096`); its
+- **On this branch:** v3.99 Beta patch5 at [`code/fleet-panel.py`](../code/fleet-panel.py). Main stays at v3.99 Beta, rebuild 2 (`97da06f8…4fc35096`); its
   `PandorumLLM.exe` as v3.99's first build (`4d98fadb…e423`).
 - **The owner's rule (14:21):** "update means the existing one gets updated, it always was this way" - an update never puts a
   version in a new folder.

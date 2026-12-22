@@ -60,8 +60,8 @@ from urllib.error import HTTPError, URLError
 
 APP_NAME    = "PandorumLLM"
 APP_VERSION = "v3.99 Beta"
-APP_RELEASE_TAG = "v3.99-beta-patch4"  # the tag this build ships under - a patch of the public release (v3.99)
-APP_PATCH = 4                                # patch number; 0 = none
+APP_RELEASE_TAG = "v3.99-beta-patch5"  # the tag this build ships under - a patch of the public release (v3.99)
+APP_PATCH = 5                                # patch number; 0 = none
 # SIZES AS THE PAGE SAYS THEM (v3.98 patch12, the owner: "let the server do what it wants but we report accurate binary
 # sizes on our UI (1 MB = 1,048,576)"): 1,024, 1,048,576 and 1,073,741,824 bytes, as Windows Explorer counts them,
 # wherever a size reaches the page - a line the server writes included; the server's own arithmetic (room checks,
@@ -3023,8 +3023,9 @@ def _rv_norm(t):
     return "".join(ch for ch in str(t or "").lower() if ch.isalnum())
 
 
-def repeat_view(key, ld):
-    """One record of the watch shown in its request: {"view": ...} - or {"error": why it cannot be shown}."""
+def repeat_view(key, ld, viewer=False):
+    """One record of the watch shown in its request: {"view": ...} - or {"error": why it cannot be shown}. viewer: for a Remote Access page,
+    masked before anything is measured in it, so that every mark stands on its words (v3.99 patch5, item 5)."""
     sess, _, pid = str(key or "").rpartition(".")
     files = repeat_files(ld)
     rec = repeat_log_full(files[sess], [pid]).get(pid) if sess in files and pid.isdigit() else None
@@ -3038,6 +3039,10 @@ def repeat_view(key, ld):
     if w is None:
         return {"error": "this request was cut at the payload log's limit (%s characters), so it cannot be shown whole"
                          % format(PAYLOAD_CLIP, ",")}
+    if viewer:
+        rec, pay = _mask_content(rec), _mask_content(dict(pay, req=json.loads(pay["req"])))
+        who, said = rec.get("speaker") or "", rec.get("said") or ""
+        w = repeat_watch(json.dumps(pay["req"]), said, who)
     found, _since, rd = w
     msgs, first, last = rd["msgs"], rd["first"], rd["last"]
     pad = " " * REPEAT_VIEW_ROLE + " │ "
@@ -3158,13 +3163,14 @@ def _rw_scope(body, ld):
     return files, stamps, _td_pick(body, stamps)
 
 
-def api_repeats(body=None):
+def api_repeats(body=None, scope="host"):
     """Server > Host > Repeat Watch (v3.98 patch4): the replies of the sessions in scope - their rates per model and
-    per provider, their splits, and their repeats, newest first; `open` names the one to give whole."""
-    body = body or {}
+    per provider, their splits, and their repeats, newest first; `open` names the one to give whole. A Remote Access page's
+    is the same, masked, with no earlier session to read: that writes the host's records (v3.99 patch5, item 5)."""
+    body, viewer = body or {}, scope != "host"
     ld = log_dir()
     if body.get("view"):
-        return repeat_view(body.get("view"), ld)        # one record, shown in its request (v3.98 patch34)
+        return repeat_view(body.get("view"), ld, viewer)        # one record, shown in its request (v3.98 patch34)
     files, stamps, pick = _rw_scope(body, ld)
     sessions = []
     for s in stamps:
@@ -3190,8 +3196,8 @@ def api_repeats(body=None):
         shown.append(oo)                        # the record the terminal's row named, past the list's end
     full = repeat_log_full(files[oo["session"]], [oo["pid"]]).get(str(oo["pid"])) \
         if oo is not None and oo.get("session") in files else None
-    return {"fl": fl_state(), "sessions": sessions, "picked": pick, "keep": REPEAT_KEEP,
-            "unread": len(backfill_due(ld, repeat_files_now(ld), _REP_STATE["empty"], REPEAT_KEEP)),
+    out = {"fl": fl_state(), "sessions": sessions, "picked": pick, "keep": REPEAT_KEEP,
+            "unread": 0 if viewer else len(backfill_due(ld, repeat_files_now(ld), _REP_STATE["empty"], REPEAT_KEEP)),
             "models": [["all", "All models"]] + [[m, _td_model_label(m)] for m in models], "model": model,
             "tabs": dict([["all", _rw_rates(every)]] + [[m, _rw_rates([r for r in every if r.get("model") == m])]
                                                         for m in models]),
@@ -3200,6 +3206,7 @@ def api_repeats(body=None):
             "splits": _rw_splits(recs), "facts": _rw_facts(recs), "flBlock": _rw_fl_newest(every),
             "repeats": len(reps), "rows_cap": REPEAT_ROWS, "sinceNames": dict(REPEAT_SINCE),
             "rows": [_rw_view(r, full if r is oo else None) for r in shown]}
+    return _mask_content(out) if viewer else out
 
 
 def _rw_fl_newest(recs):
@@ -3378,8 +3385,9 @@ def repeat_report_facts(recs):
     return out
 
 
-def api_repeats_report(body=None):
-    """Compile report: the sessions and model in scope, written into the log folder (v3.98 patch4)."""
+def api_repeats_report(body=None, scope="host"):
+    """Compile report: the sessions and model in scope, written into the log folder (v3.98 patch4). A Remote Access page's
+    is made in memory and saved by its browser - nothing is written on the host (v3.99 patch5, item 5)."""
     body = body or {}
     ld = log_dir()
     files, stamps, pick = _rw_scope(body, ld)
@@ -3397,6 +3405,8 @@ def api_repeats_report(body=None):
     label, slug, mslug = _td_report_names(body, pick, model)
     md, cases = repeat_report(recs, fulls, label, sorted(pick), model)
     name = "%s_repeat-report_%s_%s_%s.md" % (SESSION_STAMP, time.strftime("%Y%m%d-%H%M%S"), mslug, slug)   # its session's (v3.98 patch28)
+    if scope != "host":
+        return {"ok": True, "name": name, "cases": cases, "md": _mask_content(md)}
     path = os.path.join(log_dir(), name)
     try:
         with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -6393,6 +6403,9 @@ _ALLOC_FAIL_RX = re.compile(r"cudaMalloc failed|failed to allocate \S+ buffer of
 # (serve/util/loglevel.py ENGINE), on its console after the server's time - and the server's own "[server] warning: ..."
 # / "[server] error: ...". A Basalt server's log is read by these alone; none of llama.cpp's patterns are its.
 BASALT_DRAFT_FAIL = "the draft head does not fit"      # Basalt's own words for it (serve/engine/progress.py, 0.7.3)
+# what Basalt marks a warning and is only how it runs on this PC: an ordinary line of the server's terminal, never in the error
+# log (v3.99 patch5, item 10) - its expert kernels on AVX-2, said at every start of an MoE pack
+BASALT_INFO_RX = re.compile(r"^this CPU has no AVX-512\b")
 BASALT_LOG_RX = re.compile(r"^(?:\d\d-\d\d \d\d:\d\d:\d\d )?(?:\[server\]|basalt(?:-[a-z]+)?(?: [\w-]+)*:) (warning|error): (.+)$")
 
 
@@ -6513,6 +6526,8 @@ def basalt_note(slot_id, label, level, text, stop=False):
         server_note(slot_id, "error", words, key="stop", field="card", short="stopped before serving - " + why, label=label)
     elif level == "error":
         server_note(slot_id, "error", words, label=label)         # servers.log, the error log once, the terminal
+    elif BASALT_INFO_RX.match(" ".join(str(text).split())):
+        server_note(slot_id, "log", words, label=label)
     else:
         log_error("slot " + label, words, level="WARN")
         server_note(slot_id, "warn", words, label=label)
@@ -9212,16 +9227,28 @@ def _dec_head(repo, siblings):
 def gguf_skip_array(f, SZ):
     """Move the file position past a GGUF array of any length.
 
-    Strings are skipped by their stated length rather than read, so a tokenizer of a
-    quarter of a million entries costs nothing and, crucially, leaves the position
-    exactly where the next value begins.
+    Strings are stepped over by their stated length, so a tokenizer of a quarter of a
+    million entries costs little and, crucially, leaves the position exactly where the
+    next value begins.
     """
     et = int.from_bytes(f.read(4), "little")
     ln = int.from_bytes(f.read(8), "little")
     if et == 8:
-        for _ in range(ln):
-            sl = int.from_bytes(f.read(8), "little")
-            f.seek(sl, 1)
+        # stepped over from one buffer, up to 1 MiB of the file at a time (v3.99 patch5, item 7): a read and a seek for each
+        # string made 2.9 million small reads in the owner's session of 22 Dec. Past the end of the file it stops, as every
+        # read after it does
+        at, buf, base = 0, b"", f.tell()
+        while ln > 0:
+            if at + 8 > len(buf):
+                base += at
+                f.seek(base)
+                buf, at = f.read(min(1 << 20, 64 * ln + 64)), 0
+                if len(buf) < 8:
+                    at = len(buf)
+                    break
+            at += 8 + int.from_bytes(buf[at:at + 8], "little")
+            ln -= 1
+        f.seek(base + at)
     elif et == 9:
         for _ in range(ln):
             gguf_skip_array(f, SZ)
@@ -11164,6 +11191,15 @@ def _mask_paths_in(text, names=True):
     except Exception:
         # a masker that fails must not hand back the unmasked text: fail closed
         return "(hidden - could not be masked for a remote reader)"
+
+def _mask_content(v):
+    """An answer for a Remote Access page, whole (v3.99 patch5, item 5): every text in it by the rule a terminal's lines are masked by."""
+    if isinstance(v, dict):
+        return {_mask_content(k): _mask_content(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_mask_content(x) for x in v]
+    return _mask_paths_in(v, names=False) if isinstance(v, str) else v
+
 
 def _probe_slot(port):
     """One loopback probe, resolver-free. socket.create_connection() and urlopen()
@@ -13263,6 +13299,7 @@ FLEET_RUN = {"at": 0.0, "want": (), "said": True}      # a Launch All: when, its
 BASALT_WARM = {}               # server id -> "running" | "done"
 BASALT_WARM_LINES = 120        # numbered lines of the text - about 3,500 tokens
 BASALT_WARM_TIMEOUT = 120.0
+LLAMA_READ_TOKENS = 4400        # what the whole text comes to, at the most of the tokenizers seen (Gemma 4's 4,255, Qwen4's 4,385)
 
 
 def basalt_warm_text(n=BASALT_WARM_LINES):
@@ -13292,6 +13329,7 @@ def basalt_warmup(sid, label, port):
         n = int((ans.get("usage") or {}).get("prompt_tokens") or tm.get("prompt_n") or 0)
         secs = float(tm["prompt_ms"]) / 1000.0 if tm.get("prompt_ms") else took
         basalt_warm_note(sid, float(tm.get("prompt_ms") or 0.0))      # what a checkpoint adds, from starts with the pool and without (v3.99 patch3)
+        model_speed_note({"slotId": sid}, {}, tm, 0, basalt_ckpt_delay(sid) or 0.0)     # its model's reading speed (v3.99 patch5, item 3)
         stack_event(sid, "\U0001F525 %s warm-up: %s tokens read in %.2f s (%s tokens/s) - ready"
                     % (label, "{:,}".format(n), secs, "{:,}".format(int(n / secs)) if secs > 0 else "?"))
     except HTTPError as e:
@@ -13314,6 +13352,7 @@ def basalt_warmup(sid, label, port):
 # a clone family given its transcript). The Audio Terminal says how it went, or audio.cpp's own words; Launch All's
 # "fleet ready" comes after it. A warm-up that fails leaves the server serving.
 TTS_WARM = {"state": "", "pid": None, "ran": False}   # "" | "running" | "done", for the start it warmed; ran: it spoke
+_TTS_WARM_LOCK = threading.Lock()
 TTS_WARM_TEXT = ("The road north follows the river past the old stone bridge, where travellers rest beside the water "
                  "before the long climb into the hills, and the inn at the crossing keeps a fire burning all night.")
 
@@ -13348,8 +13387,10 @@ def tts_warmup(cfg, pid):
     except Exception as x:
         TTSW.log("\u26A0\uFE0F TTS warm-up did not finish: %s - the server serves; its first line may be slower" % str(x)[:240])
     finally:
-        TTS_WARM["state"] = "done"
-        tts_free_ram(pid)
+        try:
+            tts_free_ram(pid)
+        finally:
+            TTS_WARM["state"] = "done"               # last: a start's sequence waits for the RAM too (v3.99 patch5, item 6)
 
 
 # FREE RAM AFTER LOAD (v3.99 patch2, item 3). audio.cpp reads a model through a mapping of its whole file
@@ -13377,18 +13418,54 @@ def tts_free_ram(pid):
 def tts_warmup_start(cfg):
     """The warm-up of a TTS start the panel made, once, on its own thread."""
     pid = TTS_PROC.get("pid")
-    if not pid or TTS_WARM.get("pid") == pid or TTS_PROC.get("adopted"):
-        return
-    TTS_WARM.update(state="running", pid=pid)
+    with _TTS_WARM_LOCK:
+        if not pid or TTS_WARM.get("pid") == pid or TTS_PROC.get("adopted"):
+            return
+        TTS_WARM.update(state="running", pid=pid)
     threading.Thread(target=tts_warmup, args=(cfg, pid), daemon=True, name="tts-warmup").start()
 
 
-def basalt_warmup_start(sid, label, port):
-    """The warm-up of a Basalt launch that serves, once, on its own thread."""
+def server_warmup_start(cfg, s, label, port):
+    """What a launch that serves is sent, once, on its own thread: a Basalt server its warm-up; a llama.cpp server one read of the same
+    text, when its model has no reading speed on its card yet (v3.99 patch5, item 3)."""
+    sid = s.get("id")
     if BASALT_WARM.get(sid) == "running":
         return
+    if slot_engine(s) == "basalt":
+        job = basalt_warmup
+    elif model_speed_read_due(cfg, s):
+        job = llama_first_read
+    else:
+        return
     BASALT_WARM[sid] = "running"
-    threading.Thread(target=basalt_warmup, args=(sid, label, port), daemon=True, name="basalt-warmup").start()
+    threading.Thread(target=job, args=(sid, label, port), daemon=True, name="server-warmup").start()
+
+
+def llama_first_read(sid, label, port):
+    """A llama.cpp server's one read for its model's label: the warm-up's text to its own port, one token out, nothing kept in its prompt
+    cache. Shorter where a slot's context is small, left out where 2,000 tokens do not fit. A server that writes no text - an embedding or
+    a reranking model - refuses it, and nothing is said."""
+    try:
+        base = "http://127.0.0.1:%d" % int(port)
+        with urlopen(base + "/props", timeout=10) as r:
+            props = json.loads(r.read(1 << 24).decode("utf-8", "replace"))
+        ctx = int((props.get("default_generation_settings") or {}).get("n_ctx") or 0)
+        lines = min(BASALT_WARM_LINES, int(BASALT_WARM_LINES * 0.8 * ctx / LLAMA_READ_TOKENS))
+        if lines * LLAMA_READ_TOKENS < BASALT_WARM_LINES * MODEL_SPEED_PROMPT * 1.1:
+            return
+        req = Request(base + "/completion", headers={"Content-Type": "application/json"}, data=json.dumps(
+            {"prompt": basalt_warm_text(lines), "n_predict": 1, "temperature": 0, "stream": False, "cache_prompt": False}).encode("utf-8"))
+        with urlopen(req, timeout=BASALT_WARM_TIMEOUT) as r:
+            tm = json.loads(r.read(1 << 20).decode("utf-8", "replace")).get("timings") or {}
+        model_speed_note({"slotId": sid}, {}, tm, 0)
+        n, ms = int(tm.get("prompt_n") or 0), float(tm.get("prompt_ms") or 0.0)
+        if n and ms > 0:
+            stack_event(sid, "\U0001F4CF %s read %s tokens in %.2f s (%s tokens/s) - once for this model on this card, for its speed label"
+                        % (label, "{:,}".format(n), ms / 1000.0, "{:,}".format(int(n * 1000.0 / ms))))
+    except Exception as e:
+        panel_log("[speed] %s: its model's reading speed was not measured - %s" % (label, cut_said(str(e), 160)))
+    finally:
+        BASALT_WARM[sid] = "done"
 
 
 # A PC THAT SLEPT (v3.98 patch35, the owner's wake of 3 Dec 19:53: "launch did not finish" for two servers and "is no
@@ -13483,8 +13560,8 @@ def stack_watch(cfg, seen):
             stack_event(sid, "\u2705 %s serving on %s%s" % (
                 label, addr_said(port, "127.0.0.1" if _h8 == "localhost" else _h8, lan=_h8 == "0.0.0.0" or str(port) in map(str, list(PROXY._mirrors))),
                 " - loaded in %s" % hub_took(_la) if _la and now - _la < 3600 else ""))
-            if _la and now - _la < 3600 and slot_engine(s) == "basalt":
-                basalt_warmup_start(sid, label, port)        # (v3.98 patch44)
+            if _la and now - _la < 3600:
+                server_warmup_start(cfg, s, label, port)     # (v3.98 patch44; llama.cpp's one read, v3.99 patch5)
         elif st == "down" and was in ("serving", "loading", "wedged"):
             if was == "serving":
                 SLOT_DOWN_AT[sid] = now                      # (v3.98 patch49, item 1)
@@ -15814,10 +15891,19 @@ def fleet_wait_for(cfg, s, after):
 # wait on a server ends on its own state: it serves, its process ends, or it is stopped - never on a timer (item 17). The
 # RAM check's re-reads are the owner's own (v3.98 patch60, item 5; 20 Dec 11:51: "wait another 10 sec (repeat this 5 times
 # then give up and produce error for it)"): RAM a server that just stopped is still giving back. Then
-# the fleet launcher starts the rest, the Basalt servers left out (-NoBasalt), and Launch All the TTS, song and lip-sync
-# servers. The fleet terminal says each wait and how it ended.
+# the fleet launcher starts the rest, the Basalt servers left out (-NoBasalt), and lip sync last. The fleet terminal says each
+# wait and how it ended.
+# WHAT ONLY PASSES THROUGH RAM STARTS FIRST (v3.99 patch5, item 6; the owner, 22 Dec 09:15: "probably it's better idea to launch TTS first
+# before others, since it will load on RAM first ... check what has the same RAM first staging (but clear after) launch like TTS and make
+# those launch first"). audio.cpp maps a model's whole file and copies it to the card: the TTS server's (5.3 GiB for Higgs TTS 3 at Q8_0)
+# is given back after its warm-up (tts_free_ram), the song server's when each part is on the card. Behind the LLM servers those files had
+# to fit in what was left: free RAM fell to 1,063 MiB on 22 Dec 07:33. So Launch All starts the TTS server and the song server before the
+# Basalt servers - side by side where both files and RAM_STAGE_SPARE_MIB fit in the free RAM - and waits until each has let go. Lip sync
+# keeps the 1.5 GiB it takes, llama.cpp stages next to nothing at Load mode dio, and Basalt keeps its own: they come after.
 FLEET_SEQ = {"running": False, "by": "", "at": 0.0, "wait": "", "queued": []}
 BASALT_RAM_RESERVE_MIB = 2048            # Basalt's own RAM reserve, the card's row left empty (item 7)
+RAM_STAGE_SPARE_MIB = 2048               # kept free beside the model files the audio servers pass through RAM (v3.99 patch5, item 6)
+AUDIO_NAMES = {"tts": "the TTS server", "song": "the song server", "lips": "the lip-sync server"}
 SEQ_TICK_S = 1.0
 BASALT_LOAD_FLOOR_MIB = 1024             # Basalt's RAM load check (19 Dec 22:07: 844 and 616 MiB "against the 1024 MiB floor")
 BASALT_CKPT_POOL_MIB = 4096              # its Checkpoint pool left empty (BASALT_PARAMS)
@@ -15848,12 +15934,86 @@ def seq_loading(cfg, skip=()):
     out = [(s.get("id"), s.get("label") or s.get("id")) for s in cfg.get("slots") or []
            if s.get("id") not in skip and s.get("script") and seq_slot_loading(cfg, s)]
     if TTS_PROC.get("pid") and (tts_server_status(cfg).get("state") != "serving") and TTS_PROC.get("pid") and not TTS_PROC.get("stopping"):
-        out.append(("tts", "the TTS server"))
+        out.append(("tts", AUDIO_NAMES["tts"]))
     if SONG_PROC.get("pid") and (song_server_status(cfg).get("state") != "serving") and SONG_PROC.get("pid") and not SONG_PROC.get("stopping"):
-        out.append(("song", "the song server"))
+        out.append(("song", AUDIO_NAMES["song"]))
     if A2F_PROC.get("pid") and not A2F_PROC.get("listening") and not A2F_PROC.get("stopping"):
-        out.append(("lips", "the lip-sync server"))
+        out.append(("lips", AUDIO_NAMES["lips"]))
     return out
+
+
+def audio_stage_mib(cfg, what):
+    """The model files an audio.cpp server maps as it starts, in MiB - what passes through RAM on its way to the card: the files its
+    server.json names, the one the panel writes at the start. 0 where it cannot be told."""
+    try:
+        conf = json.loads(tts_acpp_config(cfg) if what == "tts" else song_acpp_config(cfg))
+        size = 0
+        for p in {str(m.get("path") or "") for m in conf.get("models") or [] if not m.get("lazy")}:
+            if os.path.isdir(p):
+                size += sum(os.path.getsize(os.path.join(r, f)) for r, _d, fs in os.walk(p) for f in fs if f.lower().endswith((".gguf", ".safetensors")))
+            elif os.path.isfile(p):
+                size += os.path.getsize(p)
+        return size / 1048576.0
+    except Exception:
+        return 0.0
+
+
+def seq_staging(what):
+    """Whether a TTS or song server this panel started still holds its model in RAM: loading, or - the TTS server - serving with its
+    warm-up and the RAM after it (tts_free_ram) to come. A process that ends, or is stopped, holds nothing."""
+    cfg = load_config_cached()
+    if what == "song":
+        up = SONG_PROC.get("pid") and song_server_status(cfg).get("state") == "serving"        # the read reaps one that ended
+        return bool(SONG_PROC.get("pid") and not SONG_PROC.get("stopping") and not up)
+    pid = TTS_PROC.get("pid")
+    if not pid or TTS_PROC.get("stopping"):
+        return False
+    if TTS_WARM.get("pid") == pid:
+        return TTS_WARM.get("state") != "done"
+    up = tts_server_status(cfg).get("state") == "serving"
+    if TTS_PROC.get("pid") != pid or (up and TTS_PROC.get("adopted")):
+        return False
+    if up:
+        tts_warmup_start(cfg)
+    return True
+
+
+def seq_audio_start(what, say):
+    """One audio server of a sequence, started; a start refused is said."""
+    FLEET_SEQ["queued"] = [a for a in FLEET_SEQ["queued"] if a != what]
+    r = {"tts": api_tts_server, "song": api_song_server, "lips": api_a2f_server}[what]({"action": "start"})
+    if r and r.get("error"):
+        say("", "✖ %s not started - %s" % (AUDIO_NAMES[what][0].upper() + AUDIO_NAMES[what][1:], r["error"]))
+
+
+def seq_audio_first(first, say):
+    """The TTS and the song server before everything else (item 6 above): the second beside the first where both files fit in the free
+    RAM, and the wait until each has let go of its file."""
+    pending = lambda: [(w, AUDIO_NAMES[w]) for w in first if seq_staging(w)]
+    for i, what in enumerate(first):
+        if i:
+            cfg, avail = load_config_cached(), _mem_status().get("avail") or 0
+            both = sum(audio_stage_mib(cfg, w) for w in first)
+            if avail and both + RAM_STAGE_SPARE_MIB > avail:
+                if seq_wait(AUDIO_NAMES[what], pending, "their model files, %.1f GiB together, pass through RAM and Windows has %.1f GiB available" % (
+                        both / 1024.0, avail / 1024.0), say):
+                    return
+        if seq_halted():
+            return
+        seq_audio_start(what, say)
+    seq_wait("the next start", pending, "its model passes through RAM on its way to the card, and what loads after it needs that RAM", say)
+
+
+def audio_ram_warn(cfg, what):
+    """What a TTS or song start says when a Basalt server is up and its model file does not fit in the free RAM beside Basalt's reserve;
+    "" when it does. It starts all the same."""
+    need, avail = audio_stage_mib(cfg, what), _mem_status().get("avail") or 0
+    if not need or not avail or need + BASALT_RAM_RESERVE_MIB <= avail or not any(
+            slot_engine(s) == "basalt" and STACK_SEEN.get(s.get("id")) == "serving" for s in cfg.get("slots") or []):
+        return ""
+    return ("⚠️ RAM: %s passes %.1f GiB of model files through RAM as it loads and Windows has %.1f GiB available - under 2 GiB Basalt "
+            "parks conversations, under 1 GiB it stops a running request. Launch All starts it before Basalt" % (
+                AUDIO_NAMES[what], need / 1024.0, avail / 1024.0))
 
 
 def seq_card_llama(cfg, s):
@@ -16352,27 +16512,25 @@ def seq_basalt_one(sid, by, say):
 
 
 def fleet_seq_run(by, basalt, skipped, audio, after=None, release=None):
-    """A start's sequence (item 6): its Basalt servers one at a time, then - after(), the fleet launcher's run for the rest -
-    then Launch All's audio servers. Run in its own thread by the routes, which hand it the fleet's lock to release."""
+    """A start's sequence (item 6): Launch All's TTS and song servers, whose models only pass through RAM (v3.99 patch5), then its Basalt
+    servers one at a time, then - after(), the fleet launcher's run for the rest - then lip sync. Run in its own thread by the routes,
+    which hand it the fleet's lock to release."""
     say = lambda sid, text, **k: stack_event(sid, text, **k)
     FLEET_SEQ.update(running=True, by=by, at=time.time(), wait="", queued=list(audio))
     try:
         for x in skipped:
             say(x["id"], "✖ %s not started - stopping %s on its card was not confirmed" % (x["label"], ", ".join(x["stops"])))
+        first = [a for a in audio if a in ("tts", "song")]
+        if first:
+            seq_audio_first(first, say)
         for sid in basalt:
             if seq_halted(sid):
                 break
             seq_basalt_one(sid, by, say)
         if after and not seq_halted():
             after()
-        for what in audio:
-            FLEET_SEQ["queued"] = [a for a in FLEET_SEQ["queued"] if a != what]
-            if seq_halted():
-                break
-            r = (api_tts_server({"action": "start"}) if what == "tts" else api_song_server({"action": "start"}) if what == "song"
-                 else api_a2f_server({"action": "start"}))
-            if r and r.get("error"):
-                say("", "✖ %s not started - %s" % ({"tts": "The TTS server", "song": "The song server"}.get(what, "The lip-sync server"), r["error"]))
+        if "lips" in audio and not seq_halted():
+            seq_audio_start("lips", say)
     finally:
         FLEET_SEQ.update(running=False, wait="", queued=[])
         if release:
@@ -17988,23 +18146,29 @@ def slot_vram_report(path):
     return out
 
 
-_VR_SCAN = {}                 # a model file (path, size, time) -> its scan, for the allocator report
+_VR_SCAN = {}                 # a model file -> ((its size, its time), its scan), for the allocator report
+_VR_SCAN_LOCK = threading.Lock()
 
 
 def _vr_scan(path):
-    """The tensor scan of the file a launch loaded, kept while the file is unchanged (v3.98 patch41)."""
+    """The tensor scan of the file a launch loaded, kept while the file is unchanged (v3.98 patch41) - each server's: one kept file made
+    two llama.cpp servers read both headers again on every sweep of the cards (v3.99 patch5, item 7)."""
     try:
         st = os.stat(path)
     except OSError:
         return {}
-    key = (path, st.st_size, st.st_mtime_ns)
-    if key not in _VR_SCAN:
-        _VR_SCAN.clear()
-        mt = gguf_meta(path) or {}
-        arch = str(mt.get("general.architecture") or "")
-        nb, nx = _dec_num(mt, arch + ".block_count"), _dec_num(mt, arch + ".nextn_predict_layers")
-        _VR_SCAN[key] = gguf_tensor_scan(path, mtp_from=(nb - nx) if nb and nx else None) or {}
-    return _VR_SCAN[key]
+    was = (st.st_size, st.st_mtime_ns)
+    with _VR_SCAN_LOCK:
+        hit = _VR_SCAN.pop(path, None)
+        if not hit or hit[0] != was:
+            mt = gguf_meta(path) or {}
+            arch = str(mt.get("general.architecture") or "")
+            nb, nx = _dec_num(mt, arch + ".block_count"), _dec_num(mt, arch + ".nextn_predict_layers")
+            hit = (was, gguf_tensor_scan(path, mtp_from=(nb - nx) if nb and nx else None) or {})
+        _VR_SCAN[path] = hit                       # the newest asked for last; the oldest go
+        for old in list(_VR_SCAN)[:-32]:
+            del _VR_SCAN[old]
+    return hit[1]
 
 
 def slot_vram_report_text(text):
@@ -19311,6 +19475,9 @@ def api_edit(body):
                 s["gpu"] = str(body["gpu"]).strip()[:20] or s.get("gpu", "")
             if "gpuId" in body:
                 gid = str(body["gpuId"]).strip()
+                _why = net_why(cfg, "srv", gid)
+                if _why:
+                    return {"error": _why}
                 if gid and gid not in {g.get("id") for g in cfg.get("gpus", [])}:
                     return {"error": "unknown GPU"}
                 _moved47 = gid != str(s.get("gpuId") or "")
@@ -20302,6 +20469,23 @@ def audio_place(cfg, want, srv="tts", alone=False):
     if gpu_backend(g, cfg, "acpp") != be or be == "sycl" or not _gpu_pin_value(cfg, t.get("id"), "acpp"):
         return "same", None
     return "card", g
+
+
+# WHAT A BOX OF LIVE NETWORK MAY BE LINKED TO (v3.99 patch5, item 4; the owner, 22 Dec 08:46: "we also need to add logic what can run on CPU,
+# none of the providers should be able to link to it for instance"): a kind of box, a kind of place -> why not; none is said where it may go.
+# One table: the page reads it while a box is dragged and as it is let go, the panel for every link it is sent. An audio box's hardware is
+# audio_no's, which knows the build and the RAM
+NET_WHY = {"prov": {"card": "a provider goes on a server, not on hardware", "cpu": "a provider goes on a server, not on hardware"},
+           "srv": {"server": "a server goes on a card",
+                   "cpu": "an LLM server goes on a card - how much of its model runs on the CPU is set on its server card"},
+           "aud": {"server": "an audio model goes on hardware, not on an LLM server"}}
+
+
+def net_why(cfg, kind, to):
+    """Why a box of that kind cannot be linked to the place with that id - a server's, a card's, "cpu" - or "" when it can, or no such place is."""
+    at = ("cpu" if to == "cpu" else "card" if gpu_by_id(cfg, to) else
+          "server" if any(s.get("id") == to for s in cfg.get("slots", []) or []) else "")
+    return NET_WHY[kind].get(at, "")
 
 
 def audio_no(cfg, key, hw):
@@ -25458,56 +25642,38 @@ def tts_autocal_fit(rows=None, fails=None):
     make it shorter. The cap only decides what a runaway costs - and, if it is set
     BELOW what a line genuinely needed, it converts a good line into a failure.
 
-    Two corrections this record needed, both found in the field:
+    What is scored, as the field taught it:
 
-    1. Only lines whose cap the ESTIMATE decided are scored. A short line is covered
-       by the floor whatever the estimate said - "Oh, great." was estimated at 14
-       tokens and used 34, a miss of 2.44 that cost nothing and could never cost
-       anything. Scoring it drove the headroom up on the strength of lines where the
-       estimate was never in charge.
+    1. A finished line, unless the FLOOR decided its cap. A short line is covered by
+       the floor whatever the estimate said - "Oh, great." was estimated at 14 tokens
+       and used 34, a miss of 2.44 that cost nothing and could never cost anything.
+       A line held at the GUARD finished too, and says what it needed as any other
+       (v3.99 patch5, item 8): left out, the estimate was never graded again once the
+       headroom had passed the guard.
 
-    2. A runaway is a CENSORED observation and is counted as one. The line that hit
-       its cap needed at least that cap, so it enters as cap/est - a lower bound on
-       its true need. Left out, the statistic is computed from survivors only and
-       reads lower than the truth exactly where it matters: the long lines that
-       actually reach the ceiling.
-
-    3. But rule 1 applies to failures TOO, and did not. A runaway on a cap the floor
-       decided entered at cap/est off a line the estimate never touched - 128 over a
-       17-token estimate is 7.4 of arithmetic, not of evidence - and one such line
-       pinned the headroom at its maximum for a whole session, which raised every cap
-       toward the guard, which raised what the NEXT runaway cost. A failure is scored
-       by the same rule as a success: only where the estimate was in charge. There,
-       cap/est is the current headroom by construction, which is exactly the honest
-       reading - "est x headroom was not enough" - and it moves the headroom one pad
-       step at a time instead of pinning it. Rows from before the bound was recorded
-       cannot say who decided them, so they are counted as runaways but not scored.
+    2. A runaway is counted, never scored (v3.99 patch5, item 8). It hit its cap, so
+       cap/est is the headroom in force and nothing the line needed: scored, it fed
+       the headroom back to itself - 1.60 pinned for 452 of 1124 lines (patch20), and
+       on 22 Dec 3.71 "over 144 scored lines, 117 of them runaways", weeks old, as 500
+       runaways reach much further back than 500 good lines. Counted here are those
+       since the oldest good line.
     """
     rows = tts_measure_rows() if rows is None else rows
     fails = eoc_rows() if fails is None else fails
-    rr, cens = [], 0
+    rr = []
     for r in rows:
         try:
-            if str(r.get("bound") or "") != "estimate":
-                continue                    # the floor or the guard decided it, not us
+            if str(r.get("bound") or "") not in ("estimate", "guard"):
+                continue                    # the floor decided it, not the estimate
             est, tok = float(r.get("est") or 0), float(r.get("tok") or 0)
             if est >= 1.0 and tok >= 1.0:
                 rr.append(tok / est)
         except Exception:
             continue
-    for f in fails:
-        try:
-            if str(f.get("bound") or "") != "estimate":
-                continue                    # a runaway, but not the estimate's doing -
-                                            # it is the eoc record's to count, not this
-            est, cap = float(f.get("est") or 0), float(f.get("cap") or 0)
-            if est >= 1.0 and cap >= 1.0:
-                rr.append(cap / est)        # it needed AT LEAST this much
-                cens += 1
-        except Exception:
-            continue
+    since = str(rows[0].get("at") or "") if rows else ""
+    cens = sum(1 for f in fails if str(f.get("at") or "") >= since)
     if not rr:
-        return {"n": 0, "censored": 0}
+        return {"n": 0, "censored": cens}
     rr.sort()
 
     def q(p):
@@ -25521,15 +25687,17 @@ AUTOCAL_HEAD_MIN = 1.08        # never cap below a rounding error over the estim
 # 1.60 for a long time, and it never once stopped binding: every session the owner
 # sent printed "headroom 1.60" while the fit was asking for 2.65. That is not a
 # margin converging, it is a margin pinned. Worse, it was self-justifying - a line
-# that hits an estimate-decided cap enters the fit at cap/est, which IS the current
-# headroom by construction, so 452 of 1124 scored lines entered at exactly 1.60 and
-# held p95 down where the clamp was satisfied. The cap is already bounded by the
+# that hit an estimate-decided cap entered the fit at cap/est, the current headroom
+# by construction (none does since v3.99 patch5, item 8). The cap is already bounded by the
 # guard (`min(want, guard)`), which is what the old comment here claimed was the
 # better bound - so the headroom now defers to it instead of pre-empting it. What
 # remains is a sanity stop against a corrupted fit, not a working limit. (patch20)
 AUTOCAL_HEAD_MAX = 4.00        # beyond this the guard is the better bound anyway -
                                # and 2.5 was the pinned-bug era's smell, not a margin
-AUTOCAL_HEAD_PAD = 1.10        # over the worst seen: the next line can be worse
+# Over the most a finished line of the last 500 needed: the next can need more. 1.30 by the owner's last 20,000 lines
+# replayed (22 Dec): it would have cut 36 good lines where the rule before cut 35, for the same cost in runaways; a pad of
+# 1.10 cut 56, and the 95th percentile with it 646 (v3.99 patch5, item 8)
+AUTOCAL_HEAD_PAD = 1.30
 AUTOCAL_HEAD_SEED = 1.35       # until the fit has lines to speak from
 AUTOCAL_HEAD_MIN_N = 8         # fewer scored lines than this and it is still a seed
 
@@ -25547,19 +25715,18 @@ def tts_headroom_facts(rows=None, fails=None):
     seed = n < AUTOCAL_HEAD_MIN_N
     worst = float(fit.get("worst", 0.0) or 0.0)
     p95 = float(fit.get("p95", 0.0) or 0.0)
-    # p95, not the maximum: a margin set by the single worst observation is set by
-    # your worst outlier - one censored freak inflated every cap for 120 lines.
-    # The 95th percentile with the same pad covers the misses that recur.
+    # the most a FINISHED line needed: a cap under it turns a good line into a retry. It was the 95th percentile while
+    # runaways were scored among the lines - one of them inflated every cap for 120 (v3.99 patch5, item 8)
     h = (AUTOCAL_HEAD_SEED if seed
-         else min(AUTOCAL_HEAD_MAX, max(AUTOCAL_HEAD_MIN, p95 * AUTOCAL_HEAD_PAD)))
+         else min(AUTOCAL_HEAD_MAX, max(AUTOCAL_HEAD_MIN, worst * AUTOCAL_HEAD_PAD)))
     d = {"h": h, "n": n, "need": AUTOCAL_HEAD_MIN_N, "seed": seed, "worst": worst,
          "p95": p95, "pad": AUTOCAL_HEAD_PAD,
          "censored": int(fit.get("censored", 0) or 0)}
     d["why"] = (("headroom %.2f (seed - %d/%d scored lines)"
                  % (h, n, AUTOCAL_HEAD_MIN_N)) if seed else
-                ("headroom %.2f (p95 %.2f x %.2f pad, worst %.2f, over %d scored lines%s)"
-                 % (h, p95, AUTOCAL_HEAD_PAD, worst, n,
-                    ", %d of them runaways" % d["censored"] if d["censored"] else "")))
+                ("headroom %.2f (worst %.2f x %.2f pad, p95 %.2f, over %d scored lines%s)"
+                 % (h, worst, AUTOCAL_HEAD_PAD, p95, n,
+                    "; %d runaway%s beside them" % (d["censored"], "" if d["censored"] == 1 else "s") if d["censored"] else "")))
     return d
 
 
@@ -25857,12 +26024,9 @@ def eoc_record(text, cap, secs, attempt, settled, cfg=None):
         "at": time.strftime("%Y-%m-%d %H:%M:%S"),
         "chars": len(str(text or "")),
         "cap": cap,
-        # the estimate this line missed - a runaway needed AT LEAST its cap, and
-        # cap/est is the lower bound the fit counts it as
+        # the estimate this line missed, and who decided the cap it hit: the record's, for the
+        # terminal and the Optimizer - the fit counts a runaway and scores none (tts_autocal_fit)
         "est": round(float(AUTOCAL_EST[0] or 0), 1),
-        # WHO decided the cap it hit. The fit scores a failure only when the answer
-        # is "estimate" - a runaway held at the floor or the guard says nothing
-        # about the estimator, and 128 over a 17-token estimate is 7.5 of nothing.
         "bound": str(AUTOCAL_BOUND[0] or ""),
         "secs": round(float(secs), 2),
         "attempt": attempt,
@@ -57910,6 +58074,10 @@ def basalt_refusal(cfg, s):
 # Basalt sends in llama.cpp's names. A prompt counts when it was read whole: 2,000 tokens or more, nothing reused - what is left of a
 # reused one reads at 100 to 240 tokens a second, and is no measure of the card. A reply counts as the slow-reply review takes them:
 # 32 tokens or more. Both alone at the server, neither cancelled. A label is all tokens over all time of the last 50.
+# FROM THE FIRST ANSWER (v3.99 patch5, item 3; the owner, 22 Dec 08:09: "it seems that the model speed doesn't resisted prefill and even
+# decode gets registered slowly (not right away once the model works)"): one reply is enough; a request straight to a server's port counts
+# as a provider's; and the reading speed is there once the server is - Basalt's warm-up counts, and a llama.cpp server gets such a read
+# once, at the first start of a model with no figure on that card (llama_first_read).
 # DRAFTER SPEEDS, MEASURED AND THEN PROJECTED (v3.98 patch50, item 10; the owner 14 Dec 15:57: "would it be possible to add a
 # speed projection to them? could be a simple multiplier like x3.5"; 16:15: "I want those figures to be measured and then
 # projected"; 16:25: "I would just use labels inside the selector menu"), from the same rows: free text and JSON answers apart, and
@@ -57919,7 +58087,6 @@ def basalt_refusal(cfg, s):
 MODEL_SPEED_NAME = "model-speeds.json"
 MODEL_SPEED_OLD = "basalt-speeds.json"          # v3.98 patch50's: decode speeds of Basalt cards alone, carried over once
 MODEL_SPEED_KEEP = 50
-MODEL_SPEED_SHOW = 5                            # a label is shown once it has this many
 MODEL_SPEED_PROMPT = 2000                       # tokens: a prompt shorter than this says nothing of the card's reading speed
 MODEL_WARM_KEEP = 20
 BASALT_SPEED_KINDS = (("text", "conversation"), ("json", "structured"))
@@ -58056,9 +58223,21 @@ def model_speed_note(rt, fin, timings, out, delay=0.0):
         pass                    # a speed that cannot be kept is not the reply's problem
 
 
+def model_speed_read_due(cfg, s):
+    """Whether a llama.cpp card's model has no reading speed on its card: its server is sent one read once it serves."""
+    try:
+        gpu, run = speed_gpu(cfg, s), speed_run(cfg, s)
+        if not gpu or not run:
+            return False
+        with _MSPEED_LOCK:
+            return not (_mspeed_locked().get("|".join((gpu,) + run[:3])) or {}).get("pp")
+    except Exception:
+        return False
+
+
 def model_speeds_view():
     """The labels' figures: {model file: [[GPU, drafter, prompt tokens/s, over how many, reply tokens/s, over how many]]}, the row last
-    written first; a figure of fewer than MODEL_SPEED_SHOW is None."""
+    written first; a figure with nothing measured is None."""
     with _MSPEED_LOCK:
         rows = _mspeed_locked()
         if _MSPEED["view"] and _MSPEED["view"][0] == _MSPEED["n"]:
@@ -58067,7 +58246,7 @@ def model_speeds_view():
         for key, r in rows.items():
             gpu, _eng, name, d = key.split("|")
             pp, tg = r["pp"], sorted((x for v in r["tg"].values() for x in v), key=lambda x: x[2])[-MODEL_SPEED_KEEP:]
-            rate = lambda v: int(round(sum(x[0] for x in v) * 1000.0 / sum(x[1] for x in v))) if len(v) >= MODEL_SPEED_SHOW else None
+            rate = lambda v: int(round(sum(x[0] for x in v) * 1000.0 / sum(x[1] for x in v))) if v else None
             if rate(pp) or rate(tg):
                 out.setdefault(name, []).append((max(x[2] for x in pp + tg), [gpu, d, rate(pp), len(pp), rate(tg), len(tg)]))
         out = {k: [x for _t, x in sorted(v, key=lambda y: -y[0])] for k, v in out.items()}
@@ -58139,11 +58318,12 @@ def basalt_run_setup(s):
 
 def basalt_default_drafter(pack_path, b="cuda"):
     """The drafter Basalt takes on one card: "dmtp on one card or beside a peer when the pack has its section, else
-    dflash2 there" (docs/configuration, 0.8.0) - before 0.8.0 dflash2 - else the pack's MTP."""
+    dflash2 there" (docs/configuration, 0.8.0) - before 0.8.0 dflash2 - else the pack's MTP, or a Gemma 4 pack's one drafter, the
+    assistant (v3.99 patch5: its speeds stood under "off")."""
     d = basalt_pack(pack_path).get("drafters") or []
     if "dmtp" in d and "dmtp-default" in basalt_caps(None, b)["caps"]:
         return "dmtp"
-    return "dflash2" if "dflash2" in d else "mtp" if "mtp" in d else "off"
+    return next((x for x in ("dflash2", "mtp", "assistant") if x in d), "off")
 
 
 def basalt_drafter_table(text):
@@ -60177,6 +60357,28 @@ def verify_ref_conv(cfg, key, d):
 PYORG_API = "https://www.python.org/api/v2/downloads/"
 PYORG_HOSTS = ("www.python.org",)
 PY_MSI_NEED = ("core", "exe", "lib")                     # what every install of it holds; the rest are its options
+PYORG_MSI = "https://www.python.org/ftp/python/%s/amd64/%s.msi"
+PY_SIGNER = "Python Software Foundation"
+
+
+def verify_py_msi(ver, part, lay):
+    """One of those packages the installer's /layout did not write - it leaves out what it carries inside itself - from python.org's own
+    folder for the version, where each stands as a file (v3.99 patch5, item 9). python.org states no sha256 for them: one is unpacked only
+    when Windows finds its signature valid and the Python Software Foundation's, else the verdict stays "not verified" with the reason."""
+    p = os.path.join(lay, part + ".msi")
+    try:
+        _hi_fetch(PYORG_MSI % (ver, part), p + ".part", part + ".msi", 0, PYORG_HOSTS)
+        os.replace(p + ".part", p)
+    except (OSError, ValueError) as e:                   # URLError and HTTPError among them
+        raise VerifyNone("its installer's layout holds no %s.msi and python.org's folder for %s did not give it (%s)" % (part, ver, str(e)[:120]))
+    try:
+        why = signer_refusal(*file_signers([p])[0], org=PY_SIGNER)
+    except (PsError, OSError, ValueError, subprocess.TimeoutExpired) as e:
+        why = "has a signature Windows could not be asked about (%s)" % str(e)[:120]
+    if why:
+        os.remove(p)
+        raise VerifyNone("python.org's %s.msi %s" % (part, why))
+    VERIFY_JOB["bytes"] += os.path.getsize(p)
 
 
 def verify_ref_python(cfg, key, d):
@@ -60201,6 +60403,12 @@ def verify_ref_python(cfg, key, d):
     r = subprocess.run([exe, "/layout", lay, "/quiet"], capture_output=True, timeout=1800, **NOWIN)
     if r.returncode != 0:
         raise VerifyNone("its installer's /layout ended with %d" % r.returncode)
+    left = [p for p in PY_MSI_NEED if not os.path.isfile(os.path.join(lay, p + ".msi"))]
+    if left:
+        panel_log("[verify] Python %s: its installer's layout holds %s - %s from python.org, each checked by its signature" % (
+            ver, ", ".join(sorted(os.path.basename(p) for p in glob.glob(os.path.join(glob.escape(lay), "*.msi")))) or "no package", ", ".join(p + ".msi" for p in left)))
+        for part in left:
+            verify_py_msi(ver, part, lay)
     optional, laid = set(), {}
     for msi in sorted(glob.glob(os.path.join(glob.escape(lay), "*.msi"))):
         part = os.path.basename(msi)[:-4].lower()
@@ -66301,10 +66509,13 @@ def sre_sess_delete(sid):
     return ""
 
 
-def sre_sess_view(tool="sre"):
+def sre_sess_view(tool="sre", viewer=False):
     """What the page shows of the sessions: the live one, each kept one - its ID, player, readings, last play, the log
-    sessions it was played in - and the last switch."""
-    sre_sess_boot()
+    sessions it was played in - and the last switch. viewer: a Remote Access page's read, which writes nothing: the one the
+    host's first read will make live again is shown as it, and stays as its file has it (v3.99 patch5, item 5)."""
+    if not viewer:
+        sre_sess_boot()
+    kept = sre_sess_all()
     with _SRE_LOCK:
         live = SRES["live"]
         lid = (live or {}).get("id") or ""
@@ -66313,7 +66524,9 @@ def sre_sess_view(tool="sre"):
         sw = dict(SRES["switched"]) if SRES["switched"] else None
     rows = [{"id": s["id"], "player": s.get("player") or "", "readings": now if s["id"] == lid else rid(s.get("state") or {}),
              "last": s.get("last") or s.get("started"), "started": s.get("started"), "logs": list(s.get("logs") or [])}
-            for s in sre_sess_all()]
+            for s in kept]
+    if viewer and not lid and SRES_ON[0] and not SRES["booted"] and kept:
+        lid = max(kept, key=lambda x: float(x.get("liveAt") or 0))["id"]
     return {"live": lid, "sessions": rows, "switched": sw, "kept": SRES_ON[0], "placeholder": PLAYER_PLACEHOLDER}
 
 
@@ -67723,13 +67936,68 @@ SCENE_TOOLS = {
             "picks": {"otmOn": ("off", "on"), "otmFirst": ("on", "off"), "otmFirstFor": ("both", "asked")}}}
 
 
-def api_scene_react(body=None):
-    """Server > Host > Scene Reactions' and On Their Mind's one door (v3.98 patch33; tool: "sre" or "otm", v3.99 patch3). Host only: it shows the game's prompts and can run a
-    model. state: the settings as held, the status line, the sessions and the session's dialogue prompts; view: one
+def sre_log_sessions():
+    """The log sessions the page's menus name, newest first."""
+    out = []
+    for s, _p in sre_sessions()[:30]:
+        try:
+            t = datetime.datetime.strptime(s, "%Y%m%d-%H%M%S")
+            label = "%d %s · %s" % (t.day, t.strftime("%b %Y"), t.strftime("%H:%M"))
+        except Exception:
+            label = s
+        out.append({"id": s, "label": label, "current": s == SESSION_STAMP})
+    return out
+
+
+# WHAT A REMOTE ACCESS PAGE MAY ASK OF SCENE REACTIONS AND ON THEIR MIND (v3.99 patch5, item 5; the owner, 22 Dec 08:55: "I think for Remote access
+# view, we can share Repeat Watch, Scene Reactions, On their mind workflow/report (not settings)."): what their Overview shows. Never a setting, a
+# prompt, a session chosen or deleted, or a model run: those acts are the host's, and a state for a viewer holds none of what they show
+REMOTE_REACT_ACTS = frozenset(("state", "overview"))
+
+
+def scene_react_seen(b):
+    """api_scene_react's answer to a Remote Access page - one of those acts, by the allowlist at the door: the status, the sessions and what is on;
+    a session's readings. Masked, an address in a failed reading's words too. It writes nothing."""
+    tool = "otm" if b.get("tool") == "otm" else "sre"
+    if str(b.get("act") or "state") == "overview":
+        out = scene_overview(b, tool, viewer=True)
+        for x in out["cards"]:
+            if x.get("error"):
+                x["error"] = FLEET_IP_RX.sub(_MASK, str(x["error"]))
+        out.update({"live": False} if tool == "otm" else {})           # what was asked is read there, never edited
+    else:
+        c, ses = SCENE_TOOLS[tool]["cfg"](load_config().get("settings", {})), sre_log_sessions()
+        out = {"ok": True, "status": sre_status(tool=tool), "session": ses[0]["id"] if ses else "", "sessions": ses, "running": SESSION_STAMP,
+               "cfg": {k: c[k] for k in (("on", "first") if tool == "otm" else ("on", "roll", "rollEvery"))}}
+    out["status"]["note"] = FLEET_IP_RX.sub(_MASK, str(out["status"].get("note") or ""))
+    return _mask_content(out)
+
+
+def scene_overview(b, tool, viewer=False):
+    """A session's readings as cards (v3.98 patch37): of the play session asked for, else the live one, in one of the log sessions it was played in."""
+    want = str(b.get("session") or "")
+    ss = sre_sess_view(tool, viewer)
+    pick = str(b.get("sre") or ss["live"] or "")
+    row = next((s for s in ss["sessions"] if s["id"] == pick), None)
+    if not row:
+        pick, row = ss["live"], next((s for s in ss["sessions"] if s["id"] == ss["live"]), None)
+    logs = [s for s, _p in sre_sessions()]
+    if row:                                 # the log sessions this SRE session was played in, newest first
+        logs = [s for s in logs if s in set(row["logs"])] or [SESSION_STAMP]
+    stamp = want if want in logs else (logs[0] if logs else SESSION_STAMP)      # one of the sessions there, never a path
+    return dict(SCENE_TOOLS[tool]["overview"](stamp, sre=pick if row else None), ok=True, session=stamp, status=sre_status(tool=tool), running=SESSION_STAMP,
+                sre=dict(ss, pick=pick if row else "", logs=logs), **(otm_asks_view(pick if row else "") if tool == "otm" else {}))
+
+
+def api_scene_react(body=None, scope="host"):
+    """Server > Host > Scene Reactions' and On Their Mind's one door (v3.98 patch33; tool: "sre" or "otm", v3.99 patch3). The host's: it shows the game's prompts and can run a
+    model; a Remote Access page reads what scene_react_seen gives it (v3.99 patch5). state: the settings as held, the status line, the sessions and the session's dialogue prompts; view: one
     of them as the page shows it; save / anchor: a setting, the insertion point (it must be found exactly once in the
     request it was selected in); check: the insertion point in every prompt of the session; read / try: the reader on
     this prompt's scene, the prompt's own server asked twice - each in a thread, ended with poll."""
     b = body if isinstance(body, dict) else {}
+    if scope != "host":
+        return scene_react_seen(b)
     act, tool = str(b.get("act") or "state"), "otm" if b.get("tool") == "otm" else "sre"
     T = SCENE_TOOLS[tool]
     if act == "save":
@@ -67750,19 +68018,8 @@ def api_scene_react(body=None):
         if err:
             return {"error": err}
         act = "overview"
-    if act == "overview":                       # a session's readings as cards (v3.98 patch37)
-        want = str(b.get("session") or "")
-        ss = sre_sess_view(tool)
-        pick = str(b.get("sre") or ss["live"] or "")
-        row = next((s for s in ss["sessions"] if s["id"] == pick), None)
-        if not row:
-            pick, row = ss["live"], next((s for s in ss["sessions"] if s["id"] == ss["live"]), None)
-        logs = [s for s, _p in sre_sessions()]
-        if row:                                 # the log sessions this SRE session was played in, newest first
-            logs = [s for s in logs if s in set(row["logs"])] or [SESSION_STAMP]
-        stamp = want if want in logs else (logs[0] if logs else SESSION_STAMP)      # one of the sessions there, never a path
-        return dict(T["overview"](stamp, sre=pick if row else None), ok=True, session=stamp, status=sre_status(tool=tool), running=SESSION_STAMP,
-                    sre=dict(ss, pick=pick if row else "", logs=logs), **(otm_asks_view(pick if row else "") if tool == "otm" else {}))
+    if act == "overview":
+        return scene_overview(b, tool)
     cfg = load_config()
     c = T["cfg"](cfg.get("settings", {}))
     stamp, path, recs, rec = sre_pick(b)
@@ -67810,14 +68067,6 @@ def api_scene_react(body=None):
             return {"pid": rec["pid"], "who": rec.get("who") or "", "plain": a, "block": sre_reply(rec, with_block),
                     "text": blk, "step": "" if tool == "otm" else SRE_STEPS[c["intensity"] - 1][0]}
         return sre_test_start("try", both)
-    ses = []
-    for s, _p in sre_sessions()[:30]:
-        try:
-            t = datetime.datetime.strptime(s, "%Y%m%d-%H%M%S")
-            label = "%d %s · %s" % (t.day, t.strftime("%b %Y"), t.strftime("%H:%M"))
-        except Exception:
-            label = s
-        ses.append({"id": s, "label": label, "current": s == SESSION_STAMP})
     st, own = cfg.get("settings", {}), {k: bool(c[k]) for k in ("prompt", "block", "hint")}
     shown = dict(c, titles=list(SPEECH_TITLES), timeout=str(st.get(tool + "Timeout") or "0"), budget=str(st.get(tool + "Budget") or "3000"),
                  ownPrompt=own["prompt"], ownBlock=own["block"], ownHint=own["hint"])
@@ -67827,7 +68076,7 @@ def api_scene_react(body=None):
         shown.update(promptBuiltin=SRE_READER, blockBuiltin=SRE_BLOCK, hintBuiltin=SRE_HINT, steps=[s[0] for s in SRE_STEPS],
                      promptStep="{intensity}" in (c["prompt"] or SRE_READER), blockStep="{intensity}" in (c["block"] or SRE_BLOCK),
                      stepLines=[[s[2], s[3]] for s in SRE_STEPS], rollMax=SRE_ROLL_MAX)
-    return {"ok": True, "status": sre_status(cfg, tool), "session": stamp, "sessions": ses, "running": SESSION_STAMP, "cfg": shown,
+    return {"ok": True, "status": sre_status(cfg, tool), "session": stamp, "sessions": sre_log_sessions(), "running": SESSION_STAMP, "cfg": shown,
             "list": [{"pid": r["pid"], "at": r["at"], "title": r["title"], "who": r["who"], "in": r["in"]} for r in recs]}
 
 
@@ -70550,7 +70799,7 @@ def autocal_algorithm_text(st=None):
         "                measured lines, then applied here by arithmetic alone.",
         "",
         "THE HEADROOM  (how far above the estimate the cap sits)",
-        "  auto    = worst seen (used / estimated) x %.2f pad," % AUTOCAL_HEAD_PAD,
+        "  auto    = worst seen in a finished line (used / estimated) x %.2f pad," % AUTOCAL_HEAD_PAD,
         "            clamped to %.2f .. %.2f, from at least 8 fitted lines;"
         % (AUTOCAL_HEAD_MIN, AUTOCAL_HEAD_MAX),
         "            %.2f until then." % AUTOCAL_HEAD_SEED,
@@ -71877,6 +72126,9 @@ def start_song_server(cfg=None):
             f.write(song_acpp_config(cfg).encode("utf-8"))
     except Exception as e:
         return {"error": "cannot write the song server config: %s" % e}
+    _rw5 = audio_ram_warn(cfg, "song")
+    if _rw5:
+        stack_event("song", _rw5)            # (v3.99 patch5, item 6)
     env = dict(os.environ)
     # the setting holds the panel's id for the card; CUDA wants the UUID and Vulkan its index - audio_env resolves
     # it as the TTS server's does. Handing CUDA the id left it with no device at all ("registry CUDA has no
@@ -75200,14 +75452,14 @@ def a2f_import_job(paths, root, picked=True, staged="", remote=False):
 # (BFA 4.3.2: Microsoft Code Signing PCA 2011, each signature timestamped, so it stays valid past its certificate). Any
 # other is left out, said in the report and the lip-sync log. The host's own import is not checked: what it reads is
 # on this PC already, put there by its own user.
-A2F_SIG_WORDS = {"NotSigned": "is not signed", "HashMismatch": "was changed after it was signed",
-                 "NotTrusted": "is signed with a certificate Windows does not trust",
-                 "UnknownError": "has a signature Windows could not read",
-                 "Incompatible": "is not a file Windows can check", "NotSupportedFileFormat": "is not a file Windows can check"}
+SIG_WORDS = {"NotSigned": "is not signed", "HashMismatch": "was changed after it was signed",
+             "NotTrusted": "is signed with a certificate Windows does not trust",
+             "UnknownError": "has a signature Windows could not read",
+             "Incompatible": "is not a file Windows can check", "NotSupportedFileFormat": "is not a file Windows can check"}
 A2F_SIG_RULE = "from the Remote PC a DLL is kept only when Windows finds it signed by Microsoft Corporation"
 
 
-def a2f_dll_signers(paths):
+def file_signers(paths):
     """Windows' verdict on each file's Authenticode signature, in order: (Get-AuthenticodeSignature's Status, its
     signer's subject). One PowerShell for all of them. OSError, PsError or ValueError when it cannot say."""
     ps = ("$ErrorActionPreference = 'Stop'; $o = foreach ($p in @(%s)) { $g = Get-AuthenticodeSignature -LiteralPath $p; "
@@ -75244,17 +75496,22 @@ def dn_fields(subject):
     return [(k.strip().upper(), v.strip()) for k, _e, v in (f.partition("=") for f in out) if _e]
 
 
-def a2f_dll_refusal(status, subject):
-    """"" for a DLL the Remote PC may bring - its signature valid, its signer's organisation Microsoft Corporation -
-    else why it is left out. The organisation is read as a field of the subject, not found in its text (v3.97 patch7)."""
+def signer_refusal(status, subject, org):
+    """"" for a file whose signature is valid and its signer's organisation org, else what is wrong with it. The organisation is read as
+    a field of the subject, not found in its text (v3.97 patch7)."""
     if status != "Valid":
-        return "%s - this one %s" % (A2F_SIG_RULE, A2F_SIG_WORDS.get(status, "has a signature Windows calls %s" % (status or "nothing")))
+        return SIG_WORDS.get(status, "has a signature Windows calls %s" % (status or "nothing"))
     f = dn_fields(subject)
     orgs = [v for k, v in f if k == "O"]
-    if orgs != ["Microsoft Corporation"]:
-        cn = next((v for k, v in f if k == "CN"), "") or (orgs[0] if orgs else "")
-        return "%s - this one is signed by %s" % (A2F_SIG_RULE, cn or "someone else")
+    if orgs != [org]:
+        return "is signed by %s" % (next((v for k, v in f if k == "CN"), "") or (orgs[0] if orgs else "") or "someone else")
     return ""
+
+
+def a2f_dll_refusal(status, subject):
+    """"" for a DLL the Remote PC may bring - signed by Microsoft Corporation - else why it is left out."""
+    why = signer_refusal(status, subject, "Microsoft Corporation")
+    return "%s - this one %s" % (A2F_SIG_RULE, why) if why else ""
 
 
 def a2f_dll_check(runtime, report):
@@ -75274,7 +75531,7 @@ def a2f_dll_check(runtime, report):
                 os.replace(it["staged"], p)
                 it["staged"] = p
         try:
-            said = a2f_dll_signers([it["staged"] for _s, it in runtime])
+            said = file_signers([it["staged"] for _s, it in runtime])
             why = {id(it): a2f_dll_refusal(*said[k]) for k, (_s, it) in enumerate(runtime)}
         except (PsError, OSError, ValueError, subprocess.TimeoutExpired) as e:
             why = {id(it): "%s - Windows could not be asked (%s)" % (A2F_SIG_RULE, str(e)[:200]) for _s, it in runtime}
@@ -76051,6 +76308,9 @@ def _api_tts_server(body, _retry=False):
         args += ["--load-progress", "1"]
 
     threading.Thread(target=verify_at_start, args=(cfg, ["acpp:" + be, "pwsh"], "TTS"), daemon=True).start()   # (v3.99, item 2)
+    _rw5 = audio_ram_warn(cfg, "tts")
+    if _rw5:
+        TTSW.log(_rw5)                       # (v3.99 patch5, item 6)
     try:
         tts_launch_banner(cfg, args, uuid_ or ("" if cpu else tts_gpu_uuid(cfg)))
     except Exception as _eb:
@@ -77222,7 +77482,7 @@ def page_vision_pane(page):
 
 def page_html():
     """The page as the panel serves it: its text with the lists and names the script reads filled in."""
-    return page_vision_pane(PAGE).replace("__DIRSFIXED__", json.dumps(list(DIRS_FIXED))).replace("__DIRSSET__", json.dumps(list(DIRS_SETTABLE))).replace("__UIV__", APP_VER_UI).replace("__APPTAG__", APP_RELEASE_TAG).replace("__TSKINDS__", json.dumps(list(TERM_SCALE_KINDS))).replace("__PTSTAGES__", json.dumps([list(x) for x in PT_STAGES])).replace("__PTPAIRS__", json.dumps([list(x) for x in PT_PAIRS])).replace("__HUBSORT__", json.dumps({"default": HUB_SORT_DEFAULT, "key": HUB_SORT_KEY})).replace("__SAMPLERCHAIN__", json.dumps(SAMPLER_CHAIN.split(";"))).replace("__MOODS__", json.dumps(mood_icon_names())).replace("__PROVMARKS__", json.dumps(list(dict.fromkeys(DEFAULT_PROVIDER_EMOJI.values()))))
+    return page_vision_pane(PAGE).replace("__DIRSFIXED__", json.dumps(list(DIRS_FIXED))).replace("__DIRSSET__", json.dumps(list(DIRS_SETTABLE))).replace("__UIV__", APP_VER_UI).replace("__APPTAG__", APP_RELEASE_TAG).replace("__TSKINDS__", json.dumps(list(TERM_SCALE_KINDS))).replace("__PTSTAGES__", json.dumps([list(x) for x in PT_STAGES])).replace("__PTPAIRS__", json.dumps([list(x) for x in PT_PAIRS])).replace("__HUBSORT__", json.dumps({"default": HUB_SORT_DEFAULT, "key": HUB_SORT_KEY})).replace("__SAMPLERCHAIN__", json.dumps(SAMPLER_CHAIN.split(";"))).replace("__MOODS__", json.dumps(mood_icon_names())).replace("__NETWHY__", json.dumps(NET_WHY)).replace("__PROVMARKS__", json.dumps(list(dict.fromkeys(DEFAULT_PROVIDER_EMOJI.values()))))
 
 
 def viewer_html():
@@ -79251,6 +79511,13 @@ def direct_probe(req):
     b = bytes(req or b"").strip()
     return not b or re.fullmatch(rb"[{]\s*[}]", b) is not None
 
+
+def direct_title(port, s=None):
+    """What a direct request is called: "Direct Server 2" by its card, "Direct :1240" on a port no card has."""
+    s = slot_for_port(port) or {} if s is None else s
+    return ("Direct Server %s" % re.sub(r"(?i)^slot", "", str(s["id"]))) if s.get("id") else "Direct :%d" % port
+
+
 def slot_gpu_key(slot, gpu_ids):
     """Which card a slot counts as, for the priority gate.
 
@@ -80418,14 +80685,14 @@ class ProxyManager:
                 log_error("proxy", "record-keeping failed after the reply was sent: %s"
                           % traceback.format_exc(limit=3))
 
-    def report_direct(self, port, path, req, resp, status, ctype, cenc, ms, cut=False):
+    def report_direct(self, port, path, req, resp, status, ctype, cenc, ms, cut=False, infl=()):
         """A DIRECT REQUEST'S ROW (v3.97 patch7): what the other PC sent to a server's own port, through the LAN relay -
         recorded as a provider's is: "Direct Server 2" on the server's port, the reply's text beneath (a decision's
         answers as Decisions rows show them, a refusal's reason), the pair in the payload viewer. Counted in no
-        provider's statistics."""
+        provider's statistics - and in its model's speed, as a provider's is (v3.99 patch5, item 3). infl: the titles at the server
+        as it began, itself among them."""
         s = slot_for_port(port) or {}
-        rt = {"title": ("Direct Server %s" % re.sub(r"(?i)^slot", "", str(s["id"]))) if s.get("id") else "Direct :%d" % port,
-              "server": str(port), "emoji": DIRECT_MARK, "id": None, "direct": True, "slot": s.get("id")}
+        rt = {"title": direct_title(port, s), "server": str(port), "emoji": DIRECT_MARK, "id": None, "direct": True, "slot": s.get("id")}
         below, dec, got = [], None, {"said": "", "think": "", "usage": None, "timings": None, "json": None}
         if cenc and cenc.lower() != "identity":
             below.append("the answer came %s-compressed - not read" % cenc)
@@ -80456,6 +80723,14 @@ class ProxyManager:
             below.append(" ".join(got["said"].split())[:DIRECT_SAID])
         if cut:
             below.append("the answer was over %d MiB - read in part" % (DIRECT_KEEP >> 20))
+        if status < 400 and s.get("id"):
+            try:
+                _lim = watch_limit(json.loads(bytes(req or b"").decode("utf-8", "replace")), None, {})
+            except Exception:
+                _lim = {}
+            model_speed_note({"slotId": s["id"]}, {"infl": infl, "limit": _lim}, got["timings"] if dec is None else
+                             {"prompt_n": (usage or {}).get("prompt_tokens") or 0, "prompt_ms": ms}, (usage or {}).get("completion_tokens") or 0,
+                             basalt_ckpt_delay(s["id"]) or 0.0)
         return self.report(rt, got["think"], usage, got["timings"], ms, 0, req_body=req or b"",
                            streaming="event-stream" in str(ctype or "").lower(),
                            resp_text=got["said"] or bytes(resp or b"").decode("utf-8", "replace"), decision=dec, below=below)
@@ -80581,7 +80856,7 @@ class ProxyManager:
                             "model": _pe.get("model") or os.path.basename(model_path_for_port(rt.get("server")) or ""),
                             "fl": _pe.get("fl"), "in": _pe.get("in")})],
                             log_dir(), SESSION_STAMP):
-                        sse_notify("repeats", scope="host")
+                        sse_notify("repeats")
                 except Exception:
                     pass                # the record is missed; the row is still written
                 try:
@@ -80814,6 +81089,14 @@ def _mk_mirror_handler(mgr, port):
             pass
 
         def _pass(self):
+            self._tok = None                    # its place among the requests at this server, left however it ends
+            try:
+                self._relay()
+            finally:
+                if self._tok is not None:
+                    watch_leave(port, self._tok)
+
+        def _relay(self):
             if mgr.allow is not None and self.client_address[0] not in mgr.allow:
                 self.send_response(403); self.send_header("Connection", "close"); self.end_headers()
                 log_error("proxy", "rejected %s on server port :%d (not in IP allowlist)" % (self.client_address[0], port))
@@ -80827,6 +81110,9 @@ def _mk_mirror_handler(mgr, port):
             # as it comes - and its row is written on the record worker once the answer has ended
             keep = bytearray() if self.command == "POST" and self.path.split("?", 1)[0] in DIRECT_PATHS else None
             t0 = time.monotonic()
+            # among the requests at this server while it runs, as a provider's (v3.99 patch5, item 3): two side by side are no measure
+            # of a model's speed, whoever sent them
+            self._tok, infl = watch_enter(port, direct_title(port)) if keep is not None else (None, ())
             hdrs = {k: v for k, v in self.headers.items() if k.lower() not in ("host", "connection", "content-length")}
             if body is not None:
                 hdrs["Content-Length"] = str(len(body))
@@ -80863,7 +81149,7 @@ def _mk_mirror_handler(mgr, port):
                 if keep is not None:
                     mgr.later(mgr.report_direct, port, self.path.split("?", 1)[0], body or b"", bytes(keep), r.status,
                               r.getheader("Content-Type") or "", r.getheader("Content-Encoding") or "",
-                              round((time.monotonic() - t0) * 1000), cut=len(keep) >= DIRECT_KEEP)
+                              round((time.monotonic() - t0) * 1000), cut=len(keep) >= DIRECT_KEEP, infl=infl)
         do_GET = do_POST = do_PUT = do_DELETE = do_OPTIONS = do_PATCH = _pass
 
         def do_HEAD(self):
@@ -81564,6 +81850,9 @@ def api_provider_edit(body):
 
 def api_provider_move(body):
     cfg = load_config()
+    _why = net_why(cfg, "prov", str(body.get("toSlot") or ""))
+    if _why:
+        return {"error": _why}
     prov = None
     for s in cfg.get("slots", []):
         pr = s.get("providers", []) or []
@@ -83029,9 +83318,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/rt-open": api_rt_open,                                               # the Runtimes' addresses (v3.98 patch33)
             "/api/diag": api_diag, "/api/diag-report": api_diag_report,       # Server > Host > JEV Diagnostics (v3.91 patch1)
             "/api/diag-backfill": api_diag_backfill,
-            "/api/repeats": api_repeats, "/api/repeats-report": api_repeats_report,   # Server > Host > Repeat Watch
-            "/api/repeats-backfill": api_repeats_backfill,                             # (v3.98 patch4)
-            "/api/scene-react": api_scene_react,                                       # Server > Host > Scene Reactions (v3.98 patch33)
+            "/api/repeats-backfill": api_repeats_backfill,                             # Server > Host > Repeat Watch's host-only one (v3.98 patch4)
             "/api/gpu-edit": api_gpu_edit, "/api/recommend": api_recommend,
             "/api/sampler-edit": api_sampler_edit,
             "/api/provider-sampler": api_provider_sampler,
@@ -83102,6 +83389,10 @@ class Handler(BaseHTTPRequestHandler):
         # its tts spool when it has no audio. The game's next line waits for that click as for one on the host, at
         # most AQ_CAP_S. /api/tts-thought, a thought's own door since patch147, went with it: a click on a thought is
         # a click on the queue.
+        # a viewer's answer is masked there, or less: Server > Host > Performance Test (v3.98 patch45), Repeat Watch, Scene Reactions and On Their
+        # Mind (v3.99 patch5, item 5)
+        SCOPED_DOORS = {"/api/perftest": api_perftest, "/api/repeats": api_repeats, "/api/repeats-report": api_repeats_report,
+                        "/api/scene-react": api_scene_react}
         REMOTE_POST_OK = {"/api/tail", "/api/client-error", "/api/paint-fault", "/api/heartbeat", "/api/bye",
                           "/api/perf",                 # a Remote Access page's timings, its address never written (v3.98 patch47)
                           "/api/tts-played",
@@ -83126,7 +83417,10 @@ class Handler(BaseHTTPRequestHandler):
                           # page sending a sample to the panel PC's speakers
                           "/api/tts-audition",
                           # the Performance Test's results and history - its door refuses Run and Stop (v3.98 patch45)
-                          "/api/perftest"}
+                          "/api/perftest",
+                          # Repeat Watch and its report, made in memory; Scene Reactions' and On Their Mind's Overview, for the acts
+                          # REMOTE_REACT_ACTS names (v3.99 patch5, item 5)
+                          "/api/repeats", "/api/repeats-report", "/api/scene-react"}
         if getattr(self, "_scope", "host") == "remote":
             if self.path not in REMOTE_POST_OK:
                 self._send(403, "application/json", '{"error":"read-only remote session - this action is host-only"}'); return
@@ -83142,6 +83436,9 @@ class Handler(BaseHTTPRequestHandler):
             if (self.path == "/api/perftest"
                     and str((body if isinstance(body, dict) else {}).get("action", "")) not in PT_READ_ACTS):
                 self._send(403, "application/json", '{"error":"read-only remote session - the Performance Test runs on the host"}'); return
+            if (self.path == "/api/scene-react"
+                    and str((body if isinstance(body, dict) else {}).get("act") or "state") not in REMOTE_REACT_ACTS):
+                self._send(403, "application/json", '{"error":"read-only remote session - this action is host-only"}'); return
             if (self.path == "/api/converter"
                     and str((body if isinstance(body, dict) else {}).get("action", "")) not in REMOTE_CONV_ACTS):
                 self._send(403, "application/json", '{"error":"read-only remote session - this action is host-only"}'); return
@@ -83174,8 +83471,8 @@ class Handler(BaseHTTPRequestHandler):
             with _lk:                 # serialize all mutating endpoints: no lost updates
                 if self.path == "/api/tail":
                     out = api_tail(body, getattr(self, "_scope", "host"))
-                elif self.path == "/api/perftest":       # Server > Host > Performance Test, a viewer's masked (v3.98 patch45)
-                    out = api_perftest(body, getattr(self, "_scope", "host"))
+                elif self.path in SCOPED_DOORS:
+                    out = SCOPED_DOORS[self.path](body, getattr(self, "_scope", "host"))
                 elif self.path in routes:
                     out = routes[self.path](body)
                 elif self.path == "/api/creator-save":
@@ -83440,7 +83737,7 @@ PAGE = """<!doctype html>
   .cli-eff { font-size:11.5px; font-weight:700; } .cli-in { color:var(--ok); } .cli-wait { color:var(--warn); }
   /* A CLIENT'S PAGE IN ITS HOST'S FRAME: the page alone - the host's drawer says whose it is */
   html.framed header, html.framed nav, html.framed #stacklog, html.framed #navfly,
-  html.framed [data-hostonly]:not(#tab-audio [data-hostonly]), html.framed #srv-top, html.framed #aud-top,
+  html.framed [data-hostonly]:not(#tab-audio [data-hostonly]), html.framed [data-noframe], html.framed #srv-top, html.framed #aud-top,
   html.framed #uibadge, html.framed #hbsub-converter, html.framed #convpane, html.framed #hbsub-calib, html.framed #calibpane { display:none !important; }
   /* A CLIENT'S AUDIO ON ITS HOST (v3.97 patch7): its pages whole - the host is trusted - and what Audio control does
      not allow inert (faGate); the relay and the client decide again */
@@ -83570,7 +83867,7 @@ PAGE = """<!doctype html>
   input.txt { width:100%; font-family:Consolas,monospace; font-size:12.5px; }
   button { background:var(--acc); color:#08131f; border:0; border-radius:8px;
            padding:7px 16px; font-size:13px; font-weight:600; cursor:pointer; }
-  body.remoteview [data-hostonly] { display:none !important; }
+  body.remoteview [data-hostonly], body.remoteview [data-noview] { display:none !important; }
   body:not(.remoteview) [data-remoteonly] { display:none !important; }
   /* THE NETWORK GUIDE (v3.97 patch5): the setups to pick from, their pictures, their steps */
   #ugpane-net .ngpick { display:grid; grid-template-columns:repeat(auto-fit,minmax(210px,1fr)); gap:12px; margin:14px 0 4px; }
@@ -83591,6 +83888,8 @@ PAGE = """<!doctype html>
   #ugpane-net .ngterm > b, #ugpane-yaml .ngterm > b { color:#fff; }
   #ugpane-net .ngterm > span, #ugpane-yaml .ngterm > span { color:#c3c9d2; }
   #ugpane-net .ngports { display:grid; grid-template-columns:auto auto 1fr; gap:6px 18px; line-height:1.6; margin-top:10px; }
+  #ugpane-net .ngports.nglinks { grid-template-columns:minmax(150px, 1.6fr) auto auto minmax(140px, 1.6fr); }
+  #ugpane-net .ngports.nglinks > b { font-family:inherit; white-space:normal; font-weight:600; }
   #ugpane-net .ngports > b { color:#fff; font-family:Consolas,ui-monospace,monospace; white-space:nowrap; }
   #ugpane-net .ngports > span { color:#c3c9d2; }
   #ugpane-net .ngports > .h { color:var(--dim); font-size:11.5px; text-transform:uppercase; letter-spacing:.06em; }
@@ -83751,50 +84050,51 @@ PAGE = """<!doctype html>
             padding:8px 10px; font-size:11.5px; white-space:pre-wrap; color:var(--dim);
             height:170px; overflow:auto; margin:10px 0 0; display:none; }
   /* ---- Live Network: top-down layout, drop zones, trace glow ---- */
-  .netwrap { position:relative; padding:16px 6px 8px; overflow-x:auto; }
+  /* ONE GRID (v3.99 patch5, item 1): each group an area of its own 48 px from the next, a card's servers 24 px apart, every link 32 px,
+     every stack 8 px, one box width - --nw a card's, a server's and an audio box's, --pw a provider's, --sh a server box's height: netSizes */
+  .netwrap { position:relative; display:flex; flex-direction:column; align-items:safe center; gap:48px; padding:16px 12px; overflow-x:auto; }
   .netwrap.netbusy { pointer-events:none; opacity:.72; }
-  .netlines { position:absolute; left:0; top:0; width:100%; height:100%; pointer-events:none; z-index:0; overflow:visible; }
-  .netband { position:relative; z-index:1; display:flex; justify-content:center; align-items:flex-start;
-             gap:20px; flex-wrap:wrap; }
-  .netband + .netband { margin-top:64px; }
-  /* a cluster per GPU: the GPU over its own servers, clusters side by side (patch35 item 14) */
-  /* the hardware's clusters wrap among themselves; the audio column keeps its place beside them (v3.99 patch4, item 1) */
-  .netband.netclus { flex-wrap:nowrap; gap:56px 64px; }
-  .nethw { display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-start; gap:56px 64px; min-width:0; }
-  @media (max-width:900px) { .netband.netclus { flex-wrap:wrap; } }
+  .netwrap > div { position:relative; z-index:1; }
+  .netlines { position:absolute; left:0; top:0; pointer-events:none; z-index:0; overflow:visible; }      /* as large as what scrolls: drawNetLines */
+  .nettop, .netrow { display:flex; justify-content:center; align-items:flex-start; gap:48px; }
+  .netlow { display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-start; gap:24px; max-width:100%; }
+  .netmain, .netrail { display:flex; flex-direction:column; align-items:center; gap:48px; }
+  .netrail { flex:none; }
   .netclu { display:flex; flex-direction:column; align-items:center; }
-  .netcrow { display:flex; justify-content:center; align-items:flex-start; gap:20px; margin-top:64px; }
-  /* the servers with no GPU shown: a cluster with no box, at its line's foot - in line with a GPU's servers beside it
-     (v3.98 patch60, item 12; the owner, 20 Dec 13:52: "I see zero reason to show no GPU box in any case") */
-  .netclu.netloose { align-self:flex-end; }
-  /* nothing linked yet: the servers' own row, 64 px under the GPUs' (.netband + .netband), centred (v3.99) */
-  .netsrvrow .netcrow { margin-top:0; }
+  .netcrow, .nethead, .netfl { display:flex; justify-content:center; align-items:flex-start; gap:24px; }
+  .netcrow { margin-top:32px; }
+  /* what no line leads to yet, at the top: the cards and the CPU, under them the servers with no card */
+  .netfree { display:flex; flex-direction:column; align-items:center; gap:32px; flex:none; }
+  .netfs { display:flex; flex-direction:column; align-items:center; gap:24px; }
+  /* the sizes are read off a copy nobody sees: the widest title, then a server box's height at that width */
+  .netwrap.netsize { position:absolute; left:0; top:0; visibility:hidden; display:block; overflow:hidden; width:100%; height:0; }
+  .netsize.fit .netbox { width:max-content; }
+  .netsize.fit .netbox:not(.prov) .nb-s { display:none; }
   /* a provider on a server, switched off: kept there, greyed (v3.99) */
   .netbox.netoff { opacity:.38; filter:grayscale(1); }
-  .netcol { display:flex; flex-direction:column; align-items:center; gap:22px; }
+  .netcol { display:flex; flex-direction:column; align-items:center; gap:32px; }
   .netbox { position:relative; background:#12161d; border:none; border-radius:10px;
-            padding:8px 12px; width:max-content; min-width:172px; box-sizing:border-box; cursor:grab;
+            padding:8px 12px; width:var(--nw); box-sizing:border-box; cursor:grab;
             touch-action:none; user-select:none;
             transition:border-color .15s, box-shadow .15s, transform .1s; }
   /* the audio servers and their models (patch35 item 13; one column in the cards' band since v3.99 patch4, item 1): each title lit in
      its server's colour while it is loaded on the hardware named over it */
   .netaudone { flex:none; }
-  .netaudone .netcrow { margin-top:4px; }
-  .netcol.netaud { gap:8px; align-items:stretch; }
-  .netbox.aud { min-width:172px; width:auto; padding:14px 12px 5px; }
+  .netaudone .netcrow { margin-top:0; }
+  .netcol.netaud { gap:8px; align-items:stretch; width:var(--nw); }
+  .netbox.aud { width:auto; height:39px; padding:14px 12px 5px; }              /* a provider's height and type (v3.99 patch5) */
   .netbox.aud .nborig, .netbox.aud .nbhw { position:absolute; top:3px; font-size:9px; line-height:1; font-weight:600; }
   .netbox.aud .nborig { right:11px; letter-spacing:.3px; color:#5eead4; text-shadow:0 0 4px #5eead48c; }
   .netbox.aud .nbhw { left:12px; max-width:calc(100% - 54px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-bottom:2px; }
   .netbox.aud .nbaud { line-height:1.2; white-space:nowrap; }
   /* a model under its server, joined to it */
-  .netbox.aud.part { margin-left:18px; min-width:154px; }
-  .netbox.aud.part .nbaud-t { font-size:12px; }
-  .netbox.aud.part::before { content:""; position:absolute; left:-11px; top:-9px; width:9px; height:calc(50% + 9px); pointer-events:none;
+  .netbox.aud.part { margin-left:20px; }
+  .netbox.aud.part::before { content:""; position:absolute; left:-12px; top:-9px; width:10px; height:calc(50% + 9px); pointer-events:none;
     border-left:1.5px solid var(--nbc); border-bottom:1.5px solid var(--nbc); border-bottom-left-radius:6px; opacity:.55; }
   .netbox.aud.part + .netbox.aud.part::before { top:calc(-50% - 8px); height:calc(100% + 8px); }
   .netbox.aud.dragging::before { display:none; }
   .netbox .nbaud { display:flex; justify-content:space-between; align-items:baseline; gap:16px; }
-  .netbox .nbaud-t { font-weight:600; font-size:12.5px; color:#e8ecf2; }
+  .netbox .nbaud-t { font-weight:600; font-size:12px; color:#e8ecf2; }
   .netbox .nbports { font-size:11px; white-space:nowrap; cursor:help; }
   /* the answering port in the server's colour, the forwarded one grey (update 9) */
   .nbp { color:var(--dim); font-variant-numeric:tabular-nums; }
@@ -83835,14 +84135,17 @@ PAGE = """<!doctype html>
   .netbox .nb-s { font-size:11px; color:var(--dim); margin-top:2px;
                   white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .netbox .nb-r { position:absolute; right:10px; top:9px; font-size:11px; color:var(--dim); }
-  .netbox.prov { min-width:186px; padding:5px 12px; min-height:0; height:auto;
+  .netbox.srv { min-height:var(--sh); }
+  .netbox.srv .nb-s { white-space:normal; }
+  .netbox.srv .nb-m { overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.3; }
+  .netbox.prov { width:var(--pw); padding:5px 12px; height:39px;
                  display:flex; align-items:center; justify-content:space-between; gap:10px; }
   .netbox.prov .nb-t { line-height:1.2; display:flex; align-items:center; flex:1 1 auto; }
   .netbox.prov .nb-t { font-size:12px; padding-right:0; }
   .netbox.prov .nb-r { position:static; right:auto; top:auto; transform:none;
                        flex:0 0 auto; line-height:1.2; }
   /* one placement per provider (v3.97 patch6): another panel's grey here, saying where; one placed twice red */
-  .netbox.prov .nb-s { margin-top:0; flex:0 0 auto; }
+  .netbox.prov .nb-s { margin-top:0; flex:0 0 auto; max-width:150px; }
   .netbox.prov.fleettaken { opacity:.5; filter:grayscale(.85); }
   .netbox.prov.fleettaken .nb-t { color:var(--dim); }
   .netbox.prov .nbfleet { font-size:10.5px; color:#aeb6c4; cursor:help; }
@@ -83852,32 +84155,35 @@ PAGE = """<!doctype html>
                          letter-spacing:.3px; cursor:help; }
   .netbox.prov .nbfleet.nbdbl { color:#ff5d5d; font-weight:700; }
 
-  .netbox.dragging { opacity:.85; transform:scale(.97); box-shadow:0 0 0 1px var(--acc), 0 0 18px 2px var(--acc); }
+  .netbox.dragging { transform:scale(.97); box-shadow:0 0 0 1px var(--acc), 0 0 18px 2px var(--acc); }
   .netdrop { background:#0c0f14; box-shadow:0 0 14px -2px rgba(0,0,0,.8);
-             border:none; border-radius:10px; padding:8px; position:relative;
-             min-width:252px; box-sizing:border-box; min-height:38px; display:flex; flex-direction:column; gap:8px;
+             border:none; border-radius:10px; padding:8px 10px; position:relative;
+             min-width:var(--nw); box-sizing:border-box; min-height:55px; display:flex; flex-direction:column; gap:8px;
              align-items:center; transition:border-color .15s, box-shadow .15s, background .15s; }
   /* the working-principle hint: painted on the box's own background, centred both
      ways, and absolutely inset so a long sentence can never grow the box or spill
      out of it. pointer-events:none keeps every drag landing on the box itself.
      Rendered only while the box is empty - a dropped provider replaces it. (p39) */
-  /* a server's providers in columns of 8 to 12 (1 Dec) */
-  .netdrop .ndcols { display:flex; gap:8px; align-items:flex-start; }
-  .netdrop .ndcol { display:flex; flex-direction:column; gap:8px; }
+  /* a server's providers in columns (1 Dec), and the last band's */
+  .netwrap .ndcols { display:flex; gap:8px; align-items:flex-start; }
+  .netwrap .ndcol { display:flex; flex-direction:column; gap:8px; }
   .netdrop .nd-e { position:absolute; inset:0; display:flex; align-items:center;
                    justify-content:center; text-align:center; padding:4px 10px;
                    pointer-events:none; overflow:hidden; font-size:10.5px; line-height:1.3;
                    color:var(--acc);
                    text-shadow:0 0 8px rgba(77,163,255,.55), 0 0 14px rgba(77,163,255,.3); }
-  .netdrop.over { border-color:var(--acc); background:#111823; box-shadow:0 0 15px rgba(77,163,255,.45) inset; }
-  .netdock, .netdock.over { box-shadow:none !important; }
-  .netdock { border:none; border-radius:12px; padding:4px; transition:box-shadow .15s; }
-  .netdock.over { border-color:var(--acc); box-shadow:0 0 15px rgba(77,163,255,.45); }
-  /* an audio box over hardware: it takes it, or it does not */
-  .netdock.over.yes { box-shadow:0 0 18px 2px var(--acc) !important; }
-  .netdock.over.no { box-shadow:0 0 18px 2px var(--err) !important; }
-  .netpark { width:100%; }
-  .netpark.over { outline:none; border-radius:12px; box-shadow:none; }
+  /* A BOX PICKED UP (v3.99 patch5, item 4): what takes it stays lit, the rest dims; a place it may not go to is red under it, the reason
+     beside the box */
+  .netwrap.lift .netbox:not(.dragging) { opacity:.28; }
+  .netwrap.lift > div:has(.dragging) { z-index:2; }
+  .netwrap.lift .lit .netbox:not(.dragging) { opacity:1; }
+  .netwrap.lift .lit .netbox.srv, .netwrap.lift .lit.netdock .netbox { box-shadow:0 0 0 1px var(--acc), 0 0 16px -2px var(--acc) !important; }
+  .netcol.over.yes .netdrop, .netcol.over.yes .netbox.srv, .netdock.over.yes .netbox { box-shadow:0 0 18px 2px var(--acc) !important; }
+  .netwrap .over.no .netbox:not(.dragging) { opacity:1; }
+  .netdock.over.no .netbox, .netcol.over.no .netbox.srv { box-shadow:0 0 0 1px var(--err), 0 0 18px 2px var(--err) !important; }
+  .nettag { position:fixed; z-index:1000; pointer-events:none; max-width:min(340px, calc(100vw - 16px)); padding:7px 11px; border-radius:8px;
+            background:#1a1012; color:#ffb4b4; font-size:12.5px; line-height:1.45; box-shadow:0 0 14px 1px #000, 0 0 10px -2px var(--err); }
+  .netpark { max-width:100%; }
   /* trace glow: ramps up over 0.5s, pulses for 6s, fades out over the last 1s */
   /* ramp in over 0.5s, pulse for 6s, fade over the last 1s - only opacity moves, so the
      browser composites it instead of repainting a shadow, which is what made it judder */
@@ -86489,7 +86795,7 @@ body.tmaxidle #navfly { display: none; }
      of the panel's chrome that starts, stops or goes anywhere else */
   html.viewer header, html.viewer #navfly, html.viewer #stacklog, html.viewer #bootpane { display:none !important; }
   html.viewer nav > button:not(.vwp) { display:none !important; }
-  html.viewer main > div > .subtabs, html.viewer #pane-host > .subtabs, html.viewer #srepane > .subtabs, html.viewer #otmpane > .subtabs { display:none !important; }
+  html.viewer main > div > .subtabs, html.viewer #pane-host > .subtabs { display:none !important; }
   html.viewer #tsub-tts, html.viewer #tsub-ptipme, html.viewer #tsub-split { display:none !important; }   /* the Vision terminal is in a session's file (v3.98 patch45) */
   html.viewer .ddg-top, html.viewer [data-act="ddgCompile"], html.viewer [data-act="rpwCompile"] { display:none !important; }
   html.viewer.vwnone main > div:not(#vwempty), html.viewer:not(.vwnone) #vwempty { display:none !important; }
@@ -86635,7 +86941,7 @@ body.tmaxidle #navfly { display: none; }
   <img src="/icon.ico?v=210" style="width:26px;height:26px;border-radius:6px" alt=""><h1 title="Pure awesomeness">PandorumLLM</h1><span class="ver" id="ver" data-act="verClick" role="button" tabindex="0"></span>
   <span id="fleet-dot" style="font-size:17px" title="fleet status: not running">⚫</span>
   <div class="lcluster" id="lcluster">
-    <button class="go" id="launchAllBtn" data-hostonly onclick="launchAll(this)" title="start every LLM server - its Basalt servers first, one at a time - then the TTS server and the song server, and lip sync when it is set to start with Launch All"><span class="lletters"><span class="alt">L</span><span class="alt">a</span><span class="alt">u</span><span class="alt">n</span><span class="alt">c</span><span class="alt">h</span></span><span class="lall">All</span><svg class="arcsvg" xmlns="http://www.w3.org/2000/svg"></svg></button>
+    <button class="go" id="launchAllBtn" data-hostonly onclick="launchAll(this)" title="start the TTS server and the song server, whose models only pass through RAM, then every LLM server - the Basalt servers first, one at a time - and lip sync when it is set to start with Launch All"><span class="lletters"><span class="alt">L</span><span class="alt">a</span><span class="alt">u</span><span class="alt">n</span><span class="alt">c</span><span class="alt">h</span></span><span class="lall">All</span><svg class="arcsvg" xmlns="http://www.w3.org/2000/svg"></svg></button>
     <div class="lrow">
       <button class="go" id="launchBtn" data-hostonly onclick="launchStack(this)" title="start every server card with its chosen model"><span class="alt">L</span><span class="alt">L</span><span class="alt">M</span><svg class="arcsvg" xmlns="http://www.w3.org/2000/svg"></svg></button>
       <button class="go" id="launchTtsBtn" data-hostonly onclick="launchTts(this)" title="start the TTS server with the chosen voice"><span class="alt">T</span><span class="alt">T</span><span class="alt">S</span><svg class="arcsvg" xmlns="http://www.w3.org/2000/svg"></svg></button>
@@ -86675,21 +86981,21 @@ body.tmaxidle #navfly { display: none; }
 </nav>
 <main>
   <div id="tab-servers" style="display:none">
-    <div class="subtabs" id="srv-top">
+    <div class="subtabs" id="srv-top" data-noview>
       <button id="ssub-host" class="on" onclick="showSsub('host')">Host</button>
       <button id="ssub-client" onclick="showSsub('client')">Client</button>
       <button id="ssub-launcher" onclick="showSsub('launcher')">Launcher File</button>
     </div>
     <div id="pane-host">
     <div class="subtabs">
-      <button id="ssub-slots" class="on" onclick="showSsub('slots')">Servers</button>
-      <button id="ssub-inspect" onclick="showSsub('inspect')">Server Editor</button>
-      <button id="ssub-stats" onclick="showSsub('stats')">Server Statistics</button>
+      <button id="ssub-slots" class="on" data-noview onclick="showSsub('slots')">Servers</button>
+      <button id="ssub-inspect" data-noview onclick="showSsub('inspect')">Server Editor</button>
+      <button id="ssub-stats" data-noview onclick="showSsub('stats')">Server Statistics</button>
       <button id="ssub-ptest" onclick="showSsub('ptest')">Performance Test</button>
       <button id="ssub-dec" data-hostonly onclick="showSsub('dec')">JEV Diagnostics</button>
-      <button id="ssub-rep" data-hostonly onclick="showSsub('rep')">Repeat Watch</button>
-      <button id="ssub-sre" data-hostonly onclick="showSsub('sre')">Scene Reactions</button>
-      <button id="ssub-otm" data-hostonly onclick="showSsub('otm')">On Their Mind</button>
+      <button id="ssub-rep" data-noframe onclick="showSsub('rep')">Repeat Watch</button>
+      <button id="ssub-sre" data-noframe onclick="showSsub('sre')">Scene Reactions</button>
+      <button id="ssub-otm" data-noframe onclick="showSsub('otm')">On Their Mind</button>
       <button id="ssub-ptm" data-hostonly onclick="showSsub('ptm')">Player Tags &amp; Mood</button>
     </div>
     <div class="row" id="srv-row" style="margin:-4px 0 10px">
@@ -86947,6 +87253,8 @@ if (FRAMED) {
 // .pls file: what the panel's functions said for that session when the file was made. Nothing below this block knows
 // which it is, but for the few places marked VIEWER: the painters are the panel's.
 const VIEWER = !!window.__PLS_VIEWER;
+// a page to look at: a session's file, or a Remote Access page (v3.99 patch5, item 5) - no setting, nothing chosen live, added or deleted
+function lookOnly() { return VIEWER || pageIsRemote(); }
 const VW = { sessions: [], cur: -1, page: "term", at: { dashboard: 0, thinking: 0, vision: 0 }, settings: {}, note: "", asked: {}, faults: [] };
 // a page: its id (the panel's VIEWER_PARTS), its name, the panel's own tab, its mark and its name on a narrow screen
 const VW_PAGES = [["term", "Proxy Terminal", "dashboard", "&#9636;", "Terminal"], ["jev", "JEV Diagnostics", "dec", "&#129517;", "JEV"],
@@ -87431,7 +87739,7 @@ function showPsub(s) {
 const PERM_TREE = {
   host: [
     ["FLEET AND SERVERS", [
-      "Launch / Terminate / Exit the fleet - Launch All, the LLM button and a Basalt card's Start start Basalt servers first and one at a time; a llama.cpp server on a Basalt server's card is stopped first, only after you say yes, and started again once Basalt serves or fails - a Basalt server serves once its log says its weights are loaded; before a Basalt start the RAM check reads again every 10 s, five times, then refuses the start",
+      "Launch / Terminate / Exit the fleet - Launch All starts the TTS server and the song server first, side by side where the free RAM holds both model files, the rest once they have let it go, and lip sync last; of the servers, Launch All, the LLM button and a Basalt card's Start start the Basalt ones first and one at a time; a llama.cpp server on a Basalt server's card is stopped first, only after you say yes, and started again once Basalt serves or fails - a Basalt server serves once its log says its weights are loaded; before a Basalt start the RAM check reads again every 10 s, five times, then refuses the start",
       "Create & edit launcher templates (.ps1)",
       "Assign launchers, swap models",
       "Edit sampler params, reset them, thinking source",
@@ -87471,7 +87779,7 @@ const PERM_TREE = {
       "Python's Update: the panel closes, winget - Windows' own installer - installs it from python.org, and the panel starts again; the llama.cpp and audio.cpp servers keep running - the Lip Sync server, which runs on the panel's Python, is stopped by hand first. The panel keeps the package id and the version winget installed at its asking, to tell one updated outside it",
       "Before the panel starts, the launcher checks Python and PowerShell 7 and says what it found; its Install Python starts winget",
       "Install receipts: install-receipts.json in the panel's folder - written only at the end of an install the panel ran, from the files it checked; at each start the files' sizes and times are compared, and by content before Log > Save. No paths, names or addresses; nothing is sent anywhere. A receipt is an install's Install ID",
-      "The verifier: every engine, Python and tool the panel installs matched against the release the panel would install for it, file by file by SHA-256 - its match record beside the receipts in install-receipts.json. After each install from the files it checked, at each start in the background, and when a server, the TTS, the Song Generator or a Build starts (a difference said, the start goes on); Verify All on each Backend Engines page. An install with no record is matched against its release once - downloaded from its publisher into logs\\_verify, checked against its sha256, compared and deleted. Nothing on an install is changed but Python's compiled caches; the panel's own Python is matched against python.org's installer, its packages unpacked by Windows' msiexec /a into a scratch folder - nothing installed, nothing registered",
+      "The verifier: every engine, Python and tool the panel installs matched against the release the panel would install for it, file by file by SHA-256 - its match record beside the receipts in install-receipts.json. After each install from the files it checked, at each start in the background, and when a server, the TTS, the Song Generator or a Build starts (a difference said, the start goes on); Verify All on each Backend Engines page. An install with no record is matched against its release once - downloaded from its publisher into logs\\_verify, checked against its sha256, compared and deleted. Nothing on an install is changed but Python's compiled caches; the panel's own Python is matched against python.org's installer - and the packages that carries inside itself, from python.org's folder for that version - its packages unpacked by Windows' msiexec /a into a scratch folder - nothing installed, nothing registered",
       "The start-up screen, before the panel opens, at every start: what this install lacks to run - PowerShell 7, the llama.cpp build the cards found want (CUDA for NVIDIA cards, Vulkan for others, both for both), a port in use - each installed there as Backend Engines installs it, its file droppable there too; not whether a newer release is out",
       "PandorumLLM's own files matched at each start against its release's manifest.sha256.txt, and after its own update as the update's last stage",
       "From v3.97 Beta, its own Update updates that install in place, as every update does: your settings stay where they are, and each card's own launcher is written again from the card at the first start",
@@ -87494,7 +87802,7 @@ const PERM_TREE = {
       "huggingface.co: models, their cards and lists - each file against the sha256 its publisher states",
       "PyPI's file host: the Converter's and Basalt's Python packages - the Converter's each against the sha256 PyPI publishes, Basalt's each against the sha256 its uv.lock holds",
       "pypi.org: a package's own record - its files and their sha256 - read only when a Basalt release's requirements.txt or llama.cpp's converter names a version the panel's lock does not carry; nothing else of PyPI is asked",
-      "python.org: the installer of the panel's own Python's version, for the verifier alone - checked against the sha256 python.org states",
+      "python.org: the installer of the panel's own Python's version, for the verifier alone - checked against the sha256 python.org states; its core, exe and lib packages, which have none, only with the Python Software Foundation's signature, checked by Windows",
       "winget, Windows' own installer: Python, from python.org - checked by winget against its package record's sha256",
       "Their files come from those sites' own file hosts too: githubusercontent.com, and Hugging Face's cdn hosts and xethub.hf.co",
       "Your AI PC's panel, on the LAN: a second PC reads the GitHub release answers it keeps, instead of asking GitHub",
@@ -87509,6 +87817,8 @@ const PERM_TREE = {
            "Hub, read-only: Search, model cards, trees, file lists and header checks, of language and decision models alike - the host reads huggingface.co for them; nothing downloads",
            "Hub > Converter's History, masked, and How different's details of a Calibration test whose card it sees - names and figures, never a path",
            "Server > Host > Performance Test: its results and history, the files by their names - Run and Stop are the host's",
+           "Server > Host > Repeat Watch, whole, masked: its report is saved by the viewer's own browser, nothing of it written on the host - reading earlier sessions' logs is the host's",
+           "Server > Host > Scene Reactions and On Their Mind: their Overview, masked, of any play session kept - never their settings or prompts, nor a session chosen live or deleted, nor what characters were asked to tell changed",
            "The Payload window's Save to file: the record as one page, packed by the host and sent to the viewer's browser - the host keeps nothing",
            "Read-only - changes nothing on the host, but for the Remote PC's Lip Sync import",
            "Sees the panel version and whether an update is available - the update itself can only be started on the host",
@@ -87746,7 +88056,7 @@ function showTab(t) {
     $("tab-"+x).style.display = x === t ? "" : "none";
     $("nav-"+x).classList.toggle("on", x === t);
   });
-  if (t === "servers") { loadModels(true).then(function() { showSsub(curSsub || "slots"); }); }   // whichever sub-tab was open, not slots (patch14)
+  if (t === "servers") { (pageIsRemote() ? Promise.resolve() : loadModels(true)).then(function() { showSsub(curSsub || "slots"); }); }   // whichever sub-tab was open, not slots (patch14)
   if (t === "provmgmt") showPmSub(curPmSub);
   if (t === "hub") {                              // the models here are part of the page (v3.91 patch3)
     showHbSub(curHbSub);                          // the subtab left open (v3.98 patch7)
@@ -88665,9 +88975,13 @@ function renderPtGuide() {
         B("Community runs") + " are other people's machines and Basalt's own fixtures - a reference, not a target. Greyed when the installed Basalt ships none for the model and card."]))
     + hgStep(7, "History", "The newest 50 results are kept in the panel's Performance Test folder. Each mode's " + B("Result") + " menu lists its own, newest first, each opening as it was run; " + B("Compare with") + " lays an earlier one beside it.");
 }
+// WHAT A REMOTE ACCESS PAGE HAS OF SERVER (v3.99 patch5, item 5): the pages it may read, and no others. The tab was the host's whole, so the
+// Performance Test's results, a viewer's since v3.98 patch45, had no way in
+const VIEW_SSUBS = ["rep", "sre", "otm", "ptest"];
 function showSsub(s) {
   const own = ["slots", "inspect", "stats", "ptest", "dec", "rep", "sre", "otm", "ptm"], reads = own.slice(4);    // reads: the pages of the host's logs and scenes
   if (s === "host" || (FRAMED && (s === "client" || s === "launcher" || reads.indexOf(s) >= 0))) s = curHsub;
+  if (pageIsRemote() && !VIEWER && VIEW_SSUBS.indexOf(s) < 0) s = VIEW_SSUBS[0];
   const host = own.indexOf(s) >= 0;
   if (host) curHsub = s;
   curSsub = s;
@@ -89178,7 +89492,7 @@ function renderNetGuide() {
         + "alone. <b>1 PC setup</b> names this PC itself.")
     + t("Remote Access", remote + ": on, any PC on your local network may open this panel’s page read-only, and a host may read it as "
         + "its client. It takes effect at once. It opens the panel page alone - SkyrimNet’s ports follow the Remote PC.")
-    + t("The read-only view", "Live Network, the providers, the Proxy terminals, the Hub and the Song and Sample Vaults - nothing can be "
+    + t("The read-only view", "Live Network, the providers, the Proxy terminals, the Hub and the Song and Sample Vaults, and of Server the Performance Test’s results, Repeat Watch and what Scene Reactions and On Their Mind read - nothing can be "
         + "changed, and the host’s addresses, folders and GPU serials never leave it. A line, a thought or a song clicked there plays "
         + "on that PC, and a vault file can be saved to its Downloads folder. The Remote PC’s own page offers providers.yaml too: "
         + "Proxy › SkyrimNet YAML, Add and Download.")
@@ -89192,7 +89506,17 @@ function renderNetGuide() {
     + t("Who is let in", "Only your local network: addresses in 10.x, 172.16-31.x and 192.168.x. Anything else is refused - a VPN’s "
         + "100.64.x and 169.254.x included. Use addresses, not PC names. " + L("Settings › Permissions › Permission Tree", "tree")
         + " lists what each side may do.")
-    + '</div>' + instHead("Ports") + '<div class="ngports">'
+    + '</div>' + instHead("What goes where on Live Network") + '<div class="ngports nglinks">'
+    + ["Box", "A server", "A graphics card", "The CPU"].map(function (x) { return '<span class="h">' + x + '</span>'; }).join("")
+    + [["Provider", "yes", "no", "no"], ["LLM server", "no", "yes", "no: how much of its model runs on the CPU is set on its server card"],
+       ["TTS, Transcription, Voice Cleaner, Sample Cleaner, Voice Check, Voice Splitter, Lip Sync", "no", "yes",
+        "yes, while the CPU is on under Hardware; the TTS with audio.cpp’s CPU build and enough free RAM"],
+       ["Song Generator, Voice Extractor, Voice Converter", "no", "yes", "no: the song server runs on cards alone"]].map(function (r) {
+        return '<b>' + r[0] + '</b>' + r.slice(1).map(function (x) { return '<span>' + x + '</span>'; }).join("");
+      }).join("")
+    + '</div><div class="hint" style="width:auto;line-height:1.7;margin-top:10px">Drag a box: what takes it stays lit, the rest dims. A provider goes on a server by the server’s box, '
+    + 'its field or any provider in it; a server or an audio box on a card by anything in that card’s area. Let go where it cannot go, a box keeps its link. Let go on an empty place, a provider '
+    + 'moves to the last row and a server to the unlinked hardware at the top; an audio box goes back.</div>' + instHead("Ports") + '<div class="ngports">'
     + '<span class="h">Port</span><span class="h">What</span><span class="h">Who calls it</span>'
     + '<b>' + esc(port) + '</b><span>the panel page' + (port === "50607" ? "" : " (50607 by default)") + '</span><span>a browser with Remote Access on; a host reading its client</span>'
     + '<b>1251-1300</b><span>the SkyrimNet providers, one port each</span><span>SkyrimNet - a provider placed on a server listens; one left unplaced does not</span>'
@@ -90045,18 +90369,20 @@ function srxOverviewHtml() {
     return '<option value="' + esc(s) + '"' + (s === SROV.session ? " selected" : "") + '>' + esc(srxStamp(s)) + '</option>';
   }).join("");
   return '<div class="card">' + srxLiveHtml(ss, st, c) + '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-start">'
-    + (sres ? srxDim(SRT.session) + '<select class="txt srxsre" id="srxov-sre" data-delfn="srxSessDelete" onchange="srxOvSre(this)"' + (VIEWER ? " disabled" : "") + '>' + sres + '</select>' : "")
+    + (sres ? srxDim(SRT.session) + '<select class="txt srxsre" id="srxov-sre"' + (lookOnly() ? "" : ' data-delfn="srxSessDelete"') + ' onchange="srxOvSre(this)"' + (VIEWER ? " disabled" : "") + '>' + sres + '</select>' : "")
     + srxDim("Log session") + '<select class="txt" id="srxov-session" onchange="srxOvPick(this)">' + logs + '</select>'
     + srxDim("Person") + '<input class="txt" id="srxov-person" style="width:150px" placeholder="a name" value="'
     + esc(SROV.person) + '" oninput="srxOvPerson(this)"></div>'
     + '<div id="srxov-counts" style="margin-top:8px;font-size:13px;color:var(--dim)">' + srxOvCountsHtml() + '</div></div>' + SRT.asks()
     + '<div id="srxov-cards">' + srxOvCardsHtml() + '</div>';
 }
-// the menu's choice makes that session live (the owner, 5a: "whatever each session includes gets changed")
+// the menu's choice makes that session live (the owner, 5a: "whatever each session includes gets changed") - on a page to look at it is only shown
 function srxOvSre(el) {
+  const show = function () { SROV.sre = el.value; SROV.session = ""; SROV.data = null; srxOvLoad(); };
+  if (lookOnly()) { show(); return; }
   srxCall({ act: "sessLive", sre: el.value }).then(function (r) {
     if (r && r.error) { uiAlert(r.error); }
-    SROV.sre = el.value; SROV.session = ""; SROV.data = null; srxOvLoad();
+    show();
   });
 }
 // THE DELETE WINDOW (showcase D, version 2): its facts in the page's inks; Delete red; Enter deletes nothing
@@ -90323,7 +90649,7 @@ function srxPaint() {
   const keep = wrap ? wrap.scrollTop : null, keepOl = ol ? ol.scrollTop : 0, keepPid = pane.getAttribute("data-pid");
   // TWO PAGES (v3.98 patch37): Overview, and Settings - the page as it was
   const at = document.activeElement, typed = at && pane.contains(at) && at.tagName === "INPUT" && at.type !== "range" && SRX.page === "overview" ? [at.id, at.selectionStart, at.selectionEnd] : null;
-  const tabs = '<div class="subtabs">' + [["overview", "Overview"], ["settings", "Settings"]].map(function (t) {
+  const tabs = lookOnly() ? "" : '<div class="subtabs">' + [["overview", "Overview"], ["settings", "Settings"]].map(function (t) {
     return '<button data-act="srxPage" data-page="' + t[0] + '"' + (SRX.page === t[0] ? ' class="on"' : "") + '>' + t[1] + '</button>';
   }).join("") + '</div>';
   if (SRX.page === "overview") {
@@ -90495,7 +90821,7 @@ function otmCard(c) {
     + (c.hint ? '<div class="srxroll"><b style="color:var(--acc)">Speaks First</b> ' + srxDim("a hint in SkyrimNet's own &quot;who speaks next&quot; decision") + "<br>" + srxHintHtml(c.hint) + '</div>' : "") + '</div>';
 }
 function otmAsksHtml() {
-  const d = SROV.data || {}, L = d.asks, live = d.live && !VIEWER;
+  const d = SROV.data || {}, L = d.asks, live = d.live && !lookOnly();
   if (!L) return "";
   return '<div class="card">' + ttsTitle("Asked to Tell", "What you asked a character to tell, warn or remind you of. It is taken from your own lines, or written here, and stays with the character "
       + "until you remove it. It is given at its first sign, until they have said it.")
@@ -90817,13 +91143,13 @@ function rpwCard(D) {
     + (D.repeats > D.rows_cap ? " · the newest " + D.rows_cap + " listed" : "") + '</div></div>'
     + (D.rows.length ? D.rows.map(rpwRow).join("") : '<div class="ddg-empty">No reply in this scope said again what its speaker said.</div>')
     + '</div>';
-  const n = (D.picked || []).length, r = RPW.report;
+  const n = (D.picked || []).length, r = RPW.report, far = pageIsRemote();
   h += (r && r.key === rpwKey() ? reportStrip(r, "rpw", "", "Repeat Watch", r.cases + " repeat" + (r.cases === 1 ? "" : "s")
           + " with the reply and the turn each repeated") : "")
     + '<div class="ddg-foot"><span>'
     + '<span>' + n + (n === 1 ? " session" : " sessions") + " · " + A.replies + " replies · the newest " + D.keep + " logs are kept"
     + '</span></span><button class="go ddg-compile" data-act="rpwCompile"' + (A.replies && !RPW.compiling ? "" : " disabled") + '>'
-    + ddgIco("file", 15) + '<span>' + (RPW.compiling ? "Compiling..." : "Compile report") + '</span></button></div>';
+    + ddgIco("file", 15) + '<span>' + (RPW.compiling ? (far ? "Making it..." : "Compiling...") : far ? "Save report" : "Compile report") + '</span></button></div>';
   return h + '</div></section>';
 }
 function rpwPaint() {
@@ -90851,7 +91177,8 @@ function rpwCompile() {
   const key = rpwKey();
   RPW.compiling = true; rpwPaint();
   post("/api/repeats-report", Object.assign({ model: RPW.model }, RPW.scope)).then(function (r) {
-    if (r && r.ok) RPW.report = Object.assign({ key: key }, r);
+    if (r && r.ok && pageIsRemote()) blobDownload(new Blob([r.md], { type: "text/markdown" }), r.name);      // nothing is written on the host (v3.99 patch5)
+    else if (r && r.ok) RPW.report = Object.assign({ key: key }, r);
     else uiAlert((r && r.error) || "the report could not be compiled");
   }).finally(function () { RPW.compiling = false; rpwPaint(); });
 }
@@ -100603,7 +100930,10 @@ const LINE = {
     // the repeat watch's row (v3.98 patch2): the panel's words around a line a character said before - a "fail" or an
     // "error" in the line it quotes is the character's, not a fault, so it is decided before the error words
     repeat:  { has: String.fromCodePoint(0x1F501) + " " },
-    err:     { rx: new RegExp("error|fail|timeout|refused", "i") },
+    // the panel's words for a fault, on a line that hangs on no record: a row under a record holds what a model or a
+    // character said - a direct request's reply - and a fault's own row wears the warning mark, rowfault above (v3.99
+    // patch5, item 2; the owner, 22 Dec 08:09: "how come some of these lines are red?" - replies with "failed" in them)
+    err:     { test: function (l) { return !/[\u251C\u2514]/.test(l) && /error|fail|timeout|refused/i.test(l); } },
     sep:     { rx: new RegExp("^[=]{6,}"), trim: true },
     iohead:  { rx: new RegExp("^--- (INPUT|OUTPUT) ---$"), trim: true },
     // the PandorumLLM terminal (v3.98 patch34): a script's line - the panel's mark, an emoji, a title and a colon -
@@ -101002,8 +101332,8 @@ function refChip(kind, id) {
   if (kind === "dlg")
     return ' <span class="refchip" data-act="proxyPayload" data-pid="' + esc(id)
       + '" title="open this request and its reply">' + esc(k.label) + "</span>";
-  if (kind === "rep")                  // a repeat's record, in the host's Server > Host > Repeat Watch (v3.98 patch4)
-    return pageIsRemote() || FRAMED ? ""
+  if (kind === "rep")                  // a repeat's record, in Server > Host > Repeat Watch (v3.98 patch4), a Remote Access page's too (v3.99 patch5)
+    return VIEWER || FRAMED ? ""
       : ' <span class="refchip" data-act="rpwRef" data-rid="' + esc(id)
         + '" title="open this reply&#39;s record in Server &gt; Host &gt; Repeat Watch">' + esc(k.label) + "</span>";
   return ' <span class="refchip" data-act="refJump" data-rkind="' + esc(kind)
@@ -101301,6 +101631,7 @@ function termFontStack(label) {
   return TERM_FONTS[0][1];
 }
 const TS_KINDS = __TSKINDS__;   // injected from TERM_SCALE_KINDS - one list, not two
+const NET_WHY = __NETWHY__;       // what a box of Live Network may be linked to: the panel's one table (v3.99 patch5, item 4)
 const PROV_MARKS = __PROVMARKS__;   // injected from DEFAULT_PROVIDER_EMOJI: every shipped provider's mark, one list (v3.97)
 // icon -> emotion, injected from TTS_MOOD so the panel cannot disagree with the log
 const MOOD_NAMES = __MOODS__;
@@ -101448,7 +101779,6 @@ function syncTextScalingButtons() {
 }
 let __termResizeT;
 window.addEventListener("resize", function() { clearTimeout(__termResizeT); __termResizeT = setTimeout(applyTermScale, 150); });
-window.addEventListener("resize", function() { if (curTab === "network") setTimeout(drawNetLines, 120); });
 /* ---------- terminal display toggles ---------- */
 // which pane may splice. splitd/splitt are panes, not feeds - each can be set to
 // the proxy, and syncSplitUI hides the button when it is not.
@@ -103818,6 +104148,8 @@ const HELPER_STEPS = [
   // or this host's providers on its Active clients' servers (v3.97 patch6)
   { id: "network", label: "Live Network complete", page: "network", el: ".netbox",
     bullets: st => ["In " + gl("Live Network", "network") + " link each server to a GPU, then drop providers into the server box that should run them - or press Recommended setup to have it done for you.",
+                    "While you drag a box, what takes it stays lit; over a place that does not, that place is red and says why, and the box goes back. Let go on an empty place, a provider or a server is unlinked. "
+                      + gl("The Network Guide", "net") + " lists what goes where.",
                     "The audio boxes beside the cards name what runs each: drag one onto a card or the CPU to change it. A server takes its models with it, but for those with hardware of their own; it counts from its next start.",
                     "A host whose providers run on its Active clients' servers is done too - " + gl("Live Network › Client", "netcli") + " shows them.",
                     "A provider placed on another panel shows \U0001F517 Host or \U0001F517 Client N and can't be placed here: SkyrimNet holds each provider once."],
@@ -103848,7 +104180,7 @@ const HELPER_STEPS = [
          "Vortex or a manual install: Create providers.yaml and copy it to " + YAML_FILE_AT + ", then tick this step yourself."]),
     ok: st => { const f = st.fleet || {}; return (st.settings || {}).onePC === false ? !!f.fetched : !!f.written; } },
   { id: "launched", label: "Servers launched \\u00b7 Find the [LLM] button and click!", page: "launch", el: "#launchBtn",
-    bullets: st => ["Press " + gl("[LLM]", "launch") + " in the launch cluster at the top - it starts every server card with its chosen model ([Launch] above it starts the TTS and song servers too).",
+    bullets: st => ["Press " + gl("[LLM]", "launch") + " in the launch cluster at the top - it starts every server card with its chosen model ([Launch] above it starts the TTS and the song server first, then these).",
                     "Each server opens its own window, and its box here turns green once it is serving."],
     ok: st => (st.slots || []).some(x => x.status && x.status.state === "serving") }
 ];
@@ -111259,8 +111591,8 @@ function headroomBoxes(d) {
                 + "their estimates on this machine - never guessed, never typed in.");
     if (h.seed) {
       out += hbox(h.n + " / " + h.need, "scored lines",
-                  "finished lines whose cap the ESTIMATE decided - the only lines "
-                  + "that can grade the estimator. Under " + h.need + " of them the "
+                  "finished lines whose cap the estimate or the guard decided - they "
+                  + "grade the estimator. Under " + h.need + " of them the "
                   + "seed headroom is used rather than a figure fitted off two lines.");
       out += hbox("seed", "not measured yet",
                   "no headroom has been learned from this machine yet, so a safe "
@@ -111274,15 +111606,15 @@ function headroomBoxes(d) {
                   + "the headroom is this number times the pad.");
       out += hbox("x " + Number(h.pad).toFixed(2), "pad",
                   "multiplied over the worst miss because the next line can always "
-                  + "miss by a little more - fixed at 1.10, i.e. 10% on top");
+                  + "miss by a little more - fixed at " + Number(h.pad).toFixed(2) + ", i.e. " + Math.round((h.pad - 1) * 100) + "% on top");
       out += hbox(h.n, "scored lines",
-                  "finished lines whose cap the ESTIMATE decided - only these can "
-                  + "grade the estimator. Lines held at the floor or the guard say "
-                  + "nothing about it, so they are not counted here.");
+                  "finished lines whose cap the estimate or the guard decided - they "
+                  + "grade the estimator. A line held at the floor says nothing about "
+                  + "it and is not counted here.");
       out += hbox(h.censored, "runaways",
-                  "scored lines that hit their cap: the model missed its "
+                  "lines of the same stretch that hit their cap: the model missed its "
                   + "end-of-content token, the line was cut and retried, and its true "
-                  + "length is unknown - it counts as needing AT LEAST its cap. The "
+                  + "length is unknown - counted here, never scored. The "
                   + "cap decides what such a line COSTS; the samplers decide how "
                   + "OFTEN it happens. On a Higgs build that retries itself "
                   + "(retry_on_token_limit), its own retry is counted here too.");
@@ -112897,7 +113229,7 @@ function netCard() {
     + '</span>'
     + '</div>'
     + '<div style="margin-top:10px">' + gpusCard() + '</div>'
-    + '<div id="netgraph" style="margin-top:10px">'+buildNet()+'</div>'
+    + '<div id="netgraph" style="margin-top:10px;position:relative"></div>'       // netDraw's
     + '<pre class="log" id="reco-log"' + (recoMsg ? ' style="display:block"' : '') + '>' + esc(recoMsg) + '</pre></div>';
 }
 // A provider's mark, as markup: its emoji - the panel's own providers theirs, from the list (v3.98 patch34; until
@@ -112930,60 +113262,66 @@ function provOriginHtml(p) {
   return '<span class="nborig" title="' + esc(p.origin === "plugin" ? (p.originOf || "a plugin") + "'s provider - a SkyrimNet plugin's" : o[2])
     + '" style="color:' + c + ';text-shadow:0 0 4px ' + c + '8c">' + esc(o[0]) + '</span>';
 }
-// A SERVER'S PROVIDERS IN COLUMNS (1 Dec, the owner: "stack in number of, say, 10"; "keep groups of the same plugin in
-// the same column if possible"; "core > plugin > pandorumllm. also when the providers still fit into a column, don't
-// start a new one"; 17:55: "moving other smaller groups to fit bigger ones with more providers into the same column").
-// SkyrimNet's own by port, then the plugins' - each plugin's together, plugins by their first port, each by port - then
-// the panel's own. Twelve or fewer: one column so. More: the groups - one longer than a column cut in column-long pieces
-// - fitted whole into the fewest columns of NET_COL_MAX that take them, the largest placed first; a column keeps the
-// order within it, and the columns stand in the order of their first group. Drawing only.
-const NET_COL_MAX = 12;
-function netProvCols(provs) {
-  const T = { core: 0, plugin: 1, pandorum: 2 };
+// A SERVER'S PROVIDERS IN COLUMNS (1 Dec, the owner: "keep groups of the same plugin in the same column if possible"; "core > plugin >
+// pandorumllm"; 17:55: "moving other smaller groups to fit bigger ones with more providers into the same column"). SkyrimNet's own by port,
+// then the plugins' - each plugin's together, plugins by their first port, each by port - then the panel's own.
+function netProvParts(provs) {                                // those groups, in that order
+  const T = { core: 0, plugin: 1, pandorum: 2 }, first = {};
   const tOf = function (p) { return p.origin in T ? T[p.origin] : 3; };
   const keyOf = function (p) { return p.origin === "plugin" ? "plugin:" + (p.originOf || p.title || p.id) : (p.origin || "other"); };
   const portOf = function (p) { return Number(p.port) || 1e9; };
-  const first = {};
   provs.forEach(function (p) { const k = keyOf(p); first[k] = Math.min(k in first ? first[k] : 1e9, portOf(p)); });
   const list = provs.map(function (p, i) { return { p: p, i: i }; }).sort(function (a, b) {
     return tOf(a.p) - tOf(b.p) || first[keyOf(a.p)] - first[keyOf(b.p)] || (keyOf(a.p) < keyOf(b.p) ? -1 : keyOf(a.p) > keyOf(b.p) ? 1 : 0)
       || portOf(a.p) - portOf(b.p) || a.i - b.i;
   }).map(function (x) { return x.p; });
-  if (list.length <= NET_COL_MAX) return list.map(provNetBox).join("");
-  const parts = [];                                // the groups in order, each at most a column long
+  const parts = [];
   list.forEach(function (p, i) {
-    const last = parts[parts.length - 1];
-    if (i && keyOf(p) === keyOf(list[i - 1]) && last.ps.length < NET_COL_MAX) last.ps.push(p);
+    if (i && keyOf(p) === keyOf(list[i - 1])) parts[parts.length - 1].ps.push(p);
     else parts.push({ at: parts.length, ps: [p] });
   });
-  const big = parts.slice().sort(function (a, b) { return b.ps.length - a.ps.length || a.at - b.at; });
-  const pack = function (m) {
-    const cols = [];
-    for (let j = 0; j < m; j++) cols.push({ n: 0, parts: [] });
+  return parts;
+}
+// The shortest stacks that c columns give (v3.99 patch5, item 1): {cols, rows}. The groups are fitted whole, the largest placed first; one is
+// cut only when it is longer than the stack, and never one of 8 or fewer. A column keeps the order within it, and the columns stand in the
+// order of their first group. Kept by what it was asked: the plan asks for the same servers many times over
+const NET_PACKS = new Map();
+function netPack(provs, c) {
+  const id = c + "|" + provs.map(function (p) { return p.id + (p.port || "") + (p.origin || ""); }).join(",");
+  if (NET_PACKS.has(id)) return NET_PACKS.get(id);
+  if (NET_PACKS.size > 2000) NET_PACKS.clear();
+  const whole = netProvParts(provs), n = provs.length;
+  let out = c === 1 ? [{ n: n, parts: whole }] : null;
+  for (let cap = Math.max(Math.ceil(n / c), Math.min(8, Math.max.apply(null, [0].concat(whole.map(function (g) { return g.ps.length; }))))); !out; cap++) {
+    const parts = [];
+    whole.forEach(function (g) { for (let i = 0; i < g.ps.length; i += cap) parts.push({ at: parts.length, ps: g.ps.slice(i, i + cap) }); });
+    const big = parts.slice().sort(function (a, b) { return b.ps.length - a.ps.length || a.at - b.at; });
+    const cols = Array.from({ length: c }, function () { return { n: 0, parts: [] }; });
     let tries = 0;
     const go = function (i) {
       if (i === big.length) return true;
       if (++tries > 20000) return false;
       const len = big[i].ps.length, seen = {};
-      for (let j = 0; j < m; j++) {
-        const c = cols[j];
-        if (c.n + len > NET_COL_MAX || seen[c.n]) continue;   // two columns as full are the same choice
-        seen[c.n] = true;
-        c.n += len; c.parts.push(big[i]);
+      for (const x of cols) {
+        if (x.n + len > cap || seen[x.n]) continue;            // two columns as full are the same choice
+        seen[x.n] = true;
+        x.n += len; x.parts.push(big[i]);
         if (go(i + 1)) return true;
-        c.n -= len; c.parts.pop();
+        x.n -= len; x.parts.pop();
       }
       return false;
     };
-    return go(0) ? cols : null;
-  };
-  let cols = null;
-  for (let m = Math.ceil(list.length / NET_COL_MAX); !cols; m++) cols = pack(m);   // a column a piece always fits
-  cols = cols.filter(function (c) { return c.n; }).map(function (c) {
-    return c.parts.sort(function (a, b) { return a.at - b.at; });
-  }).sort(function (a, b) { return a[0].at - b[0].at; });
-  return '<div class="ndcols">' + cols.map(function (c) {
-    return '<div class="ndcol">' + c.map(function (g) { return g.ps.map(provNetBox).join(""); }).join("") + '</div>';
+    if (go(0)) out = cols;
+  }
+  out = out.filter(function (x) { return x.n; }).map(function (x) { return { n: x.n, parts: x.parts.sort(function (a, b) { return a.at - b.at; }) }; })
+    .sort(function (a, b) { return a.parts[0].at - b.parts[0].at; });
+  const r = { cols: out, rows: Math.max.apply(null, [0].concat(out.map(function (x) { return x.n; }))) };
+  NET_PACKS.set(id, r);
+  return r;
+}
+function netProvCols(provs, c) {
+  return '<div class="ndcols">' + netPack(provs, c).cols.map(function (x) {
+    return '<div class="ndcol">' + x.parts.map(function (g) { return g.ps.map(provNetBox).join(""); }).join("") + '</div>';
   }).join("") + '</div>';
 }
 // A provider box in Live Network. Panel-called providers have no port to show, so the
@@ -113061,8 +113399,8 @@ function audPortSpan(p, key) {
 }
 // THE AUDIO COLUMN (v3.99 patch4, item 1; the owner, 22 Dec 05:15-05:21: "I don't want it to be constrained to a title and defined
 // field", "have the audio boxes column always in the same place next to GPUs"): the TTS, the Song Generator and Lip Sync, each with the
-// models loaded in it, in the cards' own band after the processor - no line to any hardware: a box says its own, in that hardware's
-// colour, and is linked by a drop on it. One list from the server, which also says what each box cannot be put on
+// models loaded in it, at the right of the graph - no line to any hardware: a box says its own, in that hardware's colour, and is linked
+// by a drop on it. One list from the server, which also says what each box cannot be put on
 const AUD_LC = { tts: "tts", song: "sg", ls: "ls" }, AUD_CTL = { tts: "tts", song: "sg", ls: "lips" };
 const AUD_STARTS = { tts: "the TTS server", song: "the song server", ls: "the lip-sync server" };
 function audBox(key) { return ((state && state.audioBoxes) || []).filter(function (b) { return b.key === key; })[0] || null; }
@@ -113074,8 +113412,7 @@ function audTip(b) {
     + (!audCanDrag(b) ? "" : "\\nDrag it onto a card" + (b.srv === "song" ? "" : " or the CPU") + " to change what runs it"
       + (part ? "; onto its server's, and it goes with the server again." : ": its models go with it, but for those with hardware of their own."));
 }
-function netAudCol(ink) {
-  const L = (state && state.audioBoxes) || [];
+function netAudCol(ink, L) {
   if (!L.length) return "";
   return '<div class="netclu netaudone"><div class="netcrow"><div class="netcol netaud">' + L.map(function (b) {
     const lc = AUD_LC[b.srv], c = "var(--lc-" + lc + ")", part = b.key !== b.srv, hw = hwName(b.at);
@@ -113093,18 +113430,10 @@ function netAudCol(ink) {
 function audDrop(b, hw) {
   const srv = audBox(b.srv) || {}, part = b.key !== b.srv, back = part && hw === srv.at;
   if (!hw || (hw === b.at && !(back && b.own))) { renderNetwork(); return; }
-  const no = (b.no || {})[hw];
-  if (no) {
-    netLog(b.name + " stays where it is: " + no);
-    renderNetwork();
-    const z = document.querySelector('#netgraph .netdock[data-id="' + hw + '"]');
-    if (z) { z.classList.add("over", "no"); setTimeout(function () { z.classList.remove("over", "no"); }, 1800); }
-    return;
-  }
   const cpu = hw === "cpu", body = {};
   if (b.key === "tts" || b.key === "ls") body[b.key === "tts" ? "ttsAcppCpu" : "a2fCpu"] = cpu ? "on" : "off";
   if (part || !cpu) body[b.set] = back ? "" : hw;
-  netMoveLocal("aud", b.key, "gpu", hw);
+  netMoveLocal("aud", b.key, hw);
   netBusy = true;
   renderNetwork();
   netLog(netName("gpu", hw) + "  <-  " + b.name + (back ? ", with its server again" : "") + (b.up && !b.alone ? " - from the next start of " + AUD_STARTS[b.srv] : ""));
@@ -113154,93 +113483,253 @@ function cpuWords() {
 }
 function cpuOn() { return ((state && state.cpu) || {}).on !== false; }
 const CPU_OFF_SAY = "the CPU is switched off in Live Network \u203a Hardware";
-function buildNet() {
-  const gpus = (state.gpus || []).filter(g => g.enabled !== false);
-  const gcol = hwInk();
-  const servers = state.routing || [];
-  const slotById = {};
-  (state.slots || []).forEach(x => slotById[x.id] = x);
-  let h = '<div class="netwrap' + (netBusy ? " netbusy" : "") + '" id="netwrap"><svg class="netlines" id="netlines"></svg>';
-
-  // A CLUSTER PER GPU (patch35 item 14, the owner: "keep GPU/server/provider clusters together as a network instead of
-  // places each others boxes over each others links"): the GPU centred over its servers and its audio servers' box, the
-  // clusters side by side and wrapping whole, so a GPU's lines stay among its own boxes. A server on no shown GPU goes in
-  // a last cluster under a "no GPU" place. A tensor-parallel server stands with its first card; its pool's other lines
-  // reach across, dashed.
-  const srvCol = function(s) {
-    const sl = slotById[s.id] || {};
-    const mdl = slotModel(sl) ? modelBase(slotModel(sl)) : "";
-    const run = sl.status && sl.status.state === "serving";
-    const sub0 = mdl ? esc(mdl) : (run ? '<span style="color:var(--ok)">running</span>' : "");
-    // a tensor-parallel server is dashed and names its pool (v3.91 patch7)
-    const tp = sl.tp && (sl.tp.pool || []).length > 1 ? sl.tp : null;
-    const sub = tp ? sub0 + '<div class="nb-tp">' + pgRefSpan("Tensor parallelism", "--split-mode tensor") + ' '
-      + esc(tpPoolText(tp, true)) + '</div>' : sub0;
-    return '<div class="netcol">'
-      + netBox("srv", s.id, esc(s.label || s.id), sub, ":" + esc(s.port), s.gpuId ? gcol[s.gpuId] : "", [tp ? "tp" : "", run ? "run" : ""].join(" ").trim())
-      + '<div class="netdrop" data-nb="drop:' + s.id + '" data-drop="slot" data-id="' + esc(s.id) + '">'
-      + ((s.providers || []).length
-          ? netProvCols(s.providers || [])
-          : '<div class="nd-e">drop any number of providers here to link to server</div>')
-      + '</div></div>';
+// WHAT LIVE NETWORK HAS TO PLACE (v3.99 patch5, item 1): groups - a card with its servers, and beside it the cards of their tensor-parallel
+// pools that have no server of their own; free - the cards and the CPU no line leads to; loose - the servers on no shown card; the audio
+// servers' boxes by server; parked - the providers on no server. A SWITCHED-OFF PROVIDER ON NO SERVER is not drawn (v3.99; the owner, 20 Dec
+// 23:38: "providers that are not connected and are turned off, don't show on live network page"): the Provider page lists it
+function netParts() {
+  const gpus = (state.gpus || []).filter(function (g) { return g.enabled !== false; }), servers = state.routing || [], pool = {}, by = {};
+  const one = function (s) { return { s: s, provs: s.providers || [] }; };
+  (state.slots || []).forEach(function (x) { if (x.tp && (x.tp.pool || []).length > 1) pool[x.id] = x.tp.pool; });
+  const groups = gpus.map(function (g) { return by[g.id] = { g: g, more: [], srv: servers.filter(function (s) { return s.gpuId === g.id; }).map(one) }; })
+    .filter(function (x) { return x.srv.length; });
+  const free = [];
+  gpus.forEach(function (g) {
+    if (by[g.id].srv.length) return;
+    const s = servers.filter(function (x) { return by[x.gpuId] && (pool[x.id] || []).indexOf(g.id) >= 0; })[0];
+    if (s) by[s.gpuId].more.push(g); else free.push({ g: g });
+  });
+  if (cpuOn()) free.push({ cpu: true });
+  const sets = [];
+  ((state && state.audioBoxes) || []).forEach(function (b) { const l = sets[sets.length - 1]; if (l && l[0].srv === b.srv) l.push(b); else sets.push([b]); });
+  return { groups: groups, free: free, loose: servers.filter(function (s) { return !by[s.gpuId]; }).map(one), aud: sets,
+           parked: (state.unallocated || []).filter(function (p) { return p.enabled !== false; }) };
+}
+// THE PLAN (v3.99 patch5, item 1; the owner, 22 Dec 08:12: "live network elements are quite scattered, can we make it more organised? more
+// consistent distances (and make them adapt well to area resize"; 08:23: "separate clusters should not overlap into each other's area"; 08:29:
+// "only unlinked provider boxes go to the bottom, hardware to the top and then server boxes under hardware but still at top").
+// The groups stand in rows, each server with its number of columns. What no line leads to stands at the top as one area: the cards and the
+// CPU, under them the servers with no card. The audio column is at the right. The providers on no server are the last band, always.
+// The free area and the audio column can stand side by side at the right, the free one over the audio one, the free one in a row of its own on
+// top, or - in a narrow window - the audio one under the groups. Of all of them the best is taken, by: no stack over NET_LONG, least past the
+// window's foot, fewest rows, that order of places, no stack over NET_COL_MAX, fewest columns, least height. M: the boxes' sizes (netSizes)
+const NET_AREA = 48, NET_GAP = 24, NET_LINK = 32, NET_STACK = 8, NET_COL_MAX = 12, NET_LONG = 14;
+const netMax = function (a) { return Math.max.apply(null, [0].concat(a)); };
+const netSrvW = function (M, c) { return Math.max(M.w, c * M.p + (c - 1) * NET_STACK + 20); };             // a server with c columns
+const netRows = function (s, c) { return s.provs.length ? netPack(s.provs, c).rows : 1; };
+const netFieldH = function (M, rows) { return rows * M.ph + (rows - 1) * NET_STACK + 16; };
+const netGroupW = function (M, g, cs) {
+  return Math.max((1 + g.more.length) * (M.w + NET_GAP) - NET_GAP, g.srv.reduce(function (a, s, i) { return a + netSrvW(M, cs[i]) + NET_GAP; }, -NET_GAP));
+};
+// the free area, k boxes wide: each of its servers with the fewest columns that keep its stack to NET_COL_MAX
+function netFree(S, M, k) {
+  const hw = S.free.length, cs = S.loose.map(function (s) { let c = 1; while (netRows(s, c) > NET_COL_MAX && c < s.provs.length) c++; return c; });
+  let w = hw ? Math.min(k, hw) * (M.w + NET_GAP) - NET_GAP : 0, h = hw ? Math.ceil(hw / k) * (M.h + NET_GAP) - NET_GAP : 0;
+  if (hw && S.loose.length) h += NET_LINK;
+  for (let i = 0; i < S.loose.length; i += k) {
+    const row = S.loose.slice(i, i + k);
+    w = Math.max(w, row.reduce(function (a, s, x) { return a + netSrvW(M, cs[i + x]) + NET_GAP; }, -NET_GAP));
+    h += (i ? NET_GAP : 0) + M.s + NET_LINK + netFieldH(M, netMax(row.map(function (s, x) { return netRows(s, cs[i + x]); })));
+  }
+  return { k: k, cs: cs, w: w, h: h, tall: netMax(S.loose.map(function (s, i) { return netRows(s, cs[i]); })) };
+}
+// one row of groups in the width there is: its steps from a column a server, the tallest stack made shorter each time while there is room
+function netRowSteps(gs, room, M) {
+  const cs = gs.map(function (g) { return g.srv.map(function () { return 1; }); }), steps = [];
+  const wide = function () { return gs.reduce(function (a, g, i) { return a + netGroupW(M, g, cs[i]) + NET_AREA; }, -NET_AREA); };
+  const top = function () { return netMax(gs.map(function (g, i) { return netMax(g.srv.map(function (s, j) { return netRows(s, cs[i][j]); })); })); };
+  const note = function () { const t = top(); steps.push({ cs: cs.map(function (x) { return x.slice(); }), rows: t, h: M.h + NET_LINK + M.s + NET_LINK + netFieldH(M, t) }); };
+  if (wide() > room) return null;
+  note();
+  while (top() > 1) {
+    const now = top();
+    let ok = true;
+    gs.forEach(function (g, i) {
+      g.srv.forEach(function (s, j) {
+        let c = cs[i][j];
+        while (netRows(s, c) >= now && c < s.provs.length) c++;
+        if (netRows(s, c) < now) cs[i][j] = c; else ok = false;
+      });
+    });
+    if (!ok || wide() > room) break;
+    note();
+  }
+  return steps;
+}
+// how n groups can be dealt to rows, in their order: every way of up to six, more in rows as even as they come
+function netSplits(n) {
+  const out = [];
+  if (n > 6) {
+    for (let r = 1; r <= n; r++) out.push(Array.from({ length: r }, function (_, i) { return Math.floor((i + 1) * n / r) - Math.floor(i * n / r); }));
+    return out;
+  }
+  for (let m = 0; m < 1 << Math.max(0, n - 1); m++) {
+    const r = n ? [1] : [];
+    for (let i = 0; i < n - 1; i++) if (m >> i & 1) r.push(1); else r[r.length - 1]++;
+    out.push(r);
+  }
+  return out;
+}
+function netPlans(W, H, M, S, seen) {                       // seen: the width in view, which the last row and the audio servers under the groups wrap in
+  const G = S.groups, nf = Math.max(S.free.length, S.loose.length), out = [], audN = S.aud.reduce(function (a, x) { return a + x.length; }, 0);
+  const colH = function (n) { return n ? n * (M.ph + NET_STACK) - NET_STACK : 0; }, band = netBand(S, seen, M).h;
+  const audK = Math.max(1, Math.floor((seen + NET_GAP) / (M.w + NET_GAP)));             // under the groups the audio servers stand side by side
+  let audLow = 0;
+  for (let i = 0; i < S.aud.length; i += audK) audLow += (i ? NET_GAP : 0) + colH(netMax(S.aud.slice(i, i + audK).map(function (x) { return x.length; })));
+  const frees = nf ? Array.from({ length: nf }, function (_, i) { return netFree(S, M, i + 1); }) : [null];
+  const ways = [["beside", true], ["over", true], ["top", true], ["beside", false], ["top", false]];
+  frees.forEach(function (F) {
+    ways.forEach(function (way, at) {
+      const how = way[0], right = way[1], room = right ? W - M.w - NET_AREA : W;
+      if (right && !(audN && G.length) || (F ? F.w > room || how === "beside" && !G.length || how === "over" && F.w > M.w : how !== "beside")) return;
+      const lead = F && how === "beside" ? F.w + NET_AREA : 0;                     // the first row shares its width with the free area
+      netSplits(G.length).forEach(function (split) {
+        let n = 0;
+        const rows = split.map(function (x, i) { const gs = G.slice(n, n += x); return { gs: gs, st: netRowSteps(gs, room - (i ? 0 : lead), M) }; });
+        if (rows.some(function (r) { return !r.st; })) return;
+        const pick = rows.map(function () { return 0; });
+        const hAt = function (i, k) { return i || !lead ? rows[i].st[k].h : Math.max(rows[i].st[k].h, F.h); };
+        for (;;) {                                                                  // every step of every row, the one that gains most first
+          const k = rows.map(function (r, i) { return r.st[pick[i]]; });
+          const hs = (F && how === "top" ? [F.h] : []).concat(rows.map(function (r, i) { return hAt(i, pick[i]); }));
+          const main = hs.reduce(function (a, h) { return a + h + NET_AREA; }, -NET_AREA);
+          const h = (right ? Math.max(main, colH(audN) + (F && how === "over" ? F.h + NET_AREA : 0))
+            : main + (audN ? NET_AREA + audLow : 0)) + (band ? band + NET_AREA : 0);
+          out.push({ right: right, how: F ? how : "", at: at, free: F, over: Math.ceil(Math.max(0, h - H) / 40), rows: hs.length, h: h,
+                     tall: netMax([F ? F.tall : 0].concat(k.map(function (x) { return x.rows; }))),
+                     cols: k.reduce(function (a, x) { return a + x.cs.reduce(function (p, q) { return p + q.reduce(function (u, v) { return u + v; }, 0); }, 0); }, 0),
+                     top: rows.map(function (r, i) { return { gs: r.gs, cs: k[i].cs }; }) });
+          let g = -1, gain = 0;
+          rows.forEach(function (r, i) {
+            const x = pick[i] + 1 < r.st.length ? hAt(i, pick[i]) - hAt(i, pick[i] + 1) : 0;
+            if (x > gain) { gain = x; g = i; }
+          });
+          if (g < 0) break;
+          pick[g]++;
+        }
+      });
+    });
+  });
+  return out;
+}
+function netPlan(W, H, M, S) {
+  const past = function (x, n) { return Math.max(0, x.tall - n); };
+  const best = function (l) {
+    return l.sort(function (a, b) {
+      return past(a, NET_LONG) - past(b, NET_LONG) || a.over - b.over || a.rows - b.rows || a.at - b.at || past(a, NET_COL_MAX) - past(b, NET_COL_MAX)
+        || (b.free ? b.free.k : 0) - (a.free ? a.free.k : 0) || a.cols - b.cols || a.h - b.h;
+    })[0];
   };
-  h += '<div class="netband netclus"><div class="nethw">';
-  if (!gpus.length) h += '<div class="hint">no GPUs detected</div>';
-  gpus.forEach(function(g) {
-    const nm = (g.brand ? g.brand + " " : "") + (g.name || g.id);
-    const row = servers.filter(s => s.gpuId === g.id).map(srvCol).join("");
-    h += '<div class="netclu"><div class="netdock" data-drop="gpu" data-id="' + esc(g.id) + '">'
-      + netBox("gpu", g.id, esc(nm), esc(g.mem || ""), "#" + esc(g.index), gcol[g.id])
-      + '</div>' + (row ? '<div class="netcrow">' + row + '</div>' : '') + '</div>';
-  });
-  // THE PROCESSOR (v3.99 patch4, item 2), after the cards while it is switched on: an audio box is put on it, nothing stands under it
-  if (cpuOn())
-    h += '<div class="netclu"><div class="netdock" data-drop="gpu" data-id="cpu">'
-      + netBox("gpu", "cpu", esc(cpuName()), esc(cpuWords()), "CPU", gcol.cpu, "", String((state.cpu || {}).sig || "")) + '</div></div>';
-  // NO "NO GPU" BOX (v3.98 patch60, item 12): a server with no GPU chosen, or whose GPU is hidden or gone, stands in the band
-  // after the GPU clusters - no box above it, no line to a GPU; it still takes providers and can be dragged onto a GPU
-  const loose = servers.filter(s => !(s.gpuId in gcol));
-  // NOTHING LINKED YET (v3.99; the owner, 20 Dec 23:08: "have each type of boxes on top of each other aligned to center"):
-  // while no server stands on a shown GPU, the servers are a row of their own under the GPUs' row, centred - the GPUs, the
-  // servers, the providers, one under the other. Once one is linked, a server with no GPU stands beside the clusters (patch60)
-  const apart = loose.length > 0 && loose.length === servers.length;
-  if (loose.length && !apart)
-    h += '<div class="netclu netloose"><div class="netcrow">' + loose.map(srvCol).join("") + '</div></div>';
-  h += '</div>' + netAudCol(gcol) + '</div>';
-  if (apart) h += '<div class="netband netsrvrow"><div class="netcrow">' + loose.map(srvCol).join("") + '</div></div>';
-  if (!servers.length) h += '<div class="hint" style="text-align:center;margin-top:12px">no servers configured</div>';
-
-  // A SWITCHED-OFF PROVIDER ON NO SERVER is not drawn (v3.99; the owner, 20 Dec 23:38: "providers that are not connected
-  // and are turned off, don't show on live network page") - the Provider page lists it, with its power button
-  const parked = (state.unallocated || []).filter(function (p) { return p.enabled !== false; });
-  h += '<div class="netband netpark" id="netpark" data-drop="none">'
-    + parked.map(function(p) {
-        return provNetBox(p);
-      }).join("")
-    + '</div></div>';
-  return h;
+  // narrower than its widest group, the graph is that wide and its place scrolls: a plan there always is
+  const wide = netMax([W, S.free.length || S.loose.length ? netFree(S, M, 1).w : 0].concat(S.groups.map(function (g) { return netGroupW(M, g, g.srv.map(function () { return 1; })); })));
+  const all = netPlans(wide, H, M, S, W), a = best(all.filter(function (x) { return x.right; })), b = best(all.filter(function (x) { return !x.right; }));
+  return a && (!b || a.tall <= NET_LONG || a.h <= b.h) ? a : b;
 }
-// lines are drawn after layout, from real box positions, so they track any wrapping
-// every GPU box the width of the widest GPU box, and the same for servers and providers,
-// so a long card or server name does not leave the column ragged
-function netEqualize() {
-  const wrap = document.getElementById("netwrap");
-  if (!wrap) return;
-  ["gpu", "srv", "prov"].forEach(function(kind) {
-    const boxes = wrap.querySelectorAll(".netbox." + kind);
-    if (!boxes.length) return;
-    let w = 0;
-    boxes.forEach(function(b) { b.style.width = ""; });
-    boxes.forEach(function(b) { w = Math.max(w, Math.ceil(b.getBoundingClientRect().width)); });
-    boxes.forEach(function(b) { b.style.width = w + "px"; });
-    if (kind === "prov") {                          // the drop boxes hold the provider column
-      wrap.querySelectorAll(".netdrop").forEach(function(z) { z.style.minWidth = (w + 20) + "px"; });
-    }
-  });
+// the last band: the providers on no server, in one line while eight or fewer fit it, else in columns (0: that line)
+function netBand(S, W, M) {
+  const n = S.parked.length, fit = Math.max(1, Math.floor((W + NET_STACK) / (M.p + NET_STACK)));
+  if (n <= Math.min(fit, 8)) return { c: 0, h: n ? M.ph : 0 };
+  const c = Math.min(fit, Math.max(6, Math.ceil(n / 8)));
+  return { c: c, h: netPack(S.parked, c).rows * (M.ph + NET_STACK) - NET_STACK };
 }
+function netHwBox(x, ink) {
+  const g = x.g, id = x.cpu ? "cpu" : g.id;
+  return '<div class="netdock" data-id="' + esc(id) + '">'
+    + (x.cpu ? netBox("gpu", "cpu", esc(cpuName()), esc(cpuWords()), "CPU", ink.cpu, "", String((state.cpu || {}).sig || ""))
+       : netBox("gpu", g.id, esc((g.brand ? g.brand + " " : "") + gpuBare(g.name || g.id)), esc(g.mem || ""), "#" + esc(g.index), ink[g.id])) + '</div>';
+}
+function netSrvBox(s, ink) {
+  const sl = (state.slots || []).filter(function (x) { return x.id === s.id; })[0] || {}, mdl = slotModel(sl), run = sl.status && sl.status.state === "serving";
+  // a tensor-parallel server is dashed and names its pool (v3.91 patch7)
+  const tp = sl.tp && (sl.tp.pool || []).length > 1 ? sl.tp : null;
+  const sub = (mdl ? '<div class="nb-m">' + esc(modelBase(mdl)) + '</div>' : run ? '<span style="color:var(--ok)">running</span>' : "")
+    + (tp ? '<div class="nb-tp">' + pgRefSpan("Tensor parallelism", "--split-mode tensor") + ' ' + esc(tpPoolText(tp, true)) + '</div>' : "");
+  return netBox("srv", s.id, esc(s.label || s.id), sub, ":" + esc(s.port), ink[s.gpuId] || "", [tp ? "tp" : "", run ? "run" : ""].join(" ").trim());
+}
+// THE BOXES' SIZES, read off the boxes: one width for cards, servers and audio boxes, a provider's that less its server's margin - from the
+// widest title, so none is cut - and the heights of a card's box and of the tallest server's, whose model may take a second line
+function netSizes(host, S, ink) {
+  const t = document.createElement("div"), high = function (k) { return netMax(Array.from(t.querySelectorAll(".netbox." + k)).map(function (b) { return Math.ceil(b.getBoundingClientRect().height); })); };
+  const wide = function (k) { return netMax(Array.from(t.querySelectorAll(".netbox." + k)).map(function (b) { return Math.ceil(b.getBoundingClientRect().width); })); };
+  const srv = S.loose.concat([].concat.apply([], S.groups.map(function (g) { return g.srv; })));
+  t.className = "netwrap netsize fit";
+  t.innerHTML = [].concat.apply(S.parked, srv.map(function (x) { return x.provs; })).map(provNetBox).join("") + srv.map(function (x) { return netSrvBox(x.s, ink); }).join("")
+    + S.free.concat([].concat.apply([], S.groups.map(function (x) { return [x.g].concat(x.more); })).map(function (g) { return { g: g }; })).map(function (x) { return netHwBox(x, ink); }).join("");
+  host.appendChild(t);
+  const w = Math.max(236, wide("prov") + 20, wide("srv"), wide("gpu"));
+  t.classList.remove("fit");
+  t.style.setProperty("--nw", w + "px"); t.style.setProperty("--pw", w - 20 + "px"); t.style.setProperty("--sh", "0px");
+  const M = { w: w, p: w - 20, ph: 39, h: Math.max(40, high("gpu")), s: Math.max(40, high("srv")) };
+  t.remove();
+  return M;
+}
+// THE GRAPH, drawn from its plan
+function buildNet(W, H, M, S, ink) {
+  const P = netPlan(W, H, M, S), B = netBand(S, W, M), F = P.free;
+  const lines = function (list, k) { let h = ""; for (let i = 0; i < list.length; i += k) h += '<div class="netfl">' + list.slice(i, i + k).join("") + '</div>'; return h ? '<div class="netfs">' + h + '</div>' : ""; };
+  const srv = function (x, c) {
+    return '<div class="netcol">' + netSrvBox(x.s, ink) + '<div class="netdrop" data-nb="drop:' + x.s.id + '" data-id="' + esc(x.s.id) + '">'
+      + (x.provs.length ? netProvCols(x.provs, c) : '<div class="nd-e">drop any number of providers here to link to server</div>') + '</div></div>';
+  };
+  const free = F ? '<div class="netfree">' + lines(S.free.map(function (x) { return netHwBox(x, ink); }), F.k) + lines(S.loose.map(function (x, i) { return srv(x, F.cs[i]); }), F.k) + '</div>' : "";
+  const rows = P.top.map(function (r, i) {
+    return '<div class="netrow">' + r.gs.map(function (g, j) {
+      return '<div class="netclu"><div class="nethead">' + [g.g].concat(g.more).map(function (x) { return netHwBox({ g: x }, ink); }).join("") + '</div><div class="netcrow">'
+        + g.srv.map(function (x, k) { return srv(x, r.cs[j][k]); }).join("") + '</div></div>';
+    }).join("") + (!i && P.how === "beside" ? free : "") + '</div>';
+  }).join("");
+  const say = function (t) { return '<div class="hint">' + t + '</div>'; };
+  return '<div class="netwrap' + (netBusy ? " netbusy" : "") + '" id="netwrap" style="--nw:' + M.w + "px;--pw:" + M.p + "px;--sh:" + M.s + 'px"><svg class="netlines" id="netlines"></svg>'
+    + (S.groups.length || S.free.some(function (x) { return x.g; }) ? "" : say("no GPUs detected"))
+    + '<div class="nettop"><div class="netmain">' + (P.how === "top" ? free : "") + rows + '</div>'
+    + (P.right ? '<div class="netrail">' + (P.how === "over" ? free : "") + netAudCol(ink, [].concat.apply([], S.aud)) + '</div>' : "") + '</div>'
+    + (S.aud.length && !P.right ? '<div class="netlow">' + S.aud.map(function (x) { return netAudCol(ink, x); }).join("") + '</div>' : "")
+    + ((state.routing || []).length ? "" : say("no servers configured"))
+    + (S.parked.length ? '<div class="netpark">' + (B.c ? netProvCols(S.parked, B.c) : '<div class="ndcols">' + netProvParts(S.parked).map(function (g) { return g.ps.map(provNetBox).join(""); }).join("") + '</div>') + '</div>' : "")
+    + '</div>';
+}
+// WHERE THE BOXES STAND, in the graph: a drawing after it lets each glide from there to its new place
+function netPlaces() {
+  const host = $("netgraph"), out = {};
+  if (!host || !host.clientWidth) return out;
+  const o = host.getBoundingClientRect();
+  host.querySelectorAll(".netbox").forEach(function (b) { const r = b.getBoundingClientRect(); out[b.dataset.nb] = [r.left - o.left, r.top - o.top]; });
+  return out;
+}
+// THE GRAPH LAID OUT FOR THE ROOM THERE IS: as it is drawn, and again when its page or the window changes size (again: nothing is drawn anew
+// while the plan stays the same - only the lines follow). A hidden page is 0 px wide and has no plan. The width leaves the window's scroll
+// bar its place, there or not: the plan must not change what it was made from
+let netRoom = "";
+function netDraw(was, again) {
+  const host = $("netgraph"), W0 = host ? host.clientWidth : 0;
+  if (!W0) return;
+  const bar = Math.max(0, 17 - (window.innerWidth - document.documentElement.clientWidth)), W = W0 - 24 - bar;
+  const H = Math.max(200, window.innerHeight - 116 - (FRAMED ? 0 : 60)), room = W + "x" + H;
+  if (again && (room === netRoom || netDrag && netDrag.moved)) return;
+  netRoom = room;
+  const ink = hwInk(), S = netParts(), h = buildNet(W, H, netSizes(host, S, ink), S, ink), old = again ? netPlaces() : was || {};
+  const same = again && host.__net === h;
+  host.getAnimations({ subtree: true }).forEach(function (a) { if (a.id === "netglide") a.finish(); });
+  if (!same) { host.innerHTML = h; host.__net = h; }
+  drawNetLines();
+  if (same || window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const o = host.getBoundingClientRect();
+  let any = false;
+  host.querySelectorAll(".netbox").forEach(function (b) {
+    const p = old[b.dataset.nb], r = b.getBoundingClientRect(), x = p ? p[0] - (r.left - o.left) : 0, y = p ? p[1] - (r.top - o.top) : 0;
+    if (Math.abs(x) + Math.abs(y) < 2) return;
+    any = true;
+    b.animate([{ transform: "translate(" + x + "px," + y + "px)" }, { transform: "none" }], { id: "netglide", duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+  });
+  if (any && $("netlines")) $("netlines").animate([{ opacity: 0 }, { opacity: 0, offset: .6 }, { opacity: 1 }], { id: "netglide", duration: 300 });
+}
+const netFit = frameOnce(function () { netDraw(null, true); });
+if (typeof ResizeObserver === "function" && $("tab-network")) new ResizeObserver(netFit).observe($("tab-network"));
+window.addEventListener("resize", netFit);
 function drawNetLines() {
   const wrap = document.getElementById("netwrap"), svg = document.getElementById("netlines");
   if (!wrap || !svg) return;
+  svg.setAttribute("width", 0); svg.setAttribute("height", 0);
   const W = wrap.scrollWidth, H = wrap.scrollHeight;
   svg.setAttribute("viewBox", "0 0 " + W + " " + H);
   svg.setAttribute("width", W); svg.setAttribute("height", H);
@@ -113249,7 +113738,7 @@ function drawNetLines() {
     const el = wrap.querySelector('[data-nb="' + sel + '"]');
     if (!el) return null;
     const r = el.getBoundingClientRect();
-    return { x: r.left - base.left + r.width / 2, top: r.top - base.top, bot: r.bottom - base.top };
+    return { x: r.left - base.left + wrap.scrollLeft + r.width / 2, top: r.top - base.top, bot: r.bottom - base.top };
   };
   let out = "";
   const gcol = hwInk();
@@ -113342,15 +113831,14 @@ function netTrace(kind, id, since) {
 // the same approach the old graph used, and it works regardless of drag quirks.
 let netDrag = null;
 let netBusy = false;
-function netMoveLocal(kind, id, zone, zoneId) {
+function netMoveLocal(kind, id, to) {                // to: the server, the card or "cpu" it is on now; "" for none
   if (kind === "aud") {                             // a server takes its models with it, but for those with hardware of their own
-    (state.audioBoxes || []).forEach(function (b) { if (b.key === id || (b.srv === id && !b.own)) { b.at = zoneId; b.on = false; } });
+    (state.audioBoxes || []).forEach(function (b) { if (b.key === id || (b.srv === id && !b.own)) { b.at = to; b.on = false; } });
     return;
   }
   if (kind === "srv") {
-    const gid = (zone === "gpu") ? zoneId : "";
-    ((state.routing || []).filter(x => x.id === id)[0] || {}).gpuId = gid;
-    ((state.slots || []).filter(x => x.id === id)[0] || {}).gpuId = gid;
+    ((state.routing || []).filter(x => x.id === id)[0] || {}).gpuId = to;
+    ((state.slots || []).filter(x => x.id === id)[0] || {}).gpuId = to;
     return;
   }
   let prov = null;
@@ -113364,11 +113852,9 @@ function netMoveLocal(kind, id, zone, zoneId) {
       if (state.unallocated[i].id === id) { prov = state.unallocated.splice(i, 1)[0]; break; }
   }
   if (!prov) return;
-  if (zone === "slot") {
-    const dst = (state.routing || []).filter(x => x.id === zoneId)[0];
-    if (dst) { dst.providers = dst.providers || []; dst.providers.push(prov); }
-    else state.unallocated.push(prov);
-  } else state.unallocated.push(prov);
+  const dst = (state.routing || []).filter(x => x.id === to)[0];
+  if (dst) (dst.providers = dst.providers || []).push(prov);
+  else state.unallocated.push(prov);
 }
 // WHO MAY MOVE A BOX (v3.91 patch2): this panel's own page, or its host's frame of it with Live
 // Network control on both sides. The boundary decides either way; this only spares a drag that
@@ -113377,21 +113863,25 @@ function netCanDrag() {
   if (state && state.scope === "remote") return false;
   return !FRAMED || FRAMED.net;
 }
-function netZoneAt(x, y, kind) {
-  const under = document.elementFromPoint(x, y);
-  if (!under || !under.closest) return null;
-  if (kind !== "aud") return under.closest("#netgraph [data-drop]");
-  const c = under.closest("#netgraph .netclu");                      // an audio box: anywhere in a card's cluster, or on the processor
-  return c && c.querySelector("[data-drop=gpu]");
+// THE PLACE UNDER THE POINTER (v3.99 patch5, item 4): {t: "server"|"card"|"cpu", id, el}. A provider's is a server - its box, its field, any
+// provider in it - a server's or an audio box's the card whose area it is in; null on nothing, and over its own place in no card's area
+function netPlaceAt(x, y, kind, id) {
+  const under = document.elementFromPoint(x, y), at = under && under.closest && under.closest("#netgraph") ? under : null;
+  const col = at && at.closest(".netcol:not(.netaud)"), sid = col ? col.querySelector(".netdrop").dataset.id : "";
+  if (col && kind === "prov") return { t: "server", id: sid, el: col };
+  const clu = at && at.closest(".netclu"), dock = at && (at.closest(".netdock") || clu && clu.querySelector(".netdock"));
+  if (dock) return { t: dock.dataset.id === "cpu" ? "cpu" : "card", id: dock.dataset.id, el: dock };
+  return col && !(kind === "srv" && sid === id) ? { t: "server", id: sid, el: col } : null;
 }
-function netDragEnd(el) {
-  if (netDrag && netDrag.ph && netDrag.ph.parentNode) netDrag.ph.remove();
-  if (el) {
-    el.style.position = ""; el.style.left = ""; el.style.top = "";
-    el.style.width = ""; el.style.zIndex = ""; el.style.pointerEvents = "";
-    el.classList.remove("dragging");
-  }
-  document.querySelectorAll("#netgraph .over").forEach(x => x.classList.remove("over", "yes", "no"));
+// why that box cannot go there, or "": the panel's table, an audio box's own list, and a provider another panel of the group holds (v3.97 patch6)
+function netWhy(kind, id, q) {
+  if (kind === "aud" && q.t !== "server") return ((audBox(id) || {}).no || {})[q.id] || "";
+  const f = kind === "prov" && q.t === "server" ? fleetOf(id) : {}, held = f.took || f.dbl;
+  return (NET_WHY[kind] || {})[q.t] || (held ? f.y + " is placed on " + held.join(" and ") + " - SkyrimNet holds a provider once, so detach it there first" : "");
+}
+function netOver(el, no) {                          // the place under the box, in the accent or in red; none: nothing is lit
+  document.querySelectorAll("#netgraph .over").forEach(function (x) { x.classList.remove("over", "yes", "no"); });
+  if (el) el.classList.add("over", no ? "no" : "yes");
 }
 document.addEventListener("pointerdown", e => {
   const b = e.target.closest && e.target.closest("#netgraph .netbox");
@@ -113400,82 +113890,76 @@ document.addEventListener("pointerdown", e => {
   const r = b.getBoundingClientRect();
   netDrag = { el: b, kind: b.dataset.kind, id: b.dataset.id,
               dx: e.clientX - r.left, dy: e.clientY - r.top,
-              w: r.width, h: r.height, moved: false, ph: null,
+              w: r.width, h: r.height, moved: false, tag: null,
               // an audio box this page may not move still lights its hardware; a press on its ports opens them alone
               still: b.dataset.kind === "aud" && !audCanDrag(audBox(b.dataset.id) || {}), ports: !!e.target.closest(".nbports"), x: e.clientX, y: e.clientY };
 });
 document.addEventListener("pointermove", e => {
-  if (!netDrag || netDrag.still) return;
-  if (!netDrag.moved && netDrag.kind === "aud" && Math.hypot(e.clientX - netDrag.x, e.clientY - netDrag.y) < 4) return;
-  if (!netDrag.moved) {
-    netDrag.moved = true;
-    const el = netDrag.el;
-    const ph = document.createElement("div");     // holds the gap open so nothing shifts
-    ph.className = "netghost";
-    ph.style.width = netDrag.w + "px";
-    ph.style.height = netDrag.h + "px";
-    el.parentNode.insertBefore(ph, el);
-    netDrag.ph = ph;
-    el.classList.add("dragging");
-    el.style.width = netDrag.w + "px";
-    el.style.position = "fixed";
-    el.style.zIndex = "999";
-    el.style.pointerEvents = "none";
+  const d = netDrag;
+  if (!d || d.still) return;
+  if (!d.moved) {
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
+    d.moved = true;
+    const wrap = $("netwrap"), ph = document.createElement("div");
+    ph.className = "netghost";                      // holds the gap open so nothing shifts
+    ph.style.width = d.w + "px";
+    ph.style.height = d.h + "px";
+    d.el.parentNode.insertBefore(ph, d.el);
+    d.el.classList.add("dragging");
+    d.el.style.cssText += ";width:" + d.w + "px;position:fixed;z-index:999;pointer-events:none;margin:0";
+    d.tag = document.createElement("div");
+    d.tag.className = "nettag";
+    d.tag.hidden = true;
+    document.body.appendChild(d.tag);
+    // what takes it stays lit
+    wrap.querySelectorAll(".netcol:not(.netaud)").forEach(function (c) { if (!netWhy(d.kind, d.id, { t: "server", id: c.querySelector(".netdrop").dataset.id })) c.classList.add("lit"); });
+    wrap.querySelectorAll(".netdock").forEach(function (g) { if (!netWhy(d.kind, d.id, { t: g.dataset.id === "cpu" ? "cpu" : "card", id: g.dataset.id })) g.classList.add("lit"); });
+    wrap.classList.add("lift");
   }
-  netDrag.el.style.left = (e.clientX - netDrag.dx) + "px";
-  netDrag.el.style.top = (e.clientY - netDrag.dy) + "px";
-  document.querySelectorAll("#netgraph .over").forEach(x => x.classList.remove("over", "yes", "no"));
-  const z = netZoneAt(e.clientX, e.clientY, netDrag.kind);
-  if (z) z.classList.add("over");
-  if (z && netDrag.kind === "aud") z.classList.add(((audBox(netDrag.id) || {}).no || {})[z.dataset.id] ? "no" : "yes");
+  d.el.style.left = (e.clientX - d.dx) + "px";
+  d.el.style.top = (e.clientY - d.dy) + "px";
+  const q = netPlaceAt(e.clientX, e.clientY, d.kind, d.id), no = q ? netWhy(d.kind, d.id, q) : "";
+  netOver(q && q.el, no);
+  if (d.tag.textContent !== no) d.tag.textContent = no;
+  d.tag.hidden = !no;
+  if (no) {
+    const r = d.el.getBoundingClientRect(), h = d.tag.offsetHeight, below = r.bottom + 10;
+    d.tag.style.left = Math.max(8, Math.min(window.innerWidth - d.tag.offsetWidth - 8, r.left)) + "px";
+    d.tag.style.top = (below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 10) : below) + "px";
+  }
 });
+// a drag that ends: every way out of it draws the graph, from where the box was let go
+function netDragDone() {
+  const d = netDrag;
+  netDrag = null;
+  if (d && d.tag) d.tag.remove();
+  return d;
+}
+document.addEventListener("pointercancel", function () { const d = netDragDone(); if (d && d.moved) renderNetwork(); });
 document.addEventListener("pointerup", async e => {
   if (!netDrag) return;
-  const d = netDrag;
-  if (!d.moved) { netDrag = null; netDragEnd(d.el); if (!d.ports) netTrace(d.kind, d.id); return; }
-  const z = netZoneAt(e.clientX, e.clientY, d.kind);
-  if (d.kind === "aud") { netDragEnd(d.el); netDrag = null; audDrop(audBox(d.id) || {}, z ? z.dataset.id : ""); return; }
-  let zone = z ? z.dataset.drop : "";
-  if (d.kind === "srv" && zone === "slot") zone = "";   // drop boxes hold providers only
-  netDragEnd(d.el);
-  netDrag = null;
+  const q = netDrag.moved ? netPlaceAt(e.clientX, e.clientY, netDrag.kind, netDrag.id) : null, d = netDragDone();
+  if (!d.moved) { if (!d.ports) netTrace(d.kind, d.id); return; }
+  const no = q ? netWhy(d.kind, d.id, q) : "", to = q ? q.id : "";
+  if (no) {                                         // it goes back with its link, the place red a moment longer
+    netLog((d.kind === "aud" ? (audBox(d.id) || {}).name : netName(d.kind, d.id)) + " stays where it is: " + no);
+    renderNetwork();
+    const z = document.querySelector("#netgraph " + (q.t === "server" ? '.netdrop' : '.netdock') + '[data-id="' + to + '"]');
+    netOver(z && z.closest(".netcol, .netdock"), true);
+    setTimeout(function () { netOver(null); }, 1800);
+    return;
+  }
+  if (d.kind === "aud") { audDrop(audBox(d.id) || {}, to); return; }
   // nothing would change, so just let the box settle back where it came from
-  const cur = (d.kind === "srv")
-    ? ((state.routing || []).filter(x => x.id === d.id)[0] || {}).gpuId || ""
-    : (((state.routing || []).filter(s => (s.providers || []).some(p => p.id === d.id))[0] || {}).id || "");
-  const want = (zone === "gpu" || zone === "slot") ? (z ? z.dataset.id : "") : "";
-  if (String(cur) === String(want)) { renderNetwork(); return; }
-  if (want === "cpu") {                            // the processor takes the audio boxes alone (v3.99 patch4, item 2)
-    netLog((d.kind === "srv" ? netName("srv", d.id) + " stays: how much of a model runs on the CPU is set on its server card" : netName("prov", d.id) + " goes on a server, not on hardware"));
-    renderNetwork();
-    return;
-  }
-  const held = (d.kind === "prov" && zone === "slot") ? fleetOf(d.id) : null;
-  if (held && (held.took || held.dbl)) {          // another panel of the group holds it (v3.97 patch6)
-    netLog(held.y + " is placed on " + (held.took || held.dbl).join(" and ") + " - SkyrimNet holds a provider once, so detach it there first");
-    renderNetwork();
-    return;
-  }
-  let r = null;
-  let note = "", req = null;
-  if (d.kind === "srv" && zone === "gpu") {
-    note = netName("gpu", z.dataset.id) + "  <-  " + netName("srv", d.id);
-    req = ["/api/edit", { slot: d.id, gpuId: z.dataset.id }];
-  } else if (d.kind === "prov" && zone === "slot") {
-    note = netName("srv", z.dataset.id) + "  <-  " + netName("prov", d.id) + "  (Priority " + provPrio(d.id) + ")";
-    req = ["/api/provider-move", { id: d.id, toSlot: z.dataset.id }];
-  } else if (d.kind === "srv") {
-    note = netName("srv", d.id) + "  ->  unallocated";
-    req = ["/api/edit", { slot: d.id, gpuId: "" }];
-  } else {
-    note = netName("prov", d.id) + "  ->  unallocated";
-    req = ["/api/provider-move", { id: d.id, toSlot: "" }];
-  }
-  netMoveLocal(d.kind, d.id, zone, z ? z.dataset.id : "");
+  const cur = d.kind === "srv" ? ((state.routing || []).filter(x => x.id === d.id)[0] || {}).gpuId || ""
+    : ((state.routing || []).filter(s => (s.providers || []).some(p => p.id === d.id))[0] || {}).id || "";
+  if (String(cur) === String(to)) { renderNetwork(); return; }
+  netMoveLocal(d.kind, d.id, to);
   netBusy = true;
-  renderNetwork();                                // the box lands where you dropped it
-  netLog(note);
-  r = await post(req[0], req[1]);
+  renderNetwork();                                  // the box lands where you dropped it
+  netLog(!to ? netName(d.kind, d.id) + "  ->  unallocated" : netName(d.kind === "srv" ? "gpu" : "srv", to) + "  <-  " + netName(d.kind, d.id)
+    + (d.kind === "prov" ? "  (Priority " + provPrio(d.id) + ")" : ""));
+  const r = d.kind === "srv" ? await post("/api/edit", { slot: d.id, gpuId: to }) : await post("/api/provider-move", { id: d.id, toSlot: to });
   netBusy = false;
   if (r && r.error) { netLog("could not move that: " + r.error); }
   await load();
@@ -113588,7 +114072,7 @@ function netName(kind, id) {
   if (kind === "gpu" && id === "cpu") return "the CPU";
   if (kind === "gpu") {
     const g = (state.gpus || []).filter(x => x.id === id)[0];
-    return g ? ((g.brand ? g.brand + " " : "") + (g.name || g.id)) : id;
+    return g ? ((g.brand ? g.brand + " " : "") + gpuBare(g.name || g.id)) : id;
   }
   if (kind === "srv") {
     const s = (state.routing || []).filter(x => x.id === id)[0];
@@ -114220,15 +114704,15 @@ function basaltInstallHtml(g, items) {
 // A MODEL'S SPEEDS AS A LABEL (v3.99 patch3, item 9): prompt reading, then reply speed, the drafter a small badge inside - right after
 // the name. gpu: the card's; a menu that is no card's shows the model's newest row, and its tip names the GPU. The figures travel as
 // values, \u0002 between them; selPaint draws them
-const SPEED_DRAFTERS = { mtp: "MTP", dmtp: "DMTP", dflash: "DFlash", dflash2: "DFlash2", dspark: "DSpark", lilicorr: "LiliCorr", eagle3: "Eagle3", draft: "Draft", lookup: "Lookup" };
+const SPEED_DRAFTERS = { mtp: "MTP", dmtp: "DMTP", dflash: "DFlash", dflash2: "DFlash2", dspark: "DSpark", lilicorr: "LiliCorr", eagle3: "Eagle3", draft: "Draft", lookup: "Lookup", assistant: "Assistant" };
 function modelSpeedTag(path, gpu) {
   const rows = ((state && state.modelSpeeds) || {})[String(path || "").split("/").pop().split(String.fromCharCode(92)).pop()] || [];
   const r = gpu ? rows.filter(function (x) { return x[0] === gpu; })[0] : rows[0];
   if (!r) return "";
   const n = function (v) { return Number(v).toLocaleString("en-US"); }, d = SPEED_DRAFTERS[r[1]] || "";
   return "spd:" + [[r[2], r[4]].filter(function (v) { return v; }).map(function (v) { return n(v) + " t/s"; }).join(", "), d,
-    "On the " + r[0] + (d ? ", drafting with " + d : ", no drafter") + ": " + [r[2] ? "prompts read at " + n(r[2]) + " tokens/s (the last " + r[3] + " whole ones of 2,000 tokens or more)" : "",
-      r[4] ? "replies written at " + n(r[4]) + " tokens/s (the last " + r[5] + ")" : ""].filter(Boolean).join(", ") + " - each alone at the server"].join("\u0002");
+    "On the " + r[0] + (d ? ", drafting with " + d : ", no drafter") + ": " + [r[2] ? "prompts read at " + n(r[2]) + " tokens/s (" + (r[3] === 1 ? "one read" : "the last " + r[3] + " reads") + " of 2,000 tokens or more, nothing reused)" : "",
+      r[4] ? "replies written at " + n(r[4]) + " tokens/s (" + (r[5] === 1 ? "one reply" : "the last " + r[5]) + ")" : ""].filter(Boolean).join(", ") + " - each alone at the server"].join("\u0002");
 }
 // a pack's labels - the Basalt card's: its speeds, LLM, MoE or dense, its drafters and vision after its family (v3.98 patch51, item 4)
 function packTagsOf(x, gpu) {
@@ -115386,8 +115870,9 @@ function showNsub(x) {
   cliDrop(cliKeep());
   if (x === "host") {
     // only one graph exists at a time: it uses fixed element ids. A client's graph is in its frame.
+    const was = netPlaces();
     pn.innerHTML = netCard();
-    requestAnimationFrame(function() { netEqualize(); drawNetLines(); });
+    netDraw(was);
     return;
   }
   cliShow("net");
@@ -115739,10 +116224,11 @@ function peerSetupCard() {
 function renderNetwork() {
   if (!state) return;
   const pane = $("tab-network");
-  if (!pane) return;
+  if (!pane || netDrag && netDrag.moved) return;      // a box in hand: its drop draws
   if (FRAMED) {                                   // a client's own graph, on its host's screen
+    const was = netPlaces();
     pane.innerHTML = netCard();
-    requestAnimationFrame(function() { netEqualize(); drawNetLines(); });
+    netDraw(was);
     return;
   }
   // the bar is drawn once: redrawing it with the pane would take a client's frame down with it
@@ -121445,7 +121931,7 @@ function applyScopeUI() {
   if (remote && (curDsub === "setup" || (curDsub === "yaml" && !remotePcPage()))) showDsub("term");
   if (remote && typeof curPmSub !== "undefined" && curPmSub === "stats") showPmSub("providers");
   // hide host-only nav tabs for a clean read-only view (server also blocks their actions)
-  const hostOnlyNav = ["nav-servers","nav-settings","nav-helper","nav-log"];   // the Hub is a viewer's, read-only (v3.97 patch5)
+  const hostOnlyNav = ["nav-settings","nav-helper","nav-log"];   // the Hub is a viewer's, read-only (v3.97 patch5); of Server, VIEW_SSUBS (v3.99 patch5)
   hostOnlyNav.forEach(id => { const b = document.getElementById(id); if (b) b.style.display = remote ? "none" : ""; });
   // top-bar action buttons that mutate the host
   ["Launch","Terminate","Exit","launchBtn","btn-launch","btn-terminate","btn-exit"].forEach(id => {
@@ -121454,7 +121940,7 @@ function applyScopeUI() {
   if (remote) {
     // send a viewer to the terminals when the view first opens, and only then - doing
     // it on every refresh dragged them off whatever they were reading
-    const HOSTONLY_TABS = ["servers","settings","helper","log"];   // Audio is a viewer's: its songs and samples (v3.97 patch5)
+    const HOSTONLY_TABS = ["settings","helper","log"];   // Audio is a viewer's: its songs and samples (v3.97 patch5)
     if (!window.__remoteSettled) {
       window.__remoteSettled = true;
       if (typeof curTab !== "undefined" && curTab !== "dashboard") { try { showTab("dashboard"); } catch (e) {} }
@@ -123295,8 +123781,8 @@ async function launchSong(btn) {
 // server and the song server - each through its own path, so each reports as it
 // does from its own button (patch16)
 // ONE SEQUENCE, IN THE PANEL (v3.98 patch59, item 6; the owner: "basalt server is priority in launch order"): the panel
-// starts the Basalt servers first, one at a time, then the rest of the stack, then the TTS, song and lip-sync servers this
-// press names - the page asks once. With the LLM stack already up or busy, the audio servers start on their own as before.
+// starts the TTS and the song server this press names (v3.99 patch5, item 6), the Basalt servers one at a time, the rest of
+// the stack, then lip sync - the page asks once. With the LLM stack already up or busy, the audio servers start on their own as before.
 async function launchAll(btn, checked, held) {
   if (btn && btn.classList.contains("lbbusy")) return;
   if (!checked && await convStartCheck("all")) return;      // a Converter run on their cards: the pop-up first (v3.98 patch23)
