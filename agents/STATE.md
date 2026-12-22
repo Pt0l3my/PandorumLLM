@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 22:42 UTC.
+Updated 2026-12-22 22:48 UTC.
 
 ## Versions
 
@@ -22,7 +22,9 @@ Updated 2026-12-22 22:42 UTC.
   client pages included, and the titles (the report's points 16 and 17). The drawing is approved.
 - **Asked, drawn, not recorded (22 Dec 22:41):** which provider belongs to which SkyrimNet plugin. The panel knows (`PLUGIN_PROVIDERS`, `originOf`) and says it in the label's tip alone; drawn in the showcase as the label
   itself. Real names found on SkyrimNet's hub: `rumour` is RumourEngine, `NarrativeEngine` Narrative Engine, `SkyrimNet-Relationships` Relationships; `label_assist`'s mod is not on the hub. The hub's authoring guide
-  says a plugin's `settings/<Name>.yaml` lists its model entries (`variants`): a way to read plugins the table does not have. Waits for his word.
+  says a plugin's `settings/<Name>.yaml` lists its model entries (`variants`): a way to read plugins the table does not have. 22:46: "can we also make the plugin text clickable for github/nexus link?" - a click on the name opens a pop-up in the reference pop-up's style:
+  the plugin, its author, its providers with port and server, its pages (each in a new tab, fixed addresses in the panel's table, from the hub's manifests). A client's page is framed with `allow-scripts` alone, so a
+  new tab needs `allow-popups allow-popups-to-escape-sandbox` there; the pop-up must close on `pointerdown` (a provider's box stops `mousedown`). Drawn. Waits for his word.
 - **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
 - **Latest built and delivered:** v3.99 Beta patch5 (`v3.99-p5 Beta`, 22 Dec 09:18-10:52; [plans/v3.99-patch5.md](plans/v3.99-patch5.md), Build at its end) - all ten items; `fleet-panel.py` alone, as
   `PandorumLLM-v3_99-Beta-patch5-update.zip`. sha256 `f1d2892e2c57d4630382cdd4a20a66a70838d58c70b6332a5905bf9bc73a7af2`, at [`code/fleet-panel.py`](../code/fleet-panel.py). Gated. Not on main, no tag, no public release. Waits for his

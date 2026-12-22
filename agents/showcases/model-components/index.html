@@ -385,6 +385,13 @@ circle.netline.trace{fill:#b5f320;stroke:none!important}
 .netbox.prov.hasorig{padding-top:5px}.netbox.prov.hasorig .nb-r{margin-top:9px}.netbox.prov .nb-t,.netbox.prov .nb-t>span:first-child{line-height:16px}
 /* the two gaps the cards' links run in: drawNetLines */
 .netcrow{margin-top:var(--nl,32px)}.netmain{gap:var(--na,48px)}
+  .pgpeek { position:fixed; z-index:10002; width:min(560px, 92vw); max-height:80vh; overflow:auto;
+            background:var(--bg); border-radius:12px; padding:10px 12px 12px;
+            box-shadow:0 0 16px 5px #000, 0 10px 30px rgba(0,0,0,.75); }
+.netbox .nborig.nbplug{cursor:pointer}.netbox .nborig.nbplug::after{content:"";position:absolute;inset:-4px -11px -5px -12px}.netbox .nborig.nbplug:hover,.netbox .nborig.nbplug:focus-visible{color:#ffd0a0!important;text-shadow:0 0 6px #ffa94d!important;outline:0}
+.pgpeek .pg-card{margin:0;background:var(--card);box-shadow:0 0 14px -2px rgba(0,0,0,.8);border-radius:12px;padding:14px 16px}.plugpeek{width:min(410px,92vw)}.pp-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:9px}.pp-h b{font-size:15px;color:#ffa94d;text-shadow:var(--snug)}.pp-h span{font-size:12px;color:var(--dim)}
+.pp-p{margin-bottom:8px}.pp-p div{display:grid;grid-template-columns:minmax(0,1fr) 48px 76px;gap:10px;font-size:12.5px;padding:3px 0;color:#e8ecf2}.pp-p i,.pp-p em{font-style:normal;color:var(--dim);text-align:right;white-space:nowrap}
+.plugpeek a{display:block;text-decoration:none;padding:8px 0 5px;border-top:1px solid #232831}.plugpeek a b{display:block;font-size:13px;font-weight:600;color:#4da3ff}.plugpeek a span{font-size:12px;color:var(--dim);overflow-wrap:anywhere}.plugpeek a:hover b,.plugpeek a:focus-visible b{color:#8cc6ff;text-shadow:0 0 8px rgba(77,163,255,.95)}.plugpeek a:focus-visible{outline:0}.pp-n{font-size:12px;color:var(--dim);border-top:1px solid #232831;padding-top:8px}
 /* the drawing's own: its two pages, its switches */
 .show.wide{max-width:none}.pgs{display:flex;flex-wrap:wrap;gap:0 18px;margin:0 0 10px}.pgs button,#ln-bar button{background:none!important;border:0;box-shadow:none!important;font:600 17px/1.2 inherit;font-family:inherit;color:var(--dim);padding:8px 0;cursor:pointer;min-height:40px}#ln-bar button{font-size:14px;padding:6px 0;min-height:36px}
 .pgs button.on,#ln-bar button.on{color:var(--acc);text-shadow:0 0 10px var(--acc),0 0 22px var(--acc)}.pgs button:hover:not(.on),#ln-bar button:hover:not(.on){color:var(--txt)}
@@ -672,7 +679,8 @@ function provOriginHtml(p) {
   const o = PROV_ORIGIN[(p && p.origin) || ""];
   if (!o) return "";
   const c = o[1] || accHex();
-  return '<span class="nborig" title="' + esc(p.origin === "plugin" ? (p.originOf || "a plugin") + "'s provider - a SkyrimNet plugin's" : o[2])
+  const plug = p.origin === "plugin";
+  return '<span class="nborig' + (plug ? ' nbplug" role="button" tabindex="0" data-plug="' + esc(p.originOf) : "") + '" title="' + esc(p.origin === "plugin" ? (p.originOf || "a plugin") + "'s provider - a SkyrimNet plugin's" : o[2])
     + '" style="color:' + c + ';text-shadow:0 0 4px ' + c + '8c">' + esc(p.origin === "plugin" ? p.originOf || o[0] : o[0]) + '</span>';
 }
 function netProvParts(provs) {                                // those groups, in that order
@@ -1417,7 +1425,7 @@ document.addEventListener("pointerdown", e => {
               dx: e.clientX - r.left, dy: e.clientY - r.top,
               w: r.width, h: r.height, moved: false, tag: null,
               // an audio box this page may not move still lights its hardware; a press on its ports opens them alone
-              still: b.dataset.kind === "aud" && !audCanDrag(audBox(b.dataset.id) || {}), ports: !!e.target.closest(".nbports"), x: e.clientX, y: e.clientY };
+              still: b.dataset.kind === "aud" && !audCanDrag(audBox(b.dataset.id) || {}), ports: !!e.target.closest(".nbports, .nbplug"), x: e.clientX, y: e.clientY };
 });
 document.addEventListener("pointermove", e => {
   const d = netDrag;
@@ -1490,6 +1498,39 @@ document.addEventListener("pointerup", async e => {
   await load();
   renderNetwork();
 });
+// A PLUGIN'S POP-UP (the owner, 22 Dec 22:46): the reference pop-up's box, opened by a plugin's name on a provider's box - who made it, its
+// providers and where each runs, and its pages, each opened in a new tab by a click. The addresses are the panel's own table, never fetched
+const PLUGS = {
+  "AgencyEngine": ["cleanestpoison", ["https://github.com/cleanestpoison/AgencyEngine"]],
+  "BioForge": ["oldcustard", ["https://github.com/Oldcustard/BioForge"]],
+  "Familiarity": ["jykej", ["https://github.com/JykeJ/Familiarity"]],
+  "IntelEngine": ["galanx", ["https://github.com/galanx/IntelEngine-GamePlugin"]],
+  "Label Assist": ["", []],
+  "M.A.R.A.S": ["tetherball88", ["https://github.com/tetherball88/maras", "https://www.nexusmods.com/skyrimspecialedition/mods/159033"]],
+  "Narrative Engine": ["pdusen", ["https://github.com/pdusen/skyrimnet-plugin-narrative-engine"]],
+  "Political Engine": ["sixteenth", ["https://github.com/L-Sixteenth/Political-Engine-Releases"]],
+  "Relationships": ["deadohiosky", ["https://www.nexusmods.com/skyrimspecialedition/mods/199237"]],
+  "RumourEngine": ["maeyanie", ["https://github.com/Maeyanie/RumourEngine"]],
+  "SeverActions": ["severause", ["https://github.com/Severause/SeverActions"]],
+  "SN Memories": ["taka", []] };
+let plugEl = null, plugBy = null;
+function plugClose(back) { if (plugEl) plugEl.remove(); if (back && plugBy && plugBy.isConnected) plugBy.focus(); plugEl = null; }
+function plugOpen(name, el) {
+  plugClose();
+  const d = PLUGS[name] || ["", []], on = [].concat(...(state.routing || []).map((s) => (s.providers || []).map((p) => [p, s.label])), (state.unallocated || []).map((p) => [p, "no server"])).filter((x) => x[0].origin === "plugin" && x[0].originOf === name);
+  const b = document.createElement("div"); b.className = "pgpeek plugpeek"; b.setAttribute("role", "dialog"); b.setAttribute("aria-label", name);
+  b.innerHTML = '<div class="pg-card"><div class="pp-h"><b>' + esc(name) + '</b><span>' + (d[0] ? "SkyrimNet plugin by " + esc(d[0]) : "SkyrimNet plugin") + '</span></div>'
+    + '<div class="pp-p">' + on.map((x) => '<div><span>' + provMark(x[0]) + " " + esc(x[0].title) + '</span><i>:' + esc(x[0].port) + '</i><em>' + esc(x[1]) + '</em></div>').join("") + '</div>'
+    + (d[1].length ? d[1].map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><b>' + (u.indexOf("nexusmods.com") > 0 ? "Nexus Mods" : "GitHub") + ' \u2197</b><span>' + esc(u.replace(/^https:\/\/(www\.)?/, "")) + '</span></a>').join("")
+      : '<div class="pp-n">' + (name === "SN Memories" ? "Link left out of this drawing." : "No page known for it yet.") + '</div>') + '</div>';
+  document.body.appendChild(b); plugEl = b; plugBy = el;
+  const r = el.getBoundingClientRect(), W = b.offsetWidth, H = b.offsetHeight;
+  b.style.left = Math.max(8, Math.min(r.right - W, innerWidth - W - 8)) + "px"; b.style.top = (r.bottom + 8 + H > innerHeight - 8 ? Math.max(8, r.top - H - 8) : r.bottom + 8) + "px";
+}
+document.addEventListener("click", (e) => { const l = e.target.closest && e.target.closest("#netgraph .nbplug"); if (l) plugOpen(l.dataset.plug, l); });
+document.addEventListener("pointerdown", (e) => { if (plugEl && !plugEl.contains(e.target)) plugClose(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && plugEl) plugClose(true); else if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".nbplug")) { e.preventDefault(); plugOpen(e.target.dataset.plug, e.target); const a = plugEl.querySelector("a"); if (a) a.focus(); } });
+
 // the drawing around the panel's own functions: sample set-ups, today's links to compare with, and a client's page
 const by = (...t) => t.map((x) => PROVS.find((p) => p.title === x)).filter(Boolean), but = (L) => PROVS.filter((p) => L.indexOf(p) < 0);
 const GP = (n) => Array.from({ length: n }, (_, i) => ({ id: "g" + i, index: i, brand: "", name: "Graphics card " + (i + 1), mem: i ? "24576 MiB" : "32607 MiB", enabled: true }));
