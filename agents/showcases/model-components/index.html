@@ -181,26 +181,26 @@ main{padding:0!important;display:block}
 .viewsw button:hover:not(.on){color:var(--txt)}
 #pane-slots [hidden]{display:none!important}
 /* Component Placement */
-#cpv{position:relative;padding-bottom:10px}
+#cpv{position:relative;padding:0 24px 10px}
 #cpl{position:absolute;left:0;top:0;pointer-events:none;z-index:6;overflow:visible}
-.cphw{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:12px 24px;padding:8px 0 14px;background:linear-gradient(var(--bg) 88%,transparent)}
+.cphw{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:22px 28px;padding:8px 0 34px;background:var(--bg);margin:0 -24px;padding-inline:24px}
 .hwb{flex:1 1 190px;background:#12161d;border-radius:10px;padding:8px 12px 9px;box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 24%,transparent),0 0 14px -3px var(--c);transition:box-shadow .15s,opacity .15s}
 .hwb{min-width:0}.hwb b,.hwb em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hwb b{font-size:12.5px;font-weight:600;color:#e8ecf2}.hwb em{font-style:normal;font-size:12px;color:var(--dim)}
 .hwm{display:flex;gap:2px;height:6px;margin:7px 0 5px;border-radius:3px;overflow:hidden;background:#232831}.hwm i{display:block;background:var(--c);transition:width .25s}
 .hwb small{display:block;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cpms{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;margin-top:26px}
-.cprow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:18px;align-items:start}
+.cpms{display:grid;grid-template-columns:minmax(0,1fr);gap:30px;margin-top:2px}
+.cprow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:30px 28px;align-items:start}
 .cpm{background:var(--card);border-radius:14px;padding:13px 15px 15px;box-shadow:0 0 16px -2px rgba(0,0,0,.95)}
 .cph{display:flex;align-items:baseline;gap:10px}.cph b{font-size:16px;font-weight:600}.cph span{font-size:12px;color:var(--dim)}.cph .ink{color:var(--c);text-shadow:0 0 8px color-mix(in srgb,var(--c) 60%,transparent);font-weight:600;margin-left:auto;cursor:help}
-.cpf em{float:right;font-style:normal;font-weight:500;font-size:12px;color:var(--dim)}.cpf{font-size:13px;font-weight:600;color:var(--ok);margin:3px 0 10px;overflow-wrap:anywhere}
-.cpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.cpf em{float:right;font-style:normal;font-weight:500;font-size:12px;color:var(--dim)}.cpf{font-size:13px;font-weight:600;color:var(--ok);margin:3px 0 13px;overflow-wrap:anywhere}
+.cpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:13px 10px}
 .cp{position:relative;display:block;text-align:left;font:inherit;color:inherit;background:#0c0f14;border-radius:9px;padding:8px 11px 9px;min-height:56px;cursor:grab;touch-action:none;user-select:none;word-spacing:0;box-shadow:0 0 12px -1px rgba(0,0,0,.95);transition:box-shadow .15s,opacity .15s}
 .cp b{display:block;font-size:12.5px;font-weight:600;color:#e8ecf2;line-height:1.3}
 .cp span{display:inline-block;margin-right:5px;font-size:12px;font-weight:600;color:color-mix(in srgb,var(--c) 80%,#fff);text-shadow:0 0 8px color-mix(in srgb,var(--c) 55%,transparent)}
 .cp:hover,.cp.open,.cp:focus-visible{box-shadow:0 0 0 1px var(--c),0 0 14px -2px var(--c);outline:0}
 .cp strong{display:block;font-size:12.5px;font-weight:600;color:#c9d1dc;line-height:1.4;font-variant-numeric:tabular-nums}.cp small{display:block;font-size:12px;color:var(--dim);line-height:1.35;margin-bottom:2px}.cp.lock{cursor:pointer;opacity:.66}.cp.lock:hover,.cp.lock.open{opacity:1}
 .cp.pend{box-shadow:0 0 0 1px var(--warn),0 0 12px -2px var(--warn)}
-.cpgh{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--dim);margin:5px 2px -3px}
+.cpgh{grid-column:1/-1;font-size:12px;font-weight:600;color:var(--dim);margin:3px 2px -1px}
 .cps{display:flex;gap:2px;height:4px;border-radius:2px;overflow:hidden;margin-top:6px}
 .cpp{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:11px 0 0;font-size:13px;color:var(--warn)}
 .cpp button{background:none;border:0;font:600 13px/1.3 inherit;font-family:inherit;color:var(--acc);cursor:pointer;padding:6px 8px;text-shadow:0 0 10px color-mix(in srgb,var(--acc) 60%,transparent)}.cpp button+button{color:var(--dim);text-shadow:none}
@@ -219,12 +219,13 @@ main{padding:0!important;display:block}
 .cpst{display:flex;align-items:center;gap:10px;padding:8px 10px 4px;font-size:13px}.cpst input{flex:1;accent-color:var(--acc)}
 .cpline{font-size:12.5px;margin-top:6px;color:var(--dim)}.cpline a{color:#4da3ff;font-weight:600;cursor:pointer;text-decoration:none}
 .lit{animation:lit 1.6s ease-out}@keyframes lit{0%,55%{box-shadow:0 0 0 1px var(--acc),0 0 16px 0 var(--acc)}}
+@media(max-width:600px){.cphw{position:static}}
 
 @media(max-width:700px){.viewsw{margin-left:0;padding-left:0;box-shadow:none}main>div{padding-left:0!important}main>div>.subtabs{margin-left:-10px!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body><div class="show">
 <h1>Component Placement, a second view of the Servers page</h1>
-<p>Press <b>Server Cards</b> or <b>Component Placement</b>: only what is under the row changes. In Component Placement, <b>click</b> a component for its details and the hardware it can go on, or <b>drag</b> it onto hardware. Dim ones never move. Names and figures are samples.</p>
+<p>Press <b>Server Cards</b> or <b>Component Placement</b>: only what is under the row changes. In Component Placement, <b>click</b> a component for its details and the hardware it can go on, or <b>drag</b> it onto hardware. <b>Point</b> at a component or at hardware to light its links. Dim ones never move. Names and figures are samples.</p>
 <main><div id="tab-servers" style="">
     <div class="subtabs" id="srv-top">
       <button id="ssub-host" class="on">Host</button>
@@ -331,7 +332,7 @@ function draw(){const u=held();
  $("cphw").innerHTML=HK.map(h=>{const x=HW[h],w=g=>Math.max(.6,g/x.cap*100);return`<div class="hwb" data-h="${h}" style="--c:${x.c}"><b title="${x.n}">${x.n}</b><em>${f1(x.cap-u[h].sum)} of ${f1(x.cap)} GiB free</em><div class="hwm">${u[h].by.map(([n,g],i)=>`<i style="width:${w(g)}%;opacity:${1-i*.22}"></i>`).join("")}<i style="width:${w(x.base)}%;opacity:.3"></i></div><small title="${say(u,h)}">${say(u,h)}</small></div>`}).join("");
  const box=s=>{const ch=s.c.some(c=>was[key(s,c)]!==val(c));return`<div class="cpm" data-s="${s.id}"><div class="cph"><b>${s.n}</b><span>${s.e}${s.port?" \u00b7 Port "+s.port:""}</span><span class="ink" style="--c:${HW[s.hw].c}" title="The server's own card, set in Live Network">${HW[s.hw].s}</span></div><div class="cpf">${s.m}<em>${f1(s.c.reduce((a,c)=>a+parts(c).reduce((x,p)=>x+p[1],0),0))} GiB in all</em></div><div class="cpg">${s.c.map((c,i)=>{const k=key(s,c),p=parts(c);return`${c.more&&!s.c[i-1].more?'<div class="cpgh">Other models in this server</div>':""}<div role="button" tabindex="0" class="cp${c.lock?" lock":""}${was[k]!==val(c)?" pend":""}${open===k?" open":""}" data-k="${k}" style="--c:${HW[p[0][0]].c}"><b>${c.n}</b><strong>${c.d[0]?c.d[0]+" \u00b7 ":""}${f1(c.g)} GiB</strong><small>${c.d[1]}</small>${place(c)}${p.length>1&&c.part?`<div class="cps">${p.map(([h,g])=>`<i style="width:${g/c.g*100}%;background:${HW[h].c}"></i>`).join("")}</div>`:""}</div>`}).join("")}</div>${ch?`<div class="cpp">Takes effect at the next start<button data-go="${s.id}">Restart ${s.n}</button><button data-undo="${s.id}">Undo</button></div>`:""}</div>`};
  $("cpms").innerHTML=[0,1].map(a=>`<div class="cprow">${S.filter(s=>!!s.au===!!a).map(box).join("")}</div>`).join("");
- cards();menu();lines()}
+ cards();menu();lines(open)}
 // THE CARDS HOLD THE SAME SETTINGS: what the panel's card already has is written there, and its own line says where the components are
 function cards(){S.slice(0,2).forEach((s,i)=>{const n={};s.c.forEach(c=>parts(c).forEach(([h])=>n[h]=(n[h]||0)+1));const L=$("cpline-"+(i+1)),H=HK.filter(h=>n[h]).map(h=>`${n[h]} on ${HW[h].s}`.replace("on RAM","in RAM")).join(", ")+` - <a role="button" tabindex="0" data-view="place" data-at="${s.id}">Component Placement</a>`;if(L.dataset.h!==H){L.dataset.h=H;L.innerHTML=H}});   // written only when it changed: a field left by a click on this link redraws first
  const w=get("s1.w")[1],pc=get("s1.pc")[1];$("f-ngl").value=w.part.k?w.part.of-w.part.k:99;$("f-disk").value=pc.at==="ssd"?"D:\\Prompt cache":"";$("f-ple").value=get("s2.ng")[1].at==="ram"?"ram":"direct";$("f-kv").value=get("s2.x")[1].part.k===get("s2.x")[1].part.of?"0":""}
@@ -339,12 +340,32 @@ function menu(){const o=$("cpmenu");if(o)o.remove();if(!open)return;const[s,c]=g
  m.innerHTML=`<div class="cpd"><b>${c.n}</b><em>${f1(c.g)} GiB</em></div><dl>${c.i(c).map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl>`+(c.lock?`<p class="cpn">${place(c)} ${c.lock[0].toUpperCase()+c.lock.slice(1)}.</p>`:HK.map(h=>{const x=HW[h],on=parts(c).some(p=>p[0]===h),no=on?"":why([s,c],h),t=(c.to||{})[kind(s,h)];return`<button class="cpo${on?" on":""}" data-h="${h}" style="--c:${x.c}"${no?" disabled":""}><b title="${x.n}">${x.n}</b><em>${f1(x.cap-u[h].sum)} of ${f1(x.cap)} GiB free</em><small class="${no?"nope":t?t[1]:""}">${no||(t?t[0]:"")}</small></button>`}).join(""))+(c.part?`<div class="cpst"><label for="cprg">${c.part.by}</label><input id="cprg" type="range" min="0" max="${c.part.of}" value="${c.part.k}"><b id="cpn">${c.part.k} of ${c.part.of}</b></div>`:"");
  $("cpv").appendChild(m);const N=$("cpv").getBoundingClientRect(),r=el.getBoundingClientRect();m.style.left=Math.max(0,Math.min(r.left-N.left,N.width-m.offsetWidth))+"px";m.style.top=r.bottom-N.top+7+"px";
  const g=$("cprg");if(g){g.oninput=()=>$("cpn").textContent=g.value+" of "+c.part.of;g.onchange=()=>put(open,null,+g.value)}}
-// one line a server and a place at rest; a component pointed at draws its own
-function lines(k){const v=$("cpl"),N=$("cpv").getBoundingClientRect();if(!N.width)return;v.setAttribute("width",N.width);v.setAttribute("height",N.height);const at=e=>{const r=e.getBoundingClientRect();return{x:r.left-N.left,y:r.top-N.top,w:r.width,h:r.height}};let o="",low=0;
- const curve=(h,x1,b,own,hot)=>{const a=at(q(`.hwb[data-h="${h}"]`)),X=a.x+a.w*x1,Y=a.y+a.h;if(b.y<Y+4||!hot&&a.y<low-4)return;const m=(b.y-Y)/2;o+=`<path d="M${X} ${Y}C${X} ${Y+m} ${b.x} ${b.y-m} ${b.x} ${b.y}" fill="none" stroke="${HW[h].c}" stroke-width="${hot?2.6:own?2:1.3}"${own||hot?"":' stroke-dasharray="4 5"'} opacity="${hot?1:own?.9:.55}"${hot?` style="filter:drop-shadow(0 0 5px ${HW[h].c})"`:""}/>`};
- if(k){const c=get(k)[1],b=at(q(`.cp[data-k="${k}"]`));parts(c).forEach(([h],i,p)=>curve(h,.5,{x:b.x+b.w*(i+1)/(p.length+1),y:b.y},0,1))}
- else{low=Math.max(...qa('.hwb').map(e=>at(e).y));const top=Math.min(...qa('.cpm').map(e=>at(e).y));   // at rest only where nothing lies between
- S.forEach((s,j)=>{const b=at(q(`.cpm[data-s="${s.id}"]`));if(b.y>top+4)return;const hs=HK.filter(h=>s.c.some(c=>parts(c).some(p=>p[0]===h)));hs.forEach((h,i)=>curve(h,(j+1)/(S.length+1),{x:b.x+b.w*(i+1)/(hs.length+1),y:b.y},h===s.hw))})}v.innerHTML=o}
+// THE LINKS RUN IN THE GAPS ALONE, as cables in ducts: the strip under the hardware (part of the row that stays in sight, so it is always clear), the
+// gutters between the models' boxes, the gaps between their rows and, inside a box, the gap over a row of components. Every piece of hardware has a lane of
+// its own in each, so two never lie on each other. At rest a link ends on the model's box; a component pointed at has its own to its box, hardware all of its.
+function lines(k,hw,pre){const v=$("cpl"),N=$("cpv").getBoundingClientRect();if(!N.width)return;v.setAttribute("width",N.width);v.setAttribute("height",N.height);
+ const at=e=>{const r=e.getBoundingClientRect();return{x:r.left-N.left,y:r.top-N.top,w:r.width,h:r.height,r:r.right-N.left,b:r.bottom-N.top,e}};
+ const rows=L=>{const o=[];L.forEach(b=>{const l=o[o.length-1];if(l&&Math.abs(l.y-b.y)<6){l.L.push(b);l.b=Math.max(l.b,b.b)}else o.push({y:b.y,b:b.b,L:[b]})});return o};
+ const H=rows(qa(".hwb").map(at)),floor=at($("cphw")).b,M=rows(qa(".cpm").map(at)).filter(r=>r.b>floor+4),n=HK.length,W=N.width;
+ const off=(h,room)=>(HK.indexOf(h)-(n-1)/2)*Math.min(4,(room-4)/n);
+ // a row's gutters: left of its first box, between two, right of its last - the middle, and the room there
+ const gut=r=>[[r.L[0].x/2,r.L[0].x]].concat(r.L.slice(1).map((b,i)=>[(r.L[i].r+b.x)/2,b.x-r.L[i].r]),[[r.L[r.L.length-1].r+Math.min(26,W-r.L[r.L.length-1].r)/2,Math.min(26,W-r.L[r.L.length-1].r)]]);
+ const near=(r,x)=>gut(r).reduce((a,g)=>Math.abs(g[0]-x)<Math.abs(a[0]-x)?g:a);
+ // from a piece of hardware down to a row of models: every corridor on the way, every row passed by its nearest gutter
+ const way=(h,row,x)=>{const i=H.findIndex(r=>r.L.some(b=>b.e.dataset.h===h)),b=H[i].L.find(b=>b.e.dataset.h===h),all=H.concat(M),last=all.indexOf(row),P=[[b.x+b.w/2,b.b]];
+  for(let j=i;j<last;j++){const lo=all[j].b,hi=j===H.length-1?floor:all[j+1].y,top=j>=H.length&&lo<floor?floor:lo,y=(top+hi)/2+off(h,hi-top),nx=j+1===last?x:(g=>g[0]+off(h,g[1]))(near(all[j+1],x));P.push([P[P.length-1][0],y],[nx,y])}return P};
+ const draw1=P=>{P=P.filter((p,i)=>!i||Math.abs(p[0]-P[i-1][0])+Math.abs(p[1]-P[i-1][1])>.5);P=P.filter((p,i)=>!i||i===P.length-1||!(Math.abs(p[0]-P[i-1][0])<.5&&Math.abs(p[0]-P[i+1][0])<.5||Math.abs(p[1]-P[i-1][1])<.5&&Math.abs(p[1]-P[i+1][1])<.5));
+  let d="M"+P[0].map(z=>z.toFixed(1)).join(" ");for(let i=1;i<P.length-1;i++){const[a,b,c]=[P[i-1],P[i],P[i+1]],A=Math.hypot(b[0]-a[0],b[1]-a[1]),C=Math.hypot(c[0]-b[0],c[1]-b[1]),r=Math.min(7,A/2,C/2),f=(q,l)=>[b[0]+(q[0]-b[0])*r/l,b[1]+(q[1]-b[1])*r/l].map(z=>z.toFixed(1)).join(" ");d+="L"+f(a,A)+"Q"+b.map(z=>z.toFixed(1)).join(" ")+" "+f(c,C)}
+  return d+"L"+P[P.length-1].map(z=>z.toFixed(1)).join(" ")};
+ const toBox=(h,s)=>{const row=M.find(r=>r.L.some(b=>b.e.dataset.s===s.id));if(!row)return"";const b=row.L.find(b=>b.e.dataset.s===s.id),hs=HK.filter(q=>s.c.some(c=>parts(c).some(p=>p[0]===q)));if(b.y<floor)return"";
+  const x=b.x+b.w*(hs.indexOf(h)+1)/(hs.length+1);ends.push([h,x,b.y]);return draw1(way(h,row,x).concat([[x,b.y]]))};
+ const toPart=(h,s,c,i,m)=>{const row=M.find(r=>r.L.some(b=>b.e.dataset.s===s.id));if(!row)return"";const j=row.L.findIndex(b=>b.e.dataset.s===s.id),b=row.L[j],q1=at(q(`.cp[data-k="${key(s,c)}"]`)),y=q1.y-4-(m>1?i*4:1);if(y<floor+2)return"";
+  const G=gut(row),g=q1.x+q1.w/2<b.x+b.w/2?G[j]:G[j+1],gx=g[0]+off(h,g[1]),x=q1.x+q1.w*(i+1)/(m+1);ends.push([h,x,q1.y]);return draw1(way(h,row,gx).concat([[gx,y],[x,y],[x,q1.y]]))};
+ let ends=[],o="";const put1=(h,d,w,a,g)=>{if(d)o+=`<path data-h="${h}" d="${d}" fill="none" stroke="${HW[h].c}" stroke-width="${w}" opacity="${a}"${g?` style="filter:drop-shadow(0 0 4px ${HW[h].c})"`:""}/>`;ends.forEach(([h,x,y])=>o+=`<circle cx="${x}" cy="${y}" r="${g?3.4:2.6}" fill="${HW[h].c}" opacity="${a}"/>`);ends=[]};
+ const quiet=!!(k||hw);HK.forEach(h=>put1(h,S.filter(s=>s.c.some(c=>parts(c).some(p=>p[0]===h))).map(s=>toBox(h,s)).join(""),1.8,quiet?.16:.72));
+ if(hw)put1(hw,S.map(s=>s.c.map(c=>{const p=parts(c),i=p.findIndex(p=>p[0]===hw);return i<0?"":toPart(hw,s,c,i,p.length)}).join("")).join(""),2,1,1);
+ else if(k){const[s,c]=get(k),p=pre?[[pre]]:parts(c);p.forEach(([h],i)=>put1(h,toPart(h,s,c,i,p.length),2.4,1,1))}
+ v.innerHTML=o}
 function view(v,at){open=null;$("vw-cards").classList.toggle("on",v==="cards");$("vw-place").classList.toggle("on",v==="place");$("vw-cards").setAttribute("aria-pressed",v==="cards");$("vw-place").setAttribute("aria-pressed",v==="place");$("slots").hidden=v!=="cards";$("cpv").hidden=v!=="place";draw();if(at){const e=q(`.cpm[data-s="${at}"]`);e.classList.add("lit");e.scrollIntoView({block:"nearest"})}}
 let moved=false,drag=null;
 document.addEventListener("click",e=>{const t=e.target,v=t.closest("[data-view]"),c=t.closest(".cp"),o=t.closest(".cpo"),go=t.closest("[data-go]"),un=t.closest("[data-undo]");
@@ -356,15 +377,15 @@ document.addEventListener("click",e=>{const t=e.target,v=t.closest("[data-view]"
  else if(c){if(moved){moved=false;return}const k=c.dataset.k;open=open===k?null:k;draw();if(open&&e.detail===0){const n=q(".cpo:not([disabled])");if(n)n.focus();else q(`.cp[data-k="${k}"]`).focus()}}
  else if(open&&!t.closest("#cpmenu")){open=null;draw()}});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&open){const k=open;open=null;draw();q(`.cp[data-k="${k}"]`).focus()}if((e.key==="Enter"||e.key===" ")&&e.target.matches("a[data-view],.cp")){e.preventDefault();e.target.click()}});
-document.addEventListener("pointerover",e=>{if(drag&&drag.g)return;const c=e.target.closest(".cp"),h=e.target.closest(".hwb"),V=$("cpv");V.classList.toggle("dimmed",!!h);qa(".cp").forEach(x=>x.classList.toggle("hot",!!h&&parts(get(x.dataset.k)[1]).some(p=>p[0]===h.dataset.h)));lines(c?c.dataset.k:open||undefined)});
+document.addEventListener("pointerover",e=>{if(drag&&drag.g)return;const c=e.target.closest(".cp"),h=e.target.closest(".hwb"),V=$("cpv");V.classList.toggle("dimmed",!!h);qa(".cp").forEach(x=>x.classList.toggle("hot",!!h&&parts(get(x.dataset.k)[1]).some(p=>p[0]===h.dataset.h)));lines(h?null:c?c.dataset.k:open,h&&h.dataset.h)});
 document.addEventListener("pointerdown",e=>{const c=e.target.closest(".cp");moved=false;if(c&&e.button===0&&!get(c.dataset.k)[1].lock)drag={k:c.dataset.k,x:e.clientX,y:e.clientY,el:c}});
 document.addEventListener("pointermove",e=>{if(!drag)return;const sc=get(drag.k),c=sc[1];if(!drag.g){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;open=null;const m=$("cpmenu");if(m)m.remove();drag.g=document.createElement("div");drag.g.id="ghost";document.body.appendChild(drag.g);$("cpv").classList.add("lift");drag.el.classList.add("from");qa(".hwb").forEach(h=>{if(!why(sc,h.dataset.h))h.classList.add("can")})}
- const h=(document.elementFromPoint(e.clientX,e.clientY)||document.body).closest(".hwb");qa(".hwb").forEach(x=>x.classList.remove("yes","no"));const no=h?why(sc,h.dataset.h):"";if(h)h.classList.add(no?"no":"yes");drag.h=h&&!no?h.dataset.h:null;drag.g.innerHTML=c.n+(no?`<small>${no}</small>`:"");drag.g.style.left=Math.min(e.clientX+14,innerWidth-drag.g.offsetWidth-8)+"px";drag.g.style.top=e.clientY+12+"px"});
+ const h=(document.elementFromPoint(e.clientX,e.clientY)||document.body).closest(".hwb");qa(".hwb").forEach(x=>x.classList.remove("yes","no"));const no=h?why(sc,h.dataset.h):"";if(h)h.classList.add(no?"no":"yes");if((h&&!no?h.dataset.h:null)!==drag.h){drag.h=h&&!no?h.dataset.h:null;lines(drag.k,null,drag.h)}drag.g.innerHTML=c.n+(no?`<small>${no}</small>`:"");drag.g.style.left=Math.min(e.clientX+14,innerWidth-drag.g.offsetWidth-8)+"px";drag.g.style.top=e.clientY+12+"px"});
 const end=()=>{if(!drag)return;const d=drag;drag=null;if(!d.g)return;moved=true;setTimeout(()=>moved=false,0);d.g.remove();$("cpv").classList.remove("lift");if(d.h)put(d.k,d.h);else draw()};
 document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
 $("f-ngl").onchange=e=>{const w=get("s1.w")[1];w.part.k=Math.max(0,Math.min(w.part.of,w.part.of-(+e.target.value||0)));draw()};
 $("f-disk").onchange=e=>put("s1.pc",e.target.value.trim()?"ssd":"ram");$("f-ple").onchange=e=>put("s2.ng",e.target.value==="ram"?"ram":"ssd");
-addEventListener("scroll",()=>lines(),{passive:true});const ro=new ResizeObserver(()=>{if(open)draw();else lines()});ro.observe($("cpv"));if(document.fonts)document.fonts.ready.then(()=>lines());
+addEventListener("scroll",()=>lines(open),{passive:true});const ro=new ResizeObserver(()=>{if(open)draw();else lines()});ro.observe($("cpv"));if(document.fonts)document.fonts.ready.then(()=>lines());
 view("place");
 }
 

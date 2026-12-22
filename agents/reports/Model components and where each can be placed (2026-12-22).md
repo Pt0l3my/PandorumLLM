@@ -95,7 +95,16 @@ on." Drawn again so.
 5. **A click opens the component's details and the hardware menu:** each place with free and total, what the move costs, and why it cannot go there. **A drag onto hardware does the same;** a wrong place turns
    red with the reason. The component stays in its model's box.
 6. **Components that can be divided** (experts, layers) also get a slider: how many layers sit in RAM.
-7. **Lines:** one from each piece of hardware to a model where the way is clear; a component pointed at draws its own.
+7. **Links that cover nothing** (the owner, 21:17: "can you design a solution for the link to be visible without obstructing anything, no covering text or other elements?"): they run as cables in
+   ducts, with right-angled turns, only where there is nothing - a strip under the hardware that is part of the row in sight, the gutters between the models' boxes, the gaps between their
+   rows, and inside a box the gap over a row of components. Each piece of hardware has a lane of its own in every duct, so two links never lie on each other; they cross at right angles alone.
+   - At rest: one from each piece of hardware to every model box it holds a part of, ending in a dot on the box's edge.
+   - A component pointed at or open: its own link in full to its box, the rest faint. Hardware pointed at: its links to all its components.
+   - During a drag: the link it would have, in that hardware's colour, before it is let go.
+   - A box scrolled under the hardware has no resting link until it is in sight again.
+   - Under 600 px of width the hardware scrolls with the page: stacked, it would fill the window.
+   - For the gate: every link sampled along its length against every box and word (0 touches in the drawing, at rest, for each component and each piece of hardware, scrolled and not, at seven
+     widths from 400 to 2,560 px), and two links of different hardware never on one line.
 8. **One place holds each setting.** The placement settings the server cards have today stay on them, and both views write the same field. New ones - KV cache, vision projector
    and draft model on llama.cpp, `kv-resident` on Basalt - are in Component Placement alone. A card gets one line under its allocation: how many components sit where, and the way there.
 9. What a component may do comes from one table by engine, architecture and build, read by page and server alike, as `NET_WHY` is today.
