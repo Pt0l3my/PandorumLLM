@@ -392,6 +392,7 @@ circle.netline.trace{fill:#b5f320;stroke:none!important}
 .pgpeek .pg-card{margin:0;background:var(--card);box-shadow:0 0 14px -2px rgba(0,0,0,.8);border-radius:12px;padding:14px 16px}.plugpeek{width:min(410px,92vw)}.pp-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:9px}.pp-h b{font-size:15px;color:#ffa94d;text-shadow:var(--snug)}.pp-h span{font-size:12px;color:var(--dim)}
 .pp-p{margin-bottom:8px}.pp-p div{display:grid;grid-template-columns:minmax(0,1fr) 48px 76px;gap:10px;font-size:12.5px;padding:3px 0;color:#e8ecf2}.pp-p i,.pp-p em{font-style:normal;color:var(--dim);text-align:right;white-space:nowrap}
 .plugpeek a{display:block;text-decoration:none;padding:8px 0 5px;border-top:1px solid #232831}.plugpeek a b{display:block;font-size:13px;font-weight:600;color:#4da3ff}.plugpeek a span{font-size:12px;color:var(--dim);overflow-wrap:anywhere}.plugpeek a:hover b,.plugpeek a:focus-visible b{color:#8cc6ff;text-shadow:0 0 8px rgba(77,163,255,.95)}.plugpeek a:focus-visible{outline:0}.pp-n{font-size:12px;color:var(--dim);border-top:1px solid #232831;padding-top:8px}
+.pp-r{border-top:1px solid #232831;margin-top:6px;padding-top:10px}.pp-r b{font-size:13.5px;color:#ffa94d}.pp-r span{font-size:12px;color:var(--dim);margin-left:9px}.pp-r p{font-size:12px;line-height:1.45;color:#c9d1dc;margin:4px 0 7px;max-width:none}
 /* the drawing's own: its two pages, its switches */
 .show.wide{max-width:none}.pgs{display:flex;flex-wrap:wrap;gap:0 18px;margin:0 0 10px}.pgs button,#ln-bar button{background:none!important;border:0;box-shadow:none!important;font:600 17px/1.2 inherit;font-family:inherit;color:var(--dim);padding:8px 0;cursor:pointer;min-height:40px}#ln-bar button{font-size:14px;padding:6px 0;min-height:36px}
 .pgs button.on,#ln-bar button.on{color:var(--acc);text-shadow:0 0 10px var(--acc),0 0 22px var(--acc)}.pgs button:hover:not(.on),#ln-bar button:hover:not(.on){color:var(--txt)}
@@ -1504,7 +1505,7 @@ const PLUGS = {
   "AgencyEngine": ["cleanestpoison", ["https://github.com/cleanestpoison/AgencyEngine"]],
   "BioForge": ["oldcustard", ["https://github.com/Oldcustard/BioForge"]],
   "Familiarity": ["jykej", ["https://github.com/JykeJ/Familiarity"]],
-  "IntelEngine": ["galanx", ["https://github.com/galanx/IntelEngine-GamePlugin"]],
+  "IntelEngine": ["galanx", ["https://github.com/galanx/IntelEngine-GamePlugin"], ["IntelLite", "jykej", "https://github.com/JykeJ/IntelLite", "A small set of actions, partly adapted from IntelEngine. It asks no model of its own, so it does not use this provider."]],
   "M.A.R.A.S": ["tetherball88", ["https://github.com/tetherball88/maras", "https://www.nexusmods.com/skyrimspecialedition/mods/159033"]],
   "Narrative Engine": ["pdusen", ["https://github.com/pdusen/skyrimnet-plugin-narrative-engine"]],
   "Political Engine": ["sixteenth", ["https://github.com/L-Sixteenth/Political-Engine-Releases"]],
@@ -1516,12 +1517,14 @@ let plugEl = null, plugBy = null;
 function plugClose(back) { if (plugEl) plugEl.remove(); if (back && plugBy && plugBy.isConnected) plugBy.focus(); plugEl = null; }
 function plugOpen(name, el) {
   plugClose();
+  const page = (u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><b>' + (u.indexOf("nexusmods.com") > 0 ? "Nexus Mods" : "GitHub") + ' \u2197</b><span>' + esc(u.replace(/^https:\/\/(www\.)?/, "")) + '</span></a>';
   const d = PLUGS[name] || ["", []], on = [].concat(...(state.routing || []).map((s) => (s.providers || []).map((p) => [p, s.label])), (state.unallocated || []).map((p) => [p, "no server"])).filter((x) => x[0].origin === "plugin" && x[0].originOf === name);
   const b = document.createElement("div"); b.className = "pgpeek plugpeek"; b.setAttribute("role", "dialog"); b.setAttribute("aria-label", name);
   b.innerHTML = '<div class="pg-card"><div class="pp-h"><b>' + esc(name) + '</b><span>' + (d[0] ? "SkyrimNet plugin by " + esc(d[0]) : "SkyrimNet plugin") + '</span></div>'
     + '<div class="pp-p">' + on.map((x) => '<div><span>' + provMark(x[0]) + " " + esc(x[0].title) + '</span><i>:' + esc(x[0].port) + '</i><em>' + esc(x[1]) + '</em></div>').join("") + '</div>'
-    + (d[1].length ? d[1].map((u) => '<a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer"><b>' + (u.indexOf("nexusmods.com") > 0 ? "Nexus Mods" : "GitHub") + ' \u2197</b><span>' + esc(u.replace(/^https:\/\/(www\.)?/, "")) + '</span></a>').join("")
-      : '<div class="pp-n">' + "No page known for it yet." + '</div>') + '</div>';
+    + (d[1].length ? d[1].map(page).join("")
+      : '<div class="pp-n">No page known for it yet.</div>')
+    + (d[2] ? '<div class="pp-r"><b>' + esc(d[2][0]) + '</b><span>by ' + esc(d[2][1]) + '</span><p>' + esc(d[2][3]) + '</p></div>' + page(d[2][2]) : "") + '</div>';
   document.body.appendChild(b); plugEl = b; plugBy = el;
   const r = el.getBoundingClientRect(), W = b.offsetWidth, H = b.offsetHeight;
   b.style.left = Math.max(8, Math.min(r.right - W, innerWidth - W - 8)) + "px"; b.style.top = (r.bottom + 8 + H > innerHeight - 8 ? Math.max(8, r.top - H - 8) : r.bottom + 8) + "px";
