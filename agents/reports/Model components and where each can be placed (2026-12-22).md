@@ -85,8 +85,8 @@ allocations and their providers. this way we wouldn't need to limit both sides."
 Servers, however this would be a toggle rather than switching pages", "the slots, and the servers page button and the terminal stay there regardless which on the user is
 on." Drawn again so.
 
-1. **Two views of Server > Host > Servers:** Server Cards and Component Placement, switched at the end of the page's row. The slot count, the row's buttons and the Server
-   Terminal stay where they are; only what is under them changes. The view last used is remembered. Launch History goes with the cards.
+1. **Two views of Server > Host > Servers:** Server Cards and Component Placement, switched by the first two buttons of the page's row (the owner, 21:39: "move the new page
+   swap buttons to the beginning of the row"). The slot count, the row's buttons and the Server Terminal follow and are there in both; only what is under them changes. The view last used is remembered. Launch History goes with the cards.
 2. **Live Network is not changed:** it says which card a server runs on. In Component Placement that card is shown and not set.
 3. **Hardware across the top**, staying in sight as the page scrolls: each card, CPU + RAM, SSD. The name, under it free and total, the bar, who holds what: always one line each and never
    beside each other, so every box is as high as the next (the owner, 21:12: "I would rather keep the boxes stacked"); a longer name is cut and shown whole on hover. The menu the same. Pointing at one lights the components on it.
@@ -103,8 +103,11 @@ on." Drawn again so.
    - During a drag: the link it would have, in that hardware's colour, before it is let go.
    - A box scrolled under the hardware has no resting link until it is in sight again.
    - Under 600 px of width the hardware scrolls with the page: stacked, it would fill the window.
+   - **One gap everywhere** (the owner, 21:42: "leave a bit more gaps", "also make sure the gaps are consistent"): under the hardware, between its boxes, between the models' boxes and at both
+     sides, as wide as its lanes need - 8 px a lane and 10 at each side, 52 px with five pieces of hardware (6 px a lane under 1,000 px of width, 3.5 under 600). Boxes in a row are equally high.
    - For the gate: every straight piece of every link compared with every box and word. In the drawing none touches one: at rest, for each component and each piece of hardware, scrolled and
-     not, at seven widths from 400 to 2,560 px (1,406 states, 6,316 links); the same check finds them when the links are shifted by 9 px. Two links of different hardware never on one line.
+     not, at seven widths from 400 to 2,560 px (2,738 states, 7,991 links); the same check finds them when the links are shifted by 9 px. Two links of different hardware never on one line,
+     and never nearer than a lane; every gap measured equal.
 8. **One place holds each setting.** The placement settings the server cards have today stay on them, and both views write the same field. New ones - KV cache, vision projector
    and draft model on llama.cpp, `kv-resident` on Basalt - are in Component Placement alone. A card gets one line under its allocation: how many components sit where, and the way there.
 9. What a component may do comes from one table by engine, architecture and build, read by page and server alike, as `NET_WHY` is today.
@@ -114,6 +117,19 @@ on." Drawn again so.
     Audio page's own settings; the other models write the setting their Live Network box has. The servers' own hardware stays Live Network's.
 12. Sizes: measured at the last start where there is one (the allocation report), else from the file's header and marked as an estimate.
 13. A client's servers, driven from the host, get the same two views. Remote Access does not show the Servers page, so nothing changes there.
+
+14. **Colours that stay apart** (the owner, 21:38: "make sure that hardware boxes and components have more distant coloring", "Also add color coding to server titles (including TTS, SG, LS)"):
+    - Server titles wear the panel's own: LLM `#ff5fd7`, TTS `#3ee6ff`, SG `#a259ff`, LS `#ff9f43`; so do their names in the hardware boxes.
+    - Hardware: cards `#4da3ff`, `#3fd68f`, `#ffb3b3`, then `#2f9c95`, `#9a8c3c`, `#b06d76`; CPU + RAM the processor's yellow `#f0d429`; SSD `#c3ccd8`. A component's box is tinted in its
+      hardware's colour. No hardware is nearer than 21 (CIEDE2000) to a server's colour, or than 21 to other hardware.
+    - **The clash is in the panel too:** `CARD_COLS`' third card `#ff5dc8` is 2.6 from the LLM pink and its fourth `#ffa94d` 3.0 from the lip-sync orange - the same to the eye - and its fifth 12.5 from
+      SG's violet. One table for both pages: Live Network's third card and on change with it, the first two keep theirs.
+    - A component waiting for a restart has a white dashed outline, not amber, which is too near the RAM's yellow.
+15. **The guide is part of the view** (the owner, 21:40: "this guide should be part of the Component Placement page, but make it more neat looking, more color coding, blue text reference where
+    possible"): What can go where, under the boxes, folding, not in the Server Cards view. One column grid for all its tables; llama.cpp, Basalt, TTS, Song Generator and Lip Sync in their colours; a
+    mark and a colour for default, can, on a condition, always and cannot, and for what a move costs. Every setting is a blue reference to its Sampler Guide card, every page (Live Network, Tensor
+    Parallelism, Memory saver) a blue link. A component's name lights its box above; a component's menu has a link to its row. Its rows come from the same table as the menus (9), so the two agree.
+    New settings need cards of their own in the Sampler Guide.
 
 **What each component says** (the owner, 22 Dec 21:05: "can you add more details to each components? such as what quant, size, etc."):
 
