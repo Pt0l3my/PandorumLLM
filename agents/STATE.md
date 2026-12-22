@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 06:17 UTC.
+Updated 2026-12-22 06:18 UTC.
 
 ## Versions
 
@@ -32,7 +32,7 @@ Updated 2026-12-22 06:17 UTC.
   item 4: the PC GPUs button becomes Hardware, with the CPU, its switch and its ID in the list; item 5: a row's button at
   the end of the row in the terminals; item 6: a report row in a narrow Audio terminal keeps to its box. Item 7: the TTS Guide names Higgs;
   item 8: start lines with this PC's address, a click copies. All eight approved 06:04; item 9, from a user's
-  logs: no voice in SkyrimNet when the panel's folder has a space in its path (public v3.99 Beta has it), widened 06:15 and 06:16 to any folder name and path Windows accepts; hotfix or patch4, his to say. The build waits for his word to start.
+  logs: no voice in SkyrimNet when the panel's folder has a space in its path (public v3.99 Beta has it), widened 06:15 to any folder a user can name in Windows, normal use only (06:18); hotfix or patch4, his to say. The build waits for his word to start.
   Item 1's layout settled 05:21; drawn for the owner ("v3.99 patch4 showcase"). Not built.
 - **Open:** a line in the public v3.99 notes about Basalt-Ampere's smaller free room (offered 22 Dec 02:00, not answered); a log set with Server 1 at 2,400 MiB of
   checkpoints; a session with the Voice Cleaner on and off at +25%.
