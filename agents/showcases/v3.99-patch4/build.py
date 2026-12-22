@@ -1,4 +1,5 @@
-import re
+import re, base64
+pic = lambda n: "data:image/png;base64," + base64.b64encode(open(n, "rb").read()).decode()
 css = open("panel.css", encoding="utf-8").read().split("\n")
 a = next(i for i, l in enumerate(css) if "Live Network: top-down layout" in l); b = next(i for i, l in enumerate(css) if ".netline.trace {" in l)
 net = "\n".join(l for l in css[a:b] if not re.match(r"\s*\.(tpgpu|tpnote|tpck|pcell|tpgpus)", l))
@@ -15,6 +16,7 @@ button.on{color:var(--acc);text-shadow:0 0 10px var(--acc),0 0 22px var(--acc)}
 button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
 .bar{display:flex;flex-wrap:wrap;gap:2px 10px;margin:6px 0 4px -10px;align-items:center}.bar i{flex:1}
 #netgraph{background:#101114;border-radius:12px;box-shadow:0 0 14px 2px #000;padding:14px 10px 22px;overflow-x:auto}
+figure{margin:0 0 14px}figcaption{font-weight:700;margin:0 0 4px}.shots img{display:block;border-radius:10px}
 #hw{margin:4px 0 12px;min-height:26px}
 #hw .gputitle{font-size:18.4px}
 .gpupop .chip{min-width:42px;box-sizing:border-box}
@@ -78,6 +80,10 @@ html = '''<!DOCTYPE html>
 </ul>
 <h2>Provider boxes: the port at the edge</h2>
 <p>A rule for the Provider page's cards also reached these boxes and kept 56 px free on their right. Without it the port ends where the origin does, and the boxes are lower. "Today" above has the old ones.</p>
+<h2>Audio terminal: Request at the end of its row</h2>
+<p>Drawn by the panel's own page, with made-up lines. The same rule puts Player tags, Repeat Watch and a reply's labels back on their rows.</p>
+<div class="shots"><figure><figcaption>Today</figcaption><div class="scroll"><img src="''' + pic("rq-now.png") + '''" width="1246" alt="Two spoken lines, each with its Request button on a line of its own under it"></div></figure>
+<figure><figcaption>Proposed</figcaption><div class="scroll"><img src="''' + pic("rq-fix.png") + '''" width="1246" alt="The same two lines, each with its Request button right after its number"></div></figure></div>
 <h2>The menus, each on its page</h2>
 <div class="fields">
 <div class="field"><h3>TTS Server</h3><small>Audio \u203a TTS</small><div id="mt"></div></div>
