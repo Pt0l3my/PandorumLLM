@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 19:21 UTC.
+Updated 2026-12-22 19:24 UTC.
 
 ## Versions
 
@@ -33,9 +33,9 @@ Updated 2026-12-22 19:21 UTC.
   pack (`agents/pack-need.py`; WORKFLOW, section 3); full packs for those and for public releases. The last full pack is v3.99 Beta (`main`); patch3 differs from it
   in the panel and texts alone, so the .py was enough. The .py goes out as a zip with a name of its own (04:42; `agents/pack-py.py`):
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
-- **Open plan:** [plans/v3.99-patch6.md](plans/v3.99-patch6.md) - item 1 recorded (Name and Pack file as one name on Basalt's converters); seven more offered there, not approved. Not to be built before the owner says so. Left from patch5: item 8's margin, 1.30 built where 1.50 cut the fewest good lines (three in 20,000) - the owner's word. Its replay corrected in the plan.
+- **Open plan:** [plans/v3.99-patch6.md](plans/v3.99-patch6.md) - eight items, all approved (22 Dec 19:23). Not to be built before the owner says so; item 2's button gets a drawing first.
 - **Gemma 4 26B A4B on Basalt-Ampere, RTX 3090: runs right** (his logs of 22 Dec 15:24). Three small faults of patch5 found in them - the speed read sent to a decision model, Verify's false "differs" for the panel's Python, a kept setting's
-  words: [plans/v3.99-patch5.md](plans/v3.99-patch5.md), at its end. Four more from his other PC's logs (18:06): Verify across two drives, the Quality check's figures not in the logs and only for the pack just built, Draft window's default. Offered as patch6 items with item 8's margin; not approved yet.
+  words: [plans/v3.99-patch5.md](plans/v3.99-patch5.md), at its end. Four more from his other PC's logs (18:06): Verify across two drives, the Quality check's figures not in the logs and only for the pack just built, Draft window's default. All are items of patch6 now.
 - **Offered, open:** a hotfix of the public v3.99 Beta for two of patch4's faults: no voice in SkyrimNet from a folder with a space in its path (item 9), the GGUF -> Basalt tab's stop (item 11). ExLlamaV3
   as a third engine: not taken (06:42).
 - **Open:** a line in the public v3.99 notes about Basalt-Ampere's smaller free room (offered 22 Dec 02:00, not answered); a log set with Server 1 at 2,400 MiB of
