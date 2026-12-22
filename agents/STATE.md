@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 06:03 UTC.
+Updated 2026-12-22 06:04 UTC.
 
 ## Versions
 
@@ -30,8 +30,8 @@ Updated 2026-12-22 06:03 UTC.
 - **Open plan:** [plans/v3.99-patch4.md](plans/v3.99-patch4.md) - item 1: every audio model a compact box in Live Network, in one audio column by type, named for the hardware that runs it and changed by a drop, with no lines - and a GPU menu for the five without one; item 2: the CPU's own
   box there, and yellow for the CPU everywhere; item 3: a provider box's port at its edge;
   item 4: the PC GPUs button becomes Hardware, with the CPU, its switch and its ID in the list; item 5: a row's button at
-  the end of the row in the terminals; item 6: a report row in a narrow Audio terminal keeps to its box. 1-6 approved 05:44; item 7: the TTS Guide names Higgs;
-  item 8: start lines with this PC's address, a click copies. The build waits for his word to start.
+  the end of the row in the terminals; item 6: a report row in a narrow Audio terminal keeps to its box. Item 7: the TTS Guide names Higgs;
+  item 8: start lines with this PC's address, a click copies. All eight approved 06:04. The build waits for his word to start.
   Item 1's layout settled 05:21; drawn for the owner ("v3.99 patch4 showcase"). Not built.
 - **Open:** a line in the public v3.99 notes about Basalt-Ampere's smaller free room (offered 22 Dec 02:00, not answered); a log set with Server 1 at 2,400 MiB of
   checkpoints; a session with the Voice Cleaner on and off at +25%.
