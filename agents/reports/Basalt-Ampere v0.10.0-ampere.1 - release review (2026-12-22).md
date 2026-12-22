@@ -57,4 +57,4 @@ here; its own workflow packs `basalt-v0.10.0-ampere.1-windows-x64.zip`, the name
 
 ## Order
 
-v3.99 Beta patch3 first, then Basalt-Ampere from the panel's Engines page (corrected 02:02: first said to need no patch).
+v3.99 Beta patch3 first, then Basalt-Ampere from the panel's Engines page (corrected 01:58: first said to need no patch).
