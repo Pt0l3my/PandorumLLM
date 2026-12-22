@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 08:49 UTC.
+Updated 2026-12-22 08:52 UTC.
 
 ## Versions
 
@@ -31,8 +31,8 @@ Updated 2026-12-22 08:49 UTC.
   in the panel and texts alone, so the .py was enough. The .py goes out as a zip with a name of its own (04:42; `agents/pack-py.py`):
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
 - **Open plan:** [plans/v3.99-patch5.md](plans/v3.99-patch5.md) - item 1: Live Network on one grid, each cluster an area of its own, hardware and servers at the top, the providers on no server always the last band, laid out again for the window's width and height, the audio boxes at the providers' size (drawn,
-  "v3.99 patch5 showcase"); item 2: a reply's own words ("failed", "error") never colour its row red; item 3: a model's speed label from its first answer, direct requests and the warm-up counted. All three
-  approved 08:33. Item 4: what each box may be linked to, one table (no provider and no LLM server on the CPU; a provider let go on a card loses its server today), waits for his yes. Not built.
+  "v3.99 patch5 showcase"); item 2: a reply's own words ("failed", "error") never colour its row red; item 3: a model's speed label from its first answer, direct requests and the warm-up counted. Item 4:
+  what each box may be linked to, one table (no provider and no LLM server on the CPU; a provider let go on a card loses its server today). All four approved (1-3 08:33, 4 08:51). Not built: the build waits for his word to start.
 - **Offered, open:** a hotfix of the public v3.99 Beta for two of patch4's faults: no voice in SkyrimNet from a folder with a space in its path (item 9), the GGUF -> Basalt tab's stop (item 11). ExLlamaV3
   as a third engine: not taken (06:42).
 - **Open:** a line in the public v3.99 notes about Basalt-Ampere's smaller free room (offered 22 Dec 02:00, not answered); a log set with Server 1 at 2,400 MiB of
