@@ -5,3 +5,5 @@ functions named, `build.py` puts them together with `page.js` (the proposal and 
 
 `hw.css` is the Hardware list's own rules out of the page's stylesheet (item 4). `build.py` also takes two pictures of the Audio terminal, `rq-now.png` and `rq-fix.png`
 (item 5: today, and with the rule in the plan): not kept here, drawn again from the panel's page with made-up lines.
+
+`ex0.png` and `ex1.png` (item 10: an EXL3 source with its base pack here, and without) are pictures of the panel's own converter tab with stand-in files: not kept here either.

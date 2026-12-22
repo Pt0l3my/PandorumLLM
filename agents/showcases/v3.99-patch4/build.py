@@ -98,6 +98,10 @@ html = '''<!DOCTYPE html>
 <p>Emotions, whispering, a laugh, a change of pitch. Two switches:</p>
 <p><b>1. In SkyrimNet,</b> turn audio tags on in the Higgs tab. SkyrimNet then tells your dialogue model which tags to write; you add no prompt of your own.</p>
 <p><b>2. Here,</b> set Audio Tags on the TTS page to <i>Pass them to the engine</i>. A tag the TTS cannot act on is taken out, never read aloud.</p></div>
+<h2>Basalt Converter: EXL3 as a source</h2>
+<p>Hub \u203a Converter \u203a Basalt, the second tab. Drawn on the panel's own page with stand-in files. EXL3 of two models converts: Qwen4 35B A3B and Qwen3.8 Flash-Next.</p>
+<div class="shots"><figure><figcaption>With the base pack here</figcaption><div class="scroll"><img src="''' + pic("ex0.png") + '''" width="1008" alt="The list of GGUF and EXL3 models, an EXL3 one selected, its rows: base pack, n-gram table, dense projections, name, pack file, and the pack's size"></div></figure>
+<figure><figcaption>Without it: Convert waits, and the panel offers to get the pack</figcaption><div class="scroll"><img src="''' + pic("ex1.png") + '''" width="1008" alt="The same rows for Flash-Next with no base pack in the Models Folder"></div></figure></div>
 <h2>The menus, each on its page</h2>
 <div class="fields">
 <div class="field"><h3>TTS Server</h3><small>Audio \u203a TTS</small><div id="mt"></div></div>
