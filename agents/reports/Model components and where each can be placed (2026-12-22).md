@@ -87,7 +87,7 @@ on." Drawn again so.
 
 1. **Two views of Server > Host > Servers:** Server Cards and Component Placement, switched by the first two buttons of the page's row (the owner, 21:39: "move the new page
    swap buttons to the beginning of the row"). The slot count, the row's buttons and the Server Terminal follow and are there in both; only what is under them changes. The view last used is remembered. Launch History goes with the cards.
-2. **Live Network is not changed** but for its card colours (14): it says which card a server runs on. In Component Placement that card is shown and not set.
+2. **Live Network keeps what it is for:** it says which card a server runs on, and in Component Placement that card is shown and not set. It takes the card colours (14) and the way of drawing links (16).
 3. **Hardware across the top**, staying in sight as the page scrolls: each card, CPU + RAM, SSD. The name, under it free and total, the bar, who holds what: always one line each and never
    beside each other, so every box is as high as the next (the owner, 21:12: "I would rather keep the boxes stacked"); a longer name is cut and shown whole on hover. The menu the same. Pointing at one lights the components on it.
 4. **A box for each model**, with its total, its components as boxes inside: name, quant or type with the size, one fact (layers, context, experts), place in the hardware's colour.
@@ -136,6 +136,21 @@ on." Drawn again so.
     mark and a colour for default, can, on a condition, always and cannot, and for what a move costs. Every setting is a blue reference to its Sampler Guide card, every page (Live Network, Tensor
     Parallelism, Memory saver) a blue link. A component's name lights its box above; a component's menu has a link to its row. Its rows come from the same table as the menus (9), so the two agree.
     New settings need cards of their own in the Sampler Guide.
+
+16. **The same links on Live Network, client pages included** (the owner, 22:05: "can you also apply the link line logic to Live network (including client pages)"). Its layout stays as patch5 left it, to
+    the pixel; only the links are drawn differently.
+    - **What is wrong today:** a pool's cards are joined to its server by curves straight across the page. In one group they are fine. Where a card of the pool has servers of its own, so stands in
+      another group, the curve runs under other boxes and is lost there, and several lie on each other. Measured on the real page: under boxes in three of five sample set-ups at 1,500 px.
+    - **New:** a link leaves its card, runs in the 32 px strip between hardware and servers, passes other groups in the 48 px gaps between them, and arrives on top of its server with a dot. Right-angled,
+      rounded, in its card's colour, dashed for a pool as today. All links of one card share one way as far as they go together; two cards' links never lie on each other. A card on a lower row that serves
+      a server above leaves from its top. A server's link to its providers stays the straight drop.
+    - The strip holds three lanes 8 px apart, and more, closer, when a set-up needs them: 3.3 px was the nearest any two came on screen in the random set-ups below.
+    - **A box pointed at** keeps its links and the others step back; a box in hand the same. A click's glow is as now. A provider on a pooled server now lights every card of the pool, not its first alone.
+    - **One function draws all of it:** the host's page, a client's page (its own panel's page in a frame), and Remote Access. A client shows it once it runs the same version, as the host asks already.
+    - The audio column has no links to hardware, as decided on 22 Dec 05:21.
+    - **One router for both pages** when built: rows of boxes and the pairs to join go in, the ways come out (`ductWays`, `ductPath`). Component Placement's own router in the drawing is replaced by it, not kept beside it.
+    - For the gate: random set-ups of one to eight cards, one to nine servers and pools of up to four, on the page itself: 3,300 set-ups with 39,485 links at widths from 600 to 2,560 px and browser zooms from 67 to
+      150%, none over a box, none on another card's, none missing, every dot on its server's edge. In a frame as a client's page is, 450 more, the same. Resized 33 times while open: none wrong.
 
 **What each component says** (the owner, 22 Dec 21:05: "can you add more details to each components? such as what quant, size, etc."):
 

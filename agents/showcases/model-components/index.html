@@ -233,10 +233,169 @@ main{padding:0!important;display:block}
 #gnote{position:fixed;left:16px;bottom:16px;z-index:70;background:#171b22;color:#dfe4ec;font-size:13px;font-weight:600;border-radius:9px;padding:9px 13px;box-shadow:0 0 18px 3px #000;opacity:0;pointer-events:none;transition:opacity .2s}#gnote.on{opacity:1}
 #cpmenu .cpg2{padding:6px 10px 4px}
 
+/* ---- Live Network: top-down layout, drop zones, trace glow ---- */
+  /* ONE GRID (v3.99 patch5, item 1): each group an area of its own 48 px from the next, a card's servers 24 px apart, every link 32 px,
+     every stack 8 px, one box width - --nw a card's, a server's and an audio box's, --pw a provider's, --sh a server box's height: netSizes */
+  .netwrap { position:relative; display:flex; flex-direction:column; align-items:safe center; gap:48px; padding:16px 12px; overflow-x:auto; }
+  .netwrap.netbusy { pointer-events:none; opacity:.72; }
+  .netwrap > div { position:relative; z-index:1; }
+  .netlines { position:absolute; left:0; top:0; pointer-events:none; z-index:0; overflow:visible; }      /* as large as what scrolls: drawNetLines */
+  .nettop, .netrow { display:flex; justify-content:center; align-items:flex-start; gap:48px; }
+  .netlow { display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-start; gap:24px; max-width:100%; }
+  .netmain, .netrail { display:flex; flex-direction:column; align-items:center; gap:48px; }
+  .netrail { flex:none; }
+  .netclu { display:flex; flex-direction:column; align-items:center; }
+  .netcrow, .nethead, .netfl { display:flex; justify-content:center; align-items:flex-start; gap:24px; }
+  .netcrow { margin-top:32px; }
+  /* what no line leads to yet, at the top: the cards and the CPU, under them the servers with no card */
+  .netfree { display:flex; flex-direction:column; align-items:center; gap:32px; flex:none; }
+  .netfs { display:flex; flex-direction:column; align-items:center; gap:24px; }
+  /* the sizes are read off a copy nobody sees: the widest title, then a server box's height at that width */
+  .netwrap.netsize { position:absolute; left:0; top:0; visibility:hidden; display:block; overflow:hidden; width:100%; height:0; }
+  .netsize.fit .netbox { width:max-content; }
+  .netsize.fit .netbox:not(.prov) .nb-s { display:none; }
+  /* a provider on a server, switched off: kept there, greyed (v3.99) */
+  .netbox.netoff { opacity:.38; filter:grayscale(1); }
+  .netcol { display:flex; flex-direction:column; align-items:center; gap:32px; }
+  .netbox { position:relative; background:#12161d; border:none; border-radius:10px;
+            padding:8px 12px; width:var(--nw); box-sizing:border-box; cursor:grab;
+            touch-action:none; user-select:none;
+            transition:border-color .15s, box-shadow .15s, transform .1s; }
+  /* the audio servers and their models (patch35 item 13; one column in the cards' band since v3.99 patch4, item 1): each title lit in
+     its server's colour while it is loaded on the hardware named over it */
+  .netaudone { flex:none; }
+  .netaudone .netcrow { margin-top:0; }
+  .netcol.netaud { gap:8px; align-items:stretch; width:var(--nw); }
+  .netbox.aud { width:auto; height:39px; padding:14px 12px 5px; }              /* a provider's height and type (v3.99 patch5) */
+  .netbox.aud .nborig, .netbox.aud .nbhw { position:absolute; top:3px; font-size:9px; line-height:1; font-weight:600; }
+  .netbox.aud .nborig { right:11px; letter-spacing:.3px; color:#5eead4; text-shadow:0 0 4px #5eead48c; }
+  .netbox.aud .nbhw { left:12px; max-width:calc(100% - 54px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-bottom:2px; }
+  .netbox.aud .nbaud { line-height:1.2; white-space:nowrap; }
+  /* a model under its server, joined to it */
+  .netbox.aud.part { margin-left:20px; }
+  .netbox.aud.part::before { content:""; position:absolute; left:-12px; top:-9px; width:10px; height:calc(50% + 9px); pointer-events:none;
+    border-left:1.5px solid var(--nbc); border-bottom:1.5px solid var(--nbc); border-bottom-left-radius:6px; opacity:.55; }
+  .netbox.aud.part + .netbox.aud.part::before { top:calc(-50% - 8px); height:calc(100% + 8px); }
+  .netbox.aud.dragging::before { display:none; }
+  .netbox .nbaud { display:flex; justify-content:space-between; align-items:baseline; gap:16px; }
+  .netbox .nbaud-t { font-weight:600; font-size:12px; color:#e8ecf2; }
+  .netbox .nbports { font-size:11px; white-space:nowrap; cursor:help; }
+  /* the answering port in the server's colour, the forwarded one grey (update 9) */
+  .nbp { color:var(--dim); font-variant-numeric:tabular-nums; }
+  .nbp.ans { color:color-mix(in srgb, var(--nbc) 75%, #fff); }
+  #qm-pop .nbp { font-weight:600; }
+  #qm-pop .audcopy { margin-top:3px; color:#4da3ff; text-shadow:0 0 6px rgba(77,163,255,.45); cursor:pointer;
+                     font-family:Consolas,'Courier New',monospace; word-break:break-all; }
+  /* a running server's title and ports lit: an audio server in its colour, an LLM server in its GPU's (update 9) */
+  .netbox.aud.run .nbaud-t, .netbox.aud.run .nbp.ans, .netbox.srv.run .nb-t, .netbox.srv.run .nb-r {
+    color:var(--nbc, var(--acc)); text-shadow:0 0 8px var(--nbc, var(--acc)); }
+  .netbox.aud.run .nbp:not(.ans) { color:#c9d1dc; text-shadow:0 0 6px rgba(201,209,220,.5); }
+  .netbox.dragging { cursor:grabbing; }
+  /* a tensor-parallel server: dashed, its pool named under its model (v3.91 patch7) */
+  .netbox.srv.tp { outline:1.5px dashed var(--nbc, var(--acc)); outline-offset:3px; }
+  .netbox .nb-tp { font-size:11px; color:var(--dim); margin-top:3px; white-space:nowrap; }
+  /* a share per card, under Shares (v3.91 patch8) */
+  .netghost { flex:none; pointer-events:none; }
+  .netbox { box-shadow:0 0 15px 0 var(--nbc, rgba(0,0,0,.85)); }
+  .netbox.srv:not([style*="--nbc"]) { box-shadow:0 0 14px -2px rgba(0,0,0,.85); }
+  .netbox:hover { box-shadow:0 0 0 1px var(--nbc, var(--acc)),
+                              0 0 12px -2px var(--nbc, var(--acc)) !important; }
+  .netbox .nb-t { font-weight:600; font-size:12.5px; color:#e8ecf2;
+                  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-right:46px; }
+  .netbox .nb-s { font-size:11px; color:var(--dim); margin-top:2px;
+                  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .netbox .nb-r { position:absolute; right:10px; top:9px; font-size:11px; color:var(--dim); }
+  .netbox.srv { min-height:var(--sh); }
+  .netbox.srv .nb-s { white-space:normal; }
+  .netbox.srv .nb-m { overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; line-height:1.3; }
+  .netbox.prov { width:var(--pw); padding:5px 12px; height:39px;
+                 display:flex; align-items:center; justify-content:space-between; gap:10px; }
+  .netbox.prov .nb-t { line-height:1.2; display:flex; align-items:center; flex:1 1 auto; }
+  .netbox.prov .nb-t { font-size:12px; padding-right:0; }
+  .netbox.prov .nb-r { position:static; right:auto; top:auto; transform:none;
+                       flex:0 0 auto; line-height:1.2; }
+  /* one placement per provider (v3.97 patch6): another panel's grey here, saying where; one placed twice red */
+  .netbox.prov .nb-s { margin-top:0; flex:0 0 auto; max-width:150px; }
+  .netbox.prov.fleettaken { opacity:.5; filter:grayscale(.85); }
+  .netbox.prov.fleettaken .nb-t { color:var(--dim); }
+  .netbox.prov .nbfleet { font-size:10.5px; color:#aeb6c4; cursor:help; }
+  /* whose provider it is (v3.98 patch25): core, plugin or PandorumLLM in the box's top right corner */
+  .netbox.prov.hasorig { padding-top:14px; }
+  .netbox.prov .nborig { position:absolute; top:3px; right:11px; font-size:9px; line-height:1; font-weight:600;
+                         letter-spacing:.3px; cursor:help; }
+  .netbox.prov .nbfleet.nbdbl { color:#ff5d5d; font-weight:700; }
+
+  .netbox.dragging { transform:scale(.97); box-shadow:0 0 0 1px var(--acc), 0 0 18px 2px var(--acc); }
+  .netdrop { background:#0c0f14; box-shadow:0 0 14px -2px rgba(0,0,0,.8);
+             border:none; border-radius:10px; padding:8px 10px; position:relative;
+             min-width:var(--nw); box-sizing:border-box; min-height:55px; display:flex; flex-direction:column; gap:8px;
+             align-items:center; transition:border-color .15s, box-shadow .15s, background .15s; }
+  /* the working-principle hint: painted on the box's own background, centred both
+     ways, and absolutely inset so a long sentence can never grow the box or spill
+     out of it. pointer-events:none keeps every drag landing on the box itself.
+     Rendered only while the box is empty - a dropped provider replaces it. (p39) */
+  /* a server's providers in columns (1 Dec), and the last band's */
+  .netwrap .ndcols { display:flex; gap:8px; align-items:flex-start; }
+  .netwrap .ndcol { display:flex; flex-direction:column; gap:8px; }
+  .netdrop .nd-e { position:absolute; inset:0; display:flex; align-items:center;
+                   justify-content:center; text-align:center; padding:4px 10px;
+                   pointer-events:none; overflow:hidden; font-size:10.5px; line-height:1.3;
+                   color:var(--acc);
+                   text-shadow:0 0 8px rgba(77,163,255,.55), 0 0 14px rgba(77,163,255,.3); }
+  /* A BOX PICKED UP (v3.99 patch5, item 4): what takes it stays lit, the rest dims; a place it may not go to is red under it, the reason
+     beside the box */
+  .netwrap.lift .netbox:not(.dragging) { opacity:.28; }
+  .netwrap.lift > div:has(.dragging) { z-index:2; }
+  .netwrap.lift .lit .netbox:not(.dragging) { opacity:1; }
+  .netwrap.lift .lit .netbox.srv, .netwrap.lift .lit.netdock .netbox { box-shadow:0 0 0 1px var(--acc), 0 0 16px -2px var(--acc) !important; }
+  .netcol.over.yes .netdrop, .netcol.over.yes .netbox.srv, .netdock.over.yes .netbox { box-shadow:0 0 18px 2px var(--acc) !important; }
+  .netwrap .over.no .netbox:not(.dragging) { opacity:1; }
+  .netdock.over.no .netbox, .netcol.over.no .netbox.srv { box-shadow:0 0 0 1px var(--err), 0 0 18px 2px var(--err) !important; }
+  .nettag { position:fixed; z-index:1000; pointer-events:none; max-width:min(340px, calc(100vw - 16px)); padding:7px 11px; border-radius:8px;
+            background:#1a1012; color:#ffb4b4; font-size:12.5px; line-height:1.45; box-shadow:0 0 14px 1px #000, 0 0 10px -2px var(--err); }
+  .netpark { max-width:100%; }
+  /* trace glow: ramps up over 0.5s, pulses for 6s, fades out over the last 1s */
+  /* ramp in over 0.5s, pulse for 6s, fade over the last 1s - only opacity moves, so the
+     browser composites it instead of repainting a shadow, which is what made it judder */
+  @keyframes netGlow {
+    0% { opacity:0 }   6.7% { opacity:1 }
+    14.7% { opacity:.45 }  22.7% { opacity:1 }  30.7% { opacity:.45 }  38.7% { opacity:1 }
+    46.7% { opacity:.45 }  54.7% { opacity:1 }  62.7% { opacity:.45 }  70.7% { opacity:1 }
+    78.7% { opacity:.45 }  86.7% { opacity:1 }  100% { opacity:0 }
+  }
+  .netbox.trace::after { content:""; position:absolute; left:-2px; top:-2px; right:-2px; bottom:-2px;
+    border-radius:12px; pointer-events:none; will-change:opacity;
+    box-shadow:0 0 14px 3px currentColor;
+    animation: netGlow 7.5s linear var(--trd, 0s) forwards; }
+  .netbox.trace { color:var(--nbc, #b5f320); }
+  .netline.trace { stroke:#b5f320 !important; will-change:opacity;
+    filter:drop-shadow(0 0 5px rgba(181,243,32,.9));
+    animation: netGlow 7.5s linear var(--trd, 0s) forwards; }
+/* the links lie over what glows around the boxes, and under a box in hand; those of a box pointed at stay, the others step back */
+.netlines{z-index:2}.netwrap.lift > div:has(.dragging){z-index:3}
+.netline{opacity:.8;transition:opacity .15s}.way .netline:not(.on){opacity:.16}.way .netline.on{opacity:1}
+circle.netline.trace{fill:#b5f320;stroke:none!important}
+/* the drawing's own: its two pages, its switches */
+.show.wide{max-width:none}.pgs{display:flex;flex-wrap:wrap;gap:0 18px;margin:0 0 10px}.pgs button,#ln-bar button{background:none!important;border:0;box-shadow:none!important;font:600 17px/1.2 inherit;font-family:inherit;color:var(--dim);padding:8px 0;cursor:pointer;min-height:40px}#ln-bar button{font-size:14px;padding:6px 0;min-height:36px}
+.pgs button.on,#ln-bar button.on{color:var(--acc);text-shadow:0 0 10px var(--acc),0 0 22px var(--acc)}.pgs button:hover:not(.on),#ln-bar button:hover:not(.on){color:var(--txt)}
+#pg-network>p,#pg-servers>p{color:var(--dim);max-width:86ch;margin:0 0 14px;font-size:14px}#pg-network>p b,#pg-servers>p b{color:var(--txt)}
+#ln-bar{display:flex;flex-wrap:wrap;gap:2px 40px;margin:0 0 12px}#ln-bar>span{display:inline-flex;flex-wrap:wrap;align-items:center;gap:0 16px}#ln-bar i{font-style:normal;font-size:13px;color:var(--dim)}
+#ln-say{min-height:1.5em;font-size:13px;color:var(--dim);margin:8px 0 0}.ln-h{display:flex;align-items:center;gap:10px;font-size:19px;font-weight:600;color:var(--txt);margin:2px 0 6px}#ln-cli{color:var(--dim);font-size:13px;margin:0 0 6px}
+#pg-network .card{padding:14px 16px 12px}.today .netlines{z-index:0}.today .netline{opacity:.75}
+[hidden]{display:none!important}
+
 @media(max-width:700px){.viewsw{margin-right:0;box-shadow:none}main>div{padding-left:0!important}main>div>.subtabs{margin-left:-10px!important}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body><div class="show">
-<h1>Component Placement, a second view of the Servers page</h1>
+<nav class="pgs"><button data-page="servers">Component Placement</button><button data-page="network">Live Network links</button></nav>
+<!--NET--><section id="pg-network" hidden>
+<p><b>Point</b> at a box: its links stay, the others step back. <b>Click</b> one: everything it is wired to glows. <b>Drag</b> a server onto another card and its link finds a new way. Press <b>Today</b> to compare. Names and figures are samples.</p>
+<div id="ln-bar"><span><i>Links</i><button data-ln="links:new">New</button><button data-ln="links:today">Today</button></span><span id="ln-sets"><i>Set-up</i></span></div>
+<main><div><div class="subtabs"><button id="ln-host" data-ln="pc:host">Host</button><button id="ln-client" data-ln="pc:client">Client</button></div>
+<div class="card"><div class="ln-h">Live Network</div><div id="ln-cli">Client 1: its own page, drawn on that PC and shown here in a frame. It draws its links with the same code.</div><div id="netgraph" style="position:relative"></div><div id="ln-say" role="status"></div></div></div></main>
+</section>
+<!--/NET-->
+<section id="pg-servers">
 <p>Press <b>Server Cards</b> or <b>Component Placement</b>: only what is under the row changes. In Component Placement, <b>click</b> a component for its details and the hardware it can go on, or <b>drag</b> it onto hardware. <b>Point</b> at a component or at hardware to light its links. Dim ones never move. Names and figures are samples.</p>
 <main><div id="tab-servers" style="">
     <div class="subtabs" id="srv-top">
@@ -281,7 +440,7 @@ main{padding:0!important;display:block}
     </div>
     
     
-  </div></main><div id="gnote" role="status"></div>
+  </div></main></section><div id="gnote" role="status"></div>
 
 </div>
 <script>
@@ -455,6 +614,902 @@ document.addEventListener("click",e=>{const r=e.target.closest("[data-ref]"),w=e
 document.addEventListener("keydown",e=>{if((e.key==="Enter"||e.key===" ")&&e.target.matches("#cpguide a,[data-row]")){e.preventDefault();e.target.click()}});
 
 view("place");
+window.drawServers=draw;
+}
+(()=>{
+const PROVS=[{"id": "prov1", "title": "Dialogue", "port": 1251, "emoji": "💬", "origin": "core", "originOf": "", "panelOwned": false, "ink": "#10b981"}, {"id": "prov3", "title": "Combat", "port": 1253, "emoji": "⚔️", "origin": "core", "originOf": "", "panelOwned": false, "ink": "#dc2626"}, {"id": "prov4", "title": "Meta", "port": 1254, "emoji": "🧪", "origin": "core", "originOf": "", "panelOwned": false, "ink": "#64748b"}, {"id": "prov8", "title": "Charbio", "port": 1258, "emoji": "🎭", "origin": "core", "originOf": "", "panelOwned": false, "ink": "#14b8a6"}, {"id": "prov9", "title": "Diary", "port": 1259, "emoji": "✍️", "origin": "core", "originOf": "", "panelOwned": false, "ink": "#f97316"}, {"id": "pti", "title": "PTI", "port": "", "emoji": "🏷️", "origin": "pandorum", "originOf": "", "panelOwned": true, "ink": "#a3e635"}, {"id": "pme", "title": "PME", "port": "", "emoji": "🌡️", "origin": "pandorum", "originOf": "", "panelOwned": true, "ink": "#fde047"}, {"id": "sre", "title": "SRE", "port": "", "emoji": "😲", "origin": "pandorum", "originOf": "", "panelOwned": true, "ink": "#c4b5fd"}, {"id": "prov2", "title": "GM", "port": 1252, "emoji": "🎲", "origin": "core", "originOf": "", "panelOwned": false, "ink": "#f59e0b"}, {"id": "prov5", "title": "UT", "port": 1255, "emoji": "🌐", "origin": "core", "originOf": "", "panelOwned": false, "ink": "#d97b6c"}, {"id": "prov6", "title": "AI-Assistant", "port": 1256, "emoji": "🤖", "origin": "core", "originOf": "", "panelOwned": false, "ink": "#9333ea"}, {"id": "prov7", "title": "ActionEval", "port": 1257, "emoji": "🏃", "origin": "core", "originOf": "", "panelOwned": false, "ink": "#7c3aed"}, {"id": "prov10", "title": "Memory", "port": 1260, "emoji": "🧠", "origin": "core", "originOf": "", "panelOwned": false, "ink": "#d946ef"}, {"id": "prov11", "title": "Vision", "port": 1261, "emoji": "👁️", "origin": "core", "originOf": "", "panelOwned": false, "ink": "#06b6d4"}, {"id": "prov12", "title": "Decisions", "port": 1269, "emoji": "🧭", "origin": "core", "originOf": "", "panelOwned": false, "ink": "#94a3b8"}, {"id": "prov13", "title": "Vision_Quality", "port": 1273, "emoji": "🖼️", "origin": "core", "originOf": "", "panelOwned": false, "ink": "#67e8f9"}, {"id": "prov14", "title": "AE-Impulse", "port": 1274, "emoji": "💥", "origin": "plugin", "originOf": "AgencyEngine", "panelOwned": false, "ink": "#b7410e"}, {"id": "prov15", "title": "AE-Resolve", "port": 1275, "emoji": "⚖️", "origin": "plugin", "originOf": "AgencyEngine", "panelOwned": false, "ink": "#b7410e"}, {"id": "prov16", "title": "BioForge", "port": 1276, "emoji": "🧬", "origin": "plugin", "originOf": "BioForge", "panelOwned": false, "ink": "#5eead4"}, {"id": "prov17", "title": "IntelEngine", "port": 1277, "emoji": "🛰️", "origin": "plugin", "originOf": "IntelEngine", "panelOwned": false, "ink": "#e0c23c"}, {"id": "prov18", "title": "Label-Assist", "port": 1278, "emoji": "🔖", "origin": "plugin", "originOf": "label_assist", "panelOwned": false, "ink": "#38bdf8"}, {"id": "prov19", "title": "NE-Composer", "port": 1279, "emoji": "🎼", "origin": "plugin", "originOf": "NarrativeEngine", "panelOwned": false, "ink": "#cbd5e1"}, {"id": "prov20", "title": "NE-Director", "port": 1280, "emoji": "🎬", "origin": "plugin", "originOf": "NarrativeEngine", "panelOwned": false, "ink": "#cbd5e1"}, {"id": "prov21", "title": "PE-Letters", "port": 1281, "emoji": "✉️", "origin": "plugin", "originOf": "Political Engine", "panelOwned": false, "ink": "#2563eb"}, {"id": "prov22", "title": "Rumour-Quest", "port": 1282, "emoji": "🗺️", "origin": "plugin", "originOf": "rumour", "panelOwned": false, "ink": "#d4a373"}, {"id": "prov23", "title": "Rumour-Retell", "port": 1283, "emoji": "🦜", "origin": "plugin", "originOf": "rumour", "panelOwned": false, "ink": "#d4a373"}, {"id": "prov24", "title": "Rumour-Screen", "port": 1284, "emoji": "🚦", "origin": "plugin", "originOf": "rumour", "panelOwned": false, "ink": "#d4a373"}, {"id": "prov25", "title": "Rumour-Seed", "port": 1285, "emoji": "🌱", "origin": "plugin", "originOf": "rumour", "panelOwned": false, "ink": "#d4a373"}, {"id": "prov26", "title": "Rumour-Settle", "port": 1286, "emoji": "📌", "origin": "plugin", "originOf": "rumour", "panelOwned": false, "ink": "#d4a373"}, {"id": "prov27", "title": "Sever-Assessments", "port": 1287, "emoji": "🎯", "origin": "plugin", "originOf": "SeverActions", "panelOwned": false, "ink": "#a78bfa"}, {"id": "prov28", "title": "Sever-Background", "port": 1288, "emoji": "🧾", "origin": "plugin", "originOf": "SeverActions", "panelOwned": false, "ink": "#a78bfa"}, {"id": "prov29", "title": "Sever-Banter", "port": 1289, "emoji": "🃏", "origin": "plugin", "originOf": "SeverActions", "panelOwned": false, "ink": "#a78bfa"}, {"id": "prov30", "title": "Sever-Decisions", "port": 1290, "emoji": "🔀", "origin": "plugin", "originOf": "SeverActions", "panelOwned": false, "ink": "#a78bfa"}, {"id": "prov31", "title": "Sever-Stories", "port": 1291, "emoji": "📖", "origin": "plugin", "originOf": "SeverActions", "panelOwned": false, "ink": "#a78bfa"}, {"id": "prov32", "title": "Sever-Summaries", "port": 1292, "emoji": "📝", "origin": "plugin", "originOf": "SeverActions", "panelOwned": false, "ink": "#a78bfa"}, {"id": "prov33", "title": "SM-Diary", "port": 1293, "emoji": "📔", "origin": "plugin", "originOf": "sn_sexual_memories", "panelOwned": false, "ink": "#ec4899"}, {"id": "prov34", "title": "SM-Memory", "port": 1294, "emoji": "🕯️", "origin": "plugin", "originOf": "sn_sexual_memories", "panelOwned": false, "ink": "#ec4899"}, {"id": "prov35", "title": "SM-Relmap", "port": 1295, "emoji": "🕸️", "origin": "plugin", "originOf": "sn_sexual_memories", "panelOwned": false, "ink": "#ec4899"}, {"id": "prov36", "title": "Relationships", "port": 1296, "emoji": "💘", "origin": "plugin", "originOf": "SkyrimNet-Relationships", "panelOwned": false, "ink": "#f0abfc"}, {"id": "prov37", "title": "Rel-Judge", "port": 1297, "emoji": "💞", "origin": "plugin", "originOf": "SkyrimNet-Relationships", "panelOwned": false, "ink": "#fb7185"}, {"id": "prov38", "title": "maras_evaluations", "port": 1298, "emoji": "💍", "origin": "plugin", "originOf": "M.A.R.A.S", "panelOwned": false, "ink": "#fde68a"}, {"id": "prov39", "title": "maras_matchmaking", "port": 1299, "emoji": "💑", "origin": "plugin", "originOf": "M.A.R.A.S", "panelOwned": false, "ink": "#fde68a"}, {"id": "prov40", "title": "familiarity_assess", "port": 1300, "emoji": "🤝", "origin": "plugin", "originOf": "Familiarity", "panelOwned": false, "ink": "#93c5fd"}, {"id": "otm", "title": "OTM", "port": "", "emoji": "🙋", "origin": "pandorum", "originOf": "", "panelOwned": true, "ink": "#fda4af"}];
+const $=(id)=>document.getElementById(id);
+let state={}, netDrag=null, netBusy=false, netRoom=""; const FRAMED=null, DEC_MISS_SAY="";
+const fleetOf=()=>({}), provDecMiss=()=>"", accHex=()=>"#b5f320", pgSlug=(t)=>t, audCanDrag=()=>true, provPrio=()=>1, panelOwn=(id)=>{const p=PROVS.find((x)=>x.id===id&&x.panelOwned);return p?{emoji:p.emoji,color:p.ink}:null}, dashColor=()=>"#9aa0a8";
+const MARK={provIx:new Map(PROVS.map((p)=>[p.title,{c:p.ink}]))}, netAllProvs=()=>[].concat(...(state.routing||[]).map((s)=>s.providers||[]),state.unallocated||[]);
+function audDrop(b,hw){if(hw&&hw!==b.at)netMoveLocal("aud",b.key,hw);renderNetwork()}
+const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+function modelBase(m) {
+  if (!m) return "";
+  m = String(m);
+  const i = Math.max(m.lastIndexOf("/"), m.lastIndexOf(String.fromCharCode(92)));
+  let b = i >= 0 ? m.slice(i + 1) : m;
+  if (b.toLowerCase().slice(-5) === ".gguf") b = b.slice(0, -5);
+  return b;
+}
+function frameOnce(fn) {
+  let asked = false;
+  return function () {
+    if (asked) return;
+    asked = true;
+    requestAnimationFrame(function () { asked = false; fn(); });
+  };
+}
+function entInk(name) {
+  let nm = String(name == null ? "" : name);
+  if (nm.slice(-1) === String.fromCodePoint(0x2937)) nm = nm.slice(0, -1);
+  const e = MARK.provIx && MARK.provIx.get(nm);
+  return e ? e.c : dashColor(nm);
+}
+const NET_WHY = {"prov": {"card": "a provider goes on a server, not on hardware", "cpu": "a provider goes on a server, not on hardware"}, "srv": {"server": "a server goes on a card", "cpu": "an LLM server goes on a card - how much of its model runs on the CPU is set on its server card"}, "aud": {"server": "an audio model goes on hardware, not on an LLM server"}};       // what a box of Live Network may be linked to: the panel's one table (v3.99 patch5, item 4)
+function slotModel(s) { return !s ? "" : s.engine === "basalt" ? String((s.basalt || {}).model || "") : String((s.params || {}).model || ""); }
+function gpuText(g, sep) {
+  const s = sep === undefined ? "  " : sep;
+  return "#" + (g.index === undefined || g.index === null ? "?" : g.index) + s + (g.brand ? g.brand + s : "") + (g.name || g.id);
+}
+function provMark(p) {
+  const own = p && panelOwn(p.id);
+  return esc((own && own.emoji) || (p && p.emoji) || "•");
+}
+const PROV_ORIGIN = { core: ["core", "#5aa8ff", "SkyrimNet's own provider"], plugin: ["plugin", "#ffa94d", ""],
+                      pandorum: ["PandorumLLM", "", "PandorumLLM's own provider - the panel calls it itself"] };
+function provOriginHtml(p) {
+  const o = PROV_ORIGIN[(p && p.origin) || ""];
+  if (!o) return "";
+  const c = o[1] || accHex();
+  return '<span class="nborig" title="' + esc(p.origin === "plugin" ? (p.originOf || "a plugin") + "'s provider - a SkyrimNet plugin's" : o[2])
+    + '" style="color:' + c + ';text-shadow:0 0 4px ' + c + '8c">' + esc(o[0]) + '</span>';
+}
+function netProvParts(provs) {                                // those groups, in that order
+  const T = { core: 0, plugin: 1, pandorum: 2 }, first = {};
+  const tOf = function (p) { return p.origin in T ? T[p.origin] : 3; };
+  const keyOf = function (p) { return p.origin === "plugin" ? "plugin:" + (p.originOf || p.title || p.id) : (p.origin || "other"); };
+  const portOf = function (p) { return Number(p.port) || 1e9; };
+  provs.forEach(function (p) { const k = keyOf(p); first[k] = Math.min(k in first ? first[k] : 1e9, portOf(p)); });
+  const list = provs.map(function (p, i) { return { p: p, i: i }; }).sort(function (a, b) {
+    return tOf(a.p) - tOf(b.p) || first[keyOf(a.p)] - first[keyOf(b.p)] || (keyOf(a.p) < keyOf(b.p) ? -1 : keyOf(a.p) > keyOf(b.p) ? 1 : 0)
+      || portOf(a.p) - portOf(b.p) || a.i - b.i;
+  }).map(function (x) { return x.p; });
+  const parts = [];
+  list.forEach(function (p, i) {
+    if (i && keyOf(p) === keyOf(list[i - 1])) parts[parts.length - 1].ps.push(p);
+    else parts.push({ at: parts.length, ps: [p] });
+  });
+  return parts;
+}
+const NET_PACKS = new Map();
+function netPack(provs, c) {
+  const id = c + "|" + provs.map(function (p) { return p.id + (p.port || "") + (p.origin || ""); }).join(",");
+  if (NET_PACKS.has(id)) return NET_PACKS.get(id);
+  if (NET_PACKS.size > 2000) NET_PACKS.clear();
+  const whole = netProvParts(provs), n = provs.length;
+  let out = c === 1 ? [{ n: n, parts: whole }] : null;
+  for (let cap = Math.max(Math.ceil(n / c), Math.min(8, Math.max.apply(null, [0].concat(whole.map(function (g) { return g.ps.length; }))))); !out; cap++) {
+    const parts = [];
+    whole.forEach(function (g) { for (let i = 0; i < g.ps.length; i += cap) parts.push({ at: parts.length, ps: g.ps.slice(i, i + cap) }); });
+    const big = parts.slice().sort(function (a, b) { return b.ps.length - a.ps.length || a.at - b.at; });
+    const cols = Array.from({ length: c }, function () { return { n: 0, parts: [] }; });
+    let tries = 0;
+    const go = function (i) {
+      if (i === big.length) return true;
+      if (++tries > 20000) return false;
+      const len = big[i].ps.length, seen = {};
+      for (const x of cols) {
+        if (x.n + len > cap || seen[x.n]) continue;            // two columns as full are the same choice
+        seen[x.n] = true;
+        x.n += len; x.parts.push(big[i]);
+        if (go(i + 1)) return true;
+        x.n -= len; x.parts.pop();
+      }
+      return false;
+    };
+    if (go(0)) out = cols;
+  }
+  out = out.filter(function (x) { return x.n; }).map(function (x) { return { n: x.n, parts: x.parts.sort(function (a, b) { return a.at - b.at; }) }; })
+    .sort(function (a, b) { return a.parts[0].at - b.parts[0].at; });
+  const r = { cols: out, rows: Math.max.apply(null, [0].concat(out.map(function (x) { return x.n; }))) };
+  NET_PACKS.set(id, r);
+  return r;
+}
+function netProvCols(provs, c) {
+  return '<div class="ndcols">' + netPack(provs, c).cols.map(function (x) {
+    return '<div class="ndcol">' + x.parts.map(function (g) { return g.ps.map(provNetBox).join(""); }).join("") + '</div>';
+  }).join("") + '</div>';
+}
+function provNetBox(p) {
+  const f = fleetOf(p.id);
+  const note = f.dbl
+    ? '<span class="nbfleet nbdbl" title="' + esc(f.y + " is placed here and on " + f.dbl.join(" and ") + ". SkyrimNet holds a "
+      + "provider once: detach one. Until then providers.yaml is not generated.") + '">also on ' + esc(f.dbl.join(", ")) + '</span>'
+    : f.took
+    ? '<span class="nbfleet" title="' + esc(f.y + " is placed on " + f.took.join(" and ") + ". SkyrimNet holds a provider once, "
+      + "so it can't be placed here while it is there.") + '">🔗 ' + esc(f.took.join(" · ")) + '</span>'
+    : provDecMiss(p);
+  return netBox("prov", p.id,
+                '<span style="margin-right:6px">' + provMark(p) + '</span>'
+                + esc(p.title || p.id) + provOriginHtml(p), note,
+                p.panelOwned ? "Proxy" : p.port ? ":" + esc(p.port) : "no port",
+                (f.dbl || (f.took && f.took.length > 1)) ? "#ff5d5d" : f.took ? "#59606e"
+                  : entInk(p.title || p.id),
+                (f.dbl ? "fleetdbl" : f.took ? "fleettaken" : "") + (provOriginHtml(p) ? " hasorig" : "") + (p.enabled === false ? " netoff" : ""),
+                // ONE ON A SERVER, SWITCHED OFF: kept on it, greyed (v3.99, the owner 20 Dec 23:38: "they show greyed out on live
+                // network (and kept in linked state)")
+                p.enabled === false ? (p.title || p.id) + " is switched off - it stays on " + provHome(p) + ", and serves nothing until it is "
+                  + "switched on (Provider page)" : "");
+}
+function provHome(p) {
+  const s = ((state && state.routing) || []).filter(function (x) { return (x.providers || []).some(function (q) { return q.id === p.id; }); })[0];
+  return s ? (s.label || s.id) : "no server";
+}
+function netBox(kind, id, title, sub, right, col, cls, tip) {
+  return '<div class="netbox ' + kind + (cls ? " " + cls : "") + '" data-nb="' + kind + ':' + id + '" data-kind="' + kind + '" data-id="' + esc(id) + '"'
+    + (tip ? ' title="' + esc(tip) + '"' : '')
+    + ' draggable="' + (kind === "gpu" ? "false" : "true") + '"'
+    + (col ? ' style="--nbc:' + col + ';box-shadow:0 0 0 1px color-mix(in srgb, ' + col + ' 24%, transparent), 0 0 14px -3px ' + col + '"' : '')
+    + '><div class="nb-t">' + title + '</div>'
+    + (sub ? '<div class="nb-s">' + sub + '</div>' : '')
+    + (right ? '<div class="nb-r">' + right + '</div>' : '')
+    + '</div>';
+}
+function audPorts(key) {
+  const st = (state && state.settings) || {};
+  const host = String(st.remoteIp || "").trim() ? (st.panelIp || "this PC's LAN address") : "127.0.0.1";
+  if (key === "ls") {
+    const lp = String(st.a2fPort || "7871");
+    return { ports: [[lp, true, "the lip-sync server - what the BFA Remote Bridge talks to"]],
+      where: "SkyrimNet › Settings › Plugins › BFA Remote Bridge: Server address and Port", addr: host + ":" + lp };
+  }
+  const tts = key === "tts";
+  const front = tts ? String(st.ttsWrapMode == null ? "on" : st.ttsWrapMode).toLowerCase() !== "off" : st.songBridgeOn !== false;
+  const fp = String(tts ? (st.ttsWrapperPort || "7860") : (st.songBridgePort || "8002"));
+  const sp = String(tts ? (st.ttsServerPort || "1240") : (st.songPort || "7861"));
+  const fn = tts ? "Proxy TTS" : "the song bridge";
+  return { ports: [front ? [fp, true, fn + " - what SkyrimNet talks to"] : null,
+      [sp, false, (tts ? "the TTS server's own" : "the song server's own") + ", on this PC only - "
+        + (front ? fn + " forwards to it" : fn + " is switched off, so nothing forwards to it")]].filter(Boolean),
+    where: tts ? "SkyrimNet › Voice › Text-to-Speech: endpoint" : "SkyrimNet › Bard Singing › AceStep Local: Endpoint",
+    addr: front ? "http://" + host + ":" + fp + (tts ? "" : "/v1/chat/completions") : "",
+    off: front ? "" : fn + " is switched off: SkyrimNet has no address to reach it by." };
+}
+function audPortSpan(p, key) {
+  return '<span class="nbp' + (p[1] ? " ans" : "") + '" style="--nbc:var(--lc-' + key + ')">:' + esc(p[0]) + '</span>';
+}
+const AUD_LC = { tts: "tts", song: "sg", ls: "ls" }, AUD_CTL = { tts: "tts", song: "sg", ls: "lips" };
+const AUD_STARTS = { tts: "the TTS server", song: "the song server", ls: "the lip-sync server" };
+function audBox(key) { return ((state && state.audioBoxes) || []).filter(function (b) { return b.key === key; })[0] || null; }
+function audTip(b) {
+  const part = b.key !== b.srv;
+  return (b.what ? b.what + ".\n" : "") + (b.alone ? "Lit while it runs." : b.on ? "Loaded there now." : b.up ? "Changed: it runs there from the next start of " + AUD_STARTS[b.srv] + "."
+      : "Not running: this is what runs it at the next start.")
+    + (!audCanDrag(b) ? "" : "\nDrag it onto a card" + (b.srv === "song" ? "" : " or the CPU") + " to change what runs it"
+      + (part ? "; onto its server's, and it goes with the server again." : ": its models go with it, but for those with hardware of their own."));
+}
+function netAudCol(ink, L) {
+  if (!L.length) return "";
+  return '<div class="netclu netaudone"><div class="netcrow"><div class="netcol netaud">' + L.map(function (b) {
+    const lc = AUD_LC[b.srv], c = "var(--lc-" + lc + ")", part = b.key !== b.srv, hw = hwName(b.at);
+    const ports = part ? (b.alone ? '<span class="nbp">on demand</span>' : '<span class="nbp">:' + esc(b.port) + '</span>')
+      : audPorts(lc).ports.map(function (p) { return audPortSpan(p, lc); }).join(" ");
+    return '<div class="netbox aud' + (part ? " part" : "") + (b.on ? " run" : "") + '" data-kind="aud" data-id="' + esc(b.key) + '" data-nb="aud:' + esc(b.key)
+      + '" draggable="false" title="' + esc(audTip(b)) + '" style="--nbc:' + c + ';box-shadow:0 0 0 1px color-mix(in srgb, ' + c + " " + (part ? 16 : 24)
+      + '%, transparent), 0 0 14px -3px ' + c + '"><span class="nborig">audio</span>'
+      + '<span class="nbhw" style="color:' + (ink[b.at] || "var(--dim)") + '">' + esc(hw) + (part || b.own ? "" : (hw ? " · " : "") + "automatic") + '</span>'
+      + '<div class="nbaud"><span class="nbaud-t">' + esc(b.title) + '</span><span class="nbports" data-act="audPop" data-aud="' + esc(b.key) + '">' + ports + '</span></div></div>';
+  }).join("") + '</div></div></div>';
+}
+function hwInk() {
+  const c = { cpu: "var(--cpu)" };
+  ((state && state.gpus) || []).filter(g => g.enabled !== false).forEach(function (g, i) { c[g.id] = CARD_COLS[i % CARD_COLS.length]; });
+  return c;
+}
+function hwName(id) {
+  if (id === "cpu") return "CPU";
+  const g = ((state && state.gpus) || []).filter(x => x.id === id)[0];
+  return g ? gpuText({ index: g.index, brand: g.brand, name: gpuBare(g.name || g.id) }, " ") : "";
+}
+function cpuName() { return String(((state && state.cpu) || {}).name || "this PC's processor").replace(/ +[0-9]+-Core Processor$/, ""); }
+function cpuWords() {
+  const c = (state && state.cpu) || {}, ram = Math.round(Number(c.ram || 0) / 1024);
+  return [c.cores ? c.cores + (c.cores === 1 ? " core" : " cores") : "", c.threads ? c.threads + (c.threads === 1 ? " thread" : " threads") : "",
+          ram ? ram + " GiB RAM" : ""].filter(Boolean).join(" · ");
+}
+function cpuOn() { return ((state && state.cpu) || {}).on !== false; }
+const CPU_OFF_SAY = "the CPU is switched off in Live Network › Hardware";
+function netParts() {
+  const gpus = (state.gpus || []).filter(function (g) { return g.enabled !== false; }), servers = state.routing || [], pool = {}, by = {};
+  const one = function (s) { return { s: s, provs: s.providers || [] }; };
+  (state.slots || []).forEach(function (x) { if (x.tp && (x.tp.pool || []).length > 1) pool[x.id] = x.tp.pool; });
+  const groups = gpus.map(function (g) { return by[g.id] = { g: g, more: [], srv: servers.filter(function (s) { return s.gpuId === g.id; }).map(one) }; })
+    .filter(function (x) { return x.srv.length; });
+  const free = [];
+  gpus.forEach(function (g) {
+    if (by[g.id].srv.length) return;
+    const s = servers.filter(function (x) { return by[x.gpuId] && (pool[x.id] || []).indexOf(g.id) >= 0; })[0];
+    if (s) by[s.gpuId].more.push(g); else free.push({ g: g });
+  });
+  if (cpuOn()) free.push({ cpu: true });
+  const sets = [];
+  ((state && state.audioBoxes) || []).forEach(function (b) { const l = sets[sets.length - 1]; if (l && l[0].srv === b.srv) l.push(b); else sets.push([b]); });
+  return { groups: groups, free: free, loose: servers.filter(function (s) { return !by[s.gpuId]; }).map(one), aud: sets,
+           parked: (state.unallocated || []).filter(function (p) { return p.enabled !== false; }) };
+}
+const NET_AREA = 48, NET_GAP = 24, NET_LINK = 32, NET_STACK = 8, NET_COL_MAX = 12, NET_LONG = 14;
+const netMax = function (a) { return Math.max.apply(null, [0].concat(a)); };
+const netSrvW = function (M, c) { return Math.max(M.w, c * M.p + (c - 1) * NET_STACK + 20); };             // a server with c columns
+const netRows = function (s, c) { return s.provs.length ? netPack(s.provs, c).rows : 1; };
+const netFieldH = function (M, rows) { return rows * M.ph + (rows - 1) * NET_STACK + 16; };
+const netGroupW = function (M, g, cs) {
+  return Math.max((1 + g.more.length) * (M.w + NET_GAP) - NET_GAP, g.srv.reduce(function (a, s, i) { return a + netSrvW(M, cs[i]) + NET_GAP; }, -NET_GAP));
+};
+function netFree(S, M, k) {
+  const hw = S.free.length, cs = S.loose.map(function (s) { let c = 1; while (netRows(s, c) > NET_COL_MAX && c < s.provs.length) c++; return c; });
+  let w = hw ? Math.min(k, hw) * (M.w + NET_GAP) - NET_GAP : 0, h = hw ? Math.ceil(hw / k) * (M.h + NET_GAP) - NET_GAP : 0;
+  if (hw && S.loose.length) h += NET_LINK;
+  for (let i = 0; i < S.loose.length; i += k) {
+    const row = S.loose.slice(i, i + k);
+    w = Math.max(w, row.reduce(function (a, s, x) { return a + netSrvW(M, cs[i + x]) + NET_GAP; }, -NET_GAP));
+    h += (i ? NET_GAP : 0) + M.s + NET_LINK + netFieldH(M, netMax(row.map(function (s, x) { return netRows(s, cs[i + x]); })));
+  }
+  return { k: k, cs: cs, w: w, h: h, tall: netMax(S.loose.map(function (s, i) { return netRows(s, cs[i]); })) };
+}
+function netRowSteps(gs, room, M) {
+  const cs = gs.map(function (g) { return g.srv.map(function () { return 1; }); }), steps = [];
+  const wide = function () { return gs.reduce(function (a, g, i) { return a + netGroupW(M, g, cs[i]) + NET_AREA; }, -NET_AREA); };
+  const top = function () { return netMax(gs.map(function (g, i) { return netMax(g.srv.map(function (s, j) { return netRows(s, cs[i][j]); })); })); };
+  const note = function () { const t = top(); steps.push({ cs: cs.map(function (x) { return x.slice(); }), rows: t, h: M.h + NET_LINK + M.s + NET_LINK + netFieldH(M, t) }); };
+  if (wide() > room) return null;
+  note();
+  while (top() > 1) {
+    const now = top();
+    let ok = true;
+    gs.forEach(function (g, i) {
+      g.srv.forEach(function (s, j) {
+        let c = cs[i][j];
+        while (netRows(s, c) >= now && c < s.provs.length) c++;
+        if (netRows(s, c) < now) cs[i][j] = c; else ok = false;
+      });
+    });
+    if (!ok || wide() > room) break;
+    note();
+  }
+  return steps;
+}
+function netSplits(n) {
+  const out = [];
+  if (n > 6) {
+    for (let r = 1; r <= n; r++) out.push(Array.from({ length: r }, function (_, i) { return Math.floor((i + 1) * n / r) - Math.floor(i * n / r); }));
+    return out;
+  }
+  for (let m = 0; m < 1 << Math.max(0, n - 1); m++) {
+    const r = n ? [1] : [];
+    for (let i = 0; i < n - 1; i++) if (m >> i & 1) r.push(1); else r[r.length - 1]++;
+    out.push(r);
+  }
+  return out;
+}
+function netPlans(W, H, M, S, seen) {                       // seen: the width in view, which the last row and the audio servers under the groups wrap in
+  const G = S.groups, nf = Math.max(S.free.length, S.loose.length), out = [], audN = S.aud.reduce(function (a, x) { return a + x.length; }, 0);
+  const colH = function (n) { return n ? n * (M.ph + NET_STACK) - NET_STACK : 0; }, band = netBand(S, seen, M).h;
+  const audK = Math.max(1, Math.floor((seen + NET_GAP) / (M.w + NET_GAP)));             // under the groups the audio servers stand side by side
+  let audLow = 0;
+  for (let i = 0; i < S.aud.length; i += audK) audLow += (i ? NET_GAP : 0) + colH(netMax(S.aud.slice(i, i + audK).map(function (x) { return x.length; })));
+  const frees = nf ? Array.from({ length: nf }, function (_, i) { return netFree(S, M, i + 1); }) : [null];
+  const ways = [["beside", true], ["over", true], ["top", true], ["beside", false], ["top", false]];
+  frees.forEach(function (F) {
+    ways.forEach(function (way, at) {
+      const how = way[0], right = way[1], room = right ? W - M.w - NET_AREA : W;
+      if (right && !(audN && G.length) || (F ? F.w > room || how === "beside" && !G.length || how === "over" && F.w > M.w : how !== "beside")) return;
+      const lead = F && how === "beside" ? F.w + NET_AREA : 0;                     // the first row shares its width with the free area
+      netSplits(G.length).forEach(function (split) {
+        let n = 0;
+        const rows = split.map(function (x, i) { const gs = G.slice(n, n += x); return { gs: gs, st: netRowSteps(gs, room - (i ? 0 : lead), M) }; });
+        if (rows.some(function (r) { return !r.st; })) return;
+        const pick = rows.map(function () { return 0; });
+        const hAt = function (i, k) { return i || !lead ? rows[i].st[k].h : Math.max(rows[i].st[k].h, F.h); };
+        for (;;) {                                                                  // every step of every row, the one that gains most first
+          const k = rows.map(function (r, i) { return r.st[pick[i]]; });
+          const hs = (F && how === "top" ? [F.h] : []).concat(rows.map(function (r, i) { return hAt(i, pick[i]); }));
+          const main = hs.reduce(function (a, h) { return a + h + NET_AREA; }, -NET_AREA);
+          const h = (right ? Math.max(main, colH(audN) + (F && how === "over" ? F.h + NET_AREA : 0))
+            : main + (audN ? NET_AREA + audLow : 0)) + (band ? band + NET_AREA : 0);
+          out.push({ right: right, how: F ? how : "", at: at, free: F, over: Math.ceil(Math.max(0, h - H) / 40), rows: hs.length, h: h,
+                     tall: netMax([F ? F.tall : 0].concat(k.map(function (x) { return x.rows; }))),
+                     cols: k.reduce(function (a, x) { return a + x.cs.reduce(function (p, q) { return p + q.reduce(function (u, v) { return u + v; }, 0); }, 0); }, 0),
+                     top: rows.map(function (r, i) { return { gs: r.gs, cs: k[i].cs }; }) });
+          let g = -1, gain = 0;
+          rows.forEach(function (r, i) {
+            const x = pick[i] + 1 < r.st.length ? hAt(i, pick[i]) - hAt(i, pick[i] + 1) : 0;
+            if (x > gain) { gain = x; g = i; }
+          });
+          if (g < 0) break;
+          pick[g]++;
+        }
+      });
+    });
+  });
+  return out;
+}
+function netPlan(W, H, M, S) {
+  const past = function (x, n) { return Math.max(0, x.tall - n); };
+  const best = function (l) {
+    return l.sort(function (a, b) {
+      return past(a, NET_LONG) - past(b, NET_LONG) || a.over - b.over || a.rows - b.rows || a.at - b.at || past(a, NET_COL_MAX) - past(b, NET_COL_MAX)
+        || (b.free ? b.free.k : 0) - (a.free ? a.free.k : 0) || a.cols - b.cols || a.h - b.h;
+    })[0];
+  };
+  // narrower than its widest group, the graph is that wide and its place scrolls: a plan there always is
+  const wide = netMax([W, S.free.length || S.loose.length ? netFree(S, M, 1).w : 0].concat(S.groups.map(function (g) { return netGroupW(M, g, g.srv.map(function () { return 1; })); })));
+  const all = netPlans(wide, H, M, S, W), a = best(all.filter(function (x) { return x.right; })), b = best(all.filter(function (x) { return !x.right; }));
+  return a && (!b || a.tall <= NET_LONG || a.h <= b.h) ? a : b;
+}
+function netBand(S, W, M) {
+  const n = S.parked.length, fit = Math.max(1, Math.floor((W + NET_STACK) / (M.p + NET_STACK)));
+  if (n <= Math.min(fit, 8)) return { c: 0, h: n ? M.ph : 0 };
+  const c = Math.min(fit, Math.max(6, Math.ceil(n / 8)));
+  return { c: c, h: netPack(S.parked, c).rows * (M.ph + NET_STACK) - NET_STACK };
+}
+function netHwBox(x, ink) {
+  const g = x.g, id = x.cpu ? "cpu" : g.id;
+  return '<div class="netdock" data-id="' + esc(id) + '">'
+    + (x.cpu ? netBox("gpu", "cpu", esc(cpuName()), esc(cpuWords()), "CPU", ink.cpu, "", String((state.cpu || {}).sig || ""))
+       : netBox("gpu", g.id, esc((g.brand ? g.brand + " " : "") + gpuBare(g.name || g.id)), esc(g.mem || ""), "#" + esc(g.index), ink[g.id])) + '</div>';
+}
+function netSrvBox(s, ink) {
+  const sl = (state.slots || []).filter(function (x) { return x.id === s.id; })[0] || {}, mdl = slotModel(sl), run = sl.status && sl.status.state === "serving";
+  // a tensor-parallel server is dashed and names its pool (v3.91 patch7)
+  const tp = sl.tp && (sl.tp.pool || []).length > 1 ? sl.tp : null;
+  const sub = (mdl ? '<div class="nb-m">' + esc(modelBase(mdl)) + '</div>' : run ? '<span style="color:var(--ok)">running</span>' : "")
+    + (tp ? '<div class="nb-tp">' + pgRefSpan("Tensor parallelism", "--split-mode tensor") + ' ' + esc(tpPoolText(tp, true)) + '</div>' : "");
+  return netBox("srv", s.id, esc(s.label || s.id), sub, ":" + esc(s.port), ink[s.gpuId] || "", [tp ? "tp" : "", run ? "run" : ""].join(" ").trim());
+}
+function netSizes(host, S, ink) {
+  const t = document.createElement("div"), high = function (k) { return netMax(Array.from(t.querySelectorAll(".netbox." + k)).map(function (b) { return Math.ceil(b.getBoundingClientRect().height); })); };
+  const wide = function (k) { return netMax(Array.from(t.querySelectorAll(".netbox." + k)).map(function (b) { return Math.ceil(b.getBoundingClientRect().width); })); };
+  const srv = S.loose.concat([].concat.apply([], S.groups.map(function (g) { return g.srv; })));
+  t.className = "netwrap netsize fit";
+  t.innerHTML = [].concat.apply(S.parked, srv.map(function (x) { return x.provs; })).map(provNetBox).join("") + srv.map(function (x) { return netSrvBox(x.s, ink); }).join("")
+    + S.free.concat([].concat.apply([], S.groups.map(function (x) { return [x.g].concat(x.more); })).map(function (g) { return { g: g }; })).map(function (x) { return netHwBox(x, ink); }).join("");
+  host.appendChild(t);
+  const w = Math.max(236, wide("prov") + 20, wide("srv"), wide("gpu"));
+  t.classList.remove("fit");
+  t.style.setProperty("--nw", w + "px"); t.style.setProperty("--pw", w - 20 + "px"); t.style.setProperty("--sh", "0px");
+  const M = { w: w, p: w - 20, ph: 39, h: Math.max(40, high("gpu")), s: Math.max(40, high("srv")) };
+  t.remove();
+  return M;
+}
+function buildNet(W, H, M, S, ink) {
+  const P = netPlan(W, H, M, S), B = netBand(S, W, M), F = P.free;
+  const lines = function (list, k) { let h = ""; for (let i = 0; i < list.length; i += k) h += '<div class="netfl">' + list.slice(i, i + k).join("") + '</div>'; return h ? '<div class="netfs">' + h + '</div>' : ""; };
+  const srv = function (x, c) {
+    return '<div class="netcol">' + netSrvBox(x.s, ink) + '<div class="netdrop" data-nb="drop:' + x.s.id + '" data-id="' + esc(x.s.id) + '">'
+      + (x.provs.length ? netProvCols(x.provs, c) : '<div class="nd-e">drop any number of providers here to link to server</div>') + '</div></div>';
+  };
+  const free = F ? '<div class="netfree">' + lines(S.free.map(function (x) { return netHwBox(x, ink); }), F.k) + lines(S.loose.map(function (x, i) { return srv(x, F.cs[i]); }), F.k) + '</div>' : "";
+  const rows = P.top.map(function (r, i) {
+    return '<div class="netrow">' + r.gs.map(function (g, j) {
+      return '<div class="netclu"><div class="nethead">' + [g.g].concat(g.more).map(function (x) { return netHwBox({ g: x }, ink); }).join("") + '</div><div class="netcrow">'
+        + g.srv.map(function (x, k) { return srv(x, r.cs[j][k]); }).join("") + '</div></div>';
+    }).join("") + (!i && P.how === "beside" ? free : "") + '</div>';
+  }).join("");
+  const say = function (t) { return '<div class="hint">' + t + '</div>'; };
+  return '<div class="netwrap' + (netBusy ? " netbusy" : "") + '" id="netwrap" style="--nw:' + M.w + "px;--pw:" + M.p + "px;--sh:" + M.s + 'px"><svg class="netlines" id="netlines"></svg>'
+    + (S.groups.length || S.free.some(function (x) { return x.g; }) ? "" : say("no GPUs detected"))
+    + '<div class="nettop"><div class="netmain">' + (P.how === "top" ? free : "") + rows + '</div>'
+    + (P.right ? '<div class="netrail">' + (P.how === "over" ? free : "") + netAudCol(ink, [].concat.apply([], S.aud)) + '</div>' : "") + '</div>'
+    + (S.aud.length && !P.right ? '<div class="netlow">' + S.aud.map(function (x) { return netAudCol(ink, x); }).join("") + '</div>' : "")
+    + ((state.routing || []).length ? "" : say("no servers configured"))
+    + (S.parked.length ? '<div class="netpark">' + (B.c ? netProvCols(S.parked, B.c) : '<div class="ndcols">' + netProvParts(S.parked).map(function (g) { return g.ps.map(provNetBox).join(""); }).join("") + '</div>') + '</div>' : "")
+    + '</div>';
+}
+function netPlaces() {
+  const host = $("netgraph"), out = {};
+  if (!host || !host.clientWidth) return out;
+  const o = host.getBoundingClientRect();
+  host.querySelectorAll(".netbox").forEach(function (b) { const r = b.getBoundingClientRect(); out[b.dataset.nb] = [r.left - o.left, r.top - o.top]; });
+  return out;
+}
+function netDraw(was, again) {
+  const host = $("netgraph"), W0 = host ? host.clientWidth : 0;
+  if (!W0) return;
+  const bar = Math.max(0, 17 - (window.innerWidth - document.documentElement.clientWidth)), W = W0 - 24 - bar;
+  const H = Math.max(200, window.innerHeight - 116 - (FRAMED ? 0 : 60)), room = W + "x" + H;
+  if (again && (room === netRoom || netDrag && netDrag.moved)) return;
+  netRoom = room;
+  const ink = hwInk(), S = netParts(), h = buildNet(W, H, netSizes(host, S, ink), S, ink), old = again ? netPlaces() : was || {};
+  const same = again && host.__net === h;
+  host.getAnimations({ subtree: true }).forEach(function (a) { if (a.id === "netglide") a.finish(); });
+  if (!same) { host.innerHTML = h; host.__net = h; }
+  drawNetLines();
+  if (same || window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const o = host.getBoundingClientRect();
+  let any = false;
+  host.querySelectorAll(".netbox").forEach(function (b) {
+    const p = old[b.dataset.nb], r = b.getBoundingClientRect(), x = p ? p[0] - (r.left - o.left) : 0, y = p ? p[1] - (r.top - o.top) : 0;
+    if (Math.abs(x) + Math.abs(y) < 2) return;
+    any = true;
+    b.animate([{ transform: "translate(" + x + "px," + y + "px)" }, { transform: "none" }], { id: "netglide", duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" });
+  });
+  if (any && $("netlines")) $("netlines").animate([{ opacity: 0 }, { opacity: 0, offset: .6 }, { opacity: 1 }], { id: "netglide", duration: 300 });
+}
+function netMoveLocal(kind, id, to) {                // to: the server, the card or "cpu" it is on now; "" for none
+  if (kind === "aud") {                             // a server takes its models with it, but for those with hardware of their own
+    (state.audioBoxes || []).forEach(function (b) { if (b.key === id || (b.srv === id && !b.own)) { b.at = to; b.on = false; } });
+    return;
+  }
+  if (kind === "srv") {
+    ((state.routing || []).filter(x => x.id === id)[0] || {}).gpuId = to;
+    ((state.slots || []).filter(x => x.id === id)[0] || {}).gpuId = to;
+    return;
+  }
+  let prov = null;
+  (state.routing || []).forEach(function(s) {
+    const pr = s.providers || [];
+    for (let i = 0; i < pr.length; i++) if (pr[i].id === id) { prov = pr.splice(i, 1)[0]; break; }
+  });
+  state.unallocated = state.unallocated || [];
+  if (!prov) {
+    for (let i = 0; i < state.unallocated.length; i++)
+      if (state.unallocated[i].id === id) { prov = state.unallocated.splice(i, 1)[0]; break; }
+  }
+  if (!prov) return;
+  const dst = (state.routing || []).filter(x => x.id === to)[0];
+  if (dst) (dst.providers = dst.providers || []).push(prov);
+  else state.unallocated.push(prov);
+}
+function netCanDrag() {
+  if (state && state.scope === "remote") return false;
+  return !FRAMED || FRAMED.net;
+}
+function netPlaceAt(x, y, kind, id) {
+  const under = document.elementFromPoint(x, y), at = under && under.closest && under.closest("#netgraph") ? under : null;
+  const col = at && at.closest(".netcol:not(.netaud)"), sid = col ? col.querySelector(".netdrop").dataset.id : "";
+  if (col && kind === "prov") return { t: "server", id: sid, el: col };
+  const clu = at && at.closest(".netclu"), dock = at && (at.closest(".netdock") || clu && clu.querySelector(".netdock"));
+  if (dock) return { t: dock.dataset.id === "cpu" ? "cpu" : "card", id: dock.dataset.id, el: dock };
+  return col && !(kind === "srv" && sid === id) ? { t: "server", id: sid, el: col } : null;
+}
+function netWhy(kind, id, q) {
+  if (kind === "aud" && q.t !== "server") return ((audBox(id) || {}).no || {})[q.id] || "";
+  const f = kind === "prov" && q.t === "server" ? fleetOf(id) : {}, held = f.took || f.dbl;
+  return (NET_WHY[kind] || {})[q.t] || (held ? f.y + " is placed on " + held.join(" and ") + " - SkyrimNet holds a provider once, so detach it there first" : "");
+}
+function netOver(el, no) {                          // the place under the box, in the accent or in red; none: nothing is lit
+  document.querySelectorAll("#netgraph .over").forEach(function (x) { x.classList.remove("over", "yes", "no"); });
+  if (el) el.classList.add("over", no ? "no" : "yes");
+}
+function netDragDone() {
+  const d = netDrag;
+  netDrag = null;
+  if (d && d.tag) d.tag.remove();
+  return d;
+}
+function netName(kind, id) {
+  if (kind === "gpu" && id === "cpu") return "the CPU";
+  if (kind === "gpu") {
+    const g = (state.gpus || []).filter(x => x.id === id)[0];
+    return g ? ((g.brand ? g.brand + " " : "") + gpuBare(g.name || g.id)) : id;
+  }
+  if (kind === "srv") {
+    const s = (state.routing || []).filter(x => x.id === id)[0];
+    return s ? (s.label || s.id) : id;
+  }
+  const p = netAllProvs().filter(x => x.id === id)[0];
+  return p ? (p.title || p.id) : id;
+}
+function pgRefSpan(guide, flag) {
+  return '<span class="pref" data-act="paramGuide" data-t="' + pgSlug(guide) + '" title="open this setting in the Sampler Guide">['
+    + esc(flag) + ']</span>';
+}
+function gpuBare(n) { return String(n).replace(/^(NVIDIA (GeForce )?|AMD Radeon(\(TM\))? |Intel\(R\) (Arc\(TM\) )?)/i, ""); }
+function tpPoolText(tp, short) {
+  const by = {};
+  (state.gpus || []).forEach(function (x) { by[x.id] = x; });
+  const nm = function (id) {
+    const g = by[id];
+    if (!g) return id;
+    return "#" + g.index + " " + (short ? gpuBare(g.name || id) : String(g.name || id));
+  };
+  const shares = String(tp.split || "").split(",").join(":");
+  return short ? (tp.pool || []).map(nm).join(" · ") + " (" + shares + ")"
+    : (tp.pool || []).map(nm).join(" + ") + " - tensor parallel " + shares;
+}
+// LINKS THROUGH THE GAPS ALONE (the owner, 22 Dec 21:17, 22:05): one router for Live Network and Component Placement. rows: what stands in the way,
+// from the top down - {t, b, cols: [[left, right], ..]}, l and r how far a link may go beside them; nets: one a piece of hardware - {id, links:
+// [{at: its row, x, to: the other end's row, tx, ..}]}. A link leaves its box towards the row it goes to, runs sideways between two rows and passes a
+// row between two of its boxes. Each net has a lane of its own wherever two would lie on each other. Every link gets .pts, the corners of its way
+const DUCT = 8;                                             // from one lane to the next, and from a lane to a box
+function ductWays(rows, nets) {
+  const taken = rows.map(function () { return []; }), runs = Array.from({ length: rows.length + 1 }, function () { return []; });
+  const over = function (k) { return rows[k - 1].b; }, under = function (k) { return rows[k].t; };
+  // where others leave and arrive, by row: a way down close beside one could lie on it
+  const pins = rows.map(function () { return []; });
+  nets.forEach(function (n) { n.links.forEach(function (l) { pins[l.at].push([n, l.x, 6]); pins[l.to].push([n, l.tx, 22]); }); });
+  // where a net passes a row: as near its way as the gaps allow, beside what others took
+  const pass = function (n, k, x, tx) {
+    const had = taken[k].find(function (p) { return p.n === n; });
+    if (had) return had.x;
+    const R = rows[k], c = R.cols, gaps = [[Math.max(R.l, c[0][0] - 48), c[0][0]]];
+    for (let i = 1; i < c.length; i++) gaps.push([c[i - 1][1], c[i][0]]);
+    gaps.push([c[c.length - 1][1], Math.min(R.r, c[c.length - 1][1] + 48)]);
+    const by = pins[k].concat(pins[k - 1] || [], pins[k + 1] || []).filter(function (p) { return p[0] !== n; });
+    let best = null;
+    [DUCT, DUCT / 2, 2].some(function (step) {
+      gaps.forEach(function (g) {
+        const m = Math.min(step, (g[1] - g[0]) / 2), a = g[0] + m, b = g[1] - m;
+        if (b < a || g[1] - g[0] < 6) return;
+        for (const want of [x, tx, (a + b) / 2]) for (let i = 0; i <= (b - a) / step; i++) for (const s of i ? [-1, 1] : [1]) {
+          const at = Math.min(b, Math.max(a, want)) + s * i * step;
+          if (at < a - .01 || at > b + .01 || taken[k].some(function (p) { return Math.abs(p.x - at) < step - .01; })) continue;
+          const cost = Math.abs(at - x) + Math.abs(at - tx) + (Math.abs(at - x) < 1 ? 0 : 20) + (by.some(function (p) { return Math.abs(p[1] - at) < p[2]; }) ? 60 : 0);
+          if (!best || cost < best.cost) best = { x: at, cost: cost };
+        }
+      });
+      return best;
+    });
+    const at = best ? best.x : x;
+    taken[k].push({ n: n, x: at });
+    return at;
+  };
+  // sideways between two rows: up - where it comes from above, down - where it leaves below
+  const run = function (n, k, up, down) {
+    let r = runs[k].find(function (q) { return q.n === n; });
+    if (!r) runs[k].push(r = { n: n, up: [], down: [], lane: 0 });
+    up.forEach(function (x) { r.up.push(x); }); down.forEach(function (x) { r.down.push(x); });
+    return r;
+  };
+  nets.forEach(function (n) {
+    n.links.forEach(function (l) {
+      const down = l.to > l.at;
+      l.legs = [];
+      let x = l.x, k = down ? l.at + 1 : l.at;
+      for (; k !== l.to; k += down ? 1 : -1) {
+        const row = down ? k : k - 1, nx = pass(n, row, x, l.tx);
+        l.legs.push({ k: k, a: x, b: nx, r: down ? run(n, k, [x], [nx]) : run(n, k, [nx], [x]) });
+        x = nx;
+      }
+      l.last = { k: k, a: x, down: down };
+    });
+  });
+  // where it arrives: one link in the middle of its box; more spread by the side each comes from, one that comes straight down keeps the middle
+  const ends = {};
+  nets.forEach(function (n) { n.links.forEach(function (l) { (ends[l.end] = ends[l.end] || []).push(l); }); });
+  Object.keys(ends).forEach(function (e) {
+    const L = ends[e].sort(function (p, q) { return p.last.a - q.last.a; }), mid = L.findIndex(function (l) { return Math.abs(l.last.a - l.tx) < 1; });
+    L.forEach(function (l, i) { l.tx += (i - (mid < 0 ? (L.length - 1) / 2 : mid)) * Math.min(16, l.w / (L.length + 1)); });
+  });
+  nets.forEach(function (n) {
+    n.links.forEach(function (l) {
+      const q = l.last, turned = !q.down;                    // up through the last row and down again on the other side of it
+      l.legs.push({ k: q.k, a: q.a, b: l.tx, r: turned ? run(n, q.k, [], [q.a, l.tx]) : run(n, q.k, [q.a], [l.tx]) });
+    });
+  });
+  // the lanes: none on another, then as few crossings and as few lanes as there can be
+  runs.forEach(function (all, k) {
+    all.forEach(function (r) { const x = r.up.concat(r.down); r.x0 = Math.min.apply(null, x); r.x1 = Math.max.apply(null, x); });
+    const L = all.filter(function (r) { return r.x1 - r.x0 > .5; });
+    if (!L.length) return;
+    const near = function (p, q) { return Math.abs(p - q) < 5; }, inside = function (x, r) { return x > r.x0 - 3 && x < r.x1 + 3; };
+    const bad = function (p, q) {
+      let c = p.lane === q.lane && p.x0 < q.x1 + DUCT && q.x0 < p.x1 + DUCT ? 1000 : 0;
+      p.up.forEach(function (x) { if (p.lane >= q.lane && q.down.some(function (y) { return near(x, y); })) c += 1000; if (p.lane > q.lane && inside(x, q)) c++; });
+      p.down.forEach(function (x) { if (p.lane <= q.lane && q.up.some(function (y) { return near(x, y); })) c += 1000; if (p.lane < q.lane && inside(x, q)) c++; });
+      return c;
+    };
+    const cost = function (r) { return L.reduce(function (a, q) { return q === r ? a : a + bad(r, q) + bad(q, r); }, 0); };
+    const fit = k ? Math.max(1, Math.floor((under(k) - over(k) - DUCT * 1.5) / DUCT) + 1) : 1;               // as many lanes as stand DUCT apart
+    let best = null;
+    for (let n = 1; n <= L.length; n++) {
+      for (let from = 0; from < Math.min(n, 3); from++) {
+        L.forEach(function (r, i) { r.lane = (i + from) % n; });
+        for (let go = 0; go < 6; go++) L.forEach(function (r) {
+          let b = r.lane, c = cost(r);
+          for (let i = 0; i < n; i++) { r.lane = i; const d = cost(r); if (d < c) { c = d; b = i; } }
+          r.lane = b;
+        });
+        const sum = L.reduce(function (a, r) { return a + cost(r); }, 0) + n * .5 + Math.max(0, n - fit) * 8;
+        if (!best || sum < best.sum) best = { sum: sum, n: n, lanes: L.map(function (r) { return r.lane; }) };
+      }
+    }
+    L.forEach(function (r, i) { r.lane = best.lanes[i]; r.n = best.n; });
+  });
+  nets.forEach(function (n) {
+    n.links.forEach(function (l) {
+      l.pts = [[l.x, l.y]];
+      l.legs.forEach(function (g) {
+        const t = over(g.k), b = under(g.k), of = g.r.n || 1, y = (t + b) / 2 + (g.r.lane - (of - 1) / 2) * Math.min(DUCT, (b - t - DUCT * 1.5) / Math.max(1, of - 1));
+        if (Math.abs(g.a - g.b) > .5) l.pts.push([g.a, y], [g.b, y]);
+      });
+      l.pts.push([l.tx, l.ty]);
+    });
+  });
+}
+// the way's corners, rounded
+function ductPath(P) {
+  P = P.filter(function (p, i) { return !i || Math.abs(p[0] - P[i - 1][0]) + Math.abs(p[1] - P[i - 1][1]) > .5; });
+  P = P.filter(function (p, i) { return !i || i === P.length - 1 || Math.abs(P[i - 1][0] - P[i + 1][0]) > .5 && Math.abs(P[i - 1][1] - P[i + 1][1]) > .5; });
+  const f = function (p) { return p[0].toFixed(1) + " " + p[1].toFixed(1); };
+  let d = "M" + f(P[0]);
+  for (let i = 1; i < P.length - 1; i++) {
+    const a = P[i - 1], b = P[i], c = P[i + 1], A = Math.hypot(b[0] - a[0], b[1] - a[1]), C = Math.hypot(c[0] - b[0], c[1] - b[1]), r = Math.min(7, A / 2, C / 2);
+    d += "L" + f([b[0] + (a[0] - b[0]) * r / A, b[1] + (a[1] - b[1]) * r / A]) + "Q" + f(b) + " " + f([b[0] + (c[0] - b[0]) * r / C, b[1] + (c[1] - b[1]) * r / C]);
+  }
+  return d + "L" + f(P[P.length - 1]);
 }
 
+// THE LINKS: each card to its servers, each server to its providers (ductWays). The audio servers have none (the owner, 22 Dec 05:21)
+function linesNew() {
+  const wrap = $("netwrap"), svg = $("netlines");
+  if (!wrap || !svg) return;
+  svg.setAttribute("width", 0); svg.setAttribute("height", 0);
+  const W = wrap.scrollWidth, H = wrap.scrollHeight, o = wrap.getBoundingClientRect(), ink = hwInk(), pool = netPools();
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("width", W); svg.setAttribute("height", H);
+  const at = function (el) { const r = el.getBoundingClientRect(); return { l: r.left - o.left + wrap.scrollLeft, r: r.right - o.left + wrap.scrollLeft, t: r.top - o.top, b: r.bottom - o.top, w: r.width }; };
+  const box = function (k) { const el = wrap.querySelector('[data-nb="' + k + '"]'); return el && at(el); }, rail = wrap.querySelector(".netrail"), end = rail ? at(rail).l : W;
+  const rows = [], put = {};
+  wrap.querySelectorAll(".netrow").forEach(function (row) {
+    const free = row.querySelector(".netfree"), stop = free ? at(free).l : end, foot = at(row).b;       // foot: the free area beside the groups may be the taller
+    [".nethead .netbox", ".netcol"].forEach(function (what, i) {
+      const B = Array.from(row.querySelectorAll(".netclu " + what)).map(function (el) { const p = at(el); put[(el.querySelector(".netbox") || el).dataset.nb] = rows.length; return p; });
+      if (B.length) rows.push({ t: netMin(B.map(function (p) { return p.t; })), b: i ? foot : netMax(B.map(function (p) { return p.b; })), l: 0, r: stop,
+                                cols: B.map(function (p) { return [p.l, p.r]; }).sort(function (p, q) { return p[0] - q[0]; }) });
+    });
+  });
+  const nets = {}, out = [];
+  const line = function (P, a, b, c, dash) {                        // a dot where it arrives
+    const e = P[P.length - 1];
+    out.push('<path class="netline" data-a="' + a + '" data-b="' + b + '" fill="none" stroke="' + c + '" stroke-width="2"' + (dash ? ' stroke-dasharray="6 4"' : "") + ' d="' + ductPath(P) + '"/>'
+      + '<circle class="netline" data-a="' + a + '" data-b="' + b + '" cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" r="3" fill="' + c + '"/>');
+  };
+  (state.routing || []).forEach(function (s) {
+    const to = "srv:" + s.id, q = box(to), d = box("drop:" + s.id), own = ink[s.gpuId] || "#3a4152";
+    if (!q) return;
+    (pool[s.id] || (s.gpuId ? [s.gpuId] : [])).forEach(function (g) {
+      const a = "gpu:" + g, p = box(a);
+      if (!p || !(a in put) || !(to in put)) return;
+      const down = put[to] > put[a];
+      (nets[g] = nets[g] || { id: g, links: [] }).links.push({ at: put[a], x: (p.l + p.r) / 2, y: down ? p.b : p.t, to: put[to], tx: (q.l + q.r) / 2, ty: q.t, w: q.w, end: to, a: a, ink: ink[g] || own, dash: !!pool[s.id] });
+    });
+    if (d && (s.providers || []).length) line([[(q.l + q.r) / 2, q.b], [(q.l + q.r) / 2, d.t]], to, "drop:" + s.id, own);
+  });
+  const N = (state.gpus || []).map(function (g) { return nets[g.id]; }).filter(Boolean);
+  if (N.length) ductWays(rows, N);
+  N.forEach(function (n) { n.links.forEach(function (l) { line(l.pts, l.a, l.end, l.ink, l.dash); }); });
+  svg.innerHTML = out.join("");
+  netWay();
+  const lit = netLit ? Date.now() - netLit.at : 0;
+  if (lit > 0 && lit < 7400) netTrace(netLit.kind, netLit.id, lit);
+}
+// each tensor-parallel server's cards
+function netPools() {
+  const p = {};
+  (state.slots || []).forEach(function (x) { if (x.tp && (x.tp.pool || []).length > 1) p[x.id] = x.tp.pool; });
+  return p;
+}
+const netMin = function (a) { return Math.min.apply(null, a); };
+
+// WHAT A BOX IS WIRED TO, backwards and forwards, by its box's key: the glow of a click and the links of a box pointed at
+function netChain(kind, id) {
+  const keys = {}, add = function (k) { keys[k] = true; }, pool = netPools(), servers = state.routing || [];
+  const cards = function (s) { return pool[s.id] || (s.gpuId ? [s.gpuId] : []); };       // a pool's every card is in its chain (v3.91 patch7)
+  const withServer = function (s, provs) {
+    add("srv:" + s.id); add("drop:" + s.id);        // the drop box shares the server's chain
+    cards(s).forEach(function (g) { add("gpu:" + g); });
+    if (provs) (s.providers || []).forEach(function (p) { add("prov:" + p.id); });
+  };
+  add(kind + ":" + id);
+  if (kind === "aud") add("gpu:" + ((audBox(id) || {}).at || ""));                        // an audio box and the hardware that runs it (v3.99 patch4, item 1)
+  else if (kind === "gpu") {
+    (state.audioBoxes || []).forEach(function (b) { if (b.at === id) add("aud:" + b.key); });
+    servers.filter(function (s) { return cards(s).indexOf(id) >= 0; }).forEach(function (s) { withServer(s, true); });
+  } else if (kind === "srv") servers.filter(function (s) { return s.id === id; }).forEach(function (s) { withServer(s, true); });
+  else servers.filter(function (s) { return (s.providers || []).some(function (p) { return p.id === id; }); }).forEach(function (s) { withServer(s); });
+  return keys;
+}
+// click any box: light up everything it is wired to, backwards and forwards
+// since: how long it has been lit already - a redraw in between takes it up where it was (v3.99 patch4, item 1: a drop saves, and what
+// it saved redraws the page)
+let netLit = null;
+function netTrace(kind, id, since) {
+  const wrap = $("netwrap");
+  if (!wrap) return;
+  since = since || 0;
+  if (!since) netLit = { kind: kind, id: id, at: Date.now() };
+  wrap.style.setProperty("--trd", "-" + since + "ms");
+  const keys = netChain(kind, id);
+  clearTimeout(window.__netTraceT);
+  wrap.querySelectorAll(".trace").forEach(function (el) { el.classList.remove("trace"); });
+  void wrap.offsetWidth;                                   // restart the animation cleanly
+  wrap.querySelectorAll("[data-nb]").forEach(function (el) { if (keys[el.dataset.nb]) el.classList.add("trace"); });
+  wrap.querySelectorAll(".netline").forEach(function (ln) { if (keys[ln.dataset.a] && keys[ln.dataset.b]) ln.classList.add("trace"); });
+  window.__netTraceT = setTimeout(function () {
+    wrap.querySelectorAll(".trace").forEach(function (el) { el.classList.remove("trace"); });
+  }, 7500 - since);
+}
+// A BOX POINTED AT, or in hand: its links stay, the others step back; one with no link leaves them as they are
+let netAt = "";
+function netWay() {
+  const wrap = $("netwrap"), i = netAt.indexOf(":"), keys = netAt ? netChain(netAt.slice(0, i), netAt.slice(i + 1)) : {};
+  if (!wrap) return;
+  let any = false;
+  wrap.querySelectorAll(".netline").forEach(function (ln) { const on = !!(keys[ln.dataset.a] && keys[ln.dataset.b]); ln.classList.toggle("on", on); any = any || on; });
+  wrap.classList.toggle("way", any);
+}
+document.addEventListener("pointerover", function (e) {
+  if (netDrag && netDrag.moved) return;
+  const b = e.target.closest && e.target.closest("#netgraph .netbox"), k = b ? b.dataset.nb : "";
+  if (k !== netAt) { netAt = k; netWay(); }
+});
+
+function linesToday() {
+  const wrap = document.getElementById("netwrap"), svg = document.getElementById("netlines");
+  if (!wrap || !svg) return;
+  svg.setAttribute("width", 0); svg.setAttribute("height", 0);
+  const W = wrap.scrollWidth, H = wrap.scrollHeight;
+  svg.setAttribute("viewBox", "0 0 " + W + " " + H);
+  svg.setAttribute("width", W); svg.setAttribute("height", H);
+  const base = wrap.getBoundingClientRect();
+  const at = function(sel) {
+    const el = wrap.querySelector('[data-nb="' + sel + '"]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: r.left - base.left + wrap.scrollLeft + r.width / 2, top: r.top - base.top, bot: r.bottom - base.top };
+  };
+  let out = "";
+  const gcol = hwInk();
+  const tpOf = {};                                  // each tensor-parallel server's pool (v3.91 patch7)
+  (state.slots || []).forEach(function (x) { if (x.tp && (x.tp.pool || []).length > 1) tpOf[x.id] = x.tp.pool; });
+  const vlink = function(a, b, col) {
+    const p = at(a), q = at(b);
+    if (!p || !q) return;
+    const x = p.x;                                  // centred on the server box
+    out += '<path class="netline" data-a="' + a + '" data-b="' + b + '" fill="none" stroke="' + (col || "#3a4152") + '" stroke-width="2" opacity="0.75" '
+      + 'd="M ' + x.toFixed(1) + ' ' + p.bot.toFixed(1) + ' L ' + x.toFixed(1) + ' ' + q.top.toFixed(1) + '"/>';
+  };
+  const link = function(a, b, col, dash) {
+    const p = at(a), q = at(b);
+    if (!p || !q) return;
+    const y1 = p.bot, y2 = q.top, mid = (y1 + y2) / 2;
+    out += '<path class="netline" data-a="' + a + '" data-b="' + b + '" fill="none" stroke="' + (col || "#3a4152") + '" stroke-width="2" opacity="0.75" '
+      + (dash ? 'stroke-dasharray="6 4" ' : "")
+      + 'd="M ' + p.x.toFixed(1) + ' ' + y1.toFixed(1) + ' C ' + p.x.toFixed(1) + ' ' + mid.toFixed(1)
+      + ' ' + q.x.toFixed(1) + ' ' + mid.toFixed(1) + ' ' + q.x.toFixed(1) + ' ' + y2.toFixed(1) + '"/>';
+  };
+  (state.routing || []).forEach(function(s) {
+    const c = gcol[s.gpuId] || "";
+    if (tpOf[s.id]) tpOf[s.id].forEach(function (gid) { link("gpu:" + gid, "srv:" + s.id, gcol[gid] || c, true); });
+    else if (s.gpuId) link("gpu:" + s.gpuId, "srv:" + s.id, c);
+    // a single perpendicular drop line, and only once something is actually in the box
+    if ((s.providers || []).length) vlink("srv:" + s.id, "drop:" + s.id, c);
+  });
+  svg.innerHTML = out;
+  const lit = netLit ? Date.now() - netLit.at : 0;
+  if (lit > 0 && lit < 7400) netTrace(netLit.kind, netLit.id, lit);
+}
+document.addEventListener("pointerdown", e => {
+  const b = e.target.closest && e.target.closest("#netgraph .netbox");
+  if (!b || b.dataset.kind === "gpu" || e.button !== 0 || netBusy || !netCanDrag()) return;
+  e.preventDefault();
+  const r = b.getBoundingClientRect();
+  netDrag = { el: b, kind: b.dataset.kind, id: b.dataset.id,
+              dx: e.clientX - r.left, dy: e.clientY - r.top,
+              w: r.width, h: r.height, moved: false, tag: null,
+              // an audio box this page may not move still lights its hardware; a press on its ports opens them alone
+              still: b.dataset.kind === "aud" && !audCanDrag(audBox(b.dataset.id) || {}), ports: !!e.target.closest(".nbports"), x: e.clientX, y: e.clientY };
+});
+document.addEventListener("pointermove", e => {
+  const d = netDrag;
+  if (!d || d.still) return;
+  if (!d.moved) {
+    if (Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4) return;
+    d.moved = true;
+    const wrap = $("netwrap"), ph = document.createElement("div");
+    ph.className = "netghost";                      // holds the gap open so nothing shifts
+    ph.style.width = d.w + "px";
+    ph.style.height = d.h + "px";
+    d.el.parentNode.insertBefore(ph, d.el);
+    d.el.classList.add("dragging");
+    d.el.style.cssText += ";width:" + d.w + "px;position:fixed;z-index:999;pointer-events:none;margin:0";
+    d.tag = document.createElement("div");
+    d.tag.className = "nettag";
+    d.tag.hidden = true;
+    document.body.appendChild(d.tag);
+    // what takes it stays lit
+    wrap.querySelectorAll(".netcol:not(.netaud)").forEach(function (c) { if (!netWhy(d.kind, d.id, { t: "server", id: c.querySelector(".netdrop").dataset.id })) c.classList.add("lit"); });
+    wrap.querySelectorAll(".netdock").forEach(function (g) { if (!netWhy(d.kind, d.id, { t: g.dataset.id === "cpu" ? "cpu" : "card", id: g.dataset.id })) g.classList.add("lit"); });
+    wrap.classList.add("lift");
+  }
+  d.el.style.left = (e.clientX - d.dx) + "px";
+  d.el.style.top = (e.clientY - d.dy) + "px";
+  const q = netPlaceAt(e.clientX, e.clientY, d.kind, d.id), no = q ? netWhy(d.kind, d.id, q) : "";
+  netOver(q && q.el, no);
+  if (d.tag.textContent !== no) d.tag.textContent = no;
+  d.tag.hidden = !no;
+  if (no) {
+    const r = d.el.getBoundingClientRect(), h = d.tag.offsetHeight, below = r.bottom + 10;
+    d.tag.style.left = Math.max(8, Math.min(window.innerWidth - d.tag.offsetWidth - 8, r.left)) + "px";
+    d.tag.style.top = (below + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 10) : below) + "px";
+  }
+});
+// a drag that ends: every way out of it draws the graph, from where the box was let go
+function netDragDone() {
+  const d = netDrag;
+  netDrag = null;
+  if (d && d.tag) d.tag.remove();
+  return d;
+}
+document.addEventListener("pointercancel", function () { const d = netDragDone(); if (d && d.moved) renderNetwork(); });
+document.addEventListener("pointerup", async e => {
+  if (!netDrag) return;
+  const q = netDrag.moved ? netPlaceAt(e.clientX, e.clientY, netDrag.kind, netDrag.id) : null, d = netDragDone();
+  if (!d.moved) { if (!d.ports) netTrace(d.kind, d.id); return; }
+  const no = q ? netWhy(d.kind, d.id, q) : "", to = q ? q.id : "";
+  if (no) {                                         // it goes back with its link, the place red a moment longer
+    netLog((d.kind === "aud" ? (audBox(d.id) || {}).name : netName(d.kind, d.id)) + " stays where it is: " + no);
+    renderNetwork();
+    const z = document.querySelector("#netgraph " + (q.t === "server" ? '.netdrop' : '.netdock') + '[data-id="' + to + '"]');
+    netOver(z && z.closest(".netcol, .netdock"), true);
+    setTimeout(function () { netOver(null); }, 1800);
+    return;
+  }
+  if (d.kind === "aud") { audDrop(audBox(d.id) || {}, to); return; }
+  // nothing would change, so just let the box settle back where it came from
+  const cur = d.kind === "srv" ? ((state.routing || []).filter(x => x.id === d.id)[0] || {}).gpuId || ""
+    : ((state.routing || []).filter(s => (s.providers || []).some(p => p.id === d.id))[0] || {}).id || "";
+  if (String(cur) === String(to)) { renderNetwork(); return; }
+  netMoveLocal(d.kind, d.id, to);
+  netBusy = true;
+  renderNetwork();                                  // the box lands where you dropped it
+  netLog(!to ? netName(d.kind, d.id) + "  ->  unallocated" : netName(d.kind === "srv" ? "gpu" : "srv", to) + "  <-  " + netName(d.kind, d.id)
+    + (d.kind === "prov" ? "  (Priority " + provPrio(d.id) + ")" : ""));
+  const r = d.kind === "srv" ? await post("/api/edit", { slot: d.id, gpuId: to }) : await post("/api/provider-move", { id: d.id, toSlot: to });
+  netBusy = false;
+  if (r && r.error) { netLog("could not move that: " + r.error); }
+  await load();
+  renderNetwork();
+});
+// the drawing around the panel's own functions: sample set-ups, today's links to compare with, and a client's page
+const by = (...t) => t.map((x) => PROVS.find((p) => p.title === x)).filter(Boolean), but = (L) => PROVS.filter((p) => L.indexOf(p) < 0);
+const GP = (n) => Array.from({ length: n }, (_, i) => ({ id: "g" + i, index: i, brand: "", name: "Graphics card " + (i + 1), mem: i ? "24576 MiB" : "32607 MiB", enabled: true }));
+const AB = (key, srv, title, at, port, what, alone) => ({ key, srv, title, name: title, what: what || "", at, own: key === srv, port, on: !alone, up: !alone, alone: !!alone, no: srv === "song" ? { cpu: "the song server runs on cards alone" } : {} });
+const AUD = (tts, song, ls) => [AB("tts", "tts", "TTS", tts, 1240), AB("asr", "tts", "Transcription", tts, 1240, "Writes each voice sample's transcript"), AB("den", "tts", "Voice Cleaner", tts, 1240, "Cleans spoken lines"), AB("smp", "tts", "Sample Cleaner", tts, 1240, "Cleans voice samples"), AB("song", "song", "Song Generator", song, 7861), AB("sep", "song", "Voice Extractor", song, 7861, "Takes the vocals out of a song"), AB("vc", "song", "Voice Converter", song, 7861, "Sings a song in a sample's voice"), AB("ls", "ls", "Lip Sync", ls, 7871)];
+const DLG = by("Dialogue", "Combat", "UT", "AI-Assistant"), DEC = by("Decisions"), OTM = by("OTM"), REST = but([].concat(DLG, DEC, OTM)), MD = ["Dense-19B-Q6_K.gguf", "Small-4B-Q4_K_M.gguf", "MoE-35B-A3B-NVFP4.basalt"];
+const server = (n, gpuId, providers) => ({ id: "s" + n, label: "Server " + n, port: 1235 + n, gpuId, providers }), slot = (n, m, pool) => ({ id: "s" + n, engine: "llama.cpp", params: { model: "/m/" + MD[m] }, status: { state: "serving" }, tp: pool ? { pool, gpus: [], shares: [] } : null });
+const CPU = { name: "Processor", cores: 16, threads: 32, ram: 98304, sig: "", on: true }, base = { cpu: CPU, settings: {}, fleet: {}, ttsProxy: {}, songServer: {} };
+const SETS = {
+  three: ["Three servers", () => ({ gpus: GP(3), routing: [server(1, "g0", DLG), server(2, "g0", DEC), server(3, "g2", REST)], unallocated: OTM, slots: [slot(1, 0), slot(2, 1), slot(3, 2)], audioBoxes: AUD("g1", "g1", "g0") })],
+  pool: ["Two cards as one", () => ({ gpus: GP(3), routing: [server(1, "g0", DLG), server(2, "g2", REST.concat(DEC))], unallocated: OTM, slots: [slot(1, 0, ["g0", "g1"]), slot(2, 2)], audioBoxes: AUD("g2", "g2", "g1") })],
+  cross: ["Pools across groups", () => ({ gpus: GP(4), routing: [server(1, "g0", DLG), server(2, "g0", DEC), server(3, "g1", REST.slice(0, 12)), server(4, "g2", REST.slice(12, 24)), server(5, "g3", REST.slice(24))], unallocated: OTM, slots: [slot(1, 0, ["g0", "g3", "g2"]), slot(2, 1), slot(3, 2, ["g1", "g0"]), slot(4, 1), slot(5, 2, ["g3", "g1"])], audioBoxes: AUD("g1", "g1", "g0") })],
+  many: ["Eight cards", () => ({ gpus: GP(8), routing: Array.from({ length: 9 }, (_, i) => server(i + 1, "g" + Math.min(i, 7), REST.slice(i * 4, i * 4 + 4))), unallocated: OTM, slots: Array.from({ length: 9 }, (_, i) => slot(i + 1, i % 3, i === 1 ? ["g1", "g6"] : i === 7 ? ["g7", "g0"] : null)), audioBoxes: AUD("g1", "g1", "g0") })],
+  client: ["", () => ({ gpus: GP(2), routing: [server(1, "g0", REST.slice(20, 30)), server(2, "g0", DEC), server(3, "g1", REST.slice(30))], unallocated: [], slots: [slot(1, 1), slot(2, 1), slot(3, 2, ["g1", "g0"])], audioBoxes: AUD("g1", "g1", "g1") })] };
+const NEW = ["#4da3ff", "#3fd68f", "#ffb3b3", "#2f9c95", "#9a8c3c", "#b06d76"], NOW = ["#4da3ff", "#3fd68f", "#ff5dc8", "#ffa94d", "#b78bff", "#ff7f6e"], CARD_COLS = NEW.slice();
+let set = "three", pc = "host", old = false, held = {};
+const post = async () => ({}), load = async () => {}, netLog = (t) => { $("ln-say").textContent = t; };
+function drawNetLines() { if (old) { linesToday(); $("netwrap").classList.add("today"); } else linesNew(); }
+function renderNetwork() { if (netDrag && netDrag.moved) return; const was = netPlaces(); netDraw(was); }
+// one copy of a set-up each, so a drag stays until its set-up is opened anew
+function pick() { const k = pc === "client" ? "client" : set; state = held[k] = held[k] || Object.assign({}, base, JSON.parse(JSON.stringify(SETS[k][1]())));
+  CARD_COLS.splice(0, 9, ...(old ? NOW : NEW)); netLit = null; netAt = ""; netRoom = ""; $("ln-say").textContent = "";
+  document.querySelectorAll("#ln-bar [data-ln]").forEach((b) => { const [a, v] = b.dataset.ln.split(":"), on = a === "set" ? v === set : (v === "today") === old; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  ["host", "client"].forEach((k) => { $("ln-" + k).classList.toggle("on", pc === k); $("ln-" + k).setAttribute("aria-pressed", pc === k); });
+  $("ln-sets").hidden = pc === "client"; $("ln-cli").hidden = pc !== "client"; renderNetwork(); }
+$("ln-sets").insertAdjacentHTML("beforeend", Object.keys(SETS).filter((k) => SETS[k][0]).map((k) => `<button data-ln="set:${k}">${SETS[k][0]}</button>`).join(""));
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-ln]"); if (!b) return; const [a, v] = b.dataset.ln.split(":"); if (a === "set") { set = v; delete held[v]; } else if (a === "pc") pc = v; else old = v === "today"; pick(); });
+const netFit = frameOnce(function () { if (!$("pg-network").hidden) netDraw(null, true); });
+new ResizeObserver(netFit).observe($("netgraph")); addEventListener("resize", netFit);
+// the two pages of this drawing
+function page(k, keep) { const net = k === "network"; $("pg-network").hidden = !net; $("pg-servers").hidden = net; document.querySelector(".show").classList.toggle("wide", net);
+  document.querySelectorAll("[data-page]").forEach((b) => { const on = b.dataset.page === k; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); });
+  if (net) pick(); else drawServers(); if (!keep) try { history.replaceState(null, "", net ? "#network" : "#placement"); } catch (e) { } }
+document.querySelectorAll("[data-page]").forEach((b) => { b.onclick = () => page(b.dataset.page); });
+addEventListener("hashchange", () => page(location.hash === "#network" ? "network" : "servers", true));
+window.netLab = { state: () => state, set: (x) => { state = x; netRoom = ""; renderNetwork(); } };
+page(location.hash === "#placement" ? "servers" : "network", true);
+if (document.fonts) document.fonts.ready.then(() => { netRoom = ""; netFit(); });
+
+})();
 </script></body></html>

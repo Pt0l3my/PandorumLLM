@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 22:02 UTC.
+Updated 2026-12-22 22:24 UTC.
 
 ## Versions
 
@@ -18,7 +18,8 @@ Updated 2026-12-22 22:02 UTC.
 - **Recorded:** patch3 items 21 (Mistral 5 Nano marked on Basalt-Ampere), 22 (the VRAM reserve means the same on every Basalt) and 23 (every
   v3.99 Beta setting carries over, with a gate section of its own).
 - **Researched, not recorded:** Component Placement, a second view of Server > Host > Servers beside the server cards: a model's components as boxes, each placed by a menu or a drag:
-  `reports/Model components and where each can be placed (2026-12-22).md`, drawn in "Model components showcase". Waits for the owner's word on the drawing.
+  `reports/Model components and where each can be placed (2026-12-22).md`, drawn in "Model components showcase". With it Live Network's links drawn the same way,
+  client pages included (the report's point 16). Waits for the owner's word on the drawing and on recording it.
 - **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
 - **Latest built and delivered:** v3.99 Beta patch5 (`v3.99-p5 Beta`, 22 Dec 09:18-10:52; [plans/v3.99-patch5.md](plans/v3.99-patch5.md), Build at its end) - all ten items; `fleet-panel.py` alone, as
   `PandorumLLM-v3_99-Beta-patch5-update.zip`. sha256 `f1d2892e2c57d4630382cdd4a20a66a70838d58c70b6332a5905bf9bc73a7af2`, at [`code/fleet-panel.py`](../code/fleet-panel.py). Gated. Not on main, no tag, no public release. Waits for his
