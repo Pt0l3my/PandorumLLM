@@ -1,12 +1,13 @@
 # State
 
-Updated 2026-12-21 23:59 UTC.
+Updated 2026-12-22 00:13 UTC.
 
 ## Versions
 
 - **audio.cpp:** v0.9.9 reviewed (`488cdc6f`, 21 Dec): the panel runs it unchanged; Higgs' retry starts with it; the RAM kept on
   Windows is not fixed; v3.98 patch56's waiting items 2 and 3 can be built. Report:
-  `reports/audio.cpp v0.9.9 - release review (2026-12-21).md`. Four proposals wait for the owner's word.
+  `reports/audio.cpp v0.9.9 - release review (2026-12-21).md`. Its four proposals are v3.99 patch3's items 11-14 (approved 22 Dec 00:07).
+- **Proposed:** v3.99 patch3 item 15, Audio Speed without the dulled sound - the owner is to listen to the showcase's samples.
 - **Public:** v3.99 Beta (tag `v3.99-beta` at `5d8004f`, moved by the owner 14:50; the GitHub release, latest, carries rebuild
   2's zip `3b91dc41…8340a4` and its sha256 file, checked 14:53). Its notes' install paragraph still says "Install into a new
   folder" - the owner to replace it with the in-place line. `main` = `5d8004f`, the repo zip's tree byte for byte. v3.98
