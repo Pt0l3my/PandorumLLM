@@ -6,6 +6,7 @@ invented rows with a running panel's own painter (out.json), `css.js` takes its 
 endings into labels; build.py takes both files as its third and fourth arguments. Four
 parts: the speed labels in the model menus; the terminals' row endings; the session viewer's window (Before, Compiling, Done; folds and ticks work) and the Checkpoint pool menu for two cards.
 Text sizes are measured from the 21 Dec evening session; the picture kinds' split is an example.
-Audio Speed and Pause Speed added 22 Dec (items 15 and 16): `audio-speed/speed.py` is the sketch of both methods, `measure.py` its measures,
-`speedjs.js` the same methods for the page (sample for sample) and `spdpage.js` the page's part; build.py reads the last two from beside
-itself. The two voices (audio.cpp's demo samples) are the artifact's own files under `snd/` and are not kept here.
+Speech Speed and the Voice Viewer added 22 Dec (items 15-18): `audio-speed/fit.py` is the sketch of Audio Speed's planned cuts, `speed.py` that
+of the pauses (and of the first method), `measure_fair.py` and `measure.py` the measures; `speedjs.js` and `fitjs.js` are the same methods for
+the page (sample for sample) and `spdpage.js` the page's part, read by build.py from beside itself. The two voices (audio.cpp's demo
+samples) are the artifact's own files under `snd/` and are not kept here.

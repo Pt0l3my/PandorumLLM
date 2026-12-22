@@ -80,10 +80,10 @@ html='''<title>v3.99 patch3 showcase</title>
 <style>'''+hft+tag+css+'''</style>
 <main>
 <h1>v3.99 patch3 showcase</h1>
-<p class="lead">Drawn with the panel's own styles. New: Pause Speed beside Audio Speed, working and to listen to. Everything below it is approved.</p>
+<p class="lead">Drawn with the panel's own styles. New: Speech Speed with Pause Speed, Skip pauses and a Voice Cleaner, and the Voice Viewer. Everything below it is approved.</p>
 
-<h2>Audio Speed and Pause Speed</h2>
-<p class="lead">Move the sliders while the line plays. Audio Speed uses the new method. Pause Speed changes only the quiet stretches of 0.12 s or more, marked green below, and Skip pauses cuts them out. You can also load a WAV the panel has saved.</p>
+<h2>Speech Speed and the Voice Viewer</h2>
+<p class="lead">The sliders work while a line plays. Audio Speed has a better method than the one you heard before. In the panel the menu lists your saved lines; here it holds two demo voices and any WAV you load. The Voice Cleaner needs your GPU, so it cannot be heard here.</p>
 <div id="spd"></div>
 
 <h2>Speed labels</h2>
@@ -175,6 +175,6 @@ J=lambda x:json.dumps(x).replace("</","<\\/")
 for k,v in (("PC",pc),("TB",TB),("TN",TN),("AB",AB),("AN",AN)): SH=SH.replace("__%s__"%k,J(v))
 html=html.replace("</script>\n",SH+"</script>\n").replace("__NM__",json.dumps(NM))
 HERE=os.path.dirname(os.path.abspath(__file__))
-html=html.replace("__SPEED__","".join(open(os.path.join(HERE,f),encoding="utf-8").read().replace("\\\\u","\\u") for f in ("speedjs.js","spdpage.js")))
+html=html.replace("__SPEED__","".join(open(os.path.join(HERE,f),encoding="utf-8").read().replace("\\\\u","\\u") for f in ("speedjs.js","fitjs.js","spdpage.js")))
 open("index.html","w",encoding="utf-8").write(html)
 print(len(html))
