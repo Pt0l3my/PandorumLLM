@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Model components showcase</title>
+<meta name="claude:search" content="Working drawing of a control panel's Live Network page: each server box holds its model's box, and the model's box holds its components, such as experts, KV cache and vision projector. Click a component for a hardware menu or drag it onto a graphics card, the RAM or the SSD; a server card beside it follows. Dark interface, sample figures.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d0e10;--card:#151619;--txt:#ececf1;--dim:#9aa0a8;--acc:#b5f320;--ok:#3fdd78;--warn:#eab308;--err:#ef4444}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--txt);font:500 14px/1.55 "Plus Jakarta Sans",Inter,"Segoe UI",system-ui,sans-serif;font-feature-settings:"tnum";padding:22px 16px 60px}
+main{max-width:1240px;margin:0 auto}h1{font-size:22px;margin:0 0 4px}h2{font-size:17px;margin:38px 0 6px}
+p{color:var(--dim);max-width:74ch;margin:0 0 12px}p b{color:var(--txt)}
+button,select{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:6px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<h1>Model components on Live Network</h1>
+<p>Each server box holds its model, and the model holds its components. <b>Click</b> a component for the hardware it can go on, or <b>drag</b> it onto hardware at the top. Greyed places say why not. Names and figures are samples.</p>
+
+<style>
+#net{position:relative;background:#101114;border-radius:12px;box-shadow:0 0 14px 2px #000;padding:20px 14px 26px}
+#lines{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.row{position:relative;display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:24px}
+.row+.row{margin-top:58px}
+.hw{width:246px;background:#12161d;border-radius:10px;padding:9px 12px 11px;box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 26%,transparent),0 0 14px -3px var(--c);transition:box-shadow .15s,opacity .15s}
+.hw b{display:block;font-size:12.5px;font-weight:600}.hw small{color:var(--dim);font-size:12px}
+.meter{height:5px;border-radius:3px;background:#262b34;margin-top:6px;overflow:hidden}.meter i{display:block;height:100%;background:var(--c);transition:width .25s}
+.srv{width:356px;max-width:100%;background:#12161d;border-radius:12px;padding:10px;box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 26%,transparent),0 0 16px -3px var(--c)}
+.srv.sel{box-shadow:0 0 0 1.5px var(--c),0 0 18px -2px var(--c)}
+.top{display:flex;justify-content:space-between;width:100%;padding:0 4px 8px;font-size:12.5px;font-weight:600;text-align:left}.top span:last-child{color:var(--dim);font-weight:500}
+.mdl{background:#0c0f14;border-radius:10px;padding:8px;box-shadow:inset 0 0 0 1px #20252e}
+.mdl>button:not(.cmp){display:flex;gap:8px;width:100%;padding:2px 4px 7px;color:var(--dim);font-size:12px;text-align:left}.mdl>button:not(.cmp) b{color:var(--txt);font-weight:600;overflow-wrap:anywhere;flex:1}
+.cmp{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:baseline;gap:0 10px;width:100%;text-align:left;background:#151a22;border-radius:8px;padding:6px 10px;margin-top:6px;cursor:grab;touch-action:none;user-select:none;box-shadow:inset 3px 0 0 var(--c);transition:box-shadow .15s,opacity .15s}
+.cmp:hover,.cmp.open{box-shadow:inset 3px 0 0 var(--c),0 0 0 1px var(--c),0 0 12px -3px var(--c)}
+.cmp b{font-size:12.5px;font-weight:600}.cmp i{font-style:normal;font-size:12px;color:var(--dim)}.cmp .at{font-size:12px;color:color-mix(in srgb,var(--c) 72%,#fff)}
+.cmp.new{outline:1.5px dashed var(--warn);outline-offset:1px}
+.split{grid-column:1/-1;display:flex;height:5px;border-radius:3px;overflow:hidden;margin-top:5px;background:#262b34}
+.fix{font-size:12px;color:var(--dim);padding:8px 4px 1px}
+#net.lift .hw{opacity:.4}#net.lift .hw.can{opacity:1;box-shadow:0 0 0 1px var(--acc),0 0 16px -2px var(--acc)}
+#net.lift .hw.yes{box-shadow:0 0 18px 3px var(--acc)}#net.lift .hw.no{opacity:1;box-shadow:0 0 0 1px var(--err),0 0 18px 2px var(--err)}
+#net.lift .cmp:not(.from){opacity:.35}
+#ghost{position:fixed;z-index:30;pointer-events:none;background:#1b212b;border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:600;box-shadow:0 0 0 1px var(--acc),0 0 18px 2px var(--acc);max-width:min(330px,80vw)}
+#ghost small{display:block;font-weight:500;color:#ffb4b4}
+#menu{position:absolute;z-index:20;width:min(372px,calc(100% - 16px));background:#171b22;border-radius:12px;box-shadow:0 0 0 1px #2b323e,0 10px 34px 4px #000;padding:8px}
+#menu h3{font-size:13px;margin:2px 8px 0}#menu p{font-size:12.5px;margin:0 8px 6px}
+.opt{display:block;width:100%;text-align:left;border-radius:8px;padding:8px 10px;min-height:44px}
+.opt:not([disabled]):hover{background:#20262f}.opt.on{background:#1d242e;box-shadow:inset 3px 0 0 var(--c)}
+.opt span{display:flex;justify-content:space-between;gap:10px;font-size:13px;font-weight:600}.opt span em{font-style:normal;font-weight:500;color:var(--dim);white-space:nowrap}
+.opt small{display:block;font-size:12px;color:var(--dim)}.opt[disabled]{opacity:.5;cursor:default}.opt .slow{color:var(--warn)}.opt .fine{color:var(--ok)}
+.step{display:flex;align-items:center;gap:10px;padding:8px 10px 4px;font-size:13px}.step input{flex:1;accent-color:var(--acc);min-height:32px}
+#say{min-height:1.6em;margin:12px 2px 0;max-width:none}#say button{color:var(--acc);font-weight:700;padding:4px 8px}
+</style>
+<div id="net"><svg id="lines"></svg><div class="row" id="hws"></div><div class="row" id="srvs"></div></div>
+<p id="say" aria-live="polite"></p>
+
+<style>
+#card{background:var(--card);border-radius:12px;box-shadow:0 0 12px 1px #000;padding:14px 18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:4px 28px}
+.set{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0;font-size:13.5px}.set small{display:block;color:var(--dim);font-size:12px}
+.set select{background:#0b0c0e;border:0;border-radius:8px;box-shadow:0 0 8px 1px #000;padding:8px 10px;min-height:40px;max-width:190px;font-size:13.5px}
+.tag{color:var(--acc);font-size:11.5px;font-weight:600;margin-left:7px}
+</style>
+<h2 id="ct"></h2>
+<p>The same settings on the server's card. Change one here and its box above moves, and the other way round. <span style="color:var(--acc)">new</span> marks a setting the card does not have today.</p>
+<div id="card"></div>
+
+<style>
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:760px;font-size:13.5px}
+th{text-align:left;color:var(--dim);font-weight:600;padding:6px 14px 6px 0}td{padding:8px 14px 8px 0;box-shadow:0 -1px 0 #1f232a;vertical-align:top;color:var(--dim)}
+td:first-child{font-weight:700;color:var(--txt)}td.y{color:#d6f7a0}td.n{color:#767d88}h3.e{font-size:14.5px;margin:22px 0 2px}
+</style>
+<h2>What can go where</h2>
+<p>Read in the engines' own source on 22 December. "Default" is where the engine puts it when nothing is set.</p>
+<div id="tabs"></div>
+</main>
+<script>{
+const $=i=>document.getElementById(i),f1=x=>x>=100?Math.round(x):x.toFixed(1);
+const HW={c1:{n:"Graphics card 1",cap:32,base:1.4,c:"#4da3ff",u:"VRAM"},c2:{n:"Graphics card 2",cap:24,base:.6,c:"#c77dff",u:"VRAM"},ram:{n:"CPU and RAM",cap:96,base:21,c:"#eab308",u:"RAM"},ssd:{n:"SSD",cap:1863,base:1240,c:"#5eead4",u:"disk"}};
+const near="stays on the server's card",ssdNo="this engine cannot keep it on the SSD";
+// a component: name, GiB, place, set = the card's setting, to = what each place means, no = why not; part = how much of it can sit elsewhere
+const S=[
+{id:"s1",n:"Server 1",port:":5001",e:"llama.cpp",m:"Dense-24B-Q6_K.gguf",hw:"c1",fix:"Token embedding stays in RAM, work buffers on the card.",c:[
+ {id:"w",n:"Layers",g:14.4,at:"c1",part:{of:40,k:0,by:"layers in RAM",to:"ram"},set:["GPU layers","--n-gpu-layers"],to:{c1:["all on the card","fine"],ram:["the CPU computes them: much slower","slow"]},no:{c2:"drag the whole server to move it to another card",ssd:ssdNo}},
+ {id:"kv",n:"KV cache",g:2.6,at:"c1",nw:1,set:["KV cache in","--no-kv-offload"],to:{c1:["default","fine"],ram:["the CPU then does the attention: much slower","slow"]},no:{c2:"goes where its layers are",ssd:"llama.cpp has this on Linux and macOS only"}},
+ {id:"v",n:"Vision projector",g:.9,at:"c1",nw:1,set:["Vision projector on","--mmproj-device"],to:{c1:["default","fine"],c2:["frees this card, no loss","fine"],ram:["slower pictures, text unchanged","slow"]},no:{ssd:ssdNo}},
+ {id:"d",n:"Draft model",g:1.5,at:"c1",nw:1,set:["Draft model on","--spec-draft-device"],to:{c1:["default","fine"],c2:["frees this card; drafts cross between cards","slow"],ram:["usually too slow to help","slow"]},no:{ssd:ssdNo}},
+ {id:"pc",n:"Prompt cache",g:8,at:"ram",set:["Disk cache folder","--cache-disk"],to:{ram:["default","fine"],ssd:["RAM first, what it drops goes to the SSD","fine"]},no:{c1:"llama.cpp keeps it in RAM",c2:"llama.cpp keeps it in RAM"}},
+ {id:"ck",n:"Context checkpoints",g:1.2,at:"ram",lock:1,to:{ram:["the only place","fine"]},no:{c1:"kept in RAM: no setting moves them",c2:"kept in RAM: no setting moves them",ssd:"kept in RAM: no setting moves them"}}]},
+{id:"s2",n:"Server 2",port:":5002",e:"Basalt",m:"MoE-35B-A3B-NVFP4.basalt",hw:"c2",fix:"Shared weights and drafter stay on the card, token embedding in RAM.",c:[
+ {id:"x",n:"Experts",g:17.2,at:"c2",part:{of:40,k:10,by:"layers' worth in RAM",to:"ram"},set:["Expert cache","expert-cache"],to:{c2:["as many as fit, the hottest first","fine"],ram:["the CPU computes these","slow"]},no:{c1:"needs both cards in one server (peer mode)",ssd:"only what fits in neither card nor RAM is read from the SSD"}},
+ {id:"kv",n:"KV cache",g:3.1,at:"c2",nw:1,set:["KV cache in","--kv-resident"],to:{c2:["default","fine"],ram:["streamed to the card for every token","slow"]},no:{c1:"goes where its layers are",ssd:"in Basalt's source since 0.10.0, not in a release yet"}},
+ {id:"ng",n:"N-gram table",g:11.5,at:"ssd",set:["Per-layer embeddings","ple-io"],to:{ram:["read faster","fine"],ssd:["default: takes no RAM","fine"]},no:{c1:"RAM or SSD only",c2:"RAM or SSD only"}},
+ {id:"v",n:"Image encoder",g:.9,at:"ram",lock:1,to:{ram:["waits in RAM, goes to the card for each picture","fine"]},no:{c1:"this model reads pictures on its own card only",c2:"holds no VRAM between pictures already",ssd:ssdNo}},
+ {id:"cv",n:"Parked conversations",g:6,at:"ram",set:["Conversation disk cache","conversation-cache-disk-mib"],to:{ram:["default","fine"],ssd:["RAM first, then the SSD","fine"]},no:{c1:"Basalt parks them in RAM or on the SSD",c2:"Basalt parks them in RAM or on the SSD"}},
+ {id:"ck",n:"Checkpoints",g:4,at:"ram",lock:1,to:{ram:["the only place","fine"]},no:{c1:"held in RAM: no setting moves them",c2:"held in RAM: no setting moves them",ssd:"held in RAM: no setting moves them"}}]},
+{id:"tts",n:"TTS",port:":8080",e:"audio.cpp",m:"MoE-speech-Q4.gguf",hw:"c1",fix:"Backbone stays on the server's hardware.",c:[
+ {id:"x",n:"Experts",g:5.2,at:"c1",set:["Expert placement","disk_experts, cpu_expert_layers"],to:{c1:["default","fine"],ram:["the CPU computes them","slow"],ssd:["read as they are needed","slow"]},no:{c2:"the whole TTS moves, not a part"}},
+ {id:"co",n:"Codec",g:.7,at:"c1",set:["Codec runs on","codec_backend"],to:{c1:["default","fine"],ram:["the CPU makes the sound: slower","slow"]},no:{c2:"the server's hardware or the CPU, nothing else",ssd:ssdNo}}]}];
+let sel="s1",open=null,shut={},was={};
+const all=()=>S.flatMap(s=>s.c.map(c=>[s,c])),key=(s,c)=>s.id+"."+c.id,val=c=>c.at+(c.part?":"+c.part.k:""),get=k=>all().find(([s,c])=>key(s,c)===k);
+all().forEach(([s,c])=>was[key(s,c)]=val(c));
+const parts=c=>c.part?[[c.at,c.g*(1-c.part.k/c.part.of)],[c.part.to,c.g*c.part.k/c.part.of]].filter(x=>x[1]>0):c.id==="pc"&&c.at==="ssd"?[["ram",8],["ssd",60]]:c.id==="cv"&&c.at==="ssd"?[["ram",6],["ssd",50]]:[[c.at,c.g]];
+const fixed={c1:2.1,c2:3.4,ram:1.6,ssd:0};
+const used=()=>{const u={};for(const h in HW)u[h]=HW[h].base+fixed[h];all().forEach(([,c])=>parts(c).forEach(([h,g])=>u[h]+=g));return u};
+const place=c=>{const p=parts(c);return p.length>1?(c.part?p.map(([h,g])=>f1(g)+" "+HW[h].u).join(" + "):"RAM, then SSD"):HW[p[0][0]].n.replace("Graphics card","Card").replace("CPU and RAM","RAM")};
+function why(s,c,h){if(c.no[h])return c.no[h];const u=used(),mine=parts(c).filter(x=>x[0]===h).reduce((a,x)=>a+x[1],0),left=HW[h].cap-u[h]+mine;return left<c.g?"needs "+f1(c.g)+" GiB, "+f1(Math.max(0,left))+" free":""}
+function put(k,h,n){const[s,c]=get(k);if(c.part){if(n!=null)c.part.k=n;else c.part.k=h===c.part.to?c.part.of:0}else c.at=h;draw()}
+function draw(){
+ const u=used();
+ $("hws").innerHTML=Object.entries(HW).map(([h,x])=>`<div class="hw" data-h="${h}" style="--c:${x.c}"><b>${x.n}</b><small>${f1(x.cap-u[h])} GiB free of ${f1(x.cap)}</small><div class="meter"><i style="width:${Math.min(100,u[h]/x.cap*100)}%"></i></div></div>`).join("");
+ $("srvs").innerHTML=S.map(s=>`<div class="srv${s.id===sel?" sel":""}" data-s="${s.id}" style="--c:${HW[s.hw].c}"><button class="top" data-sel="${s.id}"><span>${s.n}</span><span>${s.e} ${s.port}</span></button><div class="mdl"><button data-fold="${s.id}" aria-expanded="${!shut[s.id]}"><b>${s.m}</b><span>${shut[s.id]?s.c.length+" components ▸":"▾"}</span></button>`+(shut[s.id]?"":s.c.map(c=>{const k=key(s,c),p=parts(c);return`<button class="cmp${was[k]!==val(c)?" new":""}${open===k?" open":""}" data-k="${k}" style="--c:${HW[p[0][0]].c}"><b>${c.n}</b><span class="at">${place(c)}</span><i>${was[k]!==val(c)?"at next start":f1(c.g)+" GiB"}</i>${c.part?`<span class="split">${p.map(([h,g])=>`<span style="width:${g/c.g*100}%;background:${HW[h].c}"></span>`).join("")}</span>`:""}</button>`}).join("")+`<div class="fix">${s.fix}</div>`)+`</div></div>`).join("");
+ const s=S.find(x=>x.id===sel);$("ct").textContent=s.n+"'s card";
+ $("card").innerHTML=s.c.filter(c=>c.set).map(c=>{const k=key(s,c);const o=c.part?[0,.25,.5,.75,1].map(q=>Math.round(q*c.part.of)).concat(c.part.k).filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b).map(v=>`<option value="${v}"${v===c.part.k?" selected":""}>${c.part.of-v} of ${c.part.of} on the card</option>`):Object.keys(c.to).map(h=>`<option value="${h}"${h===c.at?" selected":""}>${HW[h].n}</option>`);return`<label class="set" for="f-${s.id}-${c.id}"><span>${c.set[0]}${c.nw?'<span class="tag">new</span>':""}<small>${c.set[1]}</small></span><select id="f-${s.id}-${c.id}" data-k="${k}">${o.join("")}</select></label>`}).join("");
+ const ch=S.filter(x=>x.c.some(c=>was[key(x,c)]!==val(c))).map(x=>x.n);
+ $("say").innerHTML=ch.length?`Changed: ${ch.join(", ")}. It takes effect at the next start. <button id="go">Restart now</button><button id="undo">Undo</button>`:"Nothing waits for a restart.";
+ menu();lines()}
+function menu(){const old=$("menu");if(old)old.remove();if(!open)return;const[s,c]=get(open),el=document.querySelector(`.cmp[data-k="${open}"]`);if(!el){open=null;return}
+ const u=used(),m=document.createElement("div");m.id="menu";
+ m.innerHTML=`<h3>${c.n}, ${f1(c.g)} GiB</h3><p>${s.m}</p>`+Object.entries(HW).map(([h,x])=>{const no=why(s,c,h),on=parts(c).some(p=>p[0]===h);return`<button class="opt${on?" on":""}" data-h="${h}" style="--c:${x.c}"${no&&!on?" disabled":""}><span>${x.n}<em>${f1(x.cap-u[h])} free of ${f1(x.cap)} GiB</em></span><small class="${no&&!on?"":c.to[h]?c.to[h][1]:""}">${no&&!on?no:c.to[h]?c.to[h][0]:""}</small><div class="meter"><i style="width:${Math.min(100,u[h]/x.cap*100)}%"></i></div></button>`}).join("")+(c.part?`<div class="step"><label for="rg">${c.part.by}</label><input id="rg" type="range" min="0" max="${c.part.of}" value="${c.part.k}"><b>${c.part.k}</b></div>`:"");
+ const N=$("net").getBoundingClientRect(),r=el.getBoundingClientRect();$("net").appendChild(m);
+ m.style.left=Math.max(8,Math.min(r.left-N.left,N.width-m.offsetWidth-8))+"px";m.style.top=r.bottom-N.top+6+"px";
+ m.onclick=e=>{const b=e.target.closest(".opt");if(b&&!b.disabled){const k=open;if(!c.part)open=null;put(k,b.dataset.h)}};
+ const g=$("rg");if(g)g.onchange=()=>put(open,null,+g.value)}
+function lines(){const N=$("net").getBoundingClientRect(),v=$("lines");v.setAttribute("width",N.width);v.setAttribute("height",N.height);let o="";
+ S.forEach(s=>{const b=document.querySelector(`.srv[data-s="${s.id}"]`).getBoundingClientRect(),hs=[...new Set([s.hw,...s.c.flatMap(c=>parts(c).map(p=>p[0]))])].sort((a,b)=>Object.keys(HW).indexOf(a)-Object.keys(HW).indexOf(b));
+ hs.forEach((h,i)=>{const a=document.querySelector(`.hw[data-h="${h}"]`).getBoundingClientRect(),j=S.indexOf(s),x1=a.left-N.left+a.width*(j+1)/(S.length+1),y1=a.bottom-N.top,x2=b.left-N.left+b.width*(i+1)/(hs.length+1),y2=b.top-N.top,m=(y2-y1)/2;
+ o+=`<path d="M${x1} ${y1}C${x1} ${y1+m} ${x2} ${y2-m} ${x2} ${y2}" fill="none" stroke="${HW[h].c}" stroke-width="${h===s.hw?2.2:1.3}" ${h===s.hw?"":'stroke-dasharray="4 5"'} opacity="${h===s.hw?.95:.6}"/>`})});v.innerHTML=o}
+document.addEventListener("click",e=>{const t=e.target;const a=t.closest("[data-sel]"),f=t.closest("[data-fold]"),c=t.closest(".cmp");
+ if(t.id==="go"){all().forEach(([s,c])=>was[key(s,c)]=val(c));draw()}
+ else if(t.id==="undo"){all().forEach(([s,c])=>{const[p,n]=was[key(s,c)].split(":");c.at=p;if(c.part)c.part.k=+n});draw()}
+ else if(a){sel=a.dataset.sel;open=null;draw()}else if(f){const i=f.dataset.fold;shut[i]=!shut[i];open=null;draw()}
+ else if(c){if(moved){moved=false;return}const k=c.dataset.k;open=open===k?null:k;sel=k.split(".")[0];draw();const n=document.querySelector("#menu .opt:not([disabled])");if(n&&e.detail===0)n.focus()}
+ else if(open&&!t.closest("#menu")){open=null;draw()}});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&open){const k=open;open=null;draw();document.querySelector(`.cmp[data-k="${k}"]`).focus()}});
+document.addEventListener("change",e=>{const k=e.target.dataset&&e.target.dataset.k;if(!k)return;const[s,c]=get(k);if(c.part)put(k,null,+e.target.value);else if(why(s,c,e.target.value)){$("say").textContent=c.n+": "+why(s,c,e.target.value);e.target.value=c.at}else put(k,e.target.value)});
+let drag=null,moved=false;
+document.addEventListener("pointerdown",e=>{const c=e.target.closest(".cmp");moved=false;if(c&&e.button===0)drag={k:c.dataset.k,x:e.clientX,y:e.clientY,el:c}});
+document.addEventListener("pointermove",e=>{if(!drag)return;if(!drag.g){if(Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;if(open){open=null;const m=$("menu");if(m)m.remove()}drag.g=document.createElement("div");drag.g.id="ghost";document.body.appendChild(drag.g);$("net").classList.add("lift");drag.el.classList.add("from");const[s,c]=get(drag.k);document.querySelectorAll(".hw").forEach(h=>{if(!why(s,c,h.dataset.h))h.classList.add("can")})}
+ const[s,c]=get(drag.k),h=(document.elementFromPoint(e.clientX,e.clientY)||document.body).closest(".hw");document.querySelectorAll(".hw").forEach(x=>x.classList.remove("yes","no"));
+ const no=h?why(s,c,h.dataset.h):"";if(h)h.classList.add(no?"no":"yes");drag.h=h&&!no?h.dataset.h:null;drag.g.innerHTML=c.n+(no?`<small>${no}</small>`:"");drag.g.style.left=e.clientX+14+"px";drag.g.style.top=e.clientY+12+"px"});
+const end=()=>{if(!drag)return;const d=drag;drag=null;if(!d.g)return;moved=true;setTimeout(()=>moved=false,0);d.g.remove();$("net").classList.remove("lift");if(d.h){sel=d.k.split(".")[0];put(d.k,d.h)}else draw()};
+document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
+const T=[["llama.cpp",[
+["Layers","default","Tensor Parallelism","yes, by layer","no","much slower for each layer in RAM"],
+["Experts (MoE models)","default","with Tensor Parallelism","yes, by layer, with a cache on the card","no","the usual way to run a model larger than the card"],
+["KV cache","default, beside its layers","with Tensor Parallelism","yes, all or nothing","Linux and macOS only","much slower: the CPU does the attention"],
+["Vision projector","default","yes","yes","no","another card: none for text. CPU: slower pictures"],
+["Draft model (own file)","default","yes","yes","no","another card: a little. CPU: usually not worth it"],
+["Prompt cache","no","no","default","yes, behind the RAM","none while replying"],
+["Context checkpoints, token embedding","no","no","always","no",""]]],
+["Basalt",[
+["Shared weights, drafter","always","with several cards in one server","no","no",""],
+["Experts (MoE models)","default, as many as fit","with several cards in one server","yes, what does not fit","what fits in neither","slower the more is off the card"],
+["KV cache","default","with several cards in one server","some Qwen models","in the source, not released","45 tok/s falls to 15 with 32K tokens in RAM (Basalt's own test, dense 27B)"],
+["Image encoder","for each picture","Flash-Next only","waits there; runs there on Flash-Next only","no","none at rest"],
+["N-gram table (three models)","no","no","yes","default","RAM reads it faster"],
+["Parked conversations","no","no","yes","yes","none while replying"],
+["Checkpoints, token embedding","no","no","always","no",""]]],
+["audio.cpp and lip sync",[
+["A whole model","default","yes","yes, most models","no","CPU: slower"],
+["Experts (Drama 3, ZONOS, Ming3 and others)","yes","no","yes, by layer","yes","slower"],
+["Codec (Drama 3, Irodori)","default","no","yes","no","slower sound"],
+["Voice encoder (ZONOS 2 and 3)","yes","no","default","no","only when a voice is first read"],
+["Higgs, lip sync","moves whole","moves whole","moves whole","no",""]]]];
+$("tabs").innerHTML=T.map(([n,r])=>`<h3 class="e">${n}</h3><div class="scroll"><table><thead><tr><th>Component</th><th>The server's card</th><th>Another card</th><th>CPU and RAM</th><th>SSD</th><th>Cost of moving it</th></tr></thead><tbody>${r.map(x=>`<tr>${x.map((t,i)=>`<td class="${i>0&&i<5?(/^no$/.test(t)?"n":"y"):""}">${t}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`).join("");
+draw();const ro=new ResizeObserver(()=>{lines();if(open)menu()});ro.observe($("net"));if(document.fonts)document.fonts.ready.then(lines);
+}</script></body></html>
