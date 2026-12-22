@@ -11,3 +11,6 @@ of the pauses (and of the first method), `measure_fair.py` and `measure.py` the 
 the page (sample for sample) and `spdpage.js` the page's part, read by build.py from beside itself. The two voices (audio.cpp's demo
 samples) are the artifact's own files under `snd/` and are not kept here.
 `srepage.js` (22 Dec, item 19) draws Scene Reactions' two settings and Overview cards, read by build.py from beside itself.
+`otmpage.js` (22 Dec, item 20) draws On Their Mind: its box, its Proxy row, its Overview and its Settings. `otm-capture.js` takes the box, the row and the
+settings' markup from a running panel that has `otm` in PANEL_PROVIDERS, drawn with the panel's own functions, into `otm.json`; build.py reads both from beside
+itself.

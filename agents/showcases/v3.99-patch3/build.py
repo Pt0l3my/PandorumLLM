@@ -80,7 +80,11 @@ html='''<title>v3.99 patch3 showcase</title>
 <style>'''+hft+tag+css+'''</style>
 <main>
 <h1>v3.99 patch3 showcase</h1>
-<p class="lead">Drawn with the panel's own styles. New: Scene Reactions. Everything below it is approved.</p>
+<p class="lead">Drawn with the panel's own styles. New: On Their Mind and, below it, Scene Reactions. Everything after them is approved.</p>
+
+<h2>On Their Mind (OTM)</h2>
+<p class="lead">Its box in Live Network beside SRE's, its row in the Proxy terminal, and its page under Server &rsaquo; Host, after Scene Reactions. The settings work: change one, then look at the Overview. The moments are invented.</p>
+<div id="otm"></div>
 
 <h2>Scene Reactions</h2>
 <p class="lead">Every reading now names its subject and says how special the moment is. The two settings are new; try them, the readings below follow. The moments are invented.</p>
@@ -179,6 +183,7 @@ J=lambda x:json.dumps(x).replace("</","<\\/")
 for k,v in (("PC",pc),("TB",TB),("TN",TN),("AB",AB),("AN",AN)): SH=SH.replace("__%s__"%k,J(v))
 html=html.replace("</script>\n",SH+"</script>\n").replace("__NM__",json.dumps(NM))
 HERE=os.path.dirname(os.path.abspath(__file__))
-html=html.replace("__SPEED__","".join(open(os.path.join(HERE,f),encoding="utf-8").read().replace("\\\\u","\\u") for f in ("speedjs.js","fitjs.js","spdpage.js","srepage.js")))
+html=html.replace("__SPEED__","".join(open(os.path.join(HERE,f),encoding="utf-8").read().replace("\\\\u","\\u") for f in ("speedjs.js","fitjs.js","spdpage.js","srepage.js","otmpage.js")))
+html=html.replace("const OT={page","const OTMH="+J(json.load(open(os.path.join(HERE,"otm.json"),encoding="utf-8")))+";\nconst OT={page",1)
 open("index.html","w",encoding="utf-8").write(html)
 print(len(html))

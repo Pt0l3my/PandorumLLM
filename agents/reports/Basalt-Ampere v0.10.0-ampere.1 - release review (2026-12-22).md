@@ -32,6 +32,21 @@ here; its own workflow packs `basalt-v0.10.0-ampere.1-windows-x64.zip`, the name
 - v0.7.2 did not know the architecture, so the panel said "runs from Basalt 0.9.0". On v0.10.0-ampere.1 it would now show the pack as fine.
 - **Proposed:** one row more, for MXFP4 experts, up to ((0, 10, 0), 1).
 
+## New: prompts may use the VRAM reserve
+
+- Read at 01:40, not in the first version of this review. `src/models/qwen4exp/serve/loan_moves.cpp`, `prompt_floor()`: with one session and no
+  VRAM reserve set, a prompt read may use the card down to 128 MiB free. v0.7.2-ampere.1, and Basalt and Basalt-Ada 0.10.0, leave the
+  model's reserve and 1 GiB more. A reserve that is set as a number is kept to the MiB. Qwen4 (`qwen4exp`) packs only.
+- It is there for speed: a long part that had to lend expert slots then reads in memory of its own. In the session of 21 Dec 186 parts lent
+  slots: they needed 3.45 GiB, 3.62 GiB was free and 1.68 GiB of it had to stay free.
+- **It matters where something else shares the card.** In that session the TTS server ran on the same RTX 3090 and Server 3's reserve was empty
+  ("700 MiB (the model's default)"): the same read would leave the TTS about 170 MiB.
+- **For now:** VRAM reserve 1,700 on Server 3 keeps the room there is today. All 10,240 expert slots still fit: 20.96 GiB free, 16.88 GiB of slots.
+- **Proposed:** where Basalt-Ampere 0.10.0 or later runs a Qwen4 pack with an empty reserve on a card that also holds the TTS server or another
+  server, a yellow mark at VRAM reserve with the number to set (the model's own and 1 GiB); the reserve's row and its guide say what an
+  empty field means on this build.
+- The engine's log lines the panel reads are the same; its patterns were run on the new wordings.
+
 ## On the 24 GB card
 
 - Gemma 4 26B A4B: 14.6 GiB with every expert on the card (its docs): fits.
