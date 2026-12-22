@@ -48,7 +48,14 @@ the owner wins - and the notes are corrected.
 - **Delivering a build:** `.py`-only builds are `PandorumLLM-patch51-rcN.zip` with `fleet-panel.py` inside; compute
   the sha256 before quoting it. The same file, swept, replaces `code/fleet-panel.py` on this branch in the same
   exchange, and `code/README.md`'s row is updated - other agents work from it.
-- **The full patch** (when a patch closes): work on copies of `fleet-panel.py` and `gate.py`; the gate run twice with
+- **The .py alone, or a full pack** (the owner, 22 Dec 04:38: "so you minimize tokens used ... you will be able to decide if a fleet-panel.py is enough or it needs
+  a full patch pack"): the agent decides at each build, without asking.
+  - Once the tree is staged and gated: `python3 -I agents/pack-need.py <staged tree> <the last full pack>` - `origin/main` while the public release is the last one,
+    else that pack's own tree.
+  - It says the .py alone: hand over `fleet-panel.py` and its sha256, no zips, no second gate run on a release tree.
+  - It names files (update helper, launchers, templates, the launcher's source): the full pack, as below, and tell him which files made it one.
+  - A public release is always the full pack. The gate, the planted faults, the changelog, the history and the notes are done for every patch either way.
+- **The full patch** (a full pack or a public release; its checks for every patch): work on copies of `fleet-panel.py` and `gate.py`; the gate run twice with
   identical sorted output; a planted fault for every new gate section, each failing at exactly its own check; stale gate
   checks retold, not deleted; `APP_PATCH` and `APP_RELEASE_TAG` bumped; `CHANGELOG.md` (LF), `README.txt` (CRLF),
   `DEVELOPMENT.md` (LF, numbered gotchas); the guides, the Sampler Guide and the Permission Tree checked; release zip,
