@@ -87,7 +87,7 @@ on." Drawn again so.
 
 1. **Two views of Server > Host > Servers:** Server Cards and Component Placement, switched by the first two buttons of the page's row (the owner, 21:39: "move the new page
    swap buttons to the beginning of the row"). The slot count, the row's buttons and the Server Terminal follow and are there in both; only what is under them changes. The view last used is remembered. Launch History goes with the cards.
-2. **Live Network is not changed:** it says which card a server runs on. In Component Placement that card is shown and not set.
+2. **Live Network is not changed** but for its card colours (14): it says which card a server runs on. In Component Placement that card is shown and not set.
 3. **Hardware across the top**, staying in sight as the page scrolls: each card, CPU + RAM, SSD. The name, under it free and total, the bar, who holds what: always one line each and never
    beside each other, so every box is as high as the next (the owner, 21:12: "I would rather keep the boxes stacked"); a longer name is cut and shown whole on hover. The menu the same. Pointing at one lights the components on it.
 4. **A box for each model**, with its total, its components as boxes inside: name, quant or type with the size, one fact (layers, context, experts), place in the hardware's colour.
@@ -101,13 +101,16 @@ on." Drawn again so.
    - At rest: one from each piece of hardware to every model box it holds a part of, ending in a dot on the box's edge.
    - A component pointed at or open: its own link in full to its box, the rest faint. Hardware pointed at: its links to all its components.
    - During a drag: the link it would have, in that hardware's colour, before it is let go.
-   - A box scrolled under the hardware has no resting link until it is in sight again.
+   - A box partly scrolled under the hardware keeps its links: they end at the strip's lower edge, over what is still in sight (the owner, 21:55: "the link from SSD isn't shown like the
+     others" - a page scrolled by a few pixels had lost every link to the first row). Only a box gone from sight has none.
    - Under 600 px of width the hardware scrolls with the page: stacked, it would fill the window.
-   - **One gap everywhere** (the owner, 21:42: "leave a bit more gaps", "also make sure the gaps are consistent"): under the hardware, between its boxes, between the models' boxes and at both
-     sides, as wide as its lanes need - 8 px a lane and 10 at each side, 52 px with five pieces of hardware (6 px a lane under 1,000 px of width, 3.5 under 600). Boxes in a row are equally high.
+   - **One gap wherever links run** (the owner, 21:42: "leave a bit more gaps", "also make sure the gaps are consistent"): under the hardware, between the models' boxes and at both sides, as
+     wide as its lanes need - 8 px a lane and 10 at each side, 52 px with five pieces of hardware (6 px a lane under 1,000 px of width, 3.5 under 600). Boxes in a row are equally high.
+   - **Hardware boxes stand 14 px apart**, as components do (the owner, 21:54: "gaps betweem the hardware boxes can be minimal. there's nothing going between them"). Where they need a second
+     row, the first row's links pass it at its sides, never between its boxes.
    - For the gate: every straight piece of every link compared with every box and word. In the drawing none touches one: at rest, for each component and each piece of hardware, scrolled and
-     not, at seven widths from 400 to 2,560 px (2,738 states, 7,991 links); the same check finds them when the links are shifted by 9 px. Two links of different hardware never on one line,
-     and never nearer than a lane; every gap measured equal.
+     not, at seven widths from 400 to 2,560 px (2,738 states, 8,806 links); the same check finds them when the links are shifted by 9 px. Two links of different hardware never on one line,
+     and never nearer than a lane; every gap measured equal. At every scroll position each box in sight has a link from each piece of hardware it uses (495 positions, 15,641 links, none missing).
 8. **One place holds each setting.** The placement settings the server cards have today stay on them, and both views write the same field. New ones - KV cache, vision projector
    and draft model on llama.cpp, `kv-resident` on Basalt - are in Component Placement alone. A card gets one line under its allocation: how many components sit where, and the way there.
 9. What a component may do comes from one table by engine, architecture and build, read by page and server alike, as `NET_WHY` is today.

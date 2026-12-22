@@ -180,7 +180,7 @@ main{padding:0!important;display:block}
 /* Component Placement */
 #cpv{--duct:52px;position:relative;padding:0 var(--duct) 10px}
 #cpl{position:absolute;left:0;top:0;pointer-events:none;z-index:6;overflow:visible}
-.cphw{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:var(--duct);padding:8px var(--duct) var(--duct);background:var(--bg);margin:0 calc(-1*var(--duct))}
+.cphw{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:var(--duct) 14px;padding:8px var(--duct) var(--duct);background:var(--bg);margin:0 calc(-1*var(--duct))}
 .hwb{background:#12161d;border-radius:10px;padding:8px 12px 9px;box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 24%,transparent),0 0 14px -3px var(--c);transition:box-shadow .15s,opacity .15s}
 .hwb{min-width:0}.hwb b,.hwb em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hwb b{font-size:12.5px;font-weight:600;color:#e8ecf2}.hwb em{font-style:normal;font-size:12px;color:var(--dim)}
 .hwm{display:flex;gap:2px;height:6px;margin:7px 0 5px;border-radius:3px;overflow:hidden;background:#232831}.hwm i{display:block;background:var(--c);transition:width .25s}
@@ -356,7 +356,8 @@ function menu(){const o=$("cpmenu");if(o)o.remove();if(!open)return;const[s,c]=g
 // THE LINKS RUN IN THE GAPS ALONE, as cables in ducts: the strip under the hardware (part of the row that stays in sight, so it is always clear), the
 // gutters between the models' boxes, the gaps between their rows and, inside a box, the gap over a row of components. Every piece of hardware has a lane of
 // its own in each, so two never lie on each other. At rest a link ends on the model's box; a component pointed at has its own to its box, hardware all of its.
-// ONE GAP EVERYWHERE, as wide as its lanes need: under the hardware, between its boxes, between the models' boxes, at both sides
+// ONE GAP wherever links run, as wide as its lanes need: under the hardware, between the models' boxes, at both sides. None run between
+// hardware boxes side by side, so those stand as close as components do; a second row of hardware is passed at its sides
 let STEP=8;function ducts(){const w=$("cpv").clientWidth;if(!w)return;STEP=w<600?3.5:w<1000?6:8;$("cpv").style.setProperty("--duct",(HK.length-1)*STEP+20+"px")}
 function lines(k,hw,pre){const v=$("cpl"),N=$("cpv").getBoundingClientRect();if(!N.width)return;v.setAttribute("width",N.width);v.setAttribute("height",N.height);
  const at=e=>{const r=e.getBoundingClientRect();return{x:r.left-N.left,y:r.top-N.top,w:r.width,h:r.height,r:r.right-N.left,b:r.bottom-N.top,e}};
@@ -365,16 +366,16 @@ function lines(k,hw,pre){const v=$("cpl"),N=$("cpv").getBoundingClientRect();if(
  const off=(h,room)=>(HK.indexOf(h)-(n-1)/2)*Math.min(STEP,(room-8)/(n-1));
  // a row's gutters: left of its first box, between two, right of its last - the middle, and the room there
  const gut=r=>[[r.L[0].x/2,r.L[0].x]].concat(r.L.slice(1).map((b,i)=>[(r.L[i].r+b.x)/2,b.x-r.L[i].r]),[[r.L[r.L.length-1].r+Math.min(DU,W-r.L[r.L.length-1].r)/2,Math.min(DU,W-r.L[r.L.length-1].r)]]);
- const near=(r,x)=>gut(r).reduce((a,g)=>Math.abs(g[0]-x)<Math.abs(a[0]-x)?g:a);
+ const near=(r,x)=>gut(r).filter((g,i,a)=>!H.includes(r)||!i||i===a.length-1).reduce((a,g)=>Math.abs(g[0]-x)<Math.abs(a[0]-x)?g:a);
  // from a piece of hardware down to a row of models: every corridor on the way, every row passed by its nearest gutter
  const way=(h,row,x)=>{const i=H.findIndex(r=>r.L.some(b=>b.e.dataset.h===h)),b=H[i].L.find(b=>b.e.dataset.h===h),all=H.concat(M),last=all.indexOf(row),P=[[b.x+b.w/2,b.b]];
   for(let j=i;j<last;j++){const lo=all[j].b,hi=j===H.length-1?floor:all[j+1].y,top=j>=H.length&&lo<floor?floor:lo,y=(top+hi)/2+off(h,hi-top),nx=j+1===last?x:(g=>g[0]+off(h,g[1]))(near(all[j+1],x));P.push([P[P.length-1][0],y],[nx,y])}return P};
  const draw1=P=>{P=P.filter((p,i)=>!i||Math.abs(p[0]-P[i-1][0])+Math.abs(p[1]-P[i-1][1])>.5);P=P.filter((p,i)=>!i||i===P.length-1||!(Math.abs(p[0]-P[i-1][0])<.5&&Math.abs(p[0]-P[i+1][0])<.5||Math.abs(p[1]-P[i-1][1])<.5&&Math.abs(p[1]-P[i+1][1])<.5));
   let d="M"+P[0].map(z=>z.toFixed(1)).join(" ");for(let i=1;i<P.length-1;i++){const[a,b,c]=[P[i-1],P[i],P[i+1]],A=Math.hypot(b[0]-a[0],b[1]-a[1]),C=Math.hypot(c[0]-b[0],c[1]-b[1]),r=Math.min(7,A/2,C/2),f=(q,l)=>[b[0]+(q[0]-b[0])*r/l,b[1]+(q[1]-b[1])*r/l].map(z=>z.toFixed(1)).join(" ");d+="L"+f(a,A)+"Q"+b.map(z=>z.toFixed(1)).join(" ")+" "+f(c,C)}
   return d+"L"+P[P.length-1].map(z=>z.toFixed(1)).join(" ")};
- const toBox=(h,s)=>{const row=M.find(r=>r.L.some(b=>b.e.dataset.s===s.id));if(!row)return"";const b=row.L.find(b=>b.e.dataset.s===s.id),hs=HK.filter(q=>s.c.some(c=>parts(c).some(p=>p[0]===q)));if(b.y<floor)return"";
-  const x=b.x+b.w*(hs.indexOf(h)+1)/(hs.length+1);ends.push([h,x,b.y]);return draw1(way(h,row,x).concat([[x,b.y]]))};
- const toPart=(h,s,c,i,m)=>{const row=M.find(r=>r.L.some(b=>b.e.dataset.s===s.id));if(!row)return"";const j=row.L.findIndex(b=>b.e.dataset.s===s.id),b=row.L[j],q1=at(q(`.cp[data-k="${key(s,c)}"]`)),y=q1.y-(m>1?4+i*5.5:7);if(y<floor+2)return"";
+ const toBox=(h,s)=>{const row=M.find(r=>r.L.some(b=>b.e.dataset.s===s.id));if(!row)return"";const b=row.L.find(b=>b.e.dataset.s===s.id),hs=HK.filter(q=>s.c.some(c=>parts(c).some(p=>p[0]===q)));const x=b.x+b.w*(hs.indexOf(h)+1)/(hs.length+1),y=Math.max(b.y,floor);ends.push([h,x,y]);return draw1(way(h,row,x).concat([[x,y]]))};     // a box whose top has gone under the hardware keeps its links: they end at the strip's edge, over what is still in sight of it
+ const toPart=(h,s,c,i,m)=>{const row=M.find(r=>r.L.some(b=>b.e.dataset.s===s.id));if(!row)return"";const j=row.L.findIndex(b=>b.e.dataset.s===s.id),b=row.L[j],q1=at(q(`.cp[data-k="${key(s,c)}"]`)),y=q1.y-(m>1?4+i*5.5:7);if(q1.b<floor+4)return"";
+  if(y<floor+2){const x=q1.x+q1.w*(i+1)/(m+1);ends.push([h,x,floor]);return draw1(way(h,row,x).concat([[x,floor]]))}
   const G=gut(row),g=q1.x+q1.w/2<b.x+b.w/2?G[j]:G[j+1],gx=g[0]+off(h,g[1]),x=q1.x+q1.w*(i+1)/(m+1);ends.push([h,x,q1.y]);return draw1(way(h,row,gx).concat([[gx,y],[x,y],[x,q1.y]]))};
  let ends=[],o="";const put1=(h,d,w,a,g)=>{if(d)o+=`<path data-h="${h}" d="${d}" fill="none" stroke="${HW[h].c}" stroke-width="${w}" opacity="${a}"${g?` style="filter:drop-shadow(0 0 4px ${HW[h].c})"`:""}/>`;ends.forEach(([h,x,y])=>o+=`<circle cx="${x}" cy="${y}" r="${g?3.4:2.6}" fill="${HW[h].c}" opacity="${a}"/>`);ends=[]};
  const quiet=!!(k||hw);HK.forEach(h=>put1(h,S.filter(s=>s.c.some(c=>parts(c).some(p=>p[0]===h))).map(s=>toBox(h,s)).join(""),1.8,quiet?.16:.72));
