@@ -111,6 +111,9 @@ on." Drawn again so.
    - For the gate: every straight piece of every link compared with every box and word. In the drawing none touches one: at rest, for each component and each piece of hardware, scrolled and
      not, at seven widths from 400 to 2,560 px (2,738 states, 8,806 links); the same check finds them when the links are shifted by 9 px. Two links of different hardware never on one line,
      and never nearer than a lane; every gap measured equal. At every scroll position each box in sight has a link from each piece of hardware it uses (495 positions, 15,641 links, none missing).
+   - **No edge compared exactly** (the owner, 21:56: "depenging on resizing/rearranging due to user resizing the browser window, SSD link line can disappear"): under browser zoom two edges that
+     meet come out up to 0.00006 px apart, and a rule that hid the links of a box above the strip hid those of every box touching it. The rule is gone; what remains allows 4 px. For the gate: one
+     page resized through 74 sizes at five display scalings (370, none missing), and 192 set-ups under zoom (none; the drawing before it lost links in 75).
 8. **One place holds each setting.** The placement settings the server cards have today stay on them, and both views write the same field. New ones - KV cache, vision projector
    and draft model on llama.cpp, `kv-resident` on Basalt - are in Component Placement alone. A card gets one line under its allocation: how many components sit where, and the way there.
 9. What a component may do comes from one table by engine, architecture and build, read by page and server alike, as `NET_WHY` is today.

@@ -401,7 +401,7 @@ const end=()=>{if(!drag)return;const d=drag;drag=null;if(!d.g)return;moved=true;
 document.addEventListener("pointerup",end);document.addEventListener("pointercancel",end);
 $("f-ngl").onchange=e=>{const w=get("s1.w")[1];w.part.k=Math.max(0,Math.min(w.part.of,w.part.of-(+e.target.value||0)));draw()};
 $("f-disk").onchange=e=>put("s1.pc",e.target.value.trim()?"ssd":"ram");$("f-ple").onchange=e=>put("s2.ng",e.target.value==="ram"?"ram":"ssd");
-addEventListener("scroll",()=>lines(open),{passive:true});const ro=new ResizeObserver(()=>{ducts();if(open)draw();else lines()});ro.observe($("cpv"));if(document.fonts)document.fonts.ready.then(()=>lines());
+addEventListener("scroll",()=>lines(open),{passive:true});addEventListener("resize",()=>lines(open));const ro=new ResizeObserver(()=>{ducts();if(open)draw();else lines()});ro.observe($("cpv"));if(document.fonts)document.fonts.ready.then(()=>lines());
 // WHAT CAN GO WHERE: the guide under the boxes. A cell: d default, y yes, c with a condition, a always, n no - and its words. A cost: 0 none, 1 some, 2 much.
 // refs: a setting, in the Sampler Guide - or, with a page's name, that page. on: the components above that a row speaks of
 const several="Basalt can spread one server over several cards (gpu-mode); the panel runs each Basalt server on one",TP="c:[[Tensor Parallelism]]";
