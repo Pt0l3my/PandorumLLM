@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 01:20 UTC.
+Updated 2026-12-22 01:36 UTC.
 
 ## Versions
 
@@ -11,6 +11,12 @@ Updated 2026-12-22 01:20 UTC.
   spoken lines) and 18 (Voice Viewer), approved 22 Dec 01:07. All items of patch3 are approved, 19 with Scene Reactions (01:19); the build waits for the owner's word.
 - **Recorded:** Scene Reactions by subject and verdict (patch3 item 19):
   `reports/Scene Reactions - too many, too alike, too many dropped (2026-12-22).md`.
+- **Basalt-Ampere:** v0.10.0-ampere.1 reviewed (`724df566`, 22 Dec): the panel runs it unchanged; the three refusals lapse with it by
+  themselves; Mistral 5 Nano with MXFP4 experts is still refused below sm_89 - one row more proposed. Report:
+  `reports/Basalt-Ampere v0.10.0-ampere.1 - release review (2026-12-22).md`.
+- **Proposed, waiting for the owner's word:** On Their Mind, a tool beside Scene Reactions
+  (`reports/On Their Mind - characters who say what is going on with them (2026-12-22).md`), and the Mistral 5 Nano row; also open:
+  the Scene Reactions page's look, and the start of patch3's build.
 - **Public:** v3.99 Beta (tag `v3.99-beta` at `5d8004f`, moved by the owner 14:50; the GitHub release, latest, carries rebuild
   2's zip `3b91dc41…8340a4` and its sha256 file, checked 14:53). Its notes' install paragraph still says "Install into a new
   folder" - the owner to replace it with the in-place line. `main` = `5d8004f`, the repo zip's tree byte for byte. v3.98

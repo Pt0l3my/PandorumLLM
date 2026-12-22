@@ -1,0 +1,45 @@
+# Basalt-Ampere v0.10.0-ampere.1 - release review
+
+22 December 2026, 01:26-01:40 UTC. Asked for by the owner. Read from the release page and the tag's source (`724df566`); nothing of it was
+run. The release's list of files could not be read (the fetch service's limit, twice), so the archive's name and sha256 are not confirmed
+here; its own workflow packs `basalt-v0.10.0-ampere.1-windows-x64.zip`, the name the panel looks for.
+
+## What it is
+
+- Built on Basalt-Ada v0.10.0-ada.2, so on Basalt 0.10.0. The panel's version before it: v0.7.2-ampere.1. Its settings (`data/flags.toml`,
+  270) are Basalt-Ada's of 0.10.0 and one more, `pool-balance`, for several cards.
+- The panel knows Basalt 0.10.0 since v3.98 patch57: pack version 3, Conversation idle seconds, Reasoning wrap-up and `/health` while loading
+  come with the version by themselves.
+
+## The three refusals (v3.99 patch2, item 9)
+
+| Row of `BASALT_BUILD_REFUSES["ampere"]` | v0.7.2-ampere.1 | v0.10.0-ampere.1 |
+|---|---|---|
+| Gemma 4 | refused at the first prompt over 16 tokens | runs: `include/basalt/kernels/fp8_mma.cuh` does each FP8 product as FP16 products below sm_89 |
+| `hc_fp8` section | refused | runs: `decode/verify/hc8.cpp` turns the rows into BF16 at load, beside the FP8 copy (more VRAM) |
+| MXFP8 experts | refused | run: `src/prefill/moe_mxfp8.cu` has an sm_86 path in BF16 |
+
+- All three rows stay as they are: each holds up to v0.7.2-ampere.1 only, so they lapse for the new version without a change.
+- Its README still says that `hc_fp8`, `fp8_a8_gemm` and `mxfp8` need sm_89. Those lines are of 11 December, the kernels of 20 and 21 December, and
+  the release's own notes name the formats as supported.
+
+## New: Mistral 5 Nano is still refused
+
+- `src/prefill/moe_mxfp8.cu`, `run()`: below sm_89 a product with MXFP4 weights ends the engine - "prefill mxfp8: MXFP4 weights require sm_89 or
+  higher". `src/models/mistral5/prompt.cpp`, `expert_products()` sets exactly that.
+- So a Mistral 5 Nano pack with MXFP4 experts - the published one, and the panel's own conversion - should load and exit at its first prompt over
+  32 tokens (320 with experts off the card). A mixed pack without MXFP4 takes another path.
+- v0.7.2 did not know the architecture, so the panel said "runs from Basalt 0.9.0". On v0.10.0-ampere.1 it would now show the pack as fine.
+- **Proposed:** one row more, for MXFP4 experts, up to ((0, 10, 0), 1).
+
+## On the 24 GB card
+
+- Gemma 4 26B A4B: 14.6 GiB with every expert on the card (its docs): fits.
+- Gemma 4 31B: 20.6 GiB before its context (its docs, on 32 GB): no room for a usual context on 24 GB.
+- The Qwen4 35B-A3B pack in use needs no new conversion. Of the fixes, a stale pointer in the hyper-connection reads below sm_90 (`2d26a13f8`)
+  touches packs with 8-bit copies beside int8 matrices; whether this pack was one of them was not looked into.
+- The checkpoint pool's rule is unchanged: under two checkpoints the pool is off or the start is refused.
+
+## Order
+
+Update Basalt-Ampere from the panel's Engines page; no patch is needed for it. Not to load on it until the row is built: Mistral 5 Nano.
