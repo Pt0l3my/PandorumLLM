@@ -182,18 +182,18 @@ main{padding:0!important;display:block}
 #cpl{position:absolute;left:0;top:0;pointer-events:none;z-index:6;overflow:visible}
 .cphw{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:var(--duct) 14px;padding:8px var(--duct) var(--duct);background:var(--bg);margin:0 calc(-1*var(--duct))}
 .hwb{background:#12161d;border-radius:10px;padding:8px 12px 9px;box-shadow:0 0 0 1px color-mix(in srgb,var(--c) 24%,transparent),0 0 14px -3px var(--c);transition:box-shadow .15s,opacity .15s}
-.hwb{min-width:0}.hwb b,.hwb em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hwb b{font-size:12.5px;font-weight:600;color:#e8ecf2}.hwb em{font-style:normal;font-size:12px;color:var(--dim)}
+.hwb{min-width:0}.hwb b,.hwb em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hwb b{font-size:12.5px;font-weight:600;color:var(--c)}.hwb em{font-style:normal;font-size:12px;color:var(--dim)}
 .hwm{display:flex;gap:2px;height:6px;margin:7px 0 5px;border-radius:3px;overflow:hidden;background:#232831}.hwm i{display:block;background:var(--c);transition:width .25s}
 .hwb small i{font-style:normal;font-weight:600}.hwb small{display:block;font-size:12px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cpms{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--duct)}
 .cprow{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));gap:var(--duct);align-items:stretch}
 .cpm{background:var(--card);border-radius:14px;padding:13px 15px 15px;box-shadow:0 0 16px -2px rgba(0,0,0,.95)}
-.cph{display:flex;align-items:baseline;gap:10px}.cph b{font-size:16px;font-weight:600;color:var(--s);text-shadow:0 0 9px color-mix(in srgb,var(--s) 60%,transparent)}.cph span{font-size:12px;color:var(--dim)}.cph .ink{color:var(--c);text-shadow:0 0 8px color-mix(in srgb,var(--c) 60%,transparent);font-weight:600;margin-left:auto;cursor:help}
+.cph{display:flex;align-items:baseline;gap:10px}.cph b{font-size:16px;font-weight:600;color:var(--s);text-shadow:var(--snug)}.cph span{font-size:12px;color:var(--dim)}.cph .ink{color:var(--c);text-shadow:var(--snug);font-weight:600;margin-left:auto;cursor:help}
 .cpf em{float:right;font-style:normal;font-weight:500;font-size:12px;color:var(--dim)}.cpf{font-size:13px;font-weight:600;color:#dfe4ec;margin:3px 0 14px;overflow-wrap:anywhere}
 .cpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(134px,1fr));gap:14px}
 .cp{position:relative;display:block;text-align:left;font:inherit;color:inherit;background:color-mix(in srgb,var(--c) 7%,#0b0e13);border-radius:9px;padding:8px 11px 9px;min-height:56px;cursor:grab;touch-action:none;user-select:none;word-spacing:0;box-shadow:0 0 12px -1px rgba(0,0,0,.95);transition:box-shadow .15s,opacity .15s}
 .cp b{display:block;font-size:12.5px;font-weight:600;color:#e8ecf2;line-height:1.3}
-.cp span{display:inline-block;margin-right:5px;font-size:12px;font-weight:600;color:color-mix(in srgb,var(--c) 80%,#fff);text-shadow:0 0 8px color-mix(in srgb,var(--c) 55%,transparent)}
+.cp span{display:inline-block;margin-right:5px;font-size:12px;font-weight:600;color:color-mix(in srgb,var(--c) 80%,#fff);text-shadow:var(--snug)}
 .cp:hover,.cp.open,.cp:focus-visible{box-shadow:0 0 0 1px var(--c),0 0 14px -2px var(--c);outline:0}
 .cp strong{display:block;font-size:12.5px;font-weight:600;color:#c9d1dc;line-height:1.4;font-variant-numeric:tabular-nums}.cp small{display:block;font-size:12px;color:var(--dim);line-height:1.35;margin-bottom:2px}.cp.lock{cursor:pointer;opacity:.66}.cp.lock:hover,.cp.lock.open{opacity:1}
 .cp.pend{outline:1.5px dashed #e8ecf2;outline-offset:1px}
@@ -210,8 +210,8 @@ main{padding:0!important;display:block}
 #cpmenu dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin:6px 0 8px;padding:0 10px 10px;box-shadow:0 1px 0 #232831}#cpmenu dt{font-size:12px;color:var(--dim)}#cpmenu dd{margin:0;font-size:12.5px;font-weight:600;overflow-wrap:anywhere}#cpmenu .cpn{margin:0;padding:2px 10px 6px;font-size:12.5px;color:var(--dim)}.cpn span{font-weight:600;color:color-mix(in srgb,var(--c) 80%,#fff);margin-right:4px}
 #cpmenu{position:absolute;z-index:40;width:min(392px,100%);background:#14171d;border-radius:12px;box-shadow:0 0 26px 6px #000,0 0 0 1px #262b34;padding:8px}
 .cpo{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:8px;padding:5px 10px 6px;min-height:44px;cursor:pointer;word-spacing:0}
-.cpo b,.cpo em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cpo b{font-size:13px;font-weight:600}.cpo em{font-style:normal;font-size:12px;color:var(--dim)}.cpo small{display:block;font-size:12px}
-.cpo.on b{color:color-mix(in srgb,var(--c) 80%,#fff);text-shadow:0 0 9px var(--c)}.cpo:not([disabled]):hover b,.cpo:focus-visible b{text-shadow:0 0 10px #fff}.cpo:focus-visible{outline:0}
+.cpo b{padding:5px 6px;margin:-5px -6px}.cpo b,.cpo em{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cpo b{font-size:13px;font-weight:600;color:var(--c)}.cpo em{font-style:normal;font-size:12px;color:var(--dim)}.cpo small{display:block;font-size:12px}
+.cpo.on b{text-shadow:var(--snug)}.cpo:not([disabled]):hover b,.cpo:focus-visible b{text-shadow:var(--snug)}.cpo:focus-visible{outline:0}
 .cpo[disabled]{opacity:.45;cursor:default}.fine{color:#c9d1dc}.slow{color:var(--warn)}.nope{color:var(--dim)}
 .cpst{display:flex;align-items:center;gap:10px;padding:8px 10px 4px;font-size:13px}.cpst input{flex:1;accent-color:var(--acc)}
 .cpline{font-size:12.5px;margin-top:6px;color:var(--dim)}.cpline a{color:#4da3ff;font-weight:600;cursor:pointer;text-decoration:none}
@@ -221,7 +221,7 @@ main{padding:0!important;display:block}
 /* the guide under the boxes: one grid for every table, a colour for each kind of answer, the panel's blue for every reference */
 #cpguide{margin-top:var(--duct)}#gdfold{background:none!important;border:0;padding:4px 0;color:var(--txt);cursor:pointer;box-shadow:none!important}#gdfold b{font-size:17px;font-weight:700}#gdfold::before{content:"\25BE";color:var(--dim);margin-right:9px}#gdfold[aria-expanded=false]::before{content:"\25B8"}#gdfold:hover b{text-shadow:0 0 12px rgba(255,255,255,.55)}#gdbody[hidden]{display:none}
 .gleg{display:flex;flex-wrap:wrap;gap:4px 20px;margin:8px 0 14px;font-size:12.5px;font-weight:600}.gsep{width:1px;background:#2a2d34}
-.gsec{background:var(--card);border-radius:14px;padding:13px 16px 8px;margin-bottom:16px;box-shadow:0 0 16px -2px rgba(0,0,0,.95)}.gsec h3{font-size:15px;font-weight:600;margin:0 0 6px;color:var(--s);text-shadow:0 0 9px color-mix(in srgb,var(--s) 60%,transparent)}
+.gsec{background:var(--card);border-radius:14px;padding:13px 16px 8px;margin-bottom:16px;box-shadow:0 0 16px -2px rgba(0,0,0,.95)}.gsec h3{font-size:15px;font-weight:600;margin:0 0 6px;color:var(--s);text-shadow:var(--snug)}
 .gscroll{overflow-x:auto}#cpguide table{table-layout:fixed;width:100%;min-width:900px;border-collapse:collapse;font-size:13px}.k0{width:26%}.k1{width:13.5%}.k2{width:15.5%}.k3{width:18%}
 #cpguide th{text-align:left;font-size:12px;font-weight:600;color:var(--dim);padding:4px 14px 7px 0;border:0;background:none;text-transform:none;letter-spacing:0}#cpguide td{padding:8px 14px 9px 0;vertical-align:top;border:0;box-shadow:0 -1px 0 #20242c;font-weight:600;line-height:1.4;overflow-wrap:anywhere}
 #cpguide td small{display:block;font-size:12px;font-weight:500;color:var(--dim)}.gn b,.gn a[data-show]{color:#e8ecf2;font-weight:600;font-size:13px}.gn a[data-show]{cursor:pointer}.gn a[data-show]:hover{text-shadow:0 0 10px #fff}#cpguide .gn small{display:inline;margin-left:4px}
@@ -375,6 +375,16 @@ main{padding:0!important;display:block}
 .netlines{z-index:2}.netwrap.lift > div:has(.dragging){z-index:3}
 .netline{opacity:.8;transition:opacity .15s}.way .netline:not(.on){opacity:.16}.way .netline.on{opacity:1}
 circle.netline.trace{fill:#b5f320;stroke:none!important}
+/* A TITLE'S GLOW follows its letters (the owner, 22 Dec 22:27): close round them, and with room in its line so its edge is not cut off */
+:root{--snug:0 0 1px color-mix(in srgb,currentColor 55%,transparent),0 0 4px color-mix(in srgb,currentColor 60%,transparent)}
+.netbox.srv .nb-t,.netbox.gpu .nb-t{padding:5px 46px 5px 6px;margin:-5px 0 -5px -6px}
+.netbox.aud.run .nbaud-t,.netbox.aud.run .nbp.ans,.netbox.srv.run .nb-t,.netbox.srv.run .nb-r{text-shadow:var(--snug)}
+/* the hardware's title in its colour */
+.netbox.gpu .nb-t{color:var(--nbc)}
+/* a provider's emoji and title in the middle of its box; its port keeps its place under the word that says whose it is */
+.netbox.prov.hasorig{padding-top:5px}.netbox.prov.hasorig .nb-r{margin-top:9px}.netbox.prov .nb-t,.netbox.prov .nb-t>span:first-child{line-height:16px}
+/* the two gaps the cards' links run in: drawNetLines */
+.netcrow{margin-top:var(--nl,32px)}.netmain{gap:var(--na,48px)}
 /* the drawing's own: its two pages, its switches */
 .show.wide{max-width:none}.pgs{display:flex;flex-wrap:wrap;gap:0 18px;margin:0 0 10px}.pgs button,#ln-bar button{background:none!important;border:0;box-shadow:none!important;font:600 17px/1.2 inherit;font-family:inherit;color:var(--dim);padding:8px 0;cursor:pointer;min-height:40px}#ln-bar button{font-size:14px;padding:6px 0;min-height:36px}
 .pgs button.on,#ln-bar button.on{color:var(--acc);text-shadow:0 0 10px var(--acc),0 0 22px var(--acc)}.pgs button:hover:not(.on),#ln-bar button:hover:not(.on){color:var(--txt)}
@@ -1119,26 +1129,25 @@ function tpPoolText(tp, short) {
     : (tp.pool || []).map(nm).join(" + ") + " - tensor parallel " + shares;
 }
 // LINKS THROUGH THE GAPS ALONE (the owner, 22 Dec 21:17, 22:05): one router for Live Network and Component Placement. rows: what stands in the way,
-// from the top down - {t, b, cols: [[left, right], ..]}, l and r how far a link may go beside them; nets: one a piece of hardware - {id, links:
-// [{at: its row, x, to: the other end's row, tx, ..}]}. A link leaves its box towards the row it goes to, runs sideways between two rows and passes a
-// row between two of its boxes. Each net has a lane of its own wherever two would lie on each other. Every link gets .pts, the corners of its way
+// from the top down - {t, b, cols: [[left, right], ..]}, l and r how far a link may go beside them; links:
+// [{at: its row, x, w0, from, to: the other end's row, tx, w, end, ..}] - from and end name the boxes. A link leaves its box towards the row it goes to, runs sideways between two rows and passes a
+// row between two of its boxes. Every link has a line of its own from end to end (22 Dec 22:28: "make sure link lines aren't covering each other"),
+// those of one box side by side. Each gets .pts, the corners of its way; returned: the most lanes one gap holds, by gap
 const DUCT = 8;                                             // from one lane to the next, and from a lane to a box
-function ductWays(rows, nets) {
+function ductWays(rows, links) {
   const taken = rows.map(function () { return []; }), runs = Array.from({ length: rows.length + 1 }, function () { return []; });
   const over = function (k) { return rows[k - 1].b; }, under = function (k) { return rows[k].t; };
   // where others leave and arrive, by row: a way down close beside one could lie on it
   const pins = rows.map(function () { return []; });
-  nets.forEach(function (n) { n.links.forEach(function (l) { pins[l.at].push([n, l.x, 6]); pins[l.to].push([n, l.tx, 22]); }); });
+  links.forEach(function (l) { pins[l.at].push([l, l.x, 14]); pins[l.to].push([l, l.tx, 22]); });
   // where a net passes a row: as near its way as the gaps allow, beside what others took
   const pass = function (n, k, x, tx) {
-    const had = taken[k].find(function (p) { return p.n === n; });
-    if (had) return had.x;
     const R = rows[k], c = R.cols, gaps = [[Math.max(R.l, c[0][0] - 48), c[0][0]]];
     for (let i = 1; i < c.length; i++) gaps.push([c[i - 1][1], c[i][0]]);
     gaps.push([c[c.length - 1][1], Math.min(R.r, c[c.length - 1][1] + 48)]);
     const by = pins[k].concat(pins[k - 1] || [], pins[k + 1] || []).filter(function (p) { return p[0] !== n; });
     let best = null;
-    [DUCT, DUCT / 2, 2].some(function (step) {
+    [DUCT, 6, 4, 3, 2].some(function (step) {
       gaps.forEach(function (g) {
         const m = Math.min(step, (g[1] - g[0]) / 2), a = g[0] + m, b = g[1] - m;
         if (b < a || g[1] - g[0] < 6) return;
@@ -1155,38 +1164,41 @@ function ductWays(rows, nets) {
     taken[k].push({ n: n, x: at });
     return at;
   };
-  // sideways between two rows: up - where it comes from above, down - where it leaves below
-  const run = function (n, k, up, down) {
-    let r = runs[k].find(function (q) { return q.n === n; });
-    if (!r) runs[k].push(r = { n: n, up: [], down: [], lane: 0 });
-    up.forEach(function (x) { r.up.push(x); }); down.forEach(function (x) { r.down.push(x); });
-    return r;
+  links.forEach(function (l) {
+    const down = l.to > l.at;
+    let x = l.x, k = down ? l.at + 1 : l.at;
+    l.legs = [];
+    for (; k !== l.to; k += down ? 1 : -1) {
+      const nx = pass(l, down ? k : k - 1, x, l.tx);
+      l.legs.push({ k: k, a: x, b: nx, up: down ? [0] : [1], down: down ? [1] : [0] });
+      x = nx;
+    }
+    l.legs.push({ k: k, a: x, b: l.tx, up: down ? [0] : [], down: down ? [1] : [0, 1] });       // up through the last row, it comes down again beside it
+  });
+  // the ends on one side of one box, side by side in the order of where they come from or go to; one that runs straight keeps the middle, and
+  // those that arrive keep clear of what comes down above them: the two would read as one line
+  const spread = function (by, mid, far, width, set, above) {
+    const all = {};
+    links.forEach(function (l) { const k = by(l); (all[k] = all[k] || []).push(l); });
+    Object.keys(all).forEach(function (k) {
+      const L = all[k].sort(function (p, q) { return far(p) - far(q); }), m = L.findIndex(function (l) { return Math.abs(far(l) - mid(l)) < 1; }), c = mid(L[0]), step = Math.min(16, width(L[0]) / (L.length + 1));
+      const to = function (i, d) { return c + (i - (m < 0 ? (L.length - 1) / 2 : m)) * step + (m < 0 ? d : Math.sign(i - m) * Math.abs(d)); }, up = above ? above(L) : [];
+      const d = [0, 8, -8, 4, -4, 12, -12, 16, -16, 20, -20, 24, -24].reduce(function (a, d) {
+        const hit = L.reduce(function (n, l, i) { return n + (i === m ? 0 : up.filter(function (u) { return u[0] !== l && Math.abs(u[1] - to(i, d)) < 6; }).length); }, 0);
+        return !a || hit < a[1] ? [d, hit] : a;
+      }, null)[0];
+      L.forEach(function (l, i) { set(l, to(i, d)); });
+    });
   };
-  nets.forEach(function (n) {
-    n.links.forEach(function (l) {
-      const down = l.to > l.at;
-      l.legs = [];
-      let x = l.x, k = down ? l.at + 1 : l.at;
-      for (; k !== l.to; k += down ? 1 : -1) {
-        const row = down ? k : k - 1, nx = pass(n, row, x, l.tx);
-        l.legs.push({ k: k, a: x, b: nx, r: down ? run(n, k, [x], [nx]) : run(n, k, [nx], [x]) });
-        x = nx;
-      }
-      l.last = { k: k, a: x, down: down };
+  spread(function (l) { return l.from + (l.to > l.at); }, function (l) { return l.x; }, function (l) { return l.legs[0].b; }, function (l) { return l.w0; }, function (l, x) { l.x = l.legs[0].a = x; });
+  spread(function (l) { return l.end; }, function (l) { return l.tx; }, function (l) { return l.legs[l.legs.length - 1].a; }, function (l) { return l.w; }, function (l, x) { l.tx = l.legs[l.legs.length - 1].b = x; },
+    function (L) {
+      const u = [];
+      links.forEach(function (l) { l.legs.forEach(function (g) { if (g.k === L[0].to) g.up.forEach(function (i) { u.push([l, i ? g.b : g.a]); }); }); });
+      return u;
     });
-  });
-  // where it arrives: one link in the middle of its box; more spread by the side each comes from, one that comes straight down keeps the middle
-  const ends = {};
-  nets.forEach(function (n) { n.links.forEach(function (l) { (ends[l.end] = ends[l.end] || []).push(l); }); });
-  Object.keys(ends).forEach(function (e) {
-    const L = ends[e].sort(function (p, q) { return p.last.a - q.last.a; }), mid = L.findIndex(function (l) { return Math.abs(l.last.a - l.tx) < 1; });
-    L.forEach(function (l, i) { l.tx += (i - (mid < 0 ? (L.length - 1) / 2 : mid)) * Math.min(16, l.w / (L.length + 1)); });
-  });
-  nets.forEach(function (n) {
-    n.links.forEach(function (l) {
-      const q = l.last, turned = !q.down;                    // up through the last row and down again on the other side of it
-      l.legs.push({ k: q.k, a: q.a, b: l.tx, r: turned ? run(n, q.k, [], [q.a, l.tx]) : run(n, q.k, [q.a], [l.tx]) });
-    });
+  links.forEach(function (l) {
+    l.legs.forEach(function (g) { const x = function (i) { return i ? g.b : g.a; }; runs[g.k].push(g.r = { up: g.up.map(x), down: g.down.map(x), lane: 0 }); });
   });
   // the lanes: none on another, then as few crossings and as few lanes as there can be
   runs.forEach(function (all, k) {
@@ -1217,16 +1229,15 @@ function ductWays(rows, nets) {
     }
     L.forEach(function (r, i) { r.lane = best.lanes[i]; r.n = best.n; });
   });
-  nets.forEach(function (n) {
-    n.links.forEach(function (l) {
-      l.pts = [[l.x, l.y]];
-      l.legs.forEach(function (g) {
-        const t = over(g.k), b = under(g.k), of = g.r.n || 1, y = (t + b) / 2 + (g.r.lane - (of - 1) / 2) * Math.min(DUCT, (b - t - DUCT * 1.5) / Math.max(1, of - 1));
-        if (Math.abs(g.a - g.b) > .5) l.pts.push([g.a, y], [g.b, y]);
-      });
-      l.pts.push([l.tx, l.ty]);
+  links.forEach(function (l) {
+    l.pts = [[l.x, l.y]];
+    l.legs.forEach(function (g) {
+      const t = over(g.k), b = under(g.k), of = g.r.n || 1, y = (t + b) / 2 + (g.r.lane - (of - 1) / 2) * Math.min(DUCT, (b - t - DUCT * 1.5) / Math.max(1, of - 1));
+      if (Math.abs(g.a - g.b) > .5) l.pts.push([g.a, y], [g.b, y]);
     });
+    l.pts.push([l.tx, l.ty]);
   });
+  return runs.map(function (all) { return all.reduce(function (a, r) { return Math.max(a, r.n || 0); }, 0); });
 }
 // the way's corners, rounded
 function ductPath(P) {
@@ -1246,43 +1257,50 @@ function linesNew() {
   const wrap = $("netwrap"), svg = $("netlines");
   if (!wrap || !svg) return;
   svg.setAttribute("width", 0); svg.setAttribute("height", 0);
-  const W = wrap.scrollWidth, H = wrap.scrollHeight, o = wrap.getBoundingClientRect(), ink = hwInk(), pool = netPools();
+  wrap.style.removeProperty("--nl"); wrap.style.removeProperty("--na");
+  // the gap under the hardware is NET_LINK, and between two rows NET_AREA, while their links have room there; more links, and it grows for all of them
+  let g = netWays(wrap);
+  const need = [0, 1].map(function (odd) { return netMax(g.lanes.filter(function (n, k) { return k && k % 2 === odd; })) * DUCT + DUCT; });
+  if (need[1] > NET_LINK || need[0] > NET_AREA) {
+    wrap.style.setProperty("--nl", Math.max(NET_LINK, need[1]) + "px"); wrap.style.setProperty("--na", Math.max(NET_AREA, need[0]) + "px");
+    g = netWays(wrap);
+  }
+  const W = wrap.scrollWidth, H = wrap.scrollHeight;
   svg.setAttribute("viewBox", "0 0 " + W + " " + H); svg.setAttribute("width", W); svg.setAttribute("height", H);
-  const at = function (el) { const r = el.getBoundingClientRect(); return { l: r.left - o.left + wrap.scrollLeft, r: r.right - o.left + wrap.scrollLeft, t: r.top - o.top, b: r.bottom - o.top, w: r.width }; };
-  const box = function (k) { const el = wrap.querySelector('[data-nb="' + k + '"]'); return el && at(el); }, rail = wrap.querySelector(".netrail"), end = rail ? at(rail).l : W;
-  const rows = [], put = {};
+  svg.innerHTML = g.links.map(function (l) {
+    const e = l.pts[l.pts.length - 1], at = '" data-a="' + l.from + '" data-b="' + l.end + '" ';               // a dot where it arrives
+    return '<path class="netline' + at + 'fill="none" stroke="' + l.ink + '" stroke-width="2"' + (l.dash ? ' stroke-dasharray="6 4"' : "") + ' d="' + ductPath(l.pts) + '"/>'
+      + '<circle class="netline' + at + 'cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" r="3" fill="' + l.ink + '"/>';
+  }).join("");
+  netWay();
+  const lit = netLit ? Date.now() - netLit.at : 0;
+  if (lit > 0 && lit < 7400) netTrace(netLit.kind, netLit.id, lit);
+}
+// the links and their ways, from where the boxes stand: rows of cards and of servers by turns, each with what no link may cross
+function netWays(wrap) {
+  const o = wrap.getBoundingClientRect(), ink = hwInk(), pool = netPools(), rows = [], put = {}, links = [], drops = [];
+  const at = function (el) { const r = el.getBoundingClientRect(), x = wrap.scrollLeft - o.left; return { l: r.left + x, r: r.right + x, t: r.top - o.top, b: r.bottom - o.top, w: r.width, x: (r.left + r.right) / 2 + x }; };
+  const box = function (k) { const el = wrap.querySelector('[data-nb="' + k + '"]'); return el && at(el); }, rail = wrap.querySelector(".netrail"), end = rail ? at(rail).l : wrap.scrollWidth;
   wrap.querySelectorAll(".netrow").forEach(function (row) {
     const free = row.querySelector(".netfree"), stop = free ? at(free).l : end, foot = at(row).b;       // foot: the free area beside the groups may be the taller
     [".nethead .netbox", ".netcol"].forEach(function (what, i) {
-      const B = Array.from(row.querySelectorAll(".netclu " + what)).map(function (el) { const p = at(el); put[(el.querySelector(".netbox") || el).dataset.nb] = rows.length; return p; });
+      const B = Array.from(row.querySelectorAll(".netclu " + what)).map(function (el) { put[(el.querySelector(".netbox") || el).dataset.nb] = rows.length; return at(el); });
       if (B.length) rows.push({ t: netMin(B.map(function (p) { return p.t; })), b: i ? foot : netMax(B.map(function (p) { return p.b; })), l: 0, r: stop,
                                 cols: B.map(function (p) { return [p.l, p.r]; }).sort(function (p, q) { return p[0] - q[0]; }) });
     });
   });
-  const nets = {}, out = [];
-  const line = function (P, a, b, c, dash) {                        // a dot where it arrives
-    const e = P[P.length - 1];
-    out.push('<path class="netline" data-a="' + a + '" data-b="' + b + '" fill="none" stroke="' + c + '" stroke-width="2"' + (dash ? ' stroke-dasharray="6 4"' : "") + ' d="' + ductPath(P) + '"/>'
-      + '<circle class="netline" data-a="' + a + '" data-b="' + b + '" cx="' + e[0].toFixed(1) + '" cy="' + e[1].toFixed(1) + '" r="3" fill="' + c + '"/>');
-  };
   (state.routing || []).forEach(function (s) {
     const to = "srv:" + s.id, q = box(to), d = box("drop:" + s.id), own = ink[s.gpuId] || "#3a4152";
     if (!q) return;
     (pool[s.id] || (s.gpuId ? [s.gpuId] : [])).forEach(function (g) {
       const a = "gpu:" + g, p = box(a);
       if (!p || !(a in put) || !(to in put)) return;
-      const down = put[to] > put[a];
-      (nets[g] = nets[g] || { id: g, links: [] }).links.push({ at: put[a], x: (p.l + p.r) / 2, y: down ? p.b : p.t, to: put[to], tx: (q.l + q.r) / 2, ty: q.t, w: q.w, end: to, a: a, ink: ink[g] || own, dash: !!pool[s.id] });
+      links.push({ from: a, at: put[a], x: p.x, y: put[to] > put[a] ? p.b : p.t, w0: p.w, end: to, to: put[to], tx: q.x, ty: q.t, w: q.w, ink: ink[g] || own, dash: !!pool[s.id] });
     });
-    if (d && (s.providers || []).length) line([[(q.l + q.r) / 2, q.b], [(q.l + q.r) / 2, d.t]], to, "drop:" + s.id, own);
+    if (d && (s.providers || []).length) drops.push({ from: to, end: "drop:" + s.id, ink: own, pts: [[q.x, q.b], [q.x, d.t]] });
   });
-  const N = (state.gpus || []).map(function (g) { return nets[g.id]; }).filter(Boolean);
-  if (N.length) ductWays(rows, N);
-  N.forEach(function (n) { n.links.forEach(function (l) { line(l.pts, l.a, l.end, l.ink, l.dash); }); });
-  svg.innerHTML = out.join("");
-  netWay();
-  const lit = netLit ? Date.now() - netLit.at : 0;
-  if (lit > 0 && lit < 7400) netTrace(netLit.kind, netLit.id, lit);
+  const lanes = links.length ? ductWays(rows, links) : [];
+  return { links: links.concat(drops), lanes: lanes };
 }
 // each tensor-parallel server's cards
 function netPools() {

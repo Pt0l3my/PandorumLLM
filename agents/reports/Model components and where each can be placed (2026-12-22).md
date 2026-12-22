@@ -137,20 +137,29 @@ on." Drawn again so.
     Parallelism, Memory saver) a blue link. A component's name lights its box above; a component's menu has a link to its row. Its rows come from the same table as the menus (9), so the two agree.
     New settings need cards of their own in the Sampler Guide.
 
-16. **The same links on Live Network, client pages included** (the owner, 22:05: "can you also apply the link line logic to Live network (including client pages)"). Its layout stays as patch5 left it, to
-    the pixel; only the links are drawn differently.
+16. **The same links on Live Network, client pages included** (the owner, 22:05: "can you also apply the link line logic to Live network (including client pages)"). Its layout stays as patch5 left it;
+    only the links are drawn differently, and the gap they run in grows where more than three lie over each other.
     - **What is wrong today:** a pool's cards are joined to its server by curves straight across the page. In one group they are fine. Where a card of the pool has servers of its own, so stands in
       another group, the curve runs under other boxes and is lost there, and several lie on each other. Measured on the real page: under boxes in three of five sample set-ups at 1,500 px.
     - **New:** a link leaves its card, runs in the 32 px strip between hardware and servers, passes other groups in the 48 px gaps between them, and arrives on top of its server with a dot. Right-angled,
-      rounded, in its card's colour, dashed for a pool as today. All links of one card share one way as far as they go together; two cards' links never lie on each other. A card on a lower row that serves
-      a server above leaves from its top. A server's link to its providers stays the straight drop.
-    - The strip holds three lanes 8 px apart, and more, closer, when a set-up needs them: 3.3 px was the nearest any two came on screen in the random set-ups below.
+      rounded, in its card's colour, dashed for a pool as today. A card on a lower row that serves a server above leaves from its top. A server's link to its providers stays the straight drop.
+    - **Every link is a line of its own from end to end** (the owner, 22:28: "make sure link lines aren't covering each other" - one card's solid and dashed link had shared their first stretch): those of one card
+      leave it side by side, 16 px apart, those of one server arrive so, and none arrives where another leaves above it.
+    - The gap under the hardware is 32 px and holds three links 8 px apart. Where a set-up lays more over each other it grows by 8 px for each, alike in every row; so does the 48 px between two rows, from the sixth.
     - **A box pointed at** keeps its links and the others step back; a box in hand the same. A click's glow is as now. A provider on a pooled server now lights every card of the pool, not its first alone.
     - **One function draws all of it:** the host's page, a client's page (its own panel's page in a frame), and Remote Access. A client shows it once it runs the same version, as the host asks already.
     - The audio column has no links to hardware, as decided on 22 Dec 05:21.
-    - **One router for both pages** when built: rows of boxes and the pairs to join go in, the ways come out (`ductWays`, `ductPath`). Component Placement's own router in the drawing is replaced by it, not kept beside it.
+    - **One router for both pages** when built: rows of boxes and the pairs to join go in, the ways come out (`ductWays`, `ductPath`). Component Placement's own router in the drawing is replaced by it, not kept beside it. There one piece of hardware's links, all solid and of one colour, branch off a
+      common line; different hardware's never touch.
     - For the gate: random set-ups of one to eight cards, one to nine servers and pools of up to four, on the page itself: 3,300 set-ups with 39,485 links at widths from 600 to 2,560 px and browser zooms from 67 to
-      150%, none over a box, none on another card's, none missing, every dot on its server's edge. In a frame as a client's page is, 450 more, the same. Resized 33 times while open: none wrong.
+      150%, none over a box, none on another, none missing, every dot on its server's edge; in 3,222 of them no two nearer than 7.5 px on screen, in one crowded case at 900 px 2 px. In a frame as a client's page is,
+      450 more with the links of one card still joined, the same. Resized 33 times while open: none wrong.
+17. **Titles** (the owner, 22:27: "the glow effect on server titles don't envelope the text snug, rather appear as a background. can you color code Hardware titles? can you make the provider box emoji and title to
+    be vertically centered?"):
+    - **The glow follows the letters:** 4 px round them in place of 8, one value for every server title and lit port, TTS, SG and LS included. It looked like a background because the title's line cuts off what
+      reaches past it (it shortens long names), and the 8 px glow was cut to that rectangle; the line now has room for it.
+    - **A hardware title wears its hardware's colour,** on both pages and in Component Placement's menu. It does not glow: a glow means a server runs.
+    - **A provider's emoji and title stand in the middle of its box;** they stood 4.5 px low, to clear the word that says whose it is. That word and the port keep their places at the right.
 
 **What each component says** (the owner, 22 Dec 21:05: "can you add more details to each components? such as what quant, size, etc."):
 
