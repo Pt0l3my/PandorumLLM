@@ -103,8 +103,8 @@ on." Drawn again so.
    - During a drag: the link it would have, in that hardware's colour, before it is let go.
    - A box scrolled under the hardware has no resting link until it is in sight again.
    - Under 600 px of width the hardware scrolls with the page: stacked, it would fill the window.
-   - For the gate: every link sampled along its length against every box and word (0 touches in the drawing, at rest, for each component and each piece of hardware, scrolled and not, at seven
-     widths from 400 to 2,560 px), and two links of different hardware never on one line.
+   - For the gate: every straight piece of every link compared with every box and word. In the drawing none touches one: at rest, for each component and each piece of hardware, scrolled and
+     not, at seven widths from 400 to 2,560 px (1,406 states, 6,316 links); the same check finds them when the links are shifted by 9 px. Two links of different hardware never on one line.
 8. **One place holds each setting.** The placement settings the server cards have today stay on them, and both views write the same field. New ones - KV cache, vision projector
    and draft model on llama.cpp, `kv-resident` on Basalt - are in Component Placement alone. A card gets one line under its allocation: how many components sit where, and the way there.
 9. What a component may do comes from one table by engine, architecture and build, read by page and server alike, as `NET_WHY` is today.
