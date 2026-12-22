@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 04:10 UTC.
+Updated 2026-12-22 04:32 UTC.
 
 ## Versions
 
@@ -23,6 +23,8 @@ Updated 2026-12-22 04:10 UTC.
   `4f761258c699ad68351e573b0bc096315c92e367db77b20b9abafbb3e1894d4f`, at [`code/fleet-panel.py`](../code/fleet-panel.py). Gated. Not on main, no tag, no public release.
   Waits for his test: On Their Mind and the special moments on his reader model, the Voice Cleaner's wait per line, the checkpoint delay's figure,
   Basalt-Ampere v0.10.0-ampere.1 with the reserve written by the panel (the VRAM reserve set by hand on Server 3 can be emptied).
+- **A patch is a full build unless he asks for the .py alone** (the owner, 04:31: "I meant patch 3 to be a full one not just py."). patch3 stays as delivered; its full
+  tree is staged and gated, and differs from v3.99 Beta for an install in `fleet-panel.py` and `HISTORY.txt` alone.
 - **Open:** a line in the public v3.99 notes about Basalt-Ampere's smaller free room (offered 22 Dec 02:00, not answered); a log set with Server 1 at 2,400 MiB of
   checkpoints; a session with the Voice Cleaner on and off at +25%.
 - **Public:** v3.99 Beta (tag `v3.99-beta` at `5d8004f`, moved by the owner 14:50; the GitHub release, latest, carries rebuild
