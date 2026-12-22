@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 04:44 UTC.
+Updated 2026-12-22 04:51 UTC.
 
 ## Versions
 
@@ -27,6 +27,8 @@ Updated 2026-12-22 04:44 UTC.
   pack (`agents/pack-need.py`; WORKFLOW, section 3); full packs for those and for public releases. The last full pack is v3.99 Beta (`main`); patch3 differs from it
   in the panel and texts alone, so the .py was enough. The .py goes out as a zip with a name of its own (04:42; `agents/pack-py.py`):
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
+- **Open plan:** [plans/v3.99-patch4.md](plans/v3.99-patch4.md) - item 1 (04:47): every audio model a box in Live Network, a GPU menu for the five without one, a CPU box.
+  Its look waits for the owner ("v3.99 patch4 showcase"). Not built.
 - **Open:** a line in the public v3.99 notes about Basalt-Ampere's smaller free room (offered 22 Dec 02:00, not answered); a log set with Server 1 at 2,400 MiB of
   checkpoints; a session with the Voice Cleaner on and off at +25%.
 - **Public:** v3.99 Beta (tag `v3.99-beta` at `5d8004f`, moved by the owner 14:50; the GitHub release, latest, carries rebuild
