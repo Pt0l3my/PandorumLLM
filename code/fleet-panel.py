@@ -60,8 +60,8 @@ from urllib.error import HTTPError, URLError
 
 APP_NAME    = "PandorumLLM"
 APP_VERSION = "v3.99 Beta"
-APP_RELEASE_TAG = "v3.99-beta-patch3"  # the tag this build ships under - a patch of the public release (v3.99)
-APP_PATCH = 3                                # patch number; 0 = none
+APP_RELEASE_TAG = "v3.99-beta-patch4"  # the tag this build ships under - a patch of the public release (v3.99)
+APP_PATCH = 4                                # patch number; 0 = none
 # SIZES AS THE PAGE SAYS THEM (v3.98 patch12, the owner: "let the server do what it wants but we report accurate binary
 # sizes on our UI (1 MB = 1,048,576)"): 1,024, 1,048,576 and 1,073,741,824 bytes, as Windows Explorer counts them,
 # wherever a size reaches the page - a line the server writes included; the server's own arithmetic (room checks,
@@ -3826,6 +3826,9 @@ DEF_SETTINGS = {
     "githubToken": "", "githubPeerCache": True,   # item 28 remainder (v3.98 patch54)
     "ttsServerPort": "1240", "ttsGpuId": "", "ttsWrapperPort": "7860",
     "asrGpuId": "",                   # Audio Transcription's card: "" the TTS's, a card's id, or "cpu" (v3.98 patch56, item 20)
+    # each other audio model's: "" its server's own (v3.99 patch4, item 1)
+    "cleanGpuId": "", "checkGpuId": "", "splitGpuId": "", "songSepGpuId": "", "songVcGpuId": "",
+    "cpuEnabled": "on",               # Live Network > Hardware's switch for the processor (v3.99 patch4, item 4)
     # requested defaults: the Proxy translates for SkyrimNet, and the startup ping
     # is sent to the engine and heard (No), out of the box
     # banned: the probe is answered with silence and not announced. "off" spoke it,
@@ -5864,7 +5867,7 @@ def pick_rotating(ld, prefix, maxn):
     then truncate-and-reuse the oldest."""
     rx = re.compile(re.escape(prefix) + r"(\d+)\.log$")
     found = {}
-    for p in glob.glob(os.path.join(ld, prefix + "*.log")):
+    for p in glob.glob(os.path.join(glob.escape(ld), prefix + "*.log")):
         m = rx.search(os.path.basename(p))
         if m: found[int(m.group(1))] = p
     for n in range(1, maxn + 1):
@@ -5879,7 +5882,7 @@ def prune_keep_newest(ld, pattern, keep, by_name=False):
     """The newest `keep` files matching `pattern` stay and the rest go: by when they were last written, or by name for
     session logs named by their stamp - a log Read earlier sessions writes today is an old session's (v3.98 patch4:
     by_name, for JEV Diagnostics' logs and the repeat watch's records, said once)."""
-    files = sorted(glob.glob(os.path.join(ld, pattern)), key=os.path.basename if by_name else os.path.getmtime,
+    files = sorted(glob.glob(os.path.join(glob.escape(ld), pattern)), key=os.path.basename if by_name else os.path.getmtime,
                    reverse=True)
     for p in files[keep:]:
         try: os.remove(p)
@@ -6030,10 +6033,10 @@ LLAMA_ERR_HELP = (
     (r"no CUDA-capable device is detected",
      "CUDA sees no GPU, so llama.cpp runs this server on the CPU.",
      "The GPU its card pins is gone or was renumbered, or the NVIDIA driver is not loaded: choose the server's GPU "
-     "on its card, and press Detect GPUs (Live Network > PC GPUs).",
+     "on its card, and press Detect GPUs (Live Network > Hardware).",
      lambda msg, c: "%s runs on the CPU: CUDA sees no GPU for it - the one its card pins is gone or was renumbered, "
                     "or the NVIDIA driver is not loaded. Choose its GPU on its card, and press Detect GPUs (Live "
-                    "Network > PC GPUs)." % c["label"]),
+                    "Network > Hardware)." % c["label"]),
     # a Vulkan device ggml-vulkan cannot use is passed over, and the model loads on the CPU (v3.96 patch2)
     (r"does not support 16-bit storage",
      "This card's Vulkan driver has no 16-bit storage, so llama.cpp runs this server on the CPU.",
@@ -11682,7 +11685,10 @@ def api_state():
             "llamaHave": os.path.isfile(llama_exe(cfg)),
             "ttsServer": tts_server_status(cfg),
             "ttsRes": tts_server_res(cfg),             # what it holds, for its allocation box (v3.91 patch3)
-            "cpu": cpu_info(),                         # this PC's processor, for Run on CPU (v3.91 patch3)
+            # this PC's processor, for Run on CPU (v3.91 patch3); its switch and the PC's RAM (v3.99 patch4, items 2 and 4)
+            "cpu": dict(cpu_info(), on=cpu_on(cfg), ram=int(_mem_status().get("total") or 0)),
+            "audioBoxes": audio_boxes(cfg),            # Live Network's audio column (v3.99 patch4, item 1), and why a model's menu is greyed
+            "audioWhy": {p["key"]: w for p, w in ((p, audio_part_why(cfg, p["key"])) for p in AUDIO_PARTS) if w},
             "ttsCpuRam": tts_cpu_ram(cfg),             # and its memory against the chosen TTS (v3.91 patch7)
             "updGuard": updater_locks(cfg),   # each updater's own servers, and what they run (p195, v3.80 patch2, p67)
             "song": song_state(cfg),                                                    # the Song Generator page (v3.80 patch1)
@@ -11719,6 +11725,7 @@ def api_state():
             # copy of it (p147)
             "acppMin": "%d.%d" % ACPP_MIN_VER,
             "speechTitles": list(SPEECH_TITLES),
+            "lanIp": (cfg.get("settings", {}).get("panelIp") or primary_lan_ip()) if cfg.get("settings", {}).get("remoteIp") else "",   # a start line's second address (v3.99 patch4, item 8)
             "watchMarks": [[s, say, k] for k, s, say in WATCH_MARKS],     # a reply's marks, drawn by the page (v3.98 patch31)
             # shown in the prompt editor so "the built-in wording" is not a mystery -
             # as it CURRENTLY reads, clicked-off tags and all
@@ -12638,7 +12645,7 @@ def panel_port_uses(cfg):
     if str(st.get("ttsAcppDir") or "").strip():
         add(tts_server_port(cfg), "127.0.0.1", "the audio.cpp TTS server", "ttssrv")
         if audio_on_cpu(cfg):
-            add(tts_server_port(cfg) + 1, "127.0.0.1", "%s's CPU server - the TTS server's port + 1" % " and ".join(audio_on_cpu(cfg)), "asrsrv")
+            add(cpu_audio_port(cfg), "127.0.0.1", "%s's CPU server - the TTS server's port + 1" % " and ".join(audio_on_cpu(cfg)), "asrsrv")
     _sp7 = song_port_use(cfg)
     if _sp7:
         add(_sp7, "127.0.0.1", "the song server", "songsrv")
@@ -13472,8 +13479,10 @@ def stack_watch(cfg, seen):
             # the owner, 20 Dec: "these notifications can be cleared from the top of the server card once it's running"):
             # the terminal keeps each line and its dot
             server_resolve(sid, "stop")
-            stack_event(sid, "\u2705 %s serving on :%s%s" % (label, port, (" - loaded in %s" % hub_took(_la))
-                                                              if _la and now - _la < 3600 else ""))
+            _h8 = parse_ps1_host(s.get("script") or "") or "127.0.0.1"                      # its own port on the LAN, or the proxy's for it
+            stack_event(sid, "\u2705 %s serving on %s%s" % (
+                label, addr_said(port, "127.0.0.1" if _h8 == "localhost" else _h8, lan=_h8 == "0.0.0.0" or str(port) in map(str, list(PROXY._mirrors))),
+                " - loaded in %s" % hub_took(_la) if _la and now - _la < 3600 else ""))
             if _la and now - _la < 3600 and slot_engine(s) == "basalt":
                 basalt_warmup_start(sid, label, port)        # (v3.98 patch44)
         elif st == "down" and was in ("serving", "loading", "wedged"):
@@ -13542,12 +13551,16 @@ def status_watch_loop():
                 if _t.get("state") == "serving" and not TTS_PROC.get("said_ready"):
                     TTS_PROC["said_ready"] = True
                     TTS_PROC["ready_at"] = time.time()
-                    stack_event("tts", "\u2705 TTS server serving on :%d - %s ready for voice synthesis"
-                                % (tts_server_port(cfg), tts_engine_label(cfg)))
+                    stack_event("tts", "\u2705 TTS server serving on %s - %s ready for voice synthesis"
+                                % (addr_said(tts_server_port(cfg)), tts_engine_label(cfg)))
                     TTSW.segment_open()
                     tts_warmup_start(cfg)                    # (v3.98 patch45)
                 elif _t.get("state") != "serving":
                     TTS_PROC["said_ready"] = False
+                # its CPU server, once a process (v3.99 patch4, item 8)
+                if ASR_PROC.get("pid") and ASR_PROC.get("said") != ASR_PROC["pid"] and slot_status(cpu_audio_port(cfg)).get("state") == "serving":
+                    ASR_PROC["said"] = ASR_PROC["pid"]
+                    stack_event("tts", "\u2705 %s's CPU server serving on %s" % (" and ".join(audio_on_cpu(cfg)), addr_said(cpu_audio_port(cfg))))
             if watching and sig != _status_sig["v"]:
                 _status_sig["v"] = sig
                 sse_notify("state")
@@ -14004,38 +14017,42 @@ def _win_cores():
         return 0
 
 def cpu_info():
-    """{"name", "cores", "threads"}: the processor as the system names it, its physical cores
-    and its logical processors."""
+    """{"name", "cores", "threads", "sig"}: the processor as the system names it, its physical cores, its logical processors, and
+    its family, model and stepping - what every processor of that model has alike, no serial number (v3.99 patch4, item 4)."""
     if _CPU:
         return dict(_CPU)
-    name, cores, threads = "", 0, os.cpu_count() or 1
+    name, cores, threads, sig = "", 0, os.cpu_count() or 1, ""
     if os.name == "nt":
         try:
             import winreg
             with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE,
                                 r"HARDWARE\DESCRIPTION\System\CentralProcessor\0") as k:
                 name = str(winreg.QueryValueEx(k, "ProcessorNameString")[0])
+                sig = str(winreg.QueryValueEx(k, "Identifier")[0]).partition(" ")[2]      # less its first word, "AMD64"
         except Exception:
             pass   # no name in the registry: the generic name below stands
         cores = _win_cores()
     else:
         try:
-            seen, phys = set(), ""
+            seen, phys, ids = set(), "", {}
             with open("/proc/cpuinfo", encoding="utf-8", errors="replace") as f:
                 for ln in f:
                     k, _, v = ln.partition(":")
                     k, v = k.strip(), v.strip()
                     if k == "model name" and not name:
                         name = v
+                    elif k in ("cpu family", "model", "stepping"):
+                        ids.setdefault(k, v)
                     elif k == "physical id":
                         phys = v
                     elif k == "core id":
                         seen.add((phys, v))
             cores = len(seen)
+            sig = "Family %s Model %s Stepping %s" % tuple(ids[x] for x in ("cpu family", "model", "stepping")) if len(ids) == 3 else ""
         except Exception:
             pass   # no /proc/cpuinfo: the logical count stands for the cores
     _CPU.update(name=re.sub(r"\s+", " ", name).strip() or "this PC's processor",
-                cores=cores or threads, threads=threads)
+                cores=cores or threads, threads=threads, sig=sig)
     cpu_avx512()                                  # read with the rest, once (v3.96 patch2)
     return dict(_CPU)
 
@@ -14208,6 +14225,11 @@ def apply_auto_names(cfg):
 
 def api_gpu_edit(body):
     cfg = load_config()
+    if body.get("id") == "cpu":                          # the processor's switch (v3.99 patch4, item 4): what runs on it stays until moved
+        if "enabled" in body:
+            cfg["settings"]["cpuEnabled"] = "on" if str(body["enabled"]).lower() in ("1", "true", "on") else "off"
+        save_config(cfg)
+        return {"ok": True}
     for g in cfg.get("gpus", []):
         if g.get("id") == body.get("id"):
             if "enabled" in body:
@@ -17869,6 +17891,17 @@ def port_owner(port):
 # for call 1236 and the thinking block produced for it carry the same one. Appended
 # at the END of a line so a reader who never strips it still reads the line. (patch6)
 REF_L, REF_R = "\u27e8", "\u27e9"
+
+
+# A LISTENER'S ADDRESS IN A START LINE (v3.99 patch4, item 8; the owner, 22 Dec 05:57: "I would like to have the full address next
+# to local format ... and make both addresses clickable to copy to clipboard"). A log holds the local one alone: a listener open to
+# the network adds a mark with its port, and the page draws this PC's address from its own state (adTake) - a viewer has none
+def addr_said(port, host="127.0.0.1", lan=None, scheme="http://"):
+    """A listener's address for a line of the Audio, Server and fleet terminals. lan: open to the other PC too - by its own
+    host when not said."""
+    host = str(host or "127.0.0.1")
+    open_ = host == "0.0.0.0" if lan is None else lan
+    return "%s%s:%s%s" % (scheme, host, port, " %slan:%s%s" % (REF_L, port, REF_R) if open_ else "")
 # THE TITLES THAT SPEAK. A Combat reply is speech exactly as Dialogue is - the
 # same tags, the same internal thought, the same TTS chunks - but three branches
 # of the proxy and the terminal's splicer each tested title == "Dialogue" on
@@ -19535,11 +19568,11 @@ def api_settings(body):
             if _k in ("bg", "card", "edge", "txt", "dim", "acc", "ok", "warn", "err") and re.fullmatch(r"#[0-9a-fA-F]{6}", str(_v)):
                 _clean[_k] = str(_v)
         st["themeVars"] = _clean
-    if (str(body.get("ttsAcppCpu") or "").strip().lower() == "on"
-            and str(st.get("ttsAcppCpu") or "off").strip().lower() != "on"):
-        _why = tts_cpu_refusal(cfg)                # Run on CPU only with the RAM to hold it (v3.91 patch7)
-        if _why:
-            return {"error": _why}
+    for _k, _srv in (("ttsAcppCpu", "tts"), ("a2fCpu", "ls")):
+        if str(body.get(_k) or "").strip().lower() == "on" and str(st.get(_k) or "off").strip().lower() != "on":
+            _why = audio_no(cfg, _srv, "cpu")      # Run on CPU only with the RAM to hold it (v3.91 patch7) and the CPU on (v3.99 patch4)
+            if _why:
+                return {"error": _why}
     _HANDLED_KEYS = ("onePC", "devMode", "welcomeSeen", "termBlack", "networkMode", "themeName", "themeVars", "termScaleMode", "termFontSize", "termScaleOn", "termScales", "statsMonitoring", "customThemes", "srvEdOpen", "observerOn", "autoRefresh", "trustHost", "trustHostIp", "fleetListOn", "termAnimBox", "termAnimRows", "ttsAudioSpeed", "ttsPauseSpeed", "ttsVoiceCheckMin", "ttsSpeechRate", "githubToken", "githubPeerCache")
     _fam47 = str(st.get("ttsAcppFamily") or "")
     for k in DEF_SETTINGS:
@@ -19637,8 +19670,13 @@ def api_settings(body):
             return {"error": "that is no Voice Cleaner's file"}
         if k == "ttsVoiceCheckFam" and v not in {t["fam"] for t in SPK_TOOLS}:
             return {"error": "the voice check's encoder is %s" % " or ".join(t["label"] for t in SPK_TOOLS)}
-        if k == "lineCleanGpuId" and v and v != "cpu" and not gpu_by_id(cfg, v):
-            return {"error": "the Voice Cleaner's GPU is the TTS's, the CPU or one of this PC's cards - detect the GPUs on Settings"}
+        _part = next((x for x in AUDIO_PARTS if x["set"] == k), None)                                  # (v3.99 patch4, item 1)
+        if _part and v and v != str(st.get(k) or ""):
+            _why = audio_no(cfg, _part["key"], v)
+            if _why:
+                return {"error": "%s stays where it is: %s" % (_part["name"], _why)}
+        if k == "cpuEnabled" and v not in ("on", "off"):
+            return {"error": "the processor's switch is on or off"}
         if k == "ttsClean" and v not in CLEAN_CHOICES:                                              # (v3.98 patch25)
             return {"error": "the Voice Sample Cleaner is one of: %s" % ", ".join(CLEAN_CHOICES)}
         if k == "songVoiceMethod" and v not in ("vc", "ref"):                                       # (v3.98 patch17)
@@ -20186,62 +20224,226 @@ def acpp_temp():
 # audio.cpp cannot put one model of a CUDA server on the CPU, so "cpu" runs it as a small audio.cpp server of its own, its
 # cards hidden, on the TTS port + 1. Drama 3 forces the recogniser on (transcript required), so this is what frees its
 # memory on the TTS card.
-def asr_place(cfg):
-    """("none" | "same" | "card" | "cpu", the card or None): where the co-hosted recogniser runs."""
+#
+# EVERY MODEL IN AN AUDIO SERVER HAS ITS HARDWARE (v3.99 patch4, item 1; the owner, 22 Dec 04:47-05:21: every audio model a box in
+# Live Network, linked by a drop, "and a GPU menu for those without one"): what patch56 gave the recogniser, and v3.99 patch3 the
+# lines' cleaner, from one table - in the TTS server or the song server, on its card, on another of the same build, or - the TTS's
+# alone - in the small server on the CPU. "alone": a run of its own each time, on any card with an audio.cpp build here.
+AUDIO_PARTS = (
+    {"key": "asr", "srv": "tts", "set": "asrGpuId", "title": "Transcription", "name": "Audio Transcription",
+     "what": "The recogniser that writes each voice sample's transcript"},
+    {"key": "line", "srv": "tts", "set": "lineCleanGpuId", "title": "Voice Cleaner", "name": "Voice Cleaner",
+     "what": "Cleans each spoken line"},
+    {"key": "clean", "srv": "tts", "set": "cleanGpuId", "title": "Sample Cleaner", "name": "Voice Sample Cleaner",
+     "what": "Cleans a voice sample once, as it is taken into the Sample Vault"},
+    {"key": "check", "srv": "tts", "set": "checkGpuId", "title": "Voice Check", "name": "Voice Check",
+     "what": "Scores each take against its sample"},
+    {"key": "split", "srv": "tts", "set": "splitGpuId", "title": "Voice Splitter", "name": "Two Voices", "alone": True,
+     "what": "Splits a sample two people speak in: a run of its own each time, not a server"},
+    {"key": "sep", "srv": "song", "set": "songSepGpuId", "title": "Voice Extractor", "name": "Voice Extractor",
+     "what": "Takes the vocals out of a song"},
+    {"key": "vc", "srv": "song", "set": "songVcGpuId", "title": "Voice Converter", "name": "Voice Converter",
+     "what": "Sings a song again in a sample's voice"})
+
+
+def cpu_on(cfg):
+    """The processor's switch in Live Network > Hardware (v3.99 patch4, item 4): off, nothing more is put on it - what runs there stays."""
+    return str(((cfg or {}).get("settings", {}) or {}).get("cpuEnabled") or "on") != "off"
+
+
+def audio_part(key):
+    return next((x for x in AUDIO_PARTS if x["key"] == key), None)
+
+
+def audio_part_file(cfg, key):
+    """The file of an audio model its server's next start loads - its own run, for Two Voices - or "" for none: off, disabled, not
+    downloaded, or one this audio.cpp build does not run."""
     st = (cfg or {}).get("settings", {}) or {}
-    if tts_asr_mode(st) != "on" or not asr_chosen(cfg) or acpp_no_asr(cfg):
+    if key == "asr":
+        return "" if tts_asr_mode(st) != "on" or not asr_chosen(cfg) or acpp_no_asr(cfg) else asr_chosen(cfg)[1]
+    if key == "line":
+        return line_cleaner(cfg)[1] if line_clean_on(cfg) else ""
+    if key == "clean":
+        s = clean_steps(cfg)
+        return os.path.join(clean_dir(cfg), CLEAN_STEPS[s[0]]) if s and not clean_why(cfg) and acpp_at_least(cfg, clean_since(s)) else ""
+    if key == "check":
+        return voice_check_tool(cfg)[1] if voice_check_on(cfg) and not acpp_no_clean(cfg) else ""
+    if key == "split":
+        f = split_file(cfg)                             # its file first: the build is asked what it runs only where there is one
+        return f if f and not acpp_family_why(SPLIT_TOOL, cfg) else ""
+    tool = song_vc_choice(cfg) if key == "vc" else SONG_TOOLS["mel_band_roformer"]
+    return song_model_path(tool, cfg) if song_pack_present(tool, cfg) else ""
+
+
+def audio_part_place(cfg, key):
+    """("none" | "same" | "card" | "cpu", the card or None): where an audio model runs from its server's next start - "same" its
+    server's own hardware, "none" when it is not loaded at all."""
+    p = audio_part(key)
+    if not audio_part_file(cfg, key):
         return "none", None
-    return audio_place(cfg, str(st.get("asrGpuId") or ""))
+    return audio_place(cfg, str(((cfg or {}).get("settings", {}) or {}).get(p["set"]) or ""), p["srv"], p.get("alone"))
 
 
-def audio_place(cfg, want):
-    """Where a model beside the TTS runs, of what its menu says - "" the TTS's card, a card's id, or "cpu": the recogniser's rule and
-    the lines' cleaner's (v3.99 patch3)."""
+def audio_place(cfg, want, srv="tts", alone=False):
+    """Where a model runs, of what its menu says - "" its server's card, a card's id, or "cpu". alone: a run of its own, which takes
+    any card an audio.cpp build here runs on."""
     if want == "cpu":
-        return "cpu", None
-    t = asr_tts_card(cfg)
-    if tts_on_cpu(cfg) or not want or not t or want == t.get("id"):
+        return ("same" if srv == "song" else "cpu"), None
+    t, own_cpu = audio_base_card(cfg, srv), srv == "tts" and tts_on_cpu(cfg)
+    if not want or (t and want == t.get("id") and not own_cpu) or (not alone and (own_cpu or not t)):
         return "same", None
     g = gpu_by_id(cfg, want)
+    if not g or not _gpu_pin_value(cfg, g.get("id"), "acpp"):
+        return "same", None
+    if alone:
+        return "card", g
     # one server, both cards: the same build, and a pin list it can take (SYCL's selector names one level_zero list)
     be = gpu_backend(t, cfg, "acpp")
-    if not g or gpu_backend(g, cfg, "acpp") != be or be == "sycl" \
-            or not _gpu_pin_value(cfg, t.get("id"), "acpp") or not _gpu_pin_value(cfg, g.get("id"), "acpp"):
+    if gpu_backend(g, cfg, "acpp") != be or be == "sycl" or not _gpu_pin_value(cfg, t.get("id"), "acpp"):
         return "same", None
     return "card", g
 
 
-def audio_cards(cfg):
-    """The cards the TTS server is given beside the TTS's own, in the order they are pinned: the first is device 1 in-process."""
+def audio_no(cfg, key, hw):
+    """Why an audio server ("tts", "song", "ls") or one of its models cannot be put on a card - its id - or on "cpu", or "" when it can:
+    the menus' greyed entries, the drops Live Network refuses and what the settings turn away, all from here (v3.99 patch4, item 1)."""
+    p = audio_part(key)
+    srv = p["srv"] if p else key
+    if hw == "cpu":
+        if srv == "song":
+            return "the song server cannot put one of its models on the CPU" if p else "the song server runs on cards alone"
+        if not cpu_on(cfg):
+            return "the CPU is switched off in Live Network \u203a Hardware"
+        return tts_cpu_refusal(cfg) if key == "tts" else ""
+    g = gpu_by_id(cfg, hw)
+    if not g:
+        return "that card is not on this PC's list - detect the GPUs in Live Network \u203a Hardware"
+    if not g.get("enabled", True):
+        return "that card is switched off in Live Network \u203a Hardware"
+    if not p or p.get("alone"):
+        return ""
+    if srv == "tts" and tts_on_cpu(cfg):
+        return "while the TTS runs on the CPU, the models in its server run there with it"
+    t = audio_base_card(cfg, srv)
+    if t and t.get("id") != hw and audio_place(cfg, hw, srv)[0] != "card":
+        return "%s and its server's card run different audio.cpp builds, and one server runs one" % gpu_label(g)
+    return ""
+
+
+def audio_cards(cfg, srv="tts"):
+    """The cards an audio server is given beside its own, in the order they are pinned: the first is device 1 in-process."""
     out = []
-    for where, g in (asr_place(cfg), line_clean_place(cfg)):
+    for p in AUDIO_PARTS:
+        where, g = audio_part_place(cfg, p["key"]) if p["srv"] == srv and not p.get("alone") else ("", None)
         if where == "card" and g.get("id") not in [x.get("id") for x in out]:
             out.append(g)
     return out
 
 
-def audio_device(cfg, place):
-    """The device index a model's place is in the TTS server: 0 the TTS's own card."""
-    return 1 + [x.get("id") for x in audio_cards(cfg)].index(place[1].get("id")) if place[0] == "card" else 0
+def audio_placed(cfg, entry, key):
+    """A model's entry in its server's config, its device named where it is a card of its own."""
+    p, (where, g) = audio_part(key), audio_part_place(cfg, key)
+    if where == "card":
+        entry["device"] = 1 + [x.get("id") for x in audio_cards(cfg, p["srv"])].index(g.get("id"))
+    return entry
 
 
-def asr_tts_card(cfg):
-    """The TTS's card: the one chosen, or - automatic - the first enabled card the panel lists, which a second card's
+def audio_base_card(cfg, srv="tts"):
+    """An audio server's card: the one chosen, or - automatic - the first enabled card the panel lists, which a second card's
     pin then names first."""
-    g = audio_gpu(cfg, "tts")
+    g = audio_gpu(cfg, srv)
     return g or next((x for x in (cfg or {}).get("gpus", []) or [] if x.get("enabled", True)), None)
 
 
-def asr_server_port(cfg=None):
-    """The port a transcription is asked on: the TTS server's, or the CPU recogniser's own."""
-    p = tts_server_port(cfg)
-    return p + 1 if asr_place(cfg or load_config_cached())[0] == "cpu" else p
+def cpu_audio_port(cfg=None):
+    """The small CPU server's port, beside a TTS on a card: the TTS server's + 1."""
+    return tts_server_port(cfg) + 1
 
 
-def audio_env(cfg, env, which, backend):
+def audio_ask_port(cfg, key):
+    """The port a model of the TTS server is asked on: the running server's own, or its CPU server's for one that start put there -
+    not what the menu says now, which counts from the next start."""
+    return cpu_audio_port(cfg) if key in ((TTS_PROC.get("run") or {}).get("cpu") or ()) else tts_server_port(cfg)
+
+
+def audio_at(cfg, srv):
+    """{model: its hardware} an audio server's start gives - a card's id, "cpu", "" for none it can name - kept with the run, so a page
+    knows what is loaded where the menus now say."""
+    if srv == "ls":
+        c = a2f_card(cfg)
+        return {"ls": "cpu" if c.get("dml") == -1 else str((c.get("gpu") or {}).get("id") or "")}
+    own = "cpu" if srv == "tts" and tts_on_cpu(cfg) else str((audio_base_card(cfg, srv) or {}).get("id") or "")
+    out = {srv: own}
+    for p in AUDIO_PARTS:
+        where, g = audio_part_place(cfg, p["key"]) if p["srv"] == srv else ("none", None)
+        if where != "none":
+            out[p["key"]] = "cpu" if where == "cpu" else str(g.get("id")) if where == "card" else own
+    return out
+
+
+def audio_part_why(cfg, key):
+    """Why an audio model has no hardware to choose yet, or "": its page's menu is greyed with it."""
+    if key == "line":
+        return line_clean_why(cfg)                      # chosen and here is enough: its switch may still be off
+    if key == "check":
+        return voice_check_why(cfg)
+    if audio_part_file(cfg, key):
+        return ""
+    if key == "clean":
+        return clean_why(cfg) or "Sample cleaning is Off - choose one under Voice Cleaner"
+    if key == "split":
+        return acpp_family_why(SPLIT_TOOL, cfg) or "DialogueSidon2 is not downloaded - its Download is under Two voices"
+    return "it is Off, or no recogniser is downloaded" if key == "asr" else "its model is not downloaded"
+
+
+_LS_AT = {}                         # lip sync's choice and the cards known -> its hardware: DirectML's order is asked of Windows once
+
+
+def audio_boxes(cfg):
+    """Live Network's audio column (v3.99 patch4, item 1): each audio server that has its model here and the models it loads, in their
+    order - what each is, its hardware from the next start, whether it is loaded there now, its port, and the hardware it cannot go to."""
+    st, out = cfg.get("settings", {}) or {}, []
+    hws = [str(g.get("id")) for g in cfg.get("gpus", []) or []] + ["cpu"]
+    tts, pack = str(st.get("ttsAcppModel") or "").strip(), song_pack_of(cfg)
+    servers = (("tts", "TTS", tts if tts and os.path.exists(tts) else "", TTS_PROC, "ttsGpuId", tts_server_port(cfg)),
+               ("song", "Song Generator", song_model_path(pack, cfg) if song_pack_present(pack, cfg) else "", SONG_PROC, "songGpuId", song_server_port(cfg)),
+               ("ls", "Lip Sync", "LipSync" if a2f_library(cfg)["sets"] else "", A2F_PROC, "a2fGpuId", a2f_port(cfg)))
+    for srv, title, path, proc, key, port in servers:
+        if not path:
+            continue
+        if srv == "ls":
+            k = (a2f_sel(cfg), tuple(hws))
+            if k not in _LS_AT:
+                _LS_AT[k] = audio_at(cfg, srv)
+            at = _LS_AT[k]
+        else:
+            at = audio_at(cfg, srv)
+        run = (proc.get("run") or {}).get("at") if srv == "tts" else proc.get("at")
+        up = bool(proc.get("pid")) or srv != "ls" and slot_status(port).get("state") == "serving"
+        rows = [{"key": srv, "title": title, "name": title, "set": key, "what": "", "file": path}]
+        rows += [dict(p, file=audio_part_file(cfg, p["key"])) for p in AUDIO_PARTS if p["srv"] == srv and p["key"] in at]
+        for r in rows:
+            k, cpu = r["key"], at[r["key"]] == "cpu"
+            on_cpu = {"tts": tts_on_cpu(cfg), "ls": a2f_sel(cfg) == "cpu"}.get(k, False)
+            out.append({"key": k, "srv": srv, "title": r["title"], "name": r["name"], "what": r["what"], "set": r["set"], "at": at[k],
+                        "own": bool(st.get(r["set"]) or on_cpu), "alone": bool(r.get("alone")), "file": os.path.basename(r["file"]),
+                        "port": 0 if r.get("alone") else cpu_audio_port(cfg) if k != srv and srv == "tts" and cpu and not tts_on_cpu(cfg) else port,
+                        "on": _SPLIT["running"] if k == "split" else up and (run is None and k == srv or (run or {}).get(k) == at[k]),
+                        "up": up, "no": {h: w for h, w in ((h, audio_no(cfg, k, h)) for h in hws) if w}})
+    return out
+
+
+def cpu_env(env):
+    """The cards hidden from an audio.cpp run on the CPU: a card's build runs there too, and would take one."""
+    env["CUDA_VISIBLE_DEVICES"], env["GGML_VK_VISIBLE_DEVICES"] = "-1", ""
+    return env
+
+
+def audio_env(cfg, env, which, backend, card=None):
     """An audio server's environment for its build: its card pinned - device 0 in-process, server.json's
     "device": 0 - and on Vulkan the ggml switches the user turned on. The CPU build has no card to hide. Every build's
-    TMP and TEMP the panel's own folder (v3.98 patch28). Returns the pin, "" for none."""
+    TMP and TEMP the panel's own folder (v3.98 patch28). card: a run of its own, pinned to that card alone. Returns the pin, "" for
+    none."""
     env["TMP"] = env["TEMP"] = acpp_temp()
     st = (cfg or {}).get("settings", {}) or {}
     root = engine_dir(cfg, "acpp", backend)
@@ -20251,12 +20453,11 @@ def audio_env(cfg, env, which, backend):
         env["PATH"] = root + os.pathsep + env.get("PATH", "")
     if backend == "cpu":
         return ""
-    g = audio_gpu(cfg, which)
+    g = card or audio_gpu(cfg, which)
     pin = _gpu_pin_value(cfg, g.get("id"), "acpp") if g else ""
-    if which == "tts":
-        _more = audio_cards(cfg)    # the TTS's card first, then the recogniser's and the cleaner's: device 1 on, in-process (item 20)
-        if _more:
-            pin = ",".join(_gpu_pin_value(cfg, x.get("id"), "acpp") for x in [asr_tts_card(cfg)] + _more)
+    _more = [] if card else audio_cards(cfg, which)      # the server's card first, then its models': device 1 on, in-process (item 20)
+    if _more:
+        pin = ",".join(_gpu_pin_value(cfg, x.get("id"), "acpp") for x in [audio_base_card(cfg, which)] + _more)
     if pin:
         env[PIN_VARS[backend]] = pin
     backend_env(cfg, env, backend)               # ROCm's DLLs on PATH (v3.98 patch16)
@@ -20800,10 +21001,9 @@ def _audio_on(cfg, gid):
     """The audio servers pinned to a card: the TTS server unless it runs on the CPU, the song server, and the lip-sync
     server running on it - the card it was started on (v3.98 patch23: it takes the card's memory too)."""
     out = []
-    if gid and (audio_gpu(cfg, "tts") or {}).get("id") == gid and not tts_on_cpu(cfg):
-        out.append(("the TTS server", TTS_PROC))
-    if gid and (audio_gpu(cfg, "song") or {}).get("id") == gid:
-        out.append(("the song server", SONG_PROC))
+    for w, n, p in (("tts", "the TTS server", TTS_PROC), ("song", "the song server", SONG_PROC)):     # a model of theirs on it too (v3.99 patch4, item 1)
+        if gid and not (w == "tts" and tts_on_cpu(cfg)) and gid in [(audio_gpu(cfg, w) or {}).get("id")] + [x.get("id") for x in audio_cards(cfg, w)]:
+            out.append((n, p))
     if gid and A2F_PROC.get("pid") and ((A2F_PROC.get("card") or {}).get("gpu") or {}).get("id") == gid:
         out.append(("the lip-sync server", A2F_PROC))
     return out
@@ -21039,7 +21239,7 @@ def slot_refusal(cfg, s):
         if gone:
             return ("%s runs on %s, which the last GPU detection did not find - its pin would name no card, or "
                     "another one, and llama.cpp could load it on the CPU. Choose a GPU on its card, or seat the card "
-                    "and press Detect GPUs (Live Network > PC GPUs)."
+                    "and press Detect GPUs (Live Network > Hardware)."
                     % (s.get("label") or s.get("id"), ", ".join(str(g.get("name") or g.get("id")) for g in gone)))
     if PS_STATE.get("ok") is False:                   # every launch runs it, either engine's (v3.98 patch44)
         return ("%s starts through PowerShell 7, and %s - install it on Settings > Backend Engines > Runtimes."
@@ -23203,7 +23403,7 @@ def peer_follow(i, addr):
             return ""
         raw[i]["addr"] = "%s:%d" % (ip, p)
         save_config(cfg)
-        panel_log("[peers] Client %d answers on %s:%d now, not %s - its address follows" % (i + 1, ip, p, addr), cfg)
+        panel_log("[peers] Client %d answers on port %d now - its address follows" % (i + 1, p), cfg)
         return raw[i]["addr"]
     return ""
 
@@ -24650,16 +24850,16 @@ def api_creator_remove(body):
     return {"ok": True}
 
 # ---------------------------------------------------------------- embedded TTS wrapper
-# The panel speaks the Gradio client protocol SkyrimNet's Zonos engine uses and
+# The panel speaks the Gradio client protocol SkyrimNet's Higgs engine uses (its Zonos and Chatterbox too) and
 # translates it to the audio.cpp server's requests, so no separate wrapper process is
 # needed. While it is on, voices depend on the panel running.
 #
 # Protocol (DEVELOPMENT.md section 13, confirmed against a real SkyrimNet log):
-#   POST /gradio_api/upload                      -> ["<abs path>"]
-#   HEAD /gradio_api/file=<abs path>             -> 200/404
+#   POST /gradio_api/upload                      -> ["<address>"], TtsWrapper.wire's: no path of this PC
+#   HEAD /gradio_api/file=<address>              -> 200/404
 #   POST /gradio_api/call/generate_audio         -> {"event_id": "<32 hex>"}
 #   GET  /gradio_api/call/generate_audio/<id>    -> SSE complete|error
-#   GET  /gradio_api/file=<abs path>             -> the WAV bytes
+#   GET  /gradio_api/file=<address>              -> the WAV bytes
 import base64, tempfile, uuid, wave as _wave
 from urllib.parse import unquote
 
@@ -27765,14 +27965,14 @@ def tts_speaker_path(v):
 
     The request body is never logged by SkyrimNet, so the exact form is unconfirmed -
     Gradio FileData is a dict, but a bare string is equally plausible. Handle both
-    rather than guess one.
+    rather than guess one. The address the upload was answered with is read back as its file.
     """
     if isinstance(v, str):
-        return v or None
+        return TTSW.real(v) or None
     if isinstance(v, dict):
         for k in ("path", "name", "orig_name"):
             if v.get(k):
-                return str(v[k])
+                return TTSW.real(v[k]) or None
     return None
 
 
@@ -28305,8 +28505,8 @@ class TtsWrapper:
         self._dir = None
 
     # ---- storage: everything this listener reads or writes lives in one folder,
-    # ---- because /gradio_api/file= takes an absolute path from the caller and the
-    # ---- listener is reachable from the LAN.
+    # ---- because /gradio_api/file= takes a path from the caller and the listener is
+    # ---- reachable from the LAN.
     def dir(self):
         # the wrapper's own folder: the file it serves SkyrimNet for a moment. The
         # copy that lasts lives in the Saved Audio Folder with a readable name
@@ -28317,6 +28517,24 @@ class TtsWrapper:
             self._dir = os.path.realpath(os.path.join(acpp_temp(), "pandorum-tts"))
         os.makedirs(self._dir, exist_ok=True)
         return self._dir
+
+    # AN ADDRESS OF ITS OWN FOR EACH FILE (v3.99 patch4, item 9; a user's logs, 22 Dec): SkyrimNet asks for /gradio_api/file= and the
+    # path it was given, as it stands. That was the file's own Windows path, and a panel in a folder with a space in its name gave
+    # out one cURL takes for no address: every line spoken, none collected. A name under WIRE goes out in its place - as a
+    # Gradio server's own, no folder of this PC in it - and is read back here, whatever the folder is called.
+    WIRE = "/pandorum-tts/"
+
+    def wire(self, path):
+        """The address one of this listener's files goes out under."""
+        return self.WIRE + quote(os.path.relpath(os.path.realpath(path), self.dir()).replace(os.sep, "/"))
+
+    def real(self, addr):
+        """The file an address names, "" for one outside this listener's folder; a path given out before v3.99 patch4 is itself."""
+        s = str(addr or "")
+        if not s.startswith(self.WIRE):
+            return s
+        p = os.path.join(self.dir(), *[x for x in unquote(s[len(self.WIRE):]).split("/") if x])
+        return p if self.owns(p) else ""
 
     def prune(self, keep=24, keep_voices=32):
         """Every generated line leaves a WAV behind, and every distinct reference voice
@@ -28351,11 +28569,6 @@ class TtsWrapper:
         r = os.path.normcase(self.dir())
         return p == r or p.startswith(r + os.sep)
 
-    def upstream(self, cfg=None):
-        st = (cfg or load_config()).get("settings", {})
-        port = str(st.get("ttsServerPort") or "1240").strip() or "1240"
-        return "http://127.0.0.1:%s/tts" % port
-
     # ---- lifecycle
     def sync(self):
         cfg = load_config()
@@ -28389,8 +28602,8 @@ class TtsWrapper:
                     threading.Thread(target=srv.serve_forever, daemon=True).start()
                     self.log("\u2705 Proxy TTS ready for voice synthesis")
                     self.segment_open()
-                    self.log("* Listening on http://0.0.0.0:%d  (point SkyrimNet here)" % port)
-                    self.log("* Forwarding to %s" % self.upstream(cfg))
+                    self.log("* Listening on %s (point SkyrimNet here)" % addr_said(port, srv.server_address[0]))
+                    self.log("* Forwarding to %s" % addr_said(tts_server_port(cfg)))
                     self.segment_open()
                 except OSError as e:
                     self.log("\u2716 FAILED to bind :%d (%s)" % (port, e))       # the TTS log's, not panel.log's (v3.98 patch18)
@@ -30234,7 +30447,7 @@ def tts_sample_clean(wav, steps, cfg=None):
     restored (SR) - by the running TTS server's POST /v1/tasks/run at audio.cpp's own defaults: the cleaned copy's bytes,
     48 kHz 16-bit mono as audio.cpp writes them. Raises on anything else (v3.98 patch25)."""
     for s in steps:
-        with acpp_task_ask(tts_server_port(cfg), "clean-" + s, wav, 60) as r:
+        with acpp_task_ask(audio_ask_port(cfg, "clean"), "clean-" + s, wav, 60) as r:
             wav = acpp_task_audio(r, "the TTS server")[0]
         sec, silent = tts_wav_brief(wav)
         if sec is None or silent or sec < 1.0:
@@ -30653,7 +30866,7 @@ def _tts_asr_transcribe(path, cfg=None, timeout=12, voice=""):
         if hw:
             body["options"] = {"hotwords": hw}           # a JSON request's options, as Phonon-2's docs say
         req = _ureq.Request(
-            "http://127.0.0.1:%d/v1/audio/transcriptions" % asr_server_port(cfg),     # its own server on the CPU (item 20)
+            "http://127.0.0.1:%d/v1/audio/transcriptions" % audio_ask_port(cfg, "asr"),     # its own server on the CPU (item 20)
             data=json.dumps(body).encode("utf-8"),
             headers={"Content-Type": "application/json"})
         with _ureq.urlopen(req, timeout=timeout) as r:
@@ -32166,7 +32379,7 @@ def _mk_tts_handler(mgr):
 
         def _filepath(self):
             i = self.path.find("file=")
-            return unquote(self.path[i + 5:]) if i >= 0 else ""
+            return mgr.real(unquote(self.path[i + 5:])) if i >= 0 else ""
 
         def do_HEAD(self):
             if not self._allowed(): return
@@ -32198,8 +32411,9 @@ def _mk_tts_handler(mgr):
                 if r.get("err") or not r.get("path"):
                     payload = "event: error\ndata: {\"error\": null}\n\n"
                 else:
-                    fd = [{"path": r["path"],
-                           "url": "http://127.0.0.1:%s/gradio_api/file=%s" % (mgr._port, r["path"]),
+                    _w9 = mgr.wire(r["path"])
+                    fd = [{"path": _w9,
+                           "url": "http://%s/gradio_api/file=%s" % (self.headers.get("Host") or "127.0.0.1:%s" % mgr._port, _w9),
                            "size": None, "orig_name": os.path.basename(r["path"]),
                            "mime_type": None, "is_stream": False,
                            "meta": {"_type": "gradio.FileData"}}]
@@ -32228,7 +32442,7 @@ def _mk_tts_handler(mgr):
                 files = tts_parse_multipart(body, self.headers.get("Content-Type") or "")
                 if not files:
                     self._json(400, {"error": "no file"}); return
-                paths = [mgr.save_upload(fn, data) for fn, data in files]
+                paths = [mgr.wire(mgr.save_upload(fn, data)) for fn, data in files]
                 self._json(200, paths)
                 return
             if "/gradio_api/call/generate_audio" in self.path:
@@ -36339,16 +36553,9 @@ def line_clean_on(cfg=None):
     return str((cfg.get("settings", {}) or {}).get("ttsLineClean") or "off") == "on" and not line_clean_why(cfg)
 
 
-def line_clean_place(cfg):
-    """Where the lines' cleaner runs, as asr_place says it of the recogniser."""
-    if not line_clean_on(cfg):
-        return "none", None
-    return audio_place(cfg, str(((cfg or {}).get("settings", {}) or {}).get("lineCleanGpuId") or ""))
-
-
 def line_clean_sig(cfg):
     """The cleaner a start loads, as one word - its file and its place; "" for none. The running server's own is line_clean_loaded."""
-    where, g = line_clean_place(cfg)
+    where, g = audio_part_place(cfg, "line")
     return "" if where == "none" else "%s|%s|%s" % (os.path.basename(line_cleaner(cfg)[1]), where, (g or {}).get("id") or "")
 
 
@@ -36358,6 +36565,11 @@ def line_clean_loaded():
 
 def clean_entry(mid, tool, path, task="s2s"):
     return {"id": mid, "family": tool["fam"], "path": path.replace("\\", "/"), "task": task, "mode": "offline", "busy_timeout_ms": 30000}
+
+
+def clean_entries(cfg):
+    """The Voice Sample Cleaner's models, a step each."""
+    return [clean_entry("clean-" + s, CLEAN_STEP_TOOL[s], os.path.join(clean_dir(cfg), CLEAN_STEPS[s])) for s in clean_steps(cfg)]
 
 
 def acpp_task_ask(port, mid, wav, timeout=30.0):
@@ -36376,8 +36588,7 @@ def tts_line_clean(wav, cfg):
     tool, path = line_cleaner(cfg)
     who, t0, why = tool["label"], time.monotonic(), ""
     try:
-        port = tts_server_port(cfg) + (1 if line_clean_place(cfg)[0] == "cpu" else 0)
-        with acpp_task_ask(port, LINE_CLEAN_ID, wav, LINE_CLEAN_TIMEOUT) as r:
+        with acpp_task_ask(audio_ask_port(cfg, "line"), LINE_CLEAN_ID, wav, LINE_CLEAN_TIMEOUT) as r:
             out = acpp_task_audio(r, who)[0]
         was, (sec, silent) = tts_wav_brief(wav)[0], tts_wav_brief(out)
         why = ("it gave no WAV" if sec is None else "it gave silence" if silent
@@ -36443,7 +36654,7 @@ def voice_vector(wav, cfg):
     got = speech_wav_in(wav)
     if got and len(got[0][0]) > VOICE_CHECK_S * got[1]:
         wav = speech_wav_out([c[:int(VOICE_CHECK_S * got[1])] for c in got[0]], got[1])
-    with acpp_task_ask(tts_server_port(cfg), VOICE_CHECK_ID, wav, 15.0) as r:
+    with acpp_task_ask(audio_ask_port(cfg, "check"), VOICE_CHECK_ID, wav, 15.0) as r:
         ans = json.loads(r.read().decode("utf-8", "replace"))
     pay = next((a.get("payload") for a in ans.get("artifacts") or [] if a.get("kind") == "speaker_embedding"), "")
     raw = base64.b64decode(pay or "")
@@ -36598,15 +36809,18 @@ def api_sample_split(body):
     if _SPLIT["running"]:
         return {"error": "a sample is being split already"}
     it, model = _split_vt(b["name"]), split_file(cfg)
-    be = "cpu" if tts_on_cpu(cfg) else audio_backend(cfg, "tts")
-    srv = find_acpp_exe(engine_dir(cfg, "acpp", be)) or ""
+    where, g = audio_part_place(cfg, "split")                  # its own card and that card's build (v3.99 patch4, item 1)
+    be = "cpu" if where == "cpu" else gpu_backend(g, cfg, "acpp") if where == "card" else audio_backend(cfg, "tts")
+    srv = find_acpp_exe(engine_dir(cfg, "acpp", be)) or (find_acpp_exe(engine_dir(cfg, "acpp", audio_backend(cfg, "tts"))) if where == "cpu" else "") or ""
     exe = os.path.join(os.path.dirname(srv), "audiocpp_cli" + os.path.splitext(srv)[1]) if srv else ""
     why = ("that sample is not in the Sample Vault" if not it else "DialogueSidon2 is not downloaded - its Download is under Two voices" if not model
            else acpp_family_why(SPLIT_TOOL, cfg) or ("" if os.path.isfile(exe) else "this audio.cpp install has no audiocpp_cli beside its server"))
     if why:
         return {"error": why}
     env = os.environ.copy()
-    audio_env(cfg, env, "tts", be)
+    audio_env(cfg, env, "tts", be, card=g)
+    if be == "cpu":
+        cpu_env(env)
     plain = os.path.join(os.path.dirname(it[1]), CLEAN_PLAIN_DIR, "%s.wav" % it[0])      # split before: from its recording, not its track
     src = plain if _vault_index_get(os.path.dirname(it[1]), it[0], "clean").startswith("split") and os.path.isfile(plain) else it[1]
     _SPLIT.update(running=True, name=str(b["name"]), err="", tracks=[], at=time.time(), secs=round(tts_wav_seconds(open(src, "rb").read()) or 0.0, 1))
@@ -37151,8 +37365,8 @@ def gh_peer_fetch(url, cfg=None, keep_s=GH_KEEP_S):
         at = float(ans.get("at") or 0)
         if time.time() - at >= keep_s:
             return None                                       # older than this panel keeps one: GitHub is asked
-        panel_log("[github] %s - the AI PC's panel's answer of %s (%s:%d)" % (
-            url.replace("https://api.github.com/", ""), time.strftime("%H:%M", time.localtime(at)), ip, p))
+        panel_log("[github] %s - the AI PC's panel's answer of %s" % (
+            url.replace("https://api.github.com/", ""), time.strftime("%H:%M", time.localtime(at))))
         return ans["data"], at
     _GH_HOST_AT["down"] = time.time()
     return None
@@ -37713,13 +37927,14 @@ def _hub_why(e, room=160):
     return (str(e)[:room] if room else str(e)) or e.__class__.__name__
 
 
-def _hub_file_url(repo, path):
-    return "https://huggingface.co/%s/resolve/main/%s" % (repo, quote(path))
+def _hub_file_url(repo, path, rev="main"):
+    return "https://huggingface.co/%s/resolve/%s/%s" % (repo, quote(rev, safe=""), quote(path))
 
 
-def hub_info(repo, ttl=HUB_TTL):
-    """A repo as the API describes it, its files with their sizes and sha256 (blobs=true); ttl as _hub_read's."""
-    return _hub_json("https://huggingface.co/api/models/%s?blobs=true" % repo, 16 << 20, ttl) or {}
+def hub_info(repo, ttl=HUB_TTL, rev=""):
+    """A repo as the API describes it, its files with their sizes and sha256 (blobs=true) - at a branch, when one is named; ttl as
+    _hub_read's."""
+    return _hub_json("https://huggingface.co/api/models/%s%s?blobs=true" % (repo, "/revision/" + quote(rev, safe="") if rev else ""), 16 << 20, ttl) or {}
 
 
 def _hub_list(filters, sort="downloads", limit=HUB_LIST_MAX, expand=HUB_ROW_EXPAND, search="", page=0, ttl=HUB_TTL, author=""):
@@ -39681,6 +39896,17 @@ BASALT_GGUF_READERS = {
     "hy_v4_flash": {"label": "Hy4-flash", "vision": "opt", "dry": True, "bf16": True, "hfdir": True, "packs": ["hy_v4_flash", "hy4flash"]},
     "inkling2": {"label": "Inkling 2", "vision": "opt", "dry": False, "bf16": False, "packs": ["inkling2", "inkling2_loop"]},
     "inkling2_loop": {"label": "Inkling 2", "vision": "opt", "dry": False, "bf16": False, "packs": ["inkling2", "inkling2_loop"]}}
+# EXL3 AS A SOURCE (v3.99 patch4, item 10; the owner, 22 Dec 06:37: "can we include it? and also add exl3 to basalt converter?",
+# 06:42: "then probably it's better to only upgrade converted since basalt can run exl3 once converted"). convert.py --exl3, read at
+# v0.10.0 (never run): an ExLlamaV3 checkpoint of one of two models, by its config.json's model_type, and a Basalt pack of the same
+# model as the base - its tokenizer, drafter and vision, and with --ngram-from-base its n-gram table; Qwen4 35B A3B must take it, its
+# own table's rows being of another width. The routed experts go in as they are stored; the dense projections to Q6_K or Q8_0
+BASALT_EXL3 = {"qwen4_moe": {"label": "Qwen4 35B A3B", "repo": "turboderp/Qwen4-35B-A3B-exl3", "needBase": True},
+               "qwen4_exp": {"label": "Qwen3.8 Flash-Next", "repo": "turboderp/Qwen3.8-Flash-Next-exl3", "needBase": False}}
+BASALT_EXL3_READER = {"label": "EXL3", "packs": ["qwen4exp"], "vision": "opt", "dry": False, "bf16": False}
+EXL3_NGRAM, EXL3_TRACE = "ngram_embedding.safetensors", "cal_trace.safetensors"
+EXL3_DENSE_BYTES = int(1.7 * 1073741824)         # the pack beside its experts and table: the 6.08-bit one of Basalt's docs less its checkpoint
+EXL3_SHARD_RX = re.compile(r"model-\d{5}-of-(\d{5})\.safetensors")
 # the GGUF architectures whose pack Build makes, from the model's safetensors checkpoint
 BASALT_GGUF_BUILD = {"gemma4": "Gemma 4", "qwen35moe": "Qwen3.6 35B A3B"}
 
@@ -40654,10 +40880,46 @@ def basalt_gguf_why(arch):
     return "Basalt's converter has no GGUF reader for %s%s" % (arch, " - a %s pack is built from its safetensors checkpoint, on Build" % b if b else "")
 
 
+def basalt_exl3_here(md, packs):
+    """The Models Folder's EXL3 checkpoints as the converter's sources (v3.99 patch4, item 10): a folder whose config.json says
+    quant_method exl3, with its shards - its model, bits and bytes, the packs of the same model (its bases), or why none."""
+    out = []
+    for root, _dirs, files in (model_walk(md) if md and os.path.isdir(md) else []):
+        parts = [(f, EXL3_SHARD_RX.fullmatch(f)) for f in files]
+        parts = [(f, int(m.group(1))) for f, m in parts if m]
+        if not parts or "config.json" not in files:
+            continue
+        try:
+            with open(os.path.join(root, "config.json"), encoding="utf-8") as f:
+                c = json.load(f)
+            q = c.get("quantization_config") or {}
+            if q.get("quant_method") != "exl3":
+                continue
+            t = c.get("text_config") or c
+            size = sum(os.path.getsize(os.path.join(root, f)) for f, _n in parts)
+            ngram = os.path.getsize(os.path.join(root, EXL3_NGRAM)) if EXL3_NGRAM in files else 0
+        except (OSError, ValueError, AttributeError):
+            continue
+        mt, leaf, bits = str(c.get("model_type") or ""), os.path.basename(root), str(q.get("bits") or "")
+        m = BASALT_EXL3.get(mt)
+        dims = (t.get("num_hidden_layers"), t.get("num_experts"), t.get("hidden_size"))
+        base = [p["path"] for p in packs if p["arch"] in BASALT_EXL3_READER["packs"] and p.get("dims") and (p["dims"][1], p["dims"][2]) == dims[1:]
+                and p["dims"][0] in (dims[0], (dims[0] or 0) + 1)]           # a layer more: the pack counts the model's own MTP layer
+        why = ("Basalt's converter reads EXL3 of %s alone" % " and ".join(x["label"] for x in BASALT_EXL3.values()) if not m
+               else "%d of its %d parts are here" % (len(parts), parts[0][1]) if len(parts) != parts[0][1]
+               else "its codebook is %s - Basalt reads mul1" % (q.get("codebook") or "not named") if q.get("codebook") != "mul1"
+               else "%s is in its folder, and Basalt's converter refuses it - move it out" % EXL3_TRACE if EXL3_TRACE in files else "")
+        out.append({"path": root, "kind": "exl3", "name": leaf, "stem": (re.sub(r"(?i)[-_. ]*exl3.*$", "", leaf) or leaf) + "-EXL3" + ("-" + bits if bits else ""),
+                    "bytes": size, "arch": mt, "model": m["label"] if m else mt or "an unnamed model", "bits": bits, "parts": 1, "type": "",
+                    "reader": "" if why else "exl3", "why": why, "bases": base, "ngram": ngram, "needBase": bool(m and m["needBase"])})
+    return out
+
+
 def basalt_gguf_state(cfg):
     """The GGUF -> Basalt Converter's lists, from the Models Folder (v3.98 patch51, item 1): its GGUF models - a split one
     once, by its first part - each with its reader or why none; the vision projectors and drafter GGUFs its rows pick; its
-    packs (--sections-from, and the pack file a run would write); the folder's free space."""
+    packs (--sections-from, and the pack file a run would write); the folder's free space. Its EXL3 checkpoints among the sources
+    (v3.99 patch4, item 10)."""
     md = str((cfg.get("settings", {}) or {}).get("modelsDir") or "")
     top = os.path.normcase(os.path.abspath(md)) if md else ""
     src, vis, dra = [], [], []
@@ -40679,14 +40941,18 @@ def basalt_gguf_state(cfg):
                        type=CONV_FTYPES.get(kv.get("general.file_type"), "") or x.get("quant") or "",
                        reader=row["arch"] if rd else "", why="" if rd else basalt_gguf_why(row["arch"]))
             src.append(row)
+    def dims(p):
+        h = basalt_pack(p)
+        return [h.get("blocks"), h.get("experts"), h.get("embd")] if h.get("experts") else None
     packs = [{"path": p["path"], "name": p["name"], "arch": p.get("arch") or "", "label": p.get("label") or "", "bytes": int(p.get("size") or 0),
-              "parts": int(p.get("parts") or 1),
+              "parts": int(p.get("parts") or 1), "dims": dims(p["path"]), "ngram": int(p.get("pleBytes") or 0),
               "top": os.path.normcase(os.path.dirname(os.path.abspath(p["path"]))) == top} for p in list_packs(cfg, wait=False)]
     try:
         free = shutil.disk_usage(md).free if md and os.path.isdir(md) else 0
     except OSError:
         free = 0
-    return {"modelsDir": md, "sources": src, "vision": vis, "draft": dra, "packs": packs, "free": free, "readers": BASALT_GGUF_READERS}
+    return {"modelsDir": md, "sources": src + basalt_exl3_here(md, packs), "vision": vis, "draft": dra, "packs": packs, "free": free,
+            "readers": dict(BASALT_GGUF_READERS, exl3=BASALT_EXL3_READER), "exl3": [dict(v, id=k) for k, v in BASALT_EXL3.items()]}
 
 
 def basalt_conv_get(repos, cfg=None):
@@ -40717,48 +40983,116 @@ def basalt_conv_get(repos, cfg=None):
         v, why, _l = basalt_ck_judge(str(c.get("model_type") or ""), basalt_ck_prec(c.get("quantization_config") or tc.get("quantization_config")))
         if v == "bad":
             return {"error": "%s: %s - nothing was fetched" % (r, why)}
+    def plan():
+        rows, skip = [], []
+        for r in repos:
+            sib = hub_info(r, ttl=0).get("siblings") or []
+            ext = basalt_hub_extra(r, sib)               # a file its index does not name (item 28)
+            skip += ["%s/%s" % (r, p) for p in ext]
+            rows += _bconv_files(r, sib, os.path.join(work, r.split("/")[-1]), lambda p: p not in ext)
+        return rows, ("; not fetched: %s - not in its model.safetensors.index.json, and Basalt's converter refuses a file beside the "
+                      "shards that holds model tensors" % ", ".join(skip) if skip else "")
+    return _bconv_fetch(", ".join(repos), plan, "|".join(repos), ", ".join(r.split("/")[-1] for r in repos))
+
+
+def _bconv_takes(p):
+    """Whether a repo's file is one a checkpoint's fetch takes: at its root, of the kinds Basalt's converter reads, a plain name."""
+    return p.lower().endswith(BASALT_CONV_KEEP) and "/" not in p and bool(repo_leaf(p))
+
+
+def _bconv_files(repo, sib, dest, keep, rev="main"):
+    """A repo's root files of a checkpoint's kinds, [(address, folder, name, sha256, git blob id)] - less those keep turns away and
+    those in place already: a file is put in its place only after its check passed (_hi_download)."""
+    out = []
+    for s in sib:
+        p = str(s.get("rfilename") or "")
+        if not _bconv_takes(p) or not keep(p):
+            continue
+        lfs = s.get("lfs") or {}
+        sz = int(s.get("size") or lfs.get("size") or 0)
+        here = os.path.join(dest, repo_leaf(p))
+        if sz and os.path.isfile(here) and os.path.getsize(here) == sz:
+            continue
+        out.append((_hub_file_url(repo, p, rev), dest, repo_leaf(p), str(lfs.get("sha256") or "").lower(), "" if lfs else str(s.get("blobId") or "")))
+    return out
+
+
+def _bconv_fetch(what, plan, parts, model):
+    """A checkpoint's files fetched on the Converter's own record, each checked: plan() - asked on the thread - gives them and what the
+    log says after (basalt_conv_get's until v3.99 patch4, an EXL3 branch's too since)."""
     install_bind("bconv")
     if HIGGS_INSTALL["running"]:
         return {"error": install_busy()}
     HIGGS_INSTALL.update(running=True, cancel=False, step="asking Hugging Face for the file lists", pct=0.0, error="", done=False,
-                         engine="", model="", warn="", what="bconv", page="bconv", parts="|".join(repos), now="", at=time.time())
+                         engine="", model="", warn="", what="bconv", page="bconv", parts=parts, now="", at=time.time())
 
     def run():
         install_bind("bconv")
         t0 = time.time()
         try:
-            plan, skip = [], []
-            for r in repos:
-                sib = hub_info(r, ttl=0).get("siblings") or []
-                ext = basalt_hub_extra(r, sib)               # a file its index does not name (item 28)
-                skip += ["%s/%s" % (r, p) for p in ext]
-                for s in sib:
-                    p = str(s.get("rfilename") or "")
-                    if not p.lower().endswith(BASALT_CONV_KEEP) or "/" in p or not repo_leaf(p) or p in ext:
-                        continue
-                    lfs = s.get("lfs") or {}
-                    sz = int(s.get("size") or lfs.get("size") or 0)
-                    here = os.path.join(work, r.split("/")[-1], repo_leaf(p))
-                    if sz and os.path.isfile(here) and os.path.getsize(here) == sz:
-                        continue              # put in place only after its check passed (_hi_download): not fetched again
-                    plan.append((r, p, str(lfs.get("sha256") or "").lower(), "" if lfs else str(s.get("blobId") or "")))
-            if any(not sha and not blob for _r, _p, sha, blob in plan):
-                raise RuntimeError("Hugging Face publishes no sha256 or git id for %s - nothing was fetched"
-                                   % ", ".join(p for _r, p, sha, blob in plan if not sha and not blob)[:200])
-            _hi_bundle(len(plan))
-            for n, (r, p, sha, blob) in enumerate(plan, 1):
-                d = os.path.join(work, r.split("/")[-1])
+            rows, tail = plan()
+            bad = [n for _u, _d, n, sha, blob in rows if not sha and not blob]
+            if bad:
+                raise RuntimeError("Hugging Face publishes no sha256 or git id for %s - nothing was fetched" % ", ".join(bad)[:200])
+            _hi_bundle(len(rows))
+            for n, (url, d, name, sha, blob) in enumerate(rows, 1):
                 os.makedirs(d, exist_ok=True)
-                _hi_download(_hub_file_url(r, p), os.path.join(d, repo_leaf(p)), repo_leaf(p), sha, n=n, blob=blob)
-                _hi_got(repo_leaf(p))
-            hub_log("converter", "Basalt's converter: %s fetched, %d files, each checked (%s)%s" % (", ".join(repos), len(plan), hub_took(t0),
-                    "; not fetched: %s - not in its model.safetensors.index.json, and Basalt's converter refuses a file beside the "
-                    "shards that holds model tensors" % ", ".join(skip) if skip else ""))
-            HIGGS_INSTALL.update(running=False, done=True, step="", pct=100.0, model=", ".join(r.split("/")[-1] for r in repos))
+                _hi_download(url, os.path.join(d, name), name, sha, n=n, blob=blob)
+                _hi_got(name)
+            hub_log("converter", "Basalt's converter: %s fetched, %d files, each checked (%s)%s" % (what, len(rows), hub_took(t0), tail))
+            HIGGS_INSTALL.update(running=False, done=True, step="", pct=100.0, model=model)
         except Exception as e:
-            HIGGS_INSTALL.update(running=False, error=hub_failed("converter", "fetching %s" % ", ".join(repos), e), step="")
+            HIGGS_INSTALL.update(running=False, error=hub_failed("converter", "fetching %s" % what, e), step="")
     threading.Thread(target=run, daemon=True, name="basalt-conv-get").start()
     return {"ok": True}
+
+
+def _exl3_keep(m, p):
+    """Whether a file of an EXL3 branch is fetched: never cal_trace, which the converter refuses, nor an n-gram table it cannot use."""
+    return p != EXL3_TRACE and not (m["needBase"] and p == EXL3_NGRAM)
+
+
+def basalt_exl3_list(mid):
+    """An EXL3 repository's bitrates - it keeps one a branch - each with the bytes a fetch takes. Asked when the user presses."""
+    m = BASALT_EXL3.get(str(mid))
+    if not m:
+        return {"error": "pick one of the two models"}
+    try:
+        refs = _hub_json("https://huggingface.co/api/models/%s/refs" % m["repo"], 1 << 20, HUB_TTL) or {}
+        out = []
+        for b in (refs.get("branches") or [])[:24]:
+            n = str((b or {}).get("name") or "")
+            g = re.match(r"(\d+(?:\.\d+)?)bpw", n)
+            if not g or not re.fullmatch(r"[\w.-]{1,60}", n):
+                continue
+            sib = hub_info(m["repo"], rev=n).get("siblings") or []
+            size = sum(int(s.get("size") or 0) for s in sib if _bconv_takes(str(s.get("rfilename") or "")) and _exl3_keep(m, s["rfilename"]))
+            if any(EXL3_SHARD_RX.fullmatch(str(s.get("rfilename") or "")) for s in sib):
+                out.append({"branch": n, "bits": float(g.group(1)), "bytes": size})
+    except Exception as ex:
+        return {"error": "%s: %s" % (m["repo"], _hub_why(ex))}
+    return {"id": str(mid), "repo": m["repo"], "rows": sorted(out, key=lambda r: -r["bits"])}
+
+
+def basalt_exl3_get(mid, branch, cfg=None):
+    """One bitrate of an EXL3 repository into the Models Folder, a folder of its own there: the converter's source."""
+    cfg = cfg or load_config()
+    m, md = BASALT_EXL3.get(str(mid)), str((cfg.get("settings", {}) or {}).get("modelsDir") or "")
+    if not m or not re.fullmatch(r"\d+(?:\.\d+)?bpw[\w.-]{0,40}", str(branch or "")):
+        return {"error": "pick a model and a bitrate"}
+    if not md:
+        return {"error": "set the Models Folder in Settings > Folder Settings first - the model is fetched into it"}
+    dest = os.path.join(md, "EXL3", "%s-%s" % (m["repo"].split("/")[1], branch))
+
+    def plan():
+        sib = hub_info(m["repo"], ttl=0, rev=branch).get("siblings") or []
+        rows = _bconv_files(m["repo"], sib, dest, lambda p: _exl3_keep(m, p), rev=branch)
+        need = sum(int(s.get("size") or 0) for s in sib if any(r[2] == s.get("rfilename") for r in rows))
+        free = _hi_free_bytes(md)
+        if free is not None and need > free:
+            raise RuntimeError("not enough disk space in the Models Folder: %s free, %s needed" % (_hub_gb(free), _hub_gb(need)))
+        return rows, ""
+    return _bconv_fetch("%s at %s" % (m["repo"], branch), plan, "%s@%s" % (m["repo"], branch), os.path.basename(dest))
 
 
 def basalt_hub_extra(repo, sib):
@@ -40812,7 +41146,7 @@ def basalt_conv_facts(rows, cfg=None):
         if src["kind"] == "gguf":
             arch = idt["llamaArch"]
             rd = BASALT_GGUF_READERS.get(arch)
-            v, why = ("ok", "%s - Basalt's %s GGUF reader, on the GGUF → Basalt Converter" % (arch, rd["label"])) if rd else ("bad", basalt_gguf_why(arch))
+            v, why = ("ok", "%s - Basalt's %s GGUF reader, on the GGUF, EXL3 → Basalt Converter" % (arch, rd["label"])) if rd else ("bad", basalt_gguf_why(arch))
         else:
             prec = "fp8" if rdy.get("fp8") else ("nvfp4" if "nvfp4" in str(rdy.get("quant") or "").lower() else
                                                   "quantized (%s)" % rdy["quant"] if rdy.get("quantized") else "bf16")
@@ -41165,14 +41499,20 @@ def basalt_conv_args(b, cfg):
     if not md:
         return None, None, "set the Models Folder in Settings > Folder Settings first - the pack is written there"
     a += ["--out", os.path.join(md, leaf)]
+    w = bconv_workers(cfg)
+    if not w:
+        return None, None, "Workers: a whole number from 1"
+    a += ["--workers", str(w)]
+    return a, src, ""
+
+
+def bconv_workers(cfg):
+    """convert.py's --workers, by Build's Options: 16 while empty, 0 for no number it takes."""
     try:
         w = int((cfg.get("settings", {}) or {}).get("bconvWorkers") or 16)
     except (TypeError, ValueError):
         w = 0
-    if not 1 <= w <= 256:
-        return None, None, "Workers: a whole number from 1"
-    a += ["--workers", str(w)]
-    return a, src, ""
+    return w if 1 <= w <= 256 else 0
 
 
 def basalt_pack_there(out):
@@ -41196,14 +41536,26 @@ def basalt_gguf_args(b, cfg):
         return next((x for x in rows if os.path.normcase(os.path.abspath(x["path"])) == k), None) if k else None
     src = pick(G["sources"], b.get("gguf"))
     if not src:
-        return None, "pick a GGUF in the Models Folder"
+        return None, "pick a GGUF or an EXL3 model in the Models Folder"
     if not src["reader"]:
         return None, "%s: %s" % (src["name"], src["why"])
-    rd = BASALT_GGUF_READERS[src["reader"]]
+    rd = G["readers"][src["reader"]]
     leaf = repo_leaf(str(b.get("out") or ""))
     if not leaf or not leaf.lower().endswith(BASALT_PACK_EXT) or leaf.startswith("."):
         return None, "Pack file: a file name ending in .basalt"
     out = os.path.join(G["modelsDir"], leaf)
+    if src.get("kind") == "exl3":                 # (v3.99 patch4, item 10)
+        if b.get("verify") or b.get("dry"):
+            return None, "convert.py has neither a check-only run nor a Verify for EXL3"
+        sf = pick([p for p in G["packs"] if p["path"] in src["bases"]], b.get("sectionsFrom"))
+        if not sf:
+            return None, "Base pack: a Basalt pack of %s in the Models Folder - its tokenizer, drafter and vision go into the new pack" % src["model"]
+        if sf.get("parts", 1) > 1:
+            return None, BCONV_PARTS_WHY % (sf["name"], sf["parts"])
+        a = ["--sections-from", sf["path"], "--exl3", src["path"]] + (["--ngram-from-base"] if src["needBase"] or b.get("ngram") == "base" else [])
+        a += (["--dense-q8-0"] if b.get("denseQ8") == "q8" else []) + (["--name", bconv_name(b)] if bconv_name(b) else []) + ["--out", out]
+        w = bconv_workers(cfg)
+        return (a + ["--workers", str(w)], "") if w else (None, "Workers: a whole number from 1")
     if b.get("verify"):
         if not os.path.isfile(out):
             return None, "%s is not in the Models Folder - Verify reads a pack back against its GGUF" % leaf
@@ -41669,6 +42021,11 @@ def basalt_conv_estimate(cfg, b, args, src):
         if "--gguf" in args:
             fs = conv_gguf_parts(args[args.index("--gguf") + 1]) + [args[args.index(k) + 1] for k in ("--mmproj", "--dspark") if k in args]
             return sum(os.path.getsize(p) for p in fs if os.path.isfile(p))
+        if "--exl3" in args:                       # its shards, its dense parts' share and an n-gram table (v3.99 patch4, item 10)
+            d = args[args.index("--exl3") + 1]
+            own = os.path.join(d, EXL3_NGRAM)
+            tab = os.path.getsize(own) if "--ngram-from-base" not in args and os.path.isfile(own) else int(basalt_pack(args[args.index("--sections-from") + 1]).get("pleBytes") or 0)
+            return sum(os.path.getsize(os.path.join(d, f)) for f in os.listdir(d) if EXL3_SHARD_RX.fullmatch(f)) + EXL3_DENSE_BYTES + tab
         if not src:
             return 0
         dirs = [src["path"]] + ([args[args.index("--drafter") + 1]] if "--drafter" in args else [])
@@ -42054,6 +42411,10 @@ def api_basalt_conv(body=None):
             return {"error": "%s is in the Models Folder already - the panel does not overwrite a pack: change Pack file, "
                              "then Fetch & Build" % os.path.basename(there)}
         return basalt_conv_get([str(x) for x in (b.get("repos") or [])][:2])
+    if act == "exl3List":                    # an EXL3 repository's bitrates, and one of them fetched (v3.99 patch4, item 10)
+        return basalt_exl3_list(b.get("id"))
+    if act == "exl3Get":
+        return basalt_exl3_get(b.get("id"), b.get("branch"))
     if act == "search":                      # Sources and Found, llama.cpp's Converter's (v3.98 patch51, item 7)
         return basalt_conv_search(b)
     if act == "mathcheck":                   # this PC's math (item 22)
@@ -43074,7 +43435,7 @@ def conv_env_exe(d=None):
 
 def env_sites(d):
     """An environment's site-packages folders - Lib\\site-packages on Windows, lib/pythonX.Y/site-packages elsewhere."""
-    return glob.glob(os.path.join(d, "Lib", "site-packages")) + glob.glob(os.path.join(d, "lib", "python*", "site-packages"))
+    return glob.glob(os.path.join(glob.escape(d), "Lib", "site-packages")) + glob.glob(os.path.join(glob.escape(d), "lib", "python*", "site-packages"))
 
 
 def conv_env_xy(v=None):
@@ -47932,6 +48293,11 @@ def conv_audio_card(cfg, which):
     return str(g.get("id")) if g else (cuda_first(cfg) if pc_backend(cfg) == "cuda" else "")
 
 
+def conv_audio_cards(cfg, which):
+    """That card and those its models are on (v3.99 patch4, item 1)."""
+    return [x for x in [conv_audio_card(cfg, which)] + [str(g.get("id")) for g in audio_cards(cfg, which)] if x]
+
+
 def _conv_audio_on(cfg, gid):
     """_audio_on's servers, and the TTS or the song server pinned to no card on CUDA - on CUDA's first card, where it loads
     (v3.98 patch23, the review)."""
@@ -47974,14 +48340,14 @@ def conv_start_fault(cfg, what, sid=""):
             add("slot", s.get("id"), s.get("label") or s.get("id"), s.get("port"), _slot_cards(cfg, s), model,
                 [p.get("title") or p.get("id") for p in s.get("providers") or [] if isinstance(p, dict)])
     if what in ("all", "tts") and not tts_on_cpu(cfg) and tts_server_status(cfg).get("state") not in up:
-        g = conv_audio_card(cfg, "tts")               # the card it takes - CUDA's first, chosen none (the review)
+        g = conv_audio_cards(cfg, "tts")              # the card it takes - CUDA's first, chosen none (the review)
         if g:
-            add("tts", "tts", "The TTS server", tts_server_port(cfg), [g], str(st.get("ttsAcppModel") or ""), ["TTS"])
+            add("tts", "tts", "The TTS server", tts_server_port(cfg), g, str(st.get("ttsAcppModel") or ""), ["TTS"])
     ss = song_server_status(cfg) if what in ("all", "song") else {}      # its port as its own status says it
     if ss and ss.get("state") not in up:
-        g = conv_audio_card(cfg, "song")
+        g = conv_audio_cards(cfg, "song")
         if g:
-            add("song", "song", "The song server", ss.get("port"), [g], "", ["Song Generator"])
+            add("song", "song", "The song server", ss.get("port"), g, "", ["Song Generator"])
     if what in ("all", "lips") and not A2F_PROC.get("pid") and (what == "lips" or str(st.get("a2fAuto") or "off").lower() == "on"):
         a2g = str((a2f_card(cfg).get("gpu") or {}).get("id") or "")      # the adapter it starts on; none on the CPU
         if a2g:
@@ -59745,7 +60111,7 @@ def verify_site(root):
     w = os.path.join(root, "Lib", "site-packages")
     if os.path.isdir(w) or os.name == "nt":
         return w
-    for p in sorted(glob.glob(os.path.join(root, "lib", "python*", "site-packages"))):
+    for p in sorted(glob.glob(os.path.join(glob.escape(root), "lib", "python*", "site-packages"))):
         return p
     return w
 
@@ -59836,7 +60202,7 @@ def verify_ref_python(cfg, key, d):
     if r.returncode != 0:
         raise VerifyNone("its installer's /layout ended with %d" % r.returncode)
     optional, laid = set(), {}
-    for msi in sorted(glob.glob(os.path.join(lay, "*.msi"))):
+    for msi in sorted(glob.glob(os.path.join(glob.escape(lay), "*.msi"))):
         part = os.path.basename(msi)[:-4].lower()
         if part.endswith("_d") or part.endswith("_pdb") or part in ("launcher", "path", "appendpath", "pip", "freethreaded"):
             continue
@@ -59863,7 +60229,7 @@ def verify_ref_python(cfg, key, d):
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             os.replace(os.path.join(sub, *n.split("/")), dst)
         optional = {o[len(top) - len("python.exe"):] if o.startswith(top[:-len("python.exe")]) else o for o in optional}
-    for msi in glob.glob(os.path.join(img, "*.msi")):
+    for msi in glob.glob(os.path.join(glob.escape(img), "*.msi")):
         os.remove(msi)                                   # msiexec /a copies the package into its image
     return {"release": ver, "host": "python.org", "repo": "", "asset": [want], "sha256": [str(f.get("sha256_sum") or "")],
             "ref": img, "optional": sorted(optional)}
@@ -64459,6 +64825,18 @@ def tts_cpu_refusal(cfg=None):
             "filling the RAM can crash the PC" % (r["model"], _hub_gb(r["free"] * SIZE_MB), _hub_gb(r["need"] * SIZE_MB)))
 
 
+def audio_more_vram(cfg, srv, pid):
+    """An audio server's share of each further card its models are on: [{"label", "mine", "used", "total"}] (v3.99 patch4, item 1)."""
+    out = []
+    for g in audio_cards(cfg, srv):
+        u, m = g.get("uuid") or "", None
+        m = gpu_mem_used().get(u) if u else None
+        if m:
+            out.append({"label": gpu_label(g), "used": m["used"], "total": m["total"],
+                        "mine": sum(mib for p, _n, mib in tts_vram_probe(u, ttl=GPU_MEM_TTL)[2] or [] if str(p) == str(pid))})
+    return out
+
+
 _TTS_RES = {"at": 0.0, "pid": None, "res": {}}
 
 def tts_server_res(cfg=None):
@@ -64488,6 +64866,7 @@ def tts_server_res(cfg=None):
                 res = proc_mem_rows({"cpu": False, "label": gpu_label(g) + ("" if gid else " (automatic)"),
                                      "mine": sum(mib for p_, _n, mib in procs if str(p_) == str(pid)),
                                      "used": m["used"], "total": m["total"], "approx": bool(m.get("approx"))}, pid)
+                res["more"] = audio_more_vram(cfg, "tts", pid)
     except Exception:
         res = {}
     _TTS_RES.update(at=now, pid=pid, res=res)
@@ -64628,14 +65007,13 @@ def tts_acpp_config(cfg=None, no_opts=False):
         tts["load_options"] = {_lo[0]: _lg}
     models = [tts]
     _asr17 = asr_chosen(cfg)
-    _wa20 = asr_place(cfg)[0]
-    if tts_asr_mode(st) == "on" and _asr17 and not acpp_no_asr(cfg) and _wa20 != "cpu":   # on the CPU: its own server (item 20)
+    if audio_part_place(cfg, "asr")[0] in ("same", "card"):        # on the CPU: its own server (item 20)
         # a co-hosted recogniser: it turns every voicetype sample into a reference transcript the cloning request
         # can carry (patch8). Only in "on" mode: "stored" reads transcripts already learned or written by hand and
         # loads no model at all, which costs no VRAM (patch10). The one chosen, with its family's own options -
         # SenseVoice's alone until v3.98 patch17; the chunker is told NOT to segment: a voicetype sample is seconds
         # long, one pass is right, and it needs no VAD model to be present
-        models.append({
+        models.append(audio_placed(cfg, {
             "id": "asr",
             "family": _asr17[0]["fam"],
             "path": _asr17[1].replace("\\", "/"),
@@ -64643,23 +65021,16 @@ def tts_acpp_config(cfg=None, no_opts=False):
             "mode": "offline",
             "busy_timeout_ms": 15000,
             "default_request_options": asr_request_options(_asr17[0], st),
-        })
-        if _wa20 == "card":
-            models[-1]["device"] = audio_device(cfg, asr_place(cfg))      # a card pinned after the TTS's (audio_env, item 20)
-    _cl25 = clean_steps(cfg)
-    if _cl25 and not clean_why(cfg) and acpp_at_least(cfg, clean_since(_cl25)):
+        }, "asr"))
+    if audio_part_place(cfg, "clean")[0] in ("same", "card"):
         # THE VOICE SAMPLE CLEANER (v3.98 patch25): each step's model beside the TTS model while it is chosen, as the
         # recogniser is - at audio.cpp's own defaults, asked by POST /v1/tasks/run as a sample is adopted
-        for _s25 in _cl25:
-            models.append(clean_entry("clean-" + _s25, CLEAN_STEP_TOOL[_s25], os.path.join(clean_dir(cfg), CLEAN_STEPS[_s25])))
+        models += [audio_placed(cfg, x, "clean") for x in clean_entries(cfg)]
     # the lines' Voice Cleaner and the voice check, each while its switch is on (v3.99 patch3, items 17 and 11)
-    _lp17 = line_clean_place(cfg)
-    if _lp17[0] in ("same", "card"):
-        models.append(clean_entry(LINE_CLEAN_ID, *line_cleaner(cfg)))
-        if _lp17[0] == "card":
-            models[-1]["device"] = audio_device(cfg, _lp17)
-    if voice_check_on(cfg) and not acpp_no_clean(cfg):
-        models.append(clean_entry(VOICE_CHECK_ID, *voice_check_tool(cfg), task="spk"))
+    if audio_part_place(cfg, "line")[0] in ("same", "card"):
+        models.append(audio_placed(cfg, clean_entry(LINE_CLEAN_ID, *line_cleaner(cfg)), "line"))
+    if audio_part_place(cfg, "check")[0] in ("same", "card"):
+        models.append(audio_placed(cfg, clean_entry(VOICE_CHECK_ID, *voice_check_tool(cfg), task="spk"), "check"))
     # on the CPU the backend's compute threads are the PC's physical cores; on a card one is
     # all it uses (v3.91 patch3)
     cpu = tts_on_cpu(cfg)
@@ -68594,7 +68965,7 @@ def tts_fit_facts(cfg, fam):
         m = gpu_mem_used(0).get(uid) or {}
         if m.get("total"):
             free = (m["total"] - m.get("used", 0)) * 1048576
-    asr = asr_chosen(cfg) if tts_asr_mode(st) == "on" and asr_place(cfg)[0] in ("same", "none") else None   # off the card (item 20)
+    asr = asr_chosen(cfg) if tts_asr_mode(st) == "on" and audio_part_place(cfg, "asr")[0] in ("same", "none") else None   # off the card (item 20)
     try:
         asr_f = os.path.getsize(asr[1]) if asr else 0
     except OSError:
@@ -70877,15 +71248,13 @@ def tts_launch_banner(cfg, args, uuid_=""):
         lines.append("  cpu    %s - %d threads, every GPU hidden from it" % (_ci["name"], _ci["cores"]))
     else:
         lines.append("  gpu    %s" % (uuid_ or "(not pinned - every visible card)"))
-    _wa, _ga = asr_place(cfg)
-    if _wa == "card":
-        lines.append("  asr    on %s (%s) - device %d" % (gpu_label(_ga), (_ga or {}).get("uuid") or "?", audio_device(cfg, (_wa, _ga))))
-    elif _wa == "cpu":
-        lines.append("  asr    on the CPU - its own server on :%d" % asr_server_port(cfg))
-    _wl, _gl = line_clean_place(cfg)
-    if _wl != "none":
-        lines.append("  lines  cleaned by %s on %s" % (line_cleaner(cfg)[0]["label"], "the CPU - a server of its own on :%d" % (tts_server_port(cfg) + 1) if _wl == "cpu"
-                                                       else "%s - device %d" % (gpu_label(_gl), audio_device(cfg, (_wl, _gl))) if _wl == "card" else "the TTS's own card"))
+    for _p in AUDIO_PARTS:                # each model beside the TTS, where it is not on the TTS's own hardware (v3.99 patch4, item 1)
+        _w, _g = audio_part_place(cfg, _p["key"]) if _p["srv"] == "tts" and not _p.get("alone") else ("none", None)
+        if _w == "card":
+            lines.append("  %-6s %s on %s (%s) - device %d" % (_p["key"], _p["name"], gpu_label(_g), (_g or {}).get("uuid") or "?",
+                                                                audio_placed(cfg, {}, _p["key"])["device"]))
+        elif _w == "cpu":
+            lines.append("  %-6s %s on the CPU - a server of its own on :%d" % (_p["key"], _p["name"], cpu_audio_port(cfg)))
     v = tts_vram_line(uuid_, "  vram  ")
     if v:
         lines.append(v)
@@ -70906,7 +71275,7 @@ def tts_server_log_newest(cfg=None):
     """The newest server log written during THIS session, or nothing."""
     ld = log_dir(cfg)
     best, best_t = "", 0.0
-    for p in glob.glob(os.path.join(ld, TTS_SERVER_LOG_GLOB)):
+    for p in glob.glob(os.path.join(glob.escape(ld), TTS_SERVER_LOG_GLOB)):
         try:
             mt = os.path.getmtime(p)
         except OSError:
@@ -71355,9 +71724,9 @@ def song_acpp_config(cfg=None):
     _vc14 = song_vc_choice(cfg)
     for tool in SONG_TOOLS.values():
         if (not tool.get("vc") or tool is _vc14) and song_pack_present(tool, cfg):
-            models.append({"id": tool["id"], "family": tool["fam"],
-                           "path": song_model_path(tool, cfg).replace("\\", "/"),
-                           "task": tool["task"], "mode": "offline"})
+            models.append(audio_placed(cfg, {"id": tool["id"], "family": tool["fam"],
+                                             "path": song_model_path(tool, cfg).replace("\\", "/"),
+                                             "task": tool["task"], "mode": "offline"}, "vc" if tool.get("vc") else "sep"))
     return json.dumps({"host": "127.0.0.1", "port": song_server_port(cfg), "backend": acpp_backend_word(audio_backend(cfg, "song")),
                        "device": 0, "threads": 1, "lazy_load": False, "models": models}, indent=2)
 
@@ -71414,11 +71783,8 @@ def song_server_status(cfg=None):
         SONG_PROC["ready_at"] = time.time()
         try:
             _b44 = SONGBRIDGE.status()
-            _st44 = (cfg or load_config()).get("settings", {}) or {}
-            _via44 = ("%s:%s" % (_st44.get("panelIp") or "this PC", _b44.get("port"))) if _b44.get("on") and _b44.get("host") == "0.0.0.0" \
-                else ("127.0.0.1:%s" % _b44.get("port") if _b44.get("on") else "")
-            stack_event("song", "\u2705 SG server serving on 127.0.0.1:%d%s" % (port, (
-                " - SkyrimNet reaches it through the bridge at %s" % _via44) if _via44 else ""))
+            stack_event("song", "\u2705 SG server serving on %s%s" % (addr_said(port), (
+                " - SkyrimNet reaches it at %s" % addr_said(_b44.get("port"), _b44.get("host"))) if _b44.get("on") else ""))
         except Exception as _e44:
             log_error("song", "serving line: %s" % _e44)
     out["pid"] = SONG_PROC.get("pid")
@@ -71462,8 +71828,9 @@ def song_server_status(cfg=None):
                     _mine = 0
                 out["vram"] = proc_mem_rows({"used": _m["used"], "total": _m["total"], "mine": _mine,
                                              "card": gpu_label(_g)}, SONG_PROC.get("pid"))     # pin number, partner, name (v3.91 patch3)
+                out["vram"]["more"] = audio_more_vram(_cfg_v, "song", SONG_PROC.get("pid"))
     except Exception:
-        pass
+        pass                                            # a card not read this moment: the page shows no bar
     return out
 
 
@@ -71544,6 +71911,7 @@ def start_song_server(cfg=None):
     SONG_PROC["pid"], SONG_PROC["proc"], SONG_PROC["died"], SONG_PROC["stopping"] = p.pid, p, "", False
     SONG_PROC["t0"], SONG_PROC["ready_at"] = time.time(), 0.0   # (v3.91 patch8)
     SONG_PROC["fam"] = pack["fam"]      # what this server SERVES - a request asks for this (patch46)
+    SONG_PROC["at"] = audio_at(cfg, "song")      # each of its models and its hardware (v3.99 patch4, item 1)
     _vc14 = song_vc_choice(cfg)         # the Voice Converter it loaded, "" for none (v3.98 patch14)
     SONG_PROC["vc"] = _vc14["fam"] if song_pack_present(_vc14, cfg) else ""
     SONG_PROC["backend"] = be           # the build it runs (v3.96 patch2)
@@ -71660,7 +72028,7 @@ def api_song_server(body):
         return {"ok": True, "stopping": True}
     if action == "start":
         _cf23 = load_config()
-        _cv23 = conv_hold_why(_cf23, [conv_audio_card(_cf23, "song")])
+        _cv23 = conv_hold_why(_cf23, conv_audio_cards(_cf23, "song"))
         if _cv23:                                  # its card a Converter step holds (v3.98 patch23)
             return {"error": _cv23, "convFault": conv_start_fault(_cf23, "song")}
         threading.Thread(target=verify_at_start, args=(_cf23, ["acpp:" + audio_backend(_cf23, "song"), "pwsh"], "Song Generator"),
@@ -73392,7 +73760,7 @@ def start_a2f_server(cfg=None):
         except (OSError, ValueError) as e:
             return {"error": "could not start the lip-sync server: %s" % e}
         A2F_PROC.update(proc=p, pid=p.pid, stopping=False, died="", fatal="", listening="", ort="", status={},
-                        net=net, card=card, client={}, check={}, asks={}, sel=a2f_sel(cfg), rtset=lib["runtime"],
+                        net=net, card=card, client={}, check={}, asks={}, sel=a2f_sel(cfg), at={"ls": "cpu" if card.get("dml") == -1 else str((card.get("gpu") or {}).get("id") or "")}, rtset=lib["runtime"],
                         notice=None, find=False, held=boot["held"])
         A2F_PROC["tail"].clear()
         A2F_PROC["errt"] = threading.Thread(target=a2f_err_reader, args=(p,), daemon=True)   # its stderr, apart (v3.97 patch3)
@@ -73456,8 +73824,8 @@ def a2f_event(ev):
     elif kind == "listening":
         A2F_PROC["listening"], A2F_PROC["ort"] = "%s:%s" % (ev.get("host"), ev.get("port")), str(ev.get("ort") or "")
         A2F_PROC["find"] = bool(ev.get("find"))        # FIND answered on UDP (v3.97 patch8)
-        stack_event("lipsync", "\u2705 Lip sync listening on %s:%s - %s, ONNX Runtime %s" % (
-            ev.get("host"), ev.get("port"), (A2F_PROC.get("card") or {}).get("device", ""), A2F_PROC["ort"])
+        stack_event("lipsync", "\u2705 Lip sync listening on %s - %s, ONNX Runtime %s" % (
+            addr_said(ev.get("port"), ev.get("host"), scheme=""), (A2F_PROC.get("card") or {}).get("device", ""), A2F_PROC["ort"])
             + (" - FIND answered on UDP %s, for the Remote IP" % ev.get("port") if A2F_PROC["find"] else ""))
         sse_notify("state")
     elif kind == "status":
@@ -75464,21 +75832,26 @@ ASR_PROC = {"proc": None, "pid": None}
 
 
 def asr_cpu_config(cfg):
-    """server.json for what runs on the CPU beside a TTS on a card: the recogniser (item 20), the lines' cleaner (v3.99 patch3)."""
+    """server.json for what runs on the CPU beside a TTS on a card: the recogniser (item 20), the lines' cleaner (v3.99 patch3), the
+    sample cleaner and the voice check (v3.99 patch4)."""
     st, models = cfg.get("settings", {}) or {}, []
-    if asr_place(cfg)[0] == "cpu":
+    if audio_part_place(cfg, "asr")[0] == "cpu":
         a = asr_chosen(cfg)
         models.append({"id": "asr", "family": a[0]["fam"], "path": a[1].replace("\\", "/"), "task": "asr",
                        "mode": "offline", "busy_timeout_ms": 30000, "default_request_options": asr_request_options(a[0], st)})
-    if line_clean_place(cfg)[0] == "cpu":
+    if audio_part_place(cfg, "line")[0] == "cpu":
         models.append(clean_entry(LINE_CLEAN_ID, *line_cleaner(cfg)))
-    return json.dumps({"host": "127.0.0.1", "port": tts_server_port(cfg) + 1, "backend": "cpu", "device": 0,
+    if audio_part_place(cfg, "clean")[0] == "cpu":
+        models += clean_entries(cfg)
+    if audio_part_place(cfg, "check")[0] == "cpu":
+        models.append(clean_entry(VOICE_CHECK_ID, *voice_check_tool(cfg), task="spk"))
+    return json.dumps({"host": "127.0.0.1", "port": cpu_audio_port(cfg), "backend": "cpu", "device": 0,
                        "threads": cpu_info()["cores"], "models": models}, indent=2)
 
 
 def audio_on_cpu(cfg):
     """What runs in the CPU server beside the TTS's, by name - [] for no such server."""
-    return [n for n, p in (("Audio Transcription", asr_place(cfg)), ("Voice Cleaner", line_clean_place(cfg))) if p[0] == "cpu"]
+    return [p["name"] for p in AUDIO_PARTS if p["srv"] == "tts" and not p.get("alone") and audio_part_place(cfg, p["key"])[0] == "cpu"]
 
 
 def asr_cpu_start(cfg, exe, env):
@@ -75491,9 +75864,7 @@ def asr_cpu_start(cfg, exe, env):
     try:
         with open(cfgp, "wb") as f:
             f.write(asr_cpu_config(cfg).encode("utf-8"))
-        e2 = dict(env)
-        e2["CUDA_VISIBLE_DEVICES"] = "-1"
-        e2["GGML_VK_VISIBLE_DEVICES"] = ""
+        e2 = cpu_env(dict(env))
         cx = find_acpp_exe(engine_dir(cfg, "acpp", "cpu")) or exe     # audio.cpp's CPU build when installed
         if cx != exe:
             e2["PATH"] = engine_dir(cfg, "acpp", "cpu") + os.pathsep + e2.get("PATH", "")
@@ -75503,7 +75874,7 @@ def asr_cpu_start(cfg, exe, env):
         logf.close()
         job_take(p)
         ASR_PROC.update(proc=p, pid=p.pid)
-        stack_event("tts", "\u25B6 %s on the CPU - a server of its own on :%d (pid %s)" % (who, tts_server_port(cfg) + 1, p.pid))
+        stack_event("tts", "\u25B6 %s on the CPU - a server of its own on :%d (pid %s)" % (who, cpu_audio_port(cfg), p.pid))
     except Exception as ex:
         log_error("tts", "%s's CPU server did not start: %s" % (who, ex))
 
@@ -75623,7 +75994,7 @@ def _api_tts_server(body, _retry=False):
     cur = slot_status(port)
     if cur.get("state") in ("serving", "loading"):
         return {"ok": True, "already": True, "status": tts_server_status(cfg)}
-    _cv23 = conv_hold_why(cfg, [conv_audio_card(cfg, "tts")]) if not tts_on_cpu(cfg) else ""
+    _cv23 = conv_hold_why(cfg, conv_audio_cards(cfg, "tts")) if not tts_on_cpu(cfg) else ""
     if _cv23:                                      # its card a Converter step holds (v3.98 patch23)
         return {"error": _cv23, "convFault": conv_start_fault(cfg, "tts")}
 
@@ -75791,13 +76162,18 @@ def _api_tts_server(body, _retry=False):
     # what it serves: the request asks for this until it is restarted (v3.97 patch7)
     try:                                      # the cleaning steps it loaded (v3.98 patch25)
         _ms25 = json.loads(_cf17).get("models") or []
+        if ASR_PROC.get("pid"):               # and those in the CPU server beside it (v3.99 patch4, item 1)
+            _ms25 += json.loads(asr_cpu_config(cfg)).get("models") or []
         _cl25 = [m["id"][len("clean-"):] for m in _ms25 if str(m.get("id") or "").startswith("clean-")]
     except (ValueError, KeyError, TypeError):
         _ms25, _cl25 = [], []
     TTS_PROC["run"] = {"id": st.get("ttsAcppModelId") or "higgs", "file": str(st.get("ttsAcppModel") or ""),
                        "fam": str(st.get("ttsAcppFamily") or "higgs_audio_tts"), "clean": _cl25,
                        # the lines' cleaner and the voice check it loaded (v3.99 patch3) - the cleaner on the CPU in the server beside it
-                       "line": line_clean_sig(cfg) if any(m.get("id") == LINE_CLEAN_ID for m in _ms25) or line_clean_place(cfg)[0] == "cpu" else "",
+                       "line": line_clean_sig(cfg) if any(m.get("id") == LINE_CLEAN_ID for m in _ms25) else "",
+                       # each model's hardware, and those the CPU server answers for (v3.99 patch4, item 1)
+                       "at": audio_at(cfg, "tts"), "cpu": [p["key"] for p in AUDIO_PARTS if p["srv"] == "tts" and audio_part_place(cfg, p["key"])[0] == "cpu"
+                                                          and not p.get("alone")] if ASR_PROC.get("pid") else [],
                        "check": next((m.get("family") for m in _ms25 if m.get("id") == VOICE_CHECK_ID), None)}
     tts_own_write(p.pid, port, exe, TTS_PROC["run"])   # so a restarted panel still knows (patch5)
     tts_clock_hold(uuid_ if be == "cuda" else "",       # a CPU run has no card to hold, a Vulkan one no nvidia-smi
@@ -80011,11 +80387,11 @@ class ProxyManager:
             except OSError as e:
                 if (h, p) not in self._mirror_said:
                     self._mirror_said.add((h, p))
-                    panel_log("[proxy] could not open server port %s:%d to the other PC (%s)" % (h, p, e))
+                    panel_log("[proxy] could not open server port :%d to the other PC (%s)" % (p, e))
                 continue
             self._mirrors[p] = srv
             threading.Thread(target=srv.serve_forever, daemon=True).start()
-            panel_log("[proxy] server port %s:%d open to the other PC -> 127.0.0.1:%d" % (h, p, p))
+            panel_log("[proxy] server port :%d open to the other PC -> 127.0.0.1:%d" % (p, p))
 
     def later(self, fn, *a, **k):
         """A record, written on a worker thread AFTER the request thread has
@@ -81662,7 +82038,7 @@ RELAY_AUDIO_KEYS = {
     "tts": frozenset((
         # the server: its TTS and model, its ports, its card, what it runs with
         "ttsAcppFamily", "ttsAcppModel", "ttsAcppModelId", "ttsServerPort", "ttsWrapperPort",
-        "ttsGpuId", "asrGpuId", "ttsAcppCpu", "ttsGpuClockHold", "ttsFreeRam", "acppVkSysmem", "acppVkNoIntDot", "ttsChunkChars",
+        "ttsGpuId", "asrGpuId", "cleanGpuId", "checkGpuId", "splitGpuId", "ttsAcppCpu", "ttsGpuClockHold", "ttsFreeRam", "acppVkSysmem", "acppVkNoIntDot", "ttsChunkChars",
         "ttsRunawayMode", "ttsRunawayRatio", "ttsAcppBusyMs",
         # the TTS page's other settings: Proxy TTS, SkyrimNet Ping, Audio Tags and their boards, thoughts, the player,
         # PTI and PME (not their prompts), the recogniser, the calibration's settings
@@ -81674,7 +82050,7 @@ RELAY_AUDIO_KEYS = {
         "ttsAsrLang", "ttsAsrItn", "ttsAsrHotwords", "ttsDict", "ttsDictIgnore", "ttsClean", "ttsAutoCal", "ttsAutoCalEvery", "ttsCalibThink", "ttsCalibThinkBudget",
         "ttsFixedTokPerChar", "ttsSamplers", "ttsAudioSpeed", "ttsPauseSpeed", "ttsPauseSkip", "ttsLineCleaner", "ttsLineCleanFile", "ttsLineClean", "lineCleanGpuId",
         "ttsVoiceCheck", "ttsVoiceCheckFam", "ttsVoiceCheckMin", "ttsSpeechRate", "ttsCalTermOpen")),
-    "sg": frozenset(("songFamily", "songModel", "songMix", "songPort", "songGpuId", "songBridgeOn", "songBridgePort",
+    "sg": frozenset(("songFamily", "songModel", "songMix", "songPort", "songGpuId", "songSepGpuId", "songVcGpuId", "songBridgeOn", "songBridgePort",
                      "songBridgeMime", "songBridgeVoice", "songMemSaver")),
     "lips": frozenset(("a2fPort", "a2fGpuId", "a2fCpu", "a2fAuto", "a2fHeld")),
 }
@@ -81933,6 +82309,10 @@ def redact_state(st):
     import copy
     st = copy.deepcopy(st)
     st.pop("rocmFound", None)                         # the places ROCm was found, by path (v3.98 patch32, the review)
+    st.pop("lanIp", None)                             # this PC's address (v3.99 patch4, item 8)
+    st.pop("audioWhy", None)                          # nothing is moved from a viewer, and a reason may name a folder (item 1)
+    for _b in st.get("audioBoxes") or []:
+        _b.pop("no", None)
     st.pop("runtimes", None)                          # the host's programs and their paths (v3.98 patch29)
     st["receipts"] = receipts_view(remote=True)       # the states alone (v3.98 patch60, item 10)
     st["verify"] = verify_view(remote=True)           # (v3.99)
@@ -82830,6 +83210,7 @@ PAGE = """<!doctype html>
           /* the three launch colours, declared once: the buttons wear them, and the Audio
              terminal's brackets since patch49 */
           --lc-llm:#ff5fd7; --lc-tts:#3ee6ff; --lc-sg:#a259ff; --lc-ls:#ff9f43;
+          --cpu:#f0d429;      /* the processor, wherever it is named (v3.99 patch4, item 2) - no card wears it */
           --acc:#b5f320; --ok:#3fdd78; --warn:#eab308; --err:#ef4444; --selglow:#000000;
           --warnglow:0 0 7px 2px rgba(234,179,8,.75);   /* the static amber glow: a hot box, an update waiting (v3.98 patch28) */
           --line:#2a2d34; }
@@ -83258,7 +83639,7 @@ PAGE = """<!doctype html>
                padding:5px 8px; font-size:14px; min-width:70px; max-width:280px; }
   .addcard { text-align:center; background:none; border:none; padding:0; }
   .provs { display:flex; flex-direction:column; gap:8px; margin-top:10px; }
-  .prov { display:flex; align-items:center; gap:9px; flex-wrap:wrap; background:#0d0f13;
+  .prov:not(.netbox) { display:flex; align-items:center; gap:9px; flex-wrap:wrap; background:#0d0f13;
           box-shadow:0 0 16px -1px rgba(0,0,0,.9); position:relative;
           border:none; border-radius:10px; padding:8px 52px 8px 10px; }
   .grip { color:#4a5162; letter-spacing:-2px; user-select:none; cursor:grab; padding:2px 4px; }
@@ -83294,7 +83675,7 @@ PAGE = """<!doctype html>
   .vramline .vwhere { border:1px solid #263043; border-radius:5px; padding:0 5px;
     font-size:10.5px; color:var(--dim); }
   .vramline .vwhere.vgpu { color:var(--ok); border-color:#24503a; }
-  .vramline .vwhere.vcpu { color:var(--warn); border-color:#4d4222; }
+  .vramline .vwhere.vcpu { color:var(--cpu); border-color:#4d4222; }
   .vramline .vwhere.vhost { color:#c8d2e4; border-color:#2c3546; }
   .vramline .vwhere.vdisk { color:#9fb4d6; border-color:#2a3550; border-style:dashed; }
   .vramline .vsub .vlab { padding-left:14px; }
@@ -83377,7 +83758,10 @@ PAGE = """<!doctype html>
              gap:20px; flex-wrap:wrap; }
   .netband + .netband { margin-top:64px; }
   /* a cluster per GPU: the GPU over its own servers, clusters side by side (patch35 item 14) */
-  .netband.netclus { gap:56px 64px; }
+  /* the hardware's clusters wrap among themselves; the audio column keeps its place beside them (v3.99 patch4, item 1) */
+  .netband.netclus { flex-wrap:nowrap; gap:56px 64px; }
+  .nethw { display:flex; flex-wrap:wrap; justify-content:center; align-items:flex-start; gap:56px 64px; min-width:0; }
+  @media (max-width:900px) { .netband.netclus { flex-wrap:wrap; } }
   .netclu { display:flex; flex-direction:column; align-items:center; }
   .netcrow { display:flex; justify-content:center; align-items:flex-start; gap:20px; margin-top:64px; }
   /* the servers with no GPU shown: a cluster with no box, at its line's foot - in line with a GPU's servers beside it
@@ -83392,9 +83776,23 @@ PAGE = """<!doctype html>
             padding:8px 12px; width:max-content; min-width:172px; box-sizing:border-box; cursor:grab;
             touch-action:none; user-select:none;
             transition:border-color .15s, box-shadow .15s, transform .1s; }
-  /* the audio servers on a GPU (patch35 item 13): each title lit in its colour while it runs */
+  /* the audio servers and their models (patch35 item 13; one column in the cards' band since v3.99 patch4, item 1): each title lit in
+     its server's colour while it is loaded on the hardware named over it */
+  .netaudone { flex:none; }
+  .netaudone .netcrow { margin-top:4px; }
   .netcol.netaud { gap:8px; align-items:stretch; }
-  .netbox.aud { cursor:default; min-width:172px; width:auto; }
+  .netbox.aud { min-width:172px; width:auto; padding:14px 12px 5px; }
+  .netbox.aud .nborig, .netbox.aud .nbhw { position:absolute; top:3px; font-size:9px; line-height:1; font-weight:600; }
+  .netbox.aud .nborig { right:11px; letter-spacing:.3px; color:#5eead4; text-shadow:0 0 4px #5eead48c; }
+  .netbox.aud .nbhw { left:12px; max-width:calc(100% - 54px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding-bottom:2px; }
+  .netbox.aud .nbaud { line-height:1.2; white-space:nowrap; }
+  /* a model under its server, joined to it */
+  .netbox.aud.part { margin-left:18px; min-width:154px; }
+  .netbox.aud.part .nbaud-t { font-size:12px; }
+  .netbox.aud.part::before { content:""; position:absolute; left:-11px; top:-9px; width:9px; height:calc(50% + 9px); pointer-events:none;
+    border-left:1.5px solid var(--nbc); border-bottom:1.5px solid var(--nbc); border-bottom-left-radius:6px; opacity:.55; }
+  .netbox.aud.part + .netbox.aud.part::before { top:calc(-50% - 8px); height:calc(100% + 8px); }
+  .netbox.aud.dragging::before { display:none; }
   .netbox .nbaud { display:flex; justify-content:space-between; align-items:baseline; gap:16px; }
   .netbox .nbaud-t { font-weight:600; font-size:12.5px; color:#e8ecf2; }
   .netbox .nbports { font-size:11px; white-space:nowrap; cursor:help; }
@@ -83475,6 +83873,9 @@ PAGE = """<!doctype html>
   .netdock, .netdock.over { box-shadow:none !important; }
   .netdock { border:none; border-radius:12px; padding:4px; transition:box-shadow .15s; }
   .netdock.over { border-color:var(--acc); box-shadow:0 0 15px rgba(77,163,255,.45); }
+  /* an audio box over hardware: it takes it, or it does not */
+  .netdock.over.yes { box-shadow:0 0 18px 2px var(--acc) !important; }
+  .netdock.over.no { box-shadow:0 0 18px 2px var(--err) !important; }
   .netpark { width:100%; }
   .netpark.over { outline:none; border-radius:12px; box-shadow:none; }
   /* trace glow: ramps up over 0.5s, pulses for 6s, fades out over the last 1s */
@@ -83489,14 +83890,11 @@ PAGE = """<!doctype html>
   .netbox.trace::after { content:""; position:absolute; left:-2px; top:-2px; right:-2px; bottom:-2px;
     border-radius:12px; pointer-events:none; will-change:opacity;
     box-shadow:0 0 14px 3px currentColor;
-    animation: netGlow 7.5s linear forwards; }
+    animation: netGlow 7.5s linear var(--trd, 0s) forwards; }
   .netbox.trace { color:var(--nbc, #b5f320); }
-  .netaud.trace .netbox.aud::after { content:""; position:absolute; left:-2px; top:-2px; right:-2px; bottom:-2px;
-    border-radius:12px; pointer-events:none; will-change:opacity; color:var(--nbc);
-    box-shadow:0 0 14px 3px currentColor; animation: netGlow 7.5s linear forwards; }
   .netline.trace { stroke:#b5f320 !important; will-change:opacity;
     filter:drop-shadow(0 0 5px rgba(181,243,32,.9));
-    animation: netGlow 7.5s linear forwards; }
+    animation: netGlow 7.5s linear var(--trd, 0s) forwards; }
   .slotgrid .card > .row { flex-wrap:wrap; gap:10px 16px; align-items:center; margin-bottom:4px; }
   .slotgrid .card .label { width:auto; max-width:100%; overflow-wrap:anywhere; }
   .slotgrid .card .path, .slotgrid .card .last { word-break:break-word; white-space:normal; margin:2px 0 6px; }
@@ -83524,7 +83922,9 @@ PAGE = """<!doctype html>
        position:relative; z-index:6; }
   .slotgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(430px,1fr)); gap:14px; align-items:start; }
   .slotgrid > .card { margin:0; }
-  .prov { gap:12px 14px !important; padding:12px 56px 12px 14px !important; }
+  /* THE CARDS ALONE (v3.99 patch4, item 3; the owner, 22 Dec 05:21: "for some reason the ports are not neatly positioned at the
+     side like the origin IDs"): Live Network's provider boxes are .prov too, and these kept 56 px free on their right */
+  .prov:not(.netbox) { gap:12px 14px !important; padding:12px 56px 12px 14px !important; }
   .prov .row, .prov > .row { align-items:center; }
   .prov .portchip { border:none !important; box-shadow:none !important; background:transparent;
                     padding:0 2px; color:var(--dim); }
@@ -83966,8 +84366,15 @@ PAGE = """<!doctype html>
   .tail .tl { display:block; min-height:1.5em; line-height:1.5em;
               white-space:pre-wrap; overflow-wrap:normal; word-break:normal; }
   /* the cap on record rows: fixed height, no clip - the glow halo stays whole and
-     the rhythm cannot move, whatever the row's insides try */
-  .tail .tl.one { height:1.5em; }
+     the rhythm cannot move, whatever the row's insides try. THE RECORDS' ALONE (v3.99 patch4, item 6): a report row in an
+     Audio terminal narrower than it folded inside this height, its second line over the box below */
+  .tail .tl.one.trec { height:1.5em; }
+  /* WHAT STANDS AT A ROW'S END STAYS ON IT (v3.99 patch4, item 5; the owner, 22 Dec 05:40: "can you also look into the request
+     button to be moved to the end of the row"): a spoken line and a branch row are blocks, so the button and the labels after one
+     began a line of their own. Side by side now, on the block's last line; the block folds, what follows it does not */
+  .tail .tl:has(> .spokenline + *), .tail .tl:has(> .brow + *) { display:flex; align-items:flex-end; }
+  .tail .tl > .spokenline, .tail .tl > .brow { min-width:0; }
+  .tail .tl > .refchip, .tail .tl > .wmarks { flex:0 0 auto; }
   /* a folded record: the head stays one line tall, the rest is a normal wrapping
      block that only exists when it is asked for. It carries no clip of its own -
      the row rules above forbid one because a clip slices the glow, and the head
@@ -84280,6 +84687,7 @@ PAGE = """<!doctype html>
 
   .gpupop .row { flex-wrap:nowrap; white-space:nowrap; }
   .gpupop .uuid { margin-left:6px; }
+  .gpupop .hwno { min-width:42px; box-sizing:border-box; }      /* the names in one line under each other (v3.99 patch4, item 4) */
   .gpupop { position:absolute; top:calc(100% + 14px); left:0; z-index:150; min-width:460px;
             background:rgba(4,6,9,.55); backdrop-filter:blur(4px) saturate(1.15); -webkit-backdrop-filter:blur(4px) saturate(1.15); border-radius:12px; padding:12px 14px; white-space:nowrap;
             box-shadow:0 14px 34px rgba(0,0,0,.6); }
@@ -84440,6 +84848,9 @@ PAGE = """<!doctype html>
              color:#2ef2ff; background:rgba(46,242,255,.10);
              border:1px solid rgba(46,242,255,.28); }
   .refchip:hover { background:rgba(46,242,255,.20); }
+  .ad { cursor:pointer; color:#7fd1ff; text-decoration:underline dotted; text-underline-offset:3px; border-radius:4px; }   /* a start line's address */
+  .ad:hover, .ad:focus-visible { text-shadow:0 0 9px #7fd1ff; outline:0; }
+  .ad.ok { color:var(--acc); text-shadow:0 0 9px var(--acc); text-decoration:none; }
   /* THE CAPITALS ON THE CHIP'S MIDDLE (v3.98 patch49, item 3; the owner 13 Dec 20:24: "those thinking buttons have the
      text off center vertically"): flex centres the font's line box - its ascent and descent - and a font's capitals stand
      above that box's middle, about 1 px high at the terminal's sizes. The chip trims its line to the capitals and the
@@ -85043,11 +85454,11 @@ PAGE = """<!doctype html>
   .lipsactrt { color:var(--dim); }
   .vramline.sgvram { box-shadow:0 0 12px 3px #000; }
   /* Run on CPU (v3.91 patch3): the switch and its words on one centre line, room between them,
-     the detected processor beside them in green */
+     the detected processor beside them in the processor's colour */
   .ttscpu { display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin:0 0 12px; }
   .ttscpu .swlab { display:inline-flex; align-items:center; gap:12px; margin:0; line-height:20px;
                    color:var(--txt); font-size:13.5px; }   /* over .set label's block */
-  .ttscpu-name { color:var(--ok); font-weight:600; line-height:20px; }
+  .ttscpu-name { color:var(--cpu); font-weight:600; line-height:20px; }
   /* its RAM pre-check (v3.91 patch7): green with room, red without, and the switch greyed */
   .ttsram { font-size:12.5px; line-height:20px; }
   .ttsram .ok { color:var(--ok); }
@@ -85265,6 +85676,7 @@ PAGE = """<!doctype html>
   .hubkind { font-size:11px; font-weight:700; }
   .hubk-finetune { color:#3fd68f; }
   .hubk-merge { color:#ffa94d; }
+  .hubk-exl3, .hubfield > span.hubk-exl3 { color:#f0a35e; }           /* an EXL3 checkpoint (v3.99 patch4, item 10) */
   .hubk-original, .hubfield > span.hubk-original { color:#c4a1ff; }   /* a decision model's kinds and mark (v3.98 patch5) */
   .hubfield > span.hubggml { color:#5eead4; }
   .hubmono { font-family:Consolas, ui-monospace, monospace; }
@@ -87048,7 +87460,7 @@ const PERM_TREE = {
       "The Converter's Python: a CPython of its own - python-build-standalone's, from github.com, checked against its release's SHA256SUMS, in llama.cpp-convert-py in the panel's folder - and an environment made from it, its packages from PyPI's file host - each file checked against the sha256 PyPI publishes for it - built beside the one in place and swapped in once it passes its test - a newer Python line in a folder of its version, the older one removed once the new one serves",
       "Calibration: Harvest reads your own session logs; Compose writes calibration texts; the imatrix and the Tests run llama.cpp's tools on this PC; a Test's files are packed only when you press Pack",
       "Clean: deletes the Converter's work files you tick, and nothing else",
-      "Hub › Models › Basalt: reads huggingface.co only when you press Search - the lists, and a few KiB of a pack's header for its row; Download fetches a .basalt pack, checked against the sha256 Hugging Face publishes, into the Models Folder. Hub › Converter › Basalt: Install / Update fetches Basalt's own converter for your Basalt's version - tools/convert, the tools/ files it imports and data/draft-vocab - from Basalt's repository on github.com, each file checked against its git id, into basalt-convert in the panel's folder; it runs with Basalt's Python as it ships, writing the pack into the Models Folder; Get fetches a base's checkpoint and drafter into the Converter Work Folder, each file checked; Math check writes basalt-math-check.py in the panel's folder and runs it with Basalt's Python; the Converter keeps its page (bconv-state.json) and its Build History (bconv-history.json) in the Converter Work Folder; Quality check runs Basalt's own basalt-bench on the pack, against a reference you choose, on one card, held as a Build's - it reads Hugging Face's listing of Basalt's published references and a few KiB of each one's header while it is open, Get now downloads one, checked against its sha256, into quality-refs in the Converter Work Folder, and a reference you add is copied there; a checkpoint's tensors on the Build's map: their headers and config.json read, nothing written; Basalt's Python's Install and Update from its card too, as on Runtimes; a checkpoint selected on the Build page, and again at Build: its files' headers read by Basalt's own converter code in Basalt's Python - nothing written in the checkpoint; where convert.py needs it, a view of the checkpoint - basalt-view beside its folder, its files hard-linked, nothing copied, renamed or deleted, removed after the Build or the check; a file the index names beside the shards linked there under a shard's name; File: Explorer on the pack's folder, the pack selected - nothing moved or changed",
+      "Hub › Models › Basalt: reads huggingface.co only when you press Search - the lists, and a few KiB of a pack's header for its row; Download fetches a .basalt pack, checked against the sha256 Hugging Face publishes, into the Models Folder. Hub › Converter › Basalt: Install / Update fetches Basalt's own converter for your Basalt's version - tools/convert, the tools/ files it imports and data/draft-vocab - from Basalt's repository on github.com, each file checked against its git id, into basalt-convert in the panel's folder; it runs with Basalt's Python as it ships, writing the pack into the Models Folder; Get fetches a base's checkpoint and drafter into the Converter Work Folder, each file checked; Get an EXL3 model reads two repositories' lists on huggingface.co only when you press List its sizes, and Download puts the one you pick into the Models Folder's EXL3 folder, each file checked; Math check writes basalt-math-check.py in the panel's folder and runs it with Basalt's Python; the Converter keeps its page (bconv-state.json) and its Build History (bconv-history.json) in the Converter Work Folder; Quality check runs Basalt's own basalt-bench on the pack, against a reference you choose, on one card, held as a Build's - it reads Hugging Face's listing of Basalt's published references and a few KiB of each one's header while it is open, Get now downloads one, checked against its sha256, into quality-refs in the Converter Work Folder, and a reference you add is copied there; a checkpoint's tensors on the Build's map: their headers and config.json read, nothing written; Basalt's Python's Install and Update from its card too, as on Runtimes; a checkpoint selected on the Build page, and again at Build: its files' headers read by Basalt's own converter code in Basalt's Python - nothing written in the checkpoint; where convert.py needs it, a view of the checkpoint - basalt-view beside its folder, its files hard-linked, nothing copied, renamed or deleted, removed after the Build or the check; a file the index names beside the shards linked there under a shard's name; File: Explorer on the pack's folder, the pack selected - nothing moved or changed",
       "Hub's Untagged RP models: each maker on the Makers list asked for its own models too, on Search, each answer kept a while"]],
     ["ENGINES AND RUNTIMES", [
       "TTS Samplers & Sampler Guide: reads model_specs/<family>.json inside your installed audio.cpp folder (read-only, no network); Audio Speed and Pause Speed change finished lines locally in memory with Python's standard library",
@@ -87111,7 +87523,7 @@ const PERM_TREE = {
   // THE HOST A CLIENT TRUSTS (v3.91 patch2): a branch of THIS panel's tree when this panel is a client
   trust: ["Only the one address named under Trust my host, with Remote Access on, and only the host panel itself - never a browser",
           "Reads this panel's Live Network, Server and Audio pages whole, to show them on its screen",
-          "Live Network: links and detaches - when its Client Settings allow it",
+          "Live Network: links and detaches - when its Client Settings allow it; an audio box\u2019s hardware, with Audio control on too",
           "Server cards: models, runtime parameters, launch, stop, add, remove - when its Client Settings allow it",
           "Audio: the TTS, Song Generator and Lip Sync servers' start and stop, their models from this panel's own lists, their ports, cards and settings - each when its Client Settings allow it",
           "Server Editor and Server Statistics: read-only",
@@ -88336,6 +88748,7 @@ const UG_ROUTES = {
   ips: function () { showTab("dashboard"); showDsub("setup"); ugFl("#card-ips"); },     // Proxy Setup draws it alone (v3.97 patch5)
   clients: function () { showTab("dashboard"); showDsub("setup"); ugFl("#card-peer"); },
   network: function () { showTab("network"); showNsub("host"); },
+  "net:audio": function () { UG_ROUTES.network(); ugFl(".netaudone"); },                 // the audio column (v3.99 patch4, item 1)
   gpus: function () { showTab("network"); showNsub("host"); ugFl("#card-gpus"); },
   netcli: function () { showTab("network"); showNsub("client"); },
   srvcli: function () { showTab("servers"); showSsub("client"); },
@@ -88510,7 +88923,7 @@ function ugPicture(k) {
     + ngLegend(UG_KEY.concat([["step", "the setup step that acts there"]]));
   if (k === "tts") return ngSvg(326,
     ngPc(20, 14, 920, 298, "ai", "The PC that runs the TTS", "with two PCs, SkyrimNet calls it across your network")
-    + ngChip(44, 74, 200, 76, "game", "Skyrim + SkyrimNet", ["Voice › Text-to-Speech:", "Zonos or Chatterbox,", "endpoint :7860"])
+    + ngChip(44, 74, 200, 76, "game", "Skyrim + SkyrimNet", ["Voice › Text-to-Speech:", "Higgs,", "endpoint :7860"])
     + ngChip(330, 74, 230, 76, "panel", "PandorumLLM TTS", ["Proxy TTS Port 7860", "translates for SkyrimNet"])
     + ngChip(650, 74, 170, 76, "", "audio.cpp server", ["port 1240", "your voice model"])
     + ngChip(846, 74, 70, 76, "gpu", "GPU", ["its own"])
@@ -90643,7 +91056,9 @@ function renderConvGuide() {
               + ', Basalt&#39;s own install brings it, whether one was installed before or not. Basalt&#39;s Python is on the same card, with its '
               + B("Install") + ' and ' + B("Update") + ' (Uninstall stays on Runtimes). On its Build page, ' + B("Converts") + ' means Basalt&#39;s own '
               + 'converter read the checkpoint&#39;s files, for the readers it can check before a Build; a file it would refuse beside the shards '
-              + 'goes into the Build&#39;s view under a shard&#39;s name.'])   // (v3.98 patch46; patch60, items 8, 13, 15 and 16)
+              + 'goes into the Build&#39;s view under a shard&#39;s name. Its second page, ' + B("GGUF, EXL3 → Basalt Converter") + ', makes a pack from a GGUF '
+              + 'or from an EXL3 model of Qwen4 35B A3B or Qwen3.8 Flash-Next: the EXL3 one needs a Basalt pack of the same model beside it, and its experts go '
+              + 'into the new pack as they are - EXL3&#39;s size and quality, at Basalt&#39;s speed.'])   // (v3.98 patch46; patch60, items 8, 13, 15 and 16)
           + '<div style="margin-top:6px">Both are needed only for safetensors models. A BF16 GGUF needs neither: it goes straight to quantizing.</div>')
         + hgStep(3, "Check the folders", 'On ' + gL("Settings › Folder Settings", "folders") + ':'
           + ugList([gL("Converter Work Folder", "folders:convWorkDir") + ' - everything the Converter keeps while it works: downloads, the BF16 work files, '
@@ -91522,7 +91937,8 @@ function renderHub() {
 const BCONV = { st: null, asked: 0, busy: false, tab: "build", pend: "",
                 form: { checkpoint: "", drafter: "", drafterRepo: "", withDrafter: "off", mlpNvfp4: "off", expertsMode: "", expertsMxfp8: "", head: "", dense: "",
                         pleQ: "", headI8: "off", layout: "off", expertStats: "", vision: "on", name: "", out: "" },
-                g: { gguf: "", sectionsFrom: "", vision: "", dspark: "", hfDir: "", bf16: "off", name: "", out: "" } };   // GGUF → Basalt's rows (v3.98 patch51)
+                g: { gguf: "", sectionsFrom: "", vision: "", dspark: "", hfDir: "", bf16: "off", ngram: "own", denseQ8: "", name: "", out: "" },   // GGUF, EXL3 → Basalt's rows (v3.98 patch51)
+                x: { on: false, id: "", branch: "", lists: {}, busy: false } };                       // an EXL3 model got from Hugging Face (v3.99 patch4, item 10)
 function bconvAsk() {
   if (BCONV.busy || pageIsRemote()) return;
   BCONV.busy = true; BCONV.asked = Date.now();
@@ -92238,7 +92654,7 @@ async function bconvFetch() {
 }
 // THE TWO PAGES' TAB ROW (v3.98 patch51, item 1): Build, and the GGUF → Basalt Converter
 function bconvTabs() {
-  return '<div class="subtabs" style="margin:2px 0 10px">' + [["build", "Build"], ["gguf", "GGUF \u2192 Basalt Converter"]].map(function (t) {
+  return '<div class="subtabs" style="margin:2px 0 10px">' + [["build", "Build"], ["gguf", "GGUF, EXL3 \u2192 Basalt Converter"]].map(function (t) {
     return '<button class="' + (BCONV.tab === t[0] ? "on" : "") + '" data-act="hubBcTab" data-id="' + t[0] + '">' + t[1] + '</button>';
   }).join("") + '</div>';
 }
@@ -92453,12 +92869,14 @@ function bcvHistHtml(S, busy) {
 // shown where the GGUF's reader takes it; the pack into the Models Folder, never over a file there
 function bggufPick(p) {              // a GGUF picked: its rows start as its reader takes them, its name and pack file from its own
   const G = (BCONV.st || {}).gguf, F = BCONV.g, s = G && G.sources.filter(function (x) { return x.path === p; })[0];
-  F.gguf = p; F.sectionsFrom = ""; F.vision = ""; F.dspark = ""; F.bf16 = "off";
+  F.gguf = p; F.sectionsFrom = ""; F.vision = ""; F.dspark = ""; F.bf16 = "off"; F.ngram = "own"; F.denseQ8 = "";
   if (s) { F.name = s.stem; F.out = s.stem + ".basalt"; }
 }
 function bggufRow(s) {
   const sel = BCONV.g.gguf === s.path, ok = !!s.reader;
-  const line = ['<span class="hubkind hubk-gguf">GGUF</span>', '<span>' + esc(s.arch || "no architecture") + '</span>', '<span>' + hubGb(s.bytes) + '</span>']
+  const x3 = s.kind === "exl3";                                   // (v3.99 patch4, item 10)
+  const line = ['<span class="hubkind hubk-' + (x3 ? 'exl3">EXL3' : 'gguf">GGUF') + '</span>', '<span>' + esc(x3 ? s.model : s.arch || "no architecture") + '</span>', '<span>' + hubGb(s.bytes) + '</span>']
+    .concat(x3 && s.bits ? ['<span>' + esc(s.bits) + '-bit</span>'] : [])
     .concat(s.parts > 1 ? ['<span>' + s.parts + ' parts</span>'] : []).concat(s.type ? ['<span>' + esc(s.type) + '</span>'] : []);
   return '<div class="hubrowx' + (sel ? " convsel" : "") + '"><div class="hubgrid" data-act="hubBgPick" data-id="' + esc(s.path) + '" title="select it">'
     + '<span class="convpick"><span class="hubdot"></span></span>'
@@ -92467,8 +92885,9 @@ function bggufRow(s) {
     + (ok ? "" : '<span class="hint convwhy">' + esc(s.why) + '</span>') + '</span></span></div></div>';
 }
 function renderBGguf(pane, S, g, busy) {
-  let h = bconvTabs() + bconvCard(S, "GGUF \u2192 Basalt Converter", "Basalt's own converter (convert.py --gguf) makes one .basalt pack from a GGUF of a model Basalt "
-      + "has a GGUF reader for, into the Models Folder. The GGUF's tensors go in as they are - nothing is quantized again. Run as Basalt ships it, with Basalt's Python, "
+  let h = bconvTabs() + bconvCard(S, "GGUF, EXL3 \u2192 Basalt Converter", "Basalt's own converter (convert.py --gguf, --exl3) makes one .basalt pack from a GGUF of a model Basalt "
+      + "has a GGUF reader for, or from an EXL3 checkpoint of Qwen4 35B A3B or Qwen3.8 Flash-Next, into the Models Folder. A GGUF's tensors and EXL3's experts go in as they "
+      + "are - they are not quantized again. Run as Basalt ships it, with Basalt's Python, "
       + "at the priority Build's Options set; its lines are kept in the session's basalt-convert log.", false);
   const G = S.gguf, F = BCONV.g;
   if (!G) { paint(pane, h + '<div class="card"><div class="hint">reading the Models Folder...</div></div>'); return; }
@@ -92483,21 +92902,38 @@ function renderBGguf(pane, S, g, busy) {
   const n = G.sources.filter(function (s) { return s.reader; }).length;
   h += '<div class="card hubsect"><div class="hubhead">' + instHead("Sources", "The Models Folder's GGUFs, read by their headers - a split model once, by its first part. "
       + "Basalt's converter has GGUF readers for Qwen3.8 Flash-Next and Qwen4 35B A3B (qwen4exp), DeepSeek V4.1 Flash (deepseek41), GLM-5.3 Flash (glm5-next), "
-      + "Hy4-flash (hy_v4_flash) and Inkling 2. Vision projectors (mmproj), drafter GGUFs and Basalt packs are picked in the rows below.")
-    + ' <span class="hint">GGUFs in the Models Folder - ' + G.sources.length + ' found, ' + n + ' Basalt’s converter reads</span></div>'
+      + "Hy4-flash (hy_v4_flash) and Inkling 2. Vision projectors (mmproj), drafter GGUFs and Basalt packs are picked in the rows below. EXL3 checkpoints - a folder each, "
+      + "with its config.json - of Qwen4 35B A3B and Qwen3.8 Flash-Next; a fine-tune has one only where its maker made it.")
+    + ' <span class="hint">GGUF and EXL3 models in the Models Folder - ' + G.sources.length + ' found, ' + n + ' Basalt’s converter reads</span>'
+    + '<button class="stop" data-act="hubBgX" data-id="open" aria-expanded="' + BCONV.x.on + '">Get an EXL3 model</button></div>' + (BCONV.x.on ? bggufExl3(G, busy) : "")
     + (G.sources.length ? '<div class="hublist" data-keep="bgListH"><div class="hubfit" style="--hubcols:24px minmax(max-content, 1fr) minmax(260px, 360px)">'
-      + '<div class="hubgrid hubth"><span></span><span>GGUF</span><span>Converts</span></div>' + G.sources.map(bggufRow).join("") + '</div></div>'
-      : '<div class="hint">No GGUF model in the Models Folder.</div>') + '</div>';
+      + '<div class="hubgrid hubth"><span></span><span>Model</span><span>Converts</span></div>' + G.sources.map(bggufRow).join("") + '</div></div>'
+      : '<div class="hint">No GGUF or EXL3 model in the Models Folder.</div>') + '</div>';
   // the rows: each one of convert.py's flags, where the GGUF's reader takes it
   const s = G.sources.filter(function (x) { return x.path === F.gguf; })[0], rd = s && s.reader ? G.readers[s.reader] : null;
   const sel = function (k, opts) { return '<select class="msel" data-act="hubBgForm" data-id="' + k + '">' + opts.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[2] || "") + (o[0] === F[k] ? " selected" : "") + '>' + esc(o[1]) + '</option>'; }).join("") + '</select>'; };     // labelled and coloured (item 4)
   const inp = function (k, w, ph, fit) { return '<input class="edit" data-act="hubBgForm" data-id="' + k + '" style="' + (fit ? bcvFitWidth(F[k], w) : ("width:" + w + "px")) + '"' + (fit ? ' oninput="bcvInputFit(this,' + w + ')"' : "") + ' value="' + esc(F[k]) + '"' + (ph ? ' placeholder="' + esc(ph) + '"' : "") + '>'; };
   const packs = rd ? G.packs.filter(function (p) { return rd.packs.indexOf(p.arch) >= 0; }) : [];
-  let rows = bconvRow("Source", "gguf", sel("gguf", [["", "— pick a GGUF —"]].concat(G.sources.map(function (x) { return [x.path, x.name + " \u00b7 " + (x.arch || "no architecture") + ", " + hubGb(x.bytes), modelOptAttrs(x.path, !!x.reader, x.why)]; }))),
-      "A split GGUF is named by its first part; the converter finds the others beside it")
+  const x3 = !!s && s.kind === "exl3";
+  let rows = bconvRow("Source", x3 ? "exl3" : "gguf", sel("gguf", [["", "— pick a model —"]].concat(G.sources.map(function (x) { return [x.path, x.name + " \u00b7 " + (x.model || x.arch || "no architecture") + ", " + hubGb(x.bytes), modelOptAttrs(x.path, !!x.reader, x.why)]; }))),
+      "A split GGUF is named by its first part; the converter finds the others beside it. An EXL3 model is its folder")
     + bconvRow("Architecture", "", s ? '<span class="chip"' + (rd ? "" : ' style="color:var(--err)"') + '>' + esc(s.arch || "-") + '</span> <span class="hint">'
-      + esc(rd ? "from its header - Basalt’s " + rd.label + " reader" : s.why) + '</span>' : '<span class="hint">-</span>', "");
-  if (rd) {
+      + esc(!rd ? s.why : x3 ? "from its config.json - " + s.model : "from its header - Basalt’s " + rd.label + " reader") + '</span>' : '<span class="hint">-</span>', "");
+  // EXL3 (v3.99 patch4, item 10): a base pack of the same model, the n-gram table's place, the dense projections' form
+  const bases = x3 ? G.packs.filter(function (p) { return s.bases.indexOf(p.path) >= 0; }) : [];
+  if (x3 && !bases.some(function (p) { return p.path === F.sectionsFrom; })) F.sectionsFrom = (bases.filter(function (p) { return p.parts < 2; })[0] || {}).path || "";
+  const base = bases.filter(function (p) { return p.path === F.sectionsFrom; })[0], ownTab = x3 && !s.needBase && !!s.ngram, baseTab = !ownTab || F.ngram === "base";
+  if (rd && x3) {
+    rows += bconvRow("Base pack", "sections-from", bases.length ? sel("sectionsFrom", bases.map(function (p) { return [p.path, p.name, packOptAttrs(p.path, p.parts < 2, p.parts > 1 ? "a pack in " + p.parts + " parts - --sections-from reads one file; Basalt’s resplit.py joins them" : "")]; }))
+          : '<select class="msel" disabled><option>no ' + esc(s.model) + ' pack in the Models Folder</option></select> <button class="mandybtn" data-act="hubBgX" data-id="base" title="Hub \u203a Models \u203a Basalt, at this model: its size and sha256 are said before anything is fetched">Get Basalt’s pack</button>',
+        "Needed. A Basalt pack of the same model: its tokenizer, drafter and vision go into the new pack as they are. The converter checks it is the same model. The new pack drafts with DFlash 2 alone: "
+        + "a published pack’s MTP layer cannot be taken over")
+      + bconvRow("N-gram table", "ngram-from-base", ownTab ? sel("ngram", [["own", "the EXL3 model’s own \u00b7 " + hubGb(s.ngram)], ["base", "from the base pack" + (base && base.ngram ? " \u00b7 " + hubGb(base.ngram) : "")]])
+          : '<select class="msel" disabled title="' + (s.needBase ? "Basalt cannot read this model’s own EXL3 table: its rows are another width" : "the EXL3 folder holds no table") + '"><option>from the base pack' + (base && base.ngram ? " \u00b7 " + hubGb(base.ngram) : "") + '</option></select>',
+        "A lookup table that sits in RAM or on the SSD, not in VRAM")
+      + bconvRow("Dense projections", "dense-q8-0", sel("denseQ8", [["", "Q6_K \u00b7 up to 6 bits"], ["q8", "Q8_0 \u00b7 larger, closer"]]),
+        "EXL3’s dense parts have no kernel in Basalt and are stored again in this form. Its experts are copied as they are");
+  } else if (rd) {
     rows += bconvRow("Drafter and vision from", "sections-from", sel("sectionsFrom", [["", packs.length ? "none" + (rd.slow ? " - no drafter in the pack" : "") : "no " + rd.label + " pack here"]]
         .concat(packs.map(function (p) { return [p.path, p.name + (p.label ? " \u00b7 " + p.label : ""), packOptAttrs(p.path, !(p.parts > 1), p.parts > 1 ? "a pack in " + p.parts + " parts - --sections-from reads one file; Basalt’s resplit.py joins them" : "")]; }))),
         "A Basalt pack of the same model in the Models Folder - its drafter and its vision sections copied into the new pack byte for byte. Its vocabulary must be the GGUF's; "
@@ -92513,12 +92949,19 @@ function renderBGguf(pane, S, g, busy) {
         "The folder of tencent/Hy4-flash with its LICENSE and config.json - a Hy4-flash pack needs it");
     if (rd.bf16) rows += bconvRow("Floats as BF16", "compat-bf16", swToggle(F.bf16 === "on", 'data-act="hubBgSwitch" data-id="bf16"'),
         "Basalt's converter's own words: “convert small projections stored in another form to BF16 (rounds)” - an F32 that is not exactly BF16, an F16 or a quantized one where the engine reads BF16");
+  }
+  if (rd) {
     rows += '<div style="grid-column:1/-1">' + bconvRow("Name", "name", inp("name", 300, "", true), "The name the pack carries") + '</div>'
       + '<div style="grid-column:1/-1">' + bconvRow("Pack file", "out", inp("out", 300, "a name ending in .basalt", true),
-        "Written into the Models Folder. A file already there is not overwritten - Convert says so; Verify reads it back against this GGUF") + '</div>';
+        "Written into the Models Folder. A file already there is not overwritten" + (x3 ? "" : " - Convert says so; Verify reads it back against this GGUF")) + '</div>';
   }
   h += '<div class="card set"><h3 class="hubh3">Model</h3><div class="pgrid" style="grid-template-columns:repeat(2,minmax(320px,1fr));gap:14px 28px;margin-top:10px">' + rows + '</div>';
-  if (rd) {
+  if (rd && x3) {
+    const tab = baseTab ? (base || {}).ngram || 0 : s.ngram, body = s.bytes + 1.7 * 1073741824, need = body + tab;
+    h += '<div class="hint" style="width:auto;margin-top:12px;line-height:1.7">' + (base ? 'The pack: about <b style="color:' + (need > G.free ? "var(--err)" : "var(--txt)") + '">' + hubGb(need) + '</b> - '
+        + hubGb(body) + ' of model and ' + hubGb(tab) + ' of n-gram table - into the Models Folder, ' + hubGb(G.free) + ' free there. The base pack is ' + hubGb(base.bytes) + '.<br>' : "")
+      + 'The experts go in as they are: their size and their quality are the EXL3 model’s.<br>An EXL3 pack runs on one card - Basalt refuses it on two - and Basalt-Ampere’s documents do not say whether it runs on an RTX 30 card.</div>';
+  } else if (rd) {
     const by = function (list, p) { return (list.filter(function (x) { return x.path === p; })[0] || {}).bytes || 0; };
     const need = s.bytes + (F.sectionsFrom ? 0 : by(G.vision, F.vision) + by(G.draft, F.dspark));
     h += '<div class="hint" style="width:auto;margin-top:12px;line-height:1.7">The pack: about <b style="color:' + (need > G.free ? "var(--err)" : "var(--txt)") + '">' + hubGb(need) + '</b>'
@@ -92527,12 +92970,51 @@ function renderBGguf(pane, S, g, busy) {
       + (rd.slow ? '<div class="hint" style="width:auto;margin-top:6px;color:var(--warn)">Basalt’s own words: "packs converted yourself are significantly slower than the official .basalt files."'
         + (F.sectionsFrom ? "" : " Without a pack above, this one has no drafter.") + '</div>' : "");
   }
-  const off = !rd || busy || !S.converter || !S.python.ok;
-  h += '<div class="row" style="gap:10px;margin-top:14px"><button class="mandybtn" data-act="hubBgGo" data-id="convert"' + (off || here ? " disabled" : "") + '>Convert</button>'
-    + (!rd || rd.dry ? '<button class="stop" data-act="hubBgGo" data-id="dry"' + (off || here ? " disabled" : "") + '>Check only <span class="pnolink">[dry-run]</span></button>' : "")
-    + '<button class="stop" data-act="hubBgGo" data-id="verify"' + (off || !here ? " disabled" : "") + ' title="the pack file read back against this GGUF - every section’s SHA-256 and every tensor’s bytes; writes nothing">'
-    + 'Verify <span class="pnolink">[verify]</span></button></div>';
+  const off = !rd || busy || !S.converter || !S.python.ok || (x3 && !base);
+  // the pack file there already, whole or by its first part (v3.99 patch4, item 11): asked below since patch51 and never set, so
+  // the page stopped as soon as a source was picked with everything installed
+  const outN = String(F.out || "").toLowerCase(), here = !!outN && G.packs.some(function (p) {
+    const n = convLeaf(p.path).toLowerCase(); return p.top && (n === outN || n === outN.replace(/[.]basalt$/, "-01.basalt")); });
+  h += '<div class="row" style="gap:10px;margin-top:14px"><button class="mandybtn" data-act="hubBgGo" data-id="convert"' + (off || here ? " disabled" : "")
+    + (here ? ' title="' + esc(F.out) + ' is in the Models Folder already: change Pack file' + (x3 ? "" : ", or Verify it") + '"' : x3 && rd && !base ? ' title="it needs a base pack: Get Basalt’s pack"' : "") + '>Convert</button>'
+    + ((rd ? rd.dry : !x3) ? '<button class="stop" data-act="hubBgGo" data-id="dry"' + (off || here ? " disabled" : "") + '>Check only <span class="pnolink">[dry-run]</span></button>' : "")
+    + (x3 ? "" : '<button class="stop" data-act="hubBgGo" data-id="verify"' + (off || !here ? " disabled" : "") + ' title="the pack file read back against this GGUF - every section’s SHA-256 and every tensor’s bytes; writes nothing">'
+    + 'Verify <span class="pnolink">[verify]</span></button>') + '</div>';
   paint(pane, h + bconvRunHtml(S, g) + '</div>');
+}
+// AN EXL3 MODEL FROM HUGGING FACE (v3.99 patch4, item 10): the two repositories keep one bitrate a branch. Asked when List is pressed
+function bggufExl3(G, busy) {
+  const X = BCONV.x, L = X.lists[X.id], m = (G.exl3 || []).filter(function (r) { return r.id === X.id; })[0];
+  const o = function (list, cur) { return list.map(function (r) { return '<option value="' + esc(r[0]) + '"' + (r[0] === cur ? " selected" : "") + '>' + esc(r[1]) + '</option>'; }).join(""); };
+  return '<div class="row" style="gap:10px;margin:10px 0 12px">'
+    + '<select class="msel" data-act="hubBgX" data-id="id">' + o([["", "— a model —"]].concat((G.exl3 || []).map(function (r) { return [r.id, r.label + " \u00b7 " + r.repo]; })), X.id) + '</select>'
+    + (L && L.rows ? '<select class="msel" data-act="hubBgX" data-id="branch">' + o([["", "— bits per weight —"]].concat(L.rows.map(function (r) { return [r.branch, r.bits + "-bit \u00b7 " + hubGb(r.bytes) + " \u00b7 " + r.branch]; })), X.branch) + '</select>'
+        + '<button class="mandybtn" data-act="hubBgX" data-id="get"' + (X.branch && !busy ? "" : " disabled") + '>Download</button>'
+      : '<button class="mandybtn" data-act="hubBgX" data-id="list"' + (X.id && !X.busy ? "" : " disabled") + '>' + (X.busy ? "Asking Hugging Face\u2026" : "List its sizes") + '</button>')
+    + '<span class="hint" style="width:auto">' + (L && L.error ? '<span style="color:var(--err)">' + esc(L.error) + '</span>' : 'Into the Models Folder, each file checked against what Hugging Face publishes.'
+        + (m && m.needBase ? ' Its own n-gram table (19.4 GiB) is left out: Basalt cannot use it.' : "")) + '</span></div>';
+}
+async function bggufX(id, val) {
+  const X = BCONV.x;
+  if (id === "open") X.on = !X.on;
+  else if (id === "id") { X.id = val; X.branch = ""; }
+  else if (id === "branch") X.branch = val;
+  else if (id === "base") {                                         // Hub › Models › Basalt, at the source's model
+    const G = (BCONV.st || {}).gguf, s = G && G.sources.filter(function (x) { return x.path === BCONV.g.gguf; })[0];
+    const r = s && (G.exl3 || []).filter(function (x) { return x.id === s.arch; })[0];
+    HB_ENG.models = "basalt"; BHUB.name = r ? r.repo.split("/")[1].replace(/-exl3$/, "") : ""; UG_ROUTES.hub();
+    return;
+  } else if (id === "list") {
+    X.busy = true; renderBConv();
+    const r = await post("/api/basalt-conv", { action: "exl3List", id: X.id });
+    X.busy = false; X.lists[X.id] = r && !r.__refused ? r : { error: "the panel did not answer" };
+  } else if (id === "get") {
+    const r = await post("/api/basalt-conv", { action: "exl3Get", id: X.id, branch: X.branch });
+    if (!r || r.error || r.__refused) { uiAlert((r && r.error) || "the panel did not answer"); return; }
+    installSet("bconv", { running: true, what: "bconv", page: "bconv", parts: X.id + "@" + X.branch, pct: 0, step: "starting...", error: "", done: false });
+    higgsPoll(); bconvAsk();
+  }
+  renderBConv();
 }
 async function bggufGo(how) {
   const r = await post("/api/basalt-conv", Object.assign({ action: "build", from: "gguf", dry: how === "dry", verify: how === "verify" }, BCONV.g));
@@ -92557,12 +93039,12 @@ async function bconvGo() {
   installSet("bconv", { running: true, what: "bconv", page: "bconv", parts: "", pct: 0, step: "Building the pack", error: "", done: false });
   higgsPoll(); bconvAsk();
 }
-// a GGUF found on Hugging Face, into the Models Folder through the Hub's own download - then on the GGUF → Basalt Converter
+// a GGUF found on Hugging Face, into the Models Folder through the Hub's own download - then on the GGUF, EXL3 → Basalt Converter
 async function bcvGetGguf() {
   const s = BCV.sel;
   if (!s || !s.hf || s.kind !== "gguf") return;
   if (!await uiConfirm("Download " + convLeaf(s.file) + " of " + s.hf + " into the Models Folder? Each part is checked against the sha256 Hugging Face publishes; "
-      + "it is then on the GGUF \u2192 Basalt Converter.", { okLabel: "Download" })) return;
+      + "it is then on the GGUF, EXL3 \u2192 Basalt Converter.", { okLabel: "Download" })) return;
   const r = await post("/api/hub-llm", { action: "download", repo: s.hf, pick: s.file });
   if (r && r.error) { uiAlert(r.error); return; }
   installSet("hub", r && r.joined ? { parts: r.parts }
@@ -93714,6 +94196,7 @@ function hubAct(d, el, ev) {
   if (d.act === "hubBcMx") { BCONV.form.expertsMode = ["none", "layers", "all"].indexOf(id) >= 0 ? id : "none"; renderBConv(); return true; }   // (v3.98 patch60, item 14)
   if (d.act === "hubBcTab") { BCONV.tab = id === "gguf" ? "gguf" : "build"; bconvAsk(); renderBConv(); return true; }      // (v3.98 patch51, item 1)
   if (d.act === "hubBgPick") { bggufPick(id); renderBConv(); return true; }
+  if (d.act === "hubBgX") { if (["id", "branch"].indexOf(id) < 0) bggufX(id); return true; }
   if (d.act === "hubBgSwitch") { BCONV.g[id] = BCONV.g[id] === "on" ? "off" : "on"; renderBConv(); return true; }
   if (d.act === "hubBgGo") { bggufGo(id); return true; }
   if (d.act === "hubBcBuild") { bconvGo(); return true; }
@@ -100332,6 +100815,31 @@ function drawSegs(segs, pane) {
    (v3.76 patch6) */
 const REF_L = String.fromCodePoint(0x27E8), REF_R = String.fromCodePoint(0x27E9);
 const REF_RX = new RegExp(" *" + REF_L + "([a-z]+):([^" + REF_R + "]{1,64})" + REF_R + " *$");
+// A START LINE'S ADDRESSES (v3.99 patch4, item 8): each local one as a button that copies it, and behind one marked open to the
+// network this PC's own, from the page's state - the log and a viewer hold the local one alone. Taken off the line before its
+// painter reads it, a character of ours in its place, and put back into what the painter made: one reader for every terminal
+const AD_RX = new RegExp("(http://)?(127[.]0[.]0[.]1|0[.]0[.]0[.]0):([0-9]{2,5})( *" + REF_L + "lan:[0-9]{2,5}" + REF_R + ")?", "g");
+const AD_CH = String.fromCharCode(0xE0A7);
+function adBtn(a) { return '<span class="ad" role="button" tabindex="0" title="click to copy" data-act="copyAddr" data-addr="' + esc(a) + '">' + esc(a) + '</span>'; }
+function adTake(line) {
+  const ip = String((typeof state !== "undefined" && state && state.lanIp) || ""), got = [];
+  const text = String(line).split(AD_CH).join("").replace(AD_RX, function (m, s, h, p, l) {
+    got.push(adBtn((s || "") + h + ":" + p) + (l && /^[0-9.]{7,15}$/.test(ip) ? " (" + adBtn((s || "") + ip + ":" + p) + ")" : ""));
+    return AD_CH;
+  });
+  return { line: text, draw: function (html) { let i = 0; return got.length ? String(html).split(AD_CH).map(function (x) { return (i ? got[i++ - 1] || "" : (i++, "")) + x; }).join("") : html; } };
+}
+function adCopy(el) {
+  if (el.classList.contains("ok")) return;
+  copyText(el.dataset.addr, function () {
+    const w = el.getBoundingClientRect().width;
+    el.classList.add("ok"); el.style.cssText = "display:inline-block;min-width:" + Math.round(w) + "px"; el.textContent = "copied";
+    setTimeout(function () { el.classList.remove("ok"); el.style.cssText = ""; el.textContent = el.dataset.addr; }, 900);
+  });
+}
+document.addEventListener("keydown", function (e) {
+  if ((e.key === "Enter" || e.key === " ") && e.target.classList && e.target.classList.contains("ad")) { e.preventDefault(); adCopy(e.target); }
+});
 /* what each kind is called, and what opens it */
 const REF_KIND = {
   dlg:   { label: "Request",   term: "dashboard" },
@@ -102874,9 +103382,9 @@ function paintTail(which, text, elOv, pane) {
       // A chip rather than a hooked word: the line holds a mood icon, a character
       // name and the words themselves, and a cast name is a colour, not a link.
       // (v3.76 patch15)
-      const _r = refTake(l, "tts");
+      const _a = adTake(l), _r = refTake(_a.line, "tts");
       // a finished song's name is a play button in this terminal (patch21)
-      return tailSongLinks(paintSpoken(_r.line, "tts")) + (_r.kind ? refChip(_r.kind, _r.id) : "");
+      return _a.draw(tailSongLinks(paintSpoken(_r.line, "tts"))) + (_r.kind ? refChip(_r.kind, _r.id) : "");
     }, "tts", true, termGlyphsFor(el)));
     termFollow(el, stickT, keepT);
     return;
@@ -103297,7 +103805,7 @@ const HELPER_STEPS = [
                       + gl("User Guide › Network Guide", "net") + " shows every setup step by step."],
     ok: st => { const s = (st && st.settings) || {}; return s.onePC === false ? !!(s.panelIp && s.remoteIp) : !!s.panelIp; } },
   { id: "gpus", label: "GPUs detected + enabled", page: "network", el: ".gputitle,[data-act=gpuToggle]",
-    bullets: st => ["In Live Network open " + gl("PC GPUs", "gpus") + " and press Detect GPUs.",
+    bullets: st => ["In Live Network open " + gl("Hardware", "gpus") + " and press Detect GPUs.",
                     "Make sure every card you want to use is enabled - they are pinned by UUID."],
     ok: st => (st.gpus || []).some(g => g.enabled !== false && g.uuid) },
   { id: "server", label: "Server set up with a model", page: "slots", el: ".slotgrid",
@@ -103310,6 +103818,7 @@ const HELPER_STEPS = [
   // or this host's providers on its Active clients' servers (v3.97 patch6)
   { id: "network", label: "Live Network complete", page: "network", el: ".netbox",
     bullets: st => ["In " + gl("Live Network", "network") + " link each server to a GPU, then drop providers into the server box that should run them - or press Recommended setup to have it done for you.",
+                    "The audio boxes beside the cards name what runs each: drag one onto a card or the CPU to change it. A server takes its models with it, but for those with hardware of their own; it counts from its next start.",
                     "A host whose providers run on its Active clients' servers is done too - " + gl("Live Network › Client", "netcli") + " shows them.",
                     "A provider placed on another panel shows \U0001F517 Host or \U0001F517 Client N and can't be placed here: SkyrimNet holds each provider once."],
     ok: st => {
@@ -103977,11 +104486,12 @@ function stackPaint() {
   if (!el) return;
   const NL = String.fromCharCode(10);
   const tg = termGlyphsFor(el);
-  el.innerHTML = String(window.__stackTxt || "").split(NL).map(function(ln) {
+  el.innerHTML = String(window.__stackTxt || "").split(NL).map(function(l0) {
+    const _a = adTake(l0), ln = _a.line;
     // a stamp is exactly "[HH:MM:SS]" - 10 chars, colons at 3 and 6
     if (ln.charAt(0) === "[" && ln.charAt(3) === ":" && ln.charAt(6) === ":" && ln.charAt(9) === "]")
-      return tg('<span style="color:#4da3ff">' + esc(ln.slice(0, 10)) + '</span>' + esc(ln.slice(10)));
-    return tg(esc(ln));
+      return _a.draw(tg('<span style="color:#4da3ff">' + esc(ln.slice(0, 10)) + '</span>' + esc(ln.slice(10))));
+    return _a.draw(tg(esc(ln)));
   }).join(NL);
   if (window.__stackOpen) el.style.display = "block";
 }
@@ -104056,9 +104566,10 @@ function srvTermPaint() {
   el.innerHTML = SRVT.notes.map(function (x) {
     const d = new Date((x.at || 0) * 1000);
     const cls = "nt nt-" + esc(x.kind) + (x.open ? " nt-open" : "") + (srvTermPulseDue(x) ? " nt-pulse" : "");
-    return tg('<span class="' + cls + '" data-nid="' + x.id + '" data-sid="' + esc(x.sid) + '">['
-      + two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds()) + "] " + esc(x.label) + " - " + esc(x.text)
-      + srvTermEdits(x.edits) + '</span>' + (x.n > 1 ? ' <span class="nt-n">x' + x.n + '</span>' : ""));
+    const _a = adTake(x.text);
+    return _a.draw(tg('<span class="' + cls + '" data-nid="' + x.id + '" data-sid="' + esc(x.sid) + '">['
+      + two(d.getHours()) + ":" + two(d.getMinutes()) + ":" + two(d.getSeconds()) + "] " + esc(x.label) + " - " + esc(_a.line)
+      + srvTermEdits(x.edits) + '</span>' + (x.n > 1 ? ' <span class="nt-n">x' + x.n + '</span>' : "")));
   }).join(String.fromCharCode(10));
   listKeepApply(el);
   if (atEnd) el.scrollTop = el.scrollHeight;
@@ -104998,36 +105509,27 @@ function renderTtsGuide() {
         + 'panel finds <code>audiocpp_server.exe</code> in that folder or below it. The Download puts the model in the '
         + 'TTS Models Folder and selects it.<br><br>'
         + 'On ' + gL("Audio › TTS", "tts") + ', with ' + gL("TTS", "tts:ttsAcppFamily") + ' set to the model you downloaded:<br><br>'
-        + '&bull; ' + gL("GPU", "tts:ttsGpuId") + ' - the card to use. Pick one your language models are not on.<br>'
+        + '&bull; ' + gL("GPU", "tts:ttsGpuId") + ' - the card to use. Pick one your language models are not on - here, or by dragging the TTS&#39;s box '
+        + 'onto it in ' + gL("Live Network", "net:audio") + '. Each model beside it has a GPU menu and a box of its own.<br>'
         + '&bull; ' + gL("Proxy TTS Port", "tts:ttsWrapperPort") + ' - what SkyrimNet will talk to; 7860 by default.<br><br>'
         + 'Press <b>Start TTS</b>. The terminal should show one CUDA device, then the model loading, '
         + 'then a line saying it is listening.')
 
+    // SKYRIMNET'S HIGGS ENGINE (v3.99 patch4, item 7; the owner, 22 Dec 05:57: "the right choice would be to use Higgs"): it writes its
+    // own audio-tag prompt for the dialogue model, so nothing is pasted and no backend is a trade-off
     + hgStep("4", "Point SkyrimNet at the panel",
-        'In SkyrimNet, <b>Voice › Text-to-Speech</b>, endpoint '
-        + '<code>http://&lt;this-pc&gt;:7860</code>. Then pick the backend, and there is a real '
-        + 'trade-off:<br><br>'
-        + '&bull; <b>Zonos</b> - SkyrimNet sends the reference voice at 22050 Hz, so the clone is '
-        + 'closer. No audio tags.<br>'
-        + '&bull; <b>Chatterbox</b> - 16000 Hz, so a slightly coarser clone, but it is the <b>only</b> '
-        + 'backend with audio tags. Pick this if you want emotion and pauses.<br><br>'
-        + 'XTTS will not work either way: it speaks its own protocol, not the one the panel serves.')
+        'In SkyrimNet, <b>Voice › Text-to-Speech</b>: set <b>TTS Engine</b> to <b>Higgs</b> and its endpoint to '
+        + (/^http:[/][/][0-9.]+:[0-9]+$/.test(audPorts("tts").addr) ? adBtn(audPorts("tts").addr) : '<code>http://&lt;this-pc&gt;:7860</code>')
+        + '. Higgs is the choice whichever TTS runs here: the panel puts each line into the form that TTS reads. An older SkyrimNet with no '
+        + 'Higgs in its list: Chatterbox.<br><br>'
+        + 'XTTS does not work: it speaks its own protocol, not the one the panel serves.')
 
     + hgStep("5", "Audio tags, if you want them",
-        'Higgs acts on tags written into a line - fear, whispering, a pause, a laugh. Getting them '
-        + 'there needs <b>three</b> things, and it does nothing with any one missing.<br><br>'
-        + '<b>1. Chatterbox as the TTS system,</b> as above. It is the only backend with an audio-tag '
-        + 'feature and an allowed list.<br><br>'
-        + '<b>2. Turn audio tags on</b> in the Chatterbox settings, and paste the allowed tags into '
-        + 'Advanced settings, one per line. Anything not on that list is dropped by SkyrimNet before '
-        + 'it reaches the panel.<br><br>'
-        + '<b>3. Tell your dialogue model to write them,</b> via a final-instructions prompt.<br><br>'
-        + 'Then set ' + gL("Audio Tags", "tts:ttsTags") + ' on the TTS page to <i>Pass them to the engine</i>. SkyrimNet '
-        + 'removes angle brackets and pipes from every line, so the model writes '
-        + '<code>[EMOTION-FEAR]</code> and the panel turns that back into what Higgs expects. '
-        + 'The panel invents nothing - if your prompt writes no tags, this setting changes nothing.'
-        + '<br><br>A worked set of the allowed list and the prompt is published here:'
-        + hgCode("https://github.com/cleanestpoison/higgs3-tts-skyrimnet"))
+        'Emotions, whispering, a laugh, a change of pitch. Two switches:<br><br>'
+        + '<b>1. In SkyrimNet,</b> turn audio tags on in the Higgs tab. SkyrimNet then tells your dialogue model which tags to write; you add '
+        + 'no prompt of your own.<br><br>'
+        + '<b>2. Here,</b> set ' + gL("Audio Tags", "tts:ttsTags") + ' on the TTS page to <i>Pass them to the engine</i>. A tag the TTS cannot '
+        + 'act on is taken out, never read aloud.')
 
     + hgStep("6", "Getting a good voice",
         '<b>Keep the reference short.</b> Six to ten seconds clones as well as a minute and uses far '
@@ -106907,12 +107409,26 @@ function gpuMenuOpts(cur) {
   return menuOpts(g.map(function (x) { return [x.id, gpuText(x) + (x.uuid ? "   " + x.uuid : "")]; }), cur,
                   g.length ? { value: g[0].id, by: "automatic" } : { label: "Automatic - the first card the driver reports" });
 }
-// AUDIO TRANSCRIPTION'S CARD (v3.98 patch56, item 20): the TTS's card first, marked, then the others, then the CPU
-function asrGpuOpts(st, cur) {
-  const g = ((state && state.gpus) || []).filter(x => x.enabled !== false), tid = (st || {}).ttsGpuId || (g[0] || {}).id || "";
-  const t = g.filter(x => x.id === tid);
-  return menuOpts(t.concat(g.filter(x => x.id !== tid)).map(x => [x.id, gpuText(x)]).concat([["cpu", "CPU - its own small audio.cpp server"]]),
-                  cur || "", tid ? { value: tid, by: "same as the TTS" } : { label: "Same as the TTS" });
+// AN AUDIO MODEL'S HARDWARE (v3.98 patch56, item 20: Audio Transcription's alone; every model's since v3.99 patch4, item 1): its
+// server's own first, marked, then the other cards, then - in the TTS server - the CPU. What the server says it cannot take is greyed
+function audGpuOpts(key, srv, cur) {
+  const st = (state && state.settings) || {}, b = audBox(key), s = audBox(srv), no = (b && b.no) || {};
+  const g = ((state && state.gpus) || []).filter(x => x.enabled !== false || x.id === cur), own = s ? s.at : st[srv === "song" ? "songGpuId" : "ttsGpuId"] || (g[0] || {}).id || "";
+  const off = v => v !== cur && no[v] ? ' disabled title="' + esc(no[v]) + '"' : "";
+  const as = srv === "song" ? "the Song Generator" : "the TTS";
+  return menuOpts(g.filter(x => x.id === own).concat(g.filter(x => x.id !== own)).map(x => [x.id, gpuText(x), off(x.id)])
+      .concat(srv === "song" ? [] : [["cpu", cpuOn() || cur === "cpu" ? "CPU" + (key === "split" ? "" : " - its own small audio.cpp server") : "CPU - off in Live Network \u203a Hardware",
+                                      cpuOn() || cur === "cpu" ? off("cpu") : " disabled"]]),
+                  cur || "", own ? { value: own, by: "same as " + as } : { label: "Same as " + as });
+}
+function audGpuRow(key, set, title, tip) {
+  const st = (state && state.settings) || {}, song = set.indexOf("song") === 0, cur = String(st[set] || "");
+  const onCpu = !song && String(st.ttsAcppCpu || "off") === "on" && key !== "split";
+  const why = onCpu ? "Run on CPU is on - the models in the TTS server run there with it" : ((state && state.audioWhy) || {})[key] || "";
+  return ttsTitle(title, tip)
+    + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="' + (song ? "song-" : "tts-") + set + '" data-act="audGpu" data-k="' + set + '" data-hostonly'
+    + (why ? ' disabled title="' + esc(why) + '"' : "") + '>' + audGpuOpts(key, song ? "song" : "tts", cur) + '</select>'
+    + (cur && !why ? '<span class="punset" data-act="gpuAuto" data-k="' + set + '" title="back to the ' + (song ? "Song Generator" : "TTS") + '\u2019s card">\u21ba</span>' : "") + '</div>';
 }
 function gpuAutoBtn(k, cur) {
   return cur ? '<span class="punset" data-act="gpuAuto" data-k="' + k + '" title="back to automatic: the first card the driver reports">↺</span>' : "";
@@ -107319,17 +107835,15 @@ function asrModelRow(st) {
         + 'audio.cpp, or choose another transcription model</div>' : "");
 }
 // THE LINES' CLEANER: its file and its card (v3.99 patch3, item 17) - greyed, with why, while it is Disabled or not downloaded
-function lineCleanRows(st, cpuOff) {
+function lineCleanRows(st) {
   const c = cleanState(), L = c.line || {}, t = cleanTool(), why = L.why || "", off = why ? ' disabled title="' + esc(why) + '"' : "";
   return ttsTitle("Voice Cleaner model", "The file of the cleaner chosen at the top that the lines go through. Loaded with the TTS server while the Voice Cleaner switch under Speech Speed is on.")
     + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="tts-lineCleanFile" data-act="ttsSet" data-k="ttsLineCleanFile" data-hostonly' + off + '>'
     + (!t || !L.file ? '<option value="" selected>(' + esc(t ? t.label + " is not downloaded" : "Voice Cleaner is Disabled") + ')</option>'
        : (t.files || []).map(f => '<option value="' + esc(f.name) + '"' + (f.here ? "" : " disabled") + (f.name === L.file ? " selected" : "") + '>'
            + esc(t.label + " \u00b7 " + toolFileName(f)) + (f.here ? "" : " - not downloaded") + '</option>').join("")) + '</select></div>'
-    + ttsTitle("GPU for Voice Cleaner", "The card the cleaner runs on. Same as the TTS keeps it in the TTS server. Another card: the same server, the model on that card. "
+    + audGpuRow("line", "lineCleanGpuId", "GPU for Voice Cleaner", "The card the cleaner runs on. Same as the TTS keeps it in the TTS server. Another card: the same server, the model on that card. "
         + "CPU: a small audio.cpp server of its own - every line waits for it.")
-    + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="tts-lineCleanGpuId" data-act="lineCleanGpu" data-hostonly' + (cpuOff || off) + '>'
-    + asrGpuOpts(st, st.lineCleanGpuId) + '</select>' + (st.lineCleanGpuId ? '<span class="punset" data-act="gpuAuto" data-k="clean" title="back to the TTS\u2019s card">\u21ba</span>' : "") + '</div>'
     + (L.on && c.running && !L.loaded ? '<div class="hint chkmsg" style="color:var(--warn)">the TTS server runs without this cleaner - Stop and Start it to load it</div>' : "");
 }
 // THE TTS SERVER FIELD'S MENUS ONE WIDTH (v3.98 patch58, item 1, the owner: "make the reference width the one that current "GPU"
@@ -107339,7 +107853,7 @@ function ttsServerWidths() {
   const ref = $("tts-ttsGpuId"), rw = ref && ref.parentNode;
   const w = rw && rw.classList && rw.classList.contains("selwrap") ? rw.offsetWidth : 0;
   if (!w) return;
-  ["tts-ttsAcppModel", "tts-asrSel", "tts-asrGpuId", "tts-lineCleanFile", "tts-lineCleanGpuId"].forEach(function (id) {
+  ["tts-ttsAcppModel", "tts-asrSel", "tts-asrGpuId", "tts-lineCleanFile", "tts-lineCleanGpuId", "tts-cleanGpuId", "tts-checkGpuId", "tts-splitGpuId"].forEach(function (id) {
     const s = $(id), wr = s && s.parentNode;
     if (!wr || !wr.classList || !wr.classList.contains("selwrap") || wr.style.width === w + "px") return;
     wr.style.width = w + "px";
@@ -107891,6 +108405,9 @@ function ttsModelHint() {
 // tick, which replaced the terminal element several times a minute: its text
 // vanished until the next fetch, its resized height went back to the default, and
 // the whole page flickered. Nothing here changing means nothing to redraw.
+function audSig(srv) {
+  return JSON.stringify([((state && state.audioBoxes) || []).filter(b => b.srv === srv).map(b => [b.key, b.at, b.own, b.no]), (state && state.audioWhy) || {}]);
+}
 function ttsPaneSig() {
   if (!state) return "";
   const st = state.settings || {};
@@ -107908,7 +108425,7 @@ function ttsPaneSig() {
   // pane over once a second for two numbers.
   const g = installFor("tts"), f = state.higgsFound || {};
   return JSON.stringify([keys.map(k => [k, st[k]]), state.ttsServer, state.ttsWrap,
-                         (state.gpus || []).map(g2 => g2.id), ttsBusy,
+                         (state.gpus || []).map(g2 => [g2.id, g2.enabled]), cpuOn(), audSig("tts"), ttsBusy,
                          ttsModels === null ? -1 : ttsModels.length,
                          [!!g.running, !!g.done, String(g.error || ""),
                           String(g.warn || ""), String(g.engine || ""),
@@ -107931,7 +108448,7 @@ function songPaneSig() {
   return [s.family, s.mix, s.size, s.present, s.dir, s.modelsDir, s.outDir, s.port, (s.disk || []).map(d => d.fam + d.id).join(","), (state.settings || {}).dirUnlocked,
           e.state, e.version, (s.packs || []).map(p => p.present).join(""),
           sv.state, sv.pid, sv.stopping, sv.died, sv.note,   // not the VRAM figures: #songvram ticks alone (patch45)
-          JSON.stringify((state && state.songTools) || {}),   // Seed-VC arriving redraws the page (patch30)
+          JSON.stringify((state && state.songTools) || {}), audSig("song"),   // Seed-VC arriving redraws the page (patch30), and a card moved
           JSON.stringify((state && state.songPanel) || {}),   // In-game song settings (v3.98 patch17)
           installFor("song").what, installFor("song").running, installFor("song").done, installFor("song").error,
           (state.songJob || {}).running, (state.songJob || {}).out, (state.songJob || {}).error,
@@ -108679,6 +109196,9 @@ function songServerSect() {
     + ttsTitle("GPU for the song server", "Pinned by UUID, so a reboot cannot move it.")
     + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="song-songGpuId" onchange="saveSong()">'
     + gpuMenuOpts(String((state.settings || {}).songGpuId || "")) + '</select>' + gpuAutoBtn("song", (state.settings || {}).songGpuId) + '</div>'
+    // its two models' cards (v3.99 patch4, item 1): one song server, so no CPU for either
+    + audGpuRow("sep", "songSepGpuId", "GPU for Voice Extractor", "The card the model that takes a song\u2019s vocals out runs on, in the song server. Not the CPU: one server runs one build.")
+    + audGpuRow("vc", "songVcGpuId", "GPU for Voice Converter", "The card the model that sings a song again in a voice runs on, in the song server. Not the CPU: one server runs one build.")
     + '<label>SG Server Port</label><div class="row" style="flex-wrap:nowrap">'
     + '<input class="txt" id="song-songPort" onchange="saveSong()" value="' + esc(s.port || "7861") + '" style="max-width:120px"></div>'
     + '<div class="row" style="gap:10px;align-items:center;margin-top:10px">'
@@ -108931,7 +109451,7 @@ function lipsAllocLine() {
   const onCpu = a.pid ? String(a.device || "").indexOf("CPU") === 0 : sel === "cpu";       // off Windows it runs on the CPU too
   const what = onCpu ? "the CPU - " + esc(((state && state.cpu) || {}).name || "this PC's processor")
     : g ? esc(gpuText(g, " ")) : "DirectML's default adapter";
-  return '<span class="alloclink" style="color:var(--ok);font-weight:600">' + (a.pid ? "Running on " : "Runs on ") + what + '</span>'
+  return '<span class="alloclink" style="color:var(--' + (onCpu ? "cpu" : "ok") + ');font-weight:600">' + (a.pid ? "Running on " : "Runs on ") + what + '</span>'
     + (a.pid && a.device ? ' <span class="hint" style="width:auto">' + esc(a.device) + (a.how === "name" ? ', matched by name' : '') + '</span>' : '')
     + (a.pid && sel !== lipsSel() ? ' <span class="hint" style="width:auto;color:var(--warn)">the card chosen now applies at the next start</span>' : '');
 }
@@ -109174,7 +109694,8 @@ function renderLips(force) {
     + esc(st.a2fModelsDir || "") + '">' + pathRowBtns("a2fModelsDir", "lips-") + '</div>'
     + lipsLibBox()
     + tsectTip("Server", "")
-    + '<div class="swrow" style="margin:6px 0 4px">' + swToggle(lipsCpuOn(), 'data-act="lipsCpu" data-hostonly title="The models run on this PC\\u2019s processor: no card is used, and each call takes longer."',
+    + '<div class="swrow" style="margin:6px 0 4px">' + swToggle(lipsCpuOn(), 'data-act="lipsCpu" data-hostonly' + (!lipsCpuOn() && !cpuOn() ? ' disabled title="' + esc(CPU_OFF_SAY) + '"'
+        : ' title="The models run on this PC\\u2019s processor: no card is used, and each call takes longer."'),
         'Run on CPU<span class="qm">?</span>') + '</div>'
     + ttsTitle("Card", "DirectML runs on NVIDIA, AMD and Intel cards alike. Its default is adapter 0, the card that drives the display. "
         + "A new choice applies at the next start.")
@@ -109441,12 +109962,15 @@ function renderTts(force) {
     + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="tts-ttsGpuId" onchange="saveTts()"' + cpuOff + '>'
     + gsel + '</select>' + gpuAutoBtn("tts", st.ttsGpuId) + '</div>'
     + asrModelRow(st)
-    + ttsTitle("GPU for Audio Transcription", "The card the transcription model runs on. Same as the TTS keeps it in the TTS server. Another card: the same server, "
+    + audGpuRow("asr", "asrGpuId", "GPU for Audio Transcription", "The card the transcription model runs on. Same as the TTS keeps it in the TTS server. Another card: the same server, "
         + "the model on that card. CPU: its own small audio.cpp server on the CPU - a sample is transcribed once, so its speed costs little. "
         + "Drama 3 always needs it, for a voice's first line.")
-    + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="tts-asrGpuId" onchange="saveTts()"' + cpuOff + '>'
-    + asrGpuOpts(st, st.asrGpuId) + '</select>' + (st.asrGpuId ? '<span class="punset" data-act="gpuAuto" data-k="asr" title="back to the TTS’s card">↺</span>' : "") + '</div>'
-    + lineCleanRows(st, cpuOff)                    // the Voice Cleaner's file and card (v3.99 patch3)
+    + lineCleanRows(st)                    // the Voice Cleaner's file and card (v3.99 patch3)
+    // the other three models' cards (v3.99 patch4, item 1)
+    + audGpuRow("clean", "cleanGpuId", "GPU for Voice Sample Cleaner", "The card Sample cleaning runs on, once a sample. Same as the TTS keeps it in the TTS server; another card: the same server, "
+        + "the model on that card; CPU: the small server beside it.")
+    + audGpuRow("check", "checkGpuId", "GPU for Voice Check", "The card the speaker encoder runs on, once a take, after the line has gone out. The CPU does well: no line waits for it.")
+    + audGpuRow("split", "splitGpuId", "GPU for Two Voices", "The card a sample is split on: a run of its own each time you ask, so any card with an audio.cpp build here, or the CPU.")
     + ttsTitle("GPU Clock Hold",
         "Between lines the card drops to an idle power state, and the first tokens of "
         + "the next line are spent climbing back out - which reads as a slow start on "
@@ -109481,7 +110005,7 @@ function renderTts(force) {
     + (mode === "on"
         ? ('<div class="card" style="margin:4px 0 16px;padding:14px 16px">'
            + '<div class="row ttscpu">'
-           + swToggle(onCpu, 'data-act="ttsCpu"' + (ttsRamShort()
+           + swToggle(onCpu, 'data-act="ttsCpu"' + (!onCpu && !cpuOn() ? ' disabled title="' + esc(CPU_OFF_SAY) + '"' : ttsRamShort()
                ? ' disabled title="Not enough free RAM for this TTS on the CPU - filling the RAM can crash the PC"'
                : ttsCpuMissing()
                ? ' disabled title="audio.cpp\\'s CPU build is not installed - Run on CPU runs from it"'    // (v3.96 patch2)
@@ -111146,8 +111670,6 @@ function saveTts() {
   // a <select> outside ttsFields, like the one above it: read where it is written
   const g = $("tts-ttsGpuId");
   if (g) body.ttsGpuId = menuVal(g);   // "" while automatic (v3.98 patch56, item 12)
-  const ag = $("tts-asrGpuId");
-  if (ag) body.asrGpuId = menuVal(ag);  // "" while the TTS's card (item 20)
   ["ttsWrapMode", "ttsAnswerPing", "ttsSkipNarration", "ttsPlayerTags", "ttsPlayerName",
    "ttsAsrMode", "ttsAsrLang",
    "ttsAsrItn", "ttsGpuClockHold", "ttsFreeRam", "acppVkSysmem", "acppVkNoIntDot",
@@ -111795,21 +112317,26 @@ function gpusCard() {
     + swToggle(g.enabled !== false, 'data-act="gpuSwitch" data-id="'+g.id+'"'
         + ' title="' + (g.enabled === false ? "disabled - servers cannot be allocated to it" : "enabled") + '"')
     + '</span>'
-    + '<span class="chip">#'+esc(g.index??"?")+'</span>'
-    + (g.brand ? '<span class="chip">'+esc(g.brand)+'</span>' : "")
-    + '<b>'+esc(g.name||"GPU")+'</b>'
+    + '<span class="chip hwno">#'+esc(g.index??"?")+'</span>'
+    + '<b>'+esc((g.brand ? g.brand + " " : "") + (g.name||"GPU"))+'</b>'
     + '<span class="hint">'+esc(g.mem||"")+'</span>'
-    + '<span class="hint uuid" data-act="revealUuid" title="click to reveal">'+esc(g.uuid||"")+'</span>'
+    + '<span class="hint uuid">'+esc(g.uuid||"")+'</span>'
     + '</div>').join("")
     || '<div class="hint" style="margin-top:6px">no GPUs on record - hit Detect (NVIDIA cards through nvidia-smi, AMD and Intel cards through Windows and their Vulkan driver)</div>';
+  // THE PROCESSOR'S ROW (v3.99 patch4, item 4; the owner, 22 Dec 05:32): its ID is its model's - family, model, stepping - no serial number
+  const on = cpuOn(), cpuRow = '<div class="row' + (on ? "" : " off") + '" style="margin:4px 0"><span class="gputog">'
+    + swToggle(on, 'data-act="gpuSwitch" data-id="cpu" title="' + (on ? "audio models can be put on it; a server card\u2019s and the Converter\u2019s use of the CPU are set on their own pages"
+        : "disabled - no audio model can be put on it; what runs there stays until it is moved") + '"')
+    + '</span><span class="chip hwno" style="color:var(--cpu)">CPU</span><b>' + esc(cpuName()) + '</b><span class="hint">' + esc(cpuWords()) + '</span>'
+    + ((state.cpu || {}).sig ? '<span class="hint uuid" title="the processor\u2019s model ID: the same on every one of its model, no serial number">' + esc(state.cpu.sig) + '</span>' : "") + '</div>';
   const open = !!window.__gpuOpen;
   return '<div class="card" id="card-gpus"><div class="row"><span class="gpuwrap">'
     + '<span class="label hdg gputitle' + (open ? " on" : "") + '" data-act="gpuToggle" role="button" tabindex="0"'
-    + ' title="show or hide the graphics cards on this PC"><svg viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="1.15"><path d="M0.4 0.7h1.4v12.6" stroke-linecap="round"/><rect x="3.4" y="1.7" width="19" height="9.2" rx="1.2"/><circle cx="8.2" cy="6.3" r="2.4"/><circle cx="13.4" cy="6.3" r="2.4"/><circle cx="18.6" cy="6.3" r="2.4"/><path d="M6.2 10.9v1.7h7.2v-1.7"/></svg><span>PC GPUs</span></span>'
+    + ' title="show or hide this PC\u2019s graphics cards and processor"><svg viewBox="0 0 24 14" fill="none" stroke="currentColor" stroke-width="1.15"><path d="M0.4 0.7h1.4v12.6" stroke-linecap="round"/><rect x="3.4" y="1.7" width="19" height="9.2" rx="1.2"/><circle cx="8.2" cy="6.3" r="2.4"/><circle cx="13.4" cy="6.3" r="2.4"/><circle cx="18.6" cy="6.3" r="2.4"/><path d="M6.2 10.9v1.7h7.2v-1.7"/></svg><span>Hardware</span></span>'
     + (open
         ? '<span class="gpupop" id="gpupop">'
           + '<div class="row" style="margin-bottom:8px"><button class="stop" data-act="detectGpus">Detect GPUs</button></div>'
-          + rows + '</span>'
+          + rows + cpuRow + '</span>'
         : '')
     + '</span></div></div>';
 }
@@ -112499,16 +113026,12 @@ function netBox(kind, id, title, sub, right, col, cls, tip) {
   return '<div class="netbox ' + kind + (cls ? " " + cls : "") + '" data-nb="' + kind + ':' + id + '" data-kind="' + kind + '" data-id="' + esc(id) + '"'
     + (tip ? ' title="' + esc(tip) + '"' : '')
     + ' draggable="' + (kind === "gpu" ? "false" : "true") + '"'
-    + (col ? ' style="--nbc:' + col + ';box-shadow:0 0 0 1px ' + col + '3d, 0 0 14px -3px ' + col + '"' : '')
+    + (col ? ' style="--nbc:' + col + ';box-shadow:0 0 0 1px color-mix(in srgb, ' + col + ' 24%, transparent), 0 0 14px -3px ' + col + '"' : '')
     + '><div class="nb-t">' + title + '</div>'
     + (sub ? '<div class="nb-s">' + sub + '</div>' : '')
     + (right ? '<div class="nb-r">' + right + '</div>' : '')
     + '</div>';
 }
-// THE AUDIO SERVERS ON A GPU (patch35 item 13, the owner: "add TTS/SG/LS servers to be shown when pinned to a GPU ...
-// grouped into a single box, make their titles gain glow when started up and show the ports for each"). One box per
-// shown GPU with an audio server pinned to it; each title lit while that server runs. Its card is chosen on its Audio
-// page, so the box is not dragged. Drawing only.
 // AN AUDIO SERVER'S PORTS (update 9, the owner: "one is forwarded address and one is answering port"): the answering
 // one - what SkyrimNet or the bridge talks to - first, the forwarded one - the server's own, on this PC only - after it;
 // the address SkyrimNet's setting takes, where there is one. Proxy TTS or the song bridge switched off leaves the
@@ -112536,28 +113059,70 @@ function audPorts(key) {
 function audPortSpan(p, key) {
   return '<span class="nbp' + (p[1] ? " ans" : "") + '" style="--nbc:var(--lc-' + key + ')">:' + esc(p[0]) + '</span>';
 }
-// THE AUDIO SERVERS ON A GPU (patch35 items 13 and 14): a box a server, in its launch button's colour; its ports with
-// their tip; title and ports lit while it runs. Its card is chosen on its Audio page, so it is not dragged.
-function netAudBox(gid, col) {
-  const st = (state && state.settings) || {};
-  const rows = [];
-  if (String(st.ttsGpuId || "") === String(gid) && String(st.ttsAcppCpu || "off") !== "on") rows.push(["TTS", "tts", ttsUp()]);
-  if (String(st.songGpuId || "") === String(gid)) rows.push(["Song Generator", "sg", songUp()]);
-  if (String(st.a2fGpuId || "") === String(gid) && !lipsCpuOn()) rows.push(["Lip Sync", "ls", lipsUp()]);
-  if (!rows.length) return "";
-  return '<div class="netcol netaud" data-nb="aud:' + esc(gid) + '">'
-    + rows.map(function (r) {
-        const c = "var(--lc-" + r[1] + ")";
-        return '<div class="netbox aud' + (r[2] ? " run" : "") + '" data-kind="aud" data-id="' + esc(gid) + '" draggable="false" style="--nbc:' + c
-          + ';box-shadow:0 0 0 1px color-mix(in srgb, ' + c + ' 24%, transparent), 0 0 14px -3px ' + c + '">'
-          + '<div class="nbaud"><span class="nbaud-t">' + r[0] + '</span>'
-          + '<span class="nbports" data-act="audPop" data-aud="' + r[1] + '">'
-          + audPorts(r[1]).ports.map(function (p) { return audPortSpan(p, r[1]); }).join(" ") + '</span></div></div>';
-      }).join("")
-    + '</div>';
+// THE AUDIO COLUMN (v3.99 patch4, item 1; the owner, 22 Dec 05:15-05:21: "I don't want it to be constrained to a title and defined
+// field", "have the audio boxes column always in the same place next to GPUs"): the TTS, the Song Generator and Lip Sync, each with the
+// models loaded in it, in the cards' own band after the processor - no line to any hardware: a box says its own, in that hardware's
+// colour, and is linked by a drop on it. One list from the server, which also says what each box cannot be put on
+const AUD_LC = { tts: "tts", song: "sg", ls: "ls" }, AUD_CTL = { tts: "tts", song: "sg", ls: "lips" };
+const AUD_STARTS = { tts: "the TTS server", song: "the song server", ls: "the lip-sync server" };
+function audBox(key) { return ((state && state.audioBoxes) || []).filter(function (b) { return b.key === key; })[0] || null; }
+function audCanDrag(b) { return netCanDrag() && (!FRAMED || !!FRAMED[AUD_CTL[b.srv]]); }       // the audio pages' settings: Audio control's too
+function audTip(b) {
+  const part = b.key !== b.srv;
+  return (b.what ? b.what + ".\\n" : "") + (b.alone ? "Lit while it runs." : b.on ? "Loaded there now." : b.up ? "Changed: it runs there from the next start of " + AUD_STARTS[b.srv] + "."
+      : "Not running: this is what runs it at the next start.")
+    + (!audCanDrag(b) ? "" : "\\nDrag it onto a card" + (b.srv === "song" ? "" : " or the CPU") + " to change what runs it"
+      + (part ? "; onto its server's, and it goes with the server again." : ": its models go with it, but for those with hardware of their own."));
+}
+function netAudCol(ink) {
+  const L = (state && state.audioBoxes) || [];
+  if (!L.length) return "";
+  return '<div class="netclu netaudone"><div class="netcrow"><div class="netcol netaud">' + L.map(function (b) {
+    const lc = AUD_LC[b.srv], c = "var(--lc-" + lc + ")", part = b.key !== b.srv, hw = hwName(b.at);
+    const ports = part ? (b.alone ? '<span class="nbp">on demand</span>' : '<span class="nbp">:' + esc(b.port) + '</span>')
+      : audPorts(lc).ports.map(function (p) { return audPortSpan(p, lc); }).join(" ");
+    return '<div class="netbox aud' + (part ? " part" : "") + (b.on ? " run" : "") + '" data-kind="aud" data-id="' + esc(b.key) + '" data-nb="aud:' + esc(b.key)
+      + '" draggable="false" title="' + esc(audTip(b)) + '" style="--nbc:' + c + ';box-shadow:0 0 0 1px color-mix(in srgb, ' + c + " " + (part ? 16 : 24)
+      + '%, transparent), 0 0 14px -3px ' + c + '"><span class="nborig">audio</span>'
+      + '<span class="nbhw" style="color:' + (ink[b.at] || "var(--dim)") + '">' + esc(hw) + (part || b.own ? "" : (hw ? " \u00b7 " : "") + "automatic") + '</span>'
+      + '<div class="nbaud"><span class="nbaud-t">' + esc(b.title) + '</span><span class="nbports" data-act="audPop" data-aud="' + esc(b.key) + '">' + ports + '</span></div></div>';
+  }).join("") + '</div></div></div>';
+}
+// A DROP: the setting its menu shows is what is written, so the page and the menu agree; it counts from the server's next start, and
+// nothing is restarted. A model put on its server's own hardware goes with the server again
+function audDrop(b, hw) {
+  const srv = audBox(b.srv) || {}, part = b.key !== b.srv, back = part && hw === srv.at;
+  if (!hw || (hw === b.at && !(back && b.own))) { renderNetwork(); return; }
+  const no = (b.no || {})[hw];
+  if (no) {
+    netLog(b.name + " stays where it is: " + no);
+    renderNetwork();
+    const z = document.querySelector('#netgraph .netdock[data-id="' + hw + '"]');
+    if (z) { z.classList.add("over", "no"); setTimeout(function () { z.classList.remove("over", "no"); }, 1800); }
+    return;
+  }
+  const cpu = hw === "cpu", body = {};
+  if (b.key === "tts" || b.key === "ls") body[b.key === "tts" ? "ttsAcppCpu" : "a2fCpu"] = cpu ? "on" : "off";
+  if (part || !cpu) body[b.set] = back ? "" : hw;
+  netMoveLocal("aud", b.key, "gpu", hw);
+  netBusy = true;
+  renderNetwork();
+  netLog(netName("gpu", hw) + "  <-  " + b.name + (back ? ", with its server again" : "") + (b.up && !b.alone ? " - from the next start of " + AUD_STARTS[b.srv] : ""));
+  post("/api/settings", body).then(async function (r) {
+    netBusy = false;
+    if (r && r.error) netLog("could not move that: " + r.error);
+    await load();
+    renderNetwork();
+    if (!(r && r.error)) requestAnimationFrame(function () { netTrace("aud", b.key); });
+  });
 }
 function audPop(el, pinned) {
-  const key = el.dataset.aud || "", a = audPorts(key);
+  const b = audBox(el.dataset.aud || "") || {}, key = AUD_LC[b.srv || el.dataset.aud] || el.dataset.aud || "", a = audPorts(key);
+  if (b.key !== b.srv) {                                     // a model: its file, and where it is asked (v3.99 patch4, item 1)
+    tipPop(el, '<div><b>' + esc(b.name) + '</b> - ' + esc(b.file) + '</div><div style="margin-top:8px;color:var(--dim)">' + (b.alone ? "a run of its own each time, no port"
+      : 'port ' + esc(b.port) + ", on this PC only: " + ((b.port === (audBox(b.srv) || {}).port) ? AUD_STARTS[b.srv] : "the small server on the CPU beside " + AUD_STARTS[b.srv])) + '</div>', pinned, true);
+    return;
+  }
   tipPop(el, a.ports.map(function (p) {
       return '<div>' + audPortSpan(p, key) + ' <b>' + (p[1] ? "answering" : "forwarded") + '</b> - ' + esc(p[2]) + '</div>';
     }).join("")
@@ -112567,11 +113132,31 @@ function audPop(el, pinned) {
 }
 // every box can be linked or detached at any time - a server needs no model to be
 // dragged onto a GPU, and a provider needs no GPU-backed server to be dropped into.
+// THE HARDWARE'S COLOURS (v3.99 patch4, item 2): each card's by its place among those switched on, and the processor's own - yellow,
+// which left the cards' list for it
+const CARD_COLS = ["#4da3ff", "#3fd68f", "#ff5dc8", "#ffa94d", "#b78bff", "#ff7f6e"];
+function hwInk() {
+  const c = { cpu: "var(--cpu)" };
+  ((state && state.gpus) || []).filter(g => g.enabled !== false).forEach(function (g, i) { c[g.id] = CARD_COLS[i % CARD_COLS.length]; });
+  return c;
+}
+function hwName(id) {
+  if (id === "cpu") return "CPU";
+  const g = ((state && state.gpus) || []).filter(x => x.id === id)[0];
+  return g ? gpuText({ index: g.index, brand: g.brand, name: gpuBare(g.name || g.id) }, " ") : "";
+}
+// the processor's name less the "16-Core Processor" some end in, and its words - Live Network's box and Hardware's row (items 2, 4)
+function cpuName() { return String(((state && state.cpu) || {}).name || "this PC's processor").replace(/ +[0-9]+-Core Processor$/, ""); }
+function cpuWords() {
+  const c = (state && state.cpu) || {}, ram = Math.round(Number(c.ram || 0) / 1024);
+  return [c.cores ? c.cores + (c.cores === 1 ? " core" : " cores") : "", c.threads ? c.threads + (c.threads === 1 ? " thread" : " threads") : "",
+          ram ? ram + " GiB RAM" : ""].filter(Boolean).join(" \u00b7 ");
+}
+function cpuOn() { return ((state && state.cpu) || {}).on !== false; }
+const CPU_OFF_SAY = "the CPU is switched off in Live Network \u203a Hardware";
 function buildNet() {
-  const CH = ["#4da3ff","#3fd68f","#ff5dc8","#f0d429","#ffa94d","#b78bff"];
   const gpus = (state.gpus || []).filter(g => g.enabled !== false);
-  const gcol = {};
-  gpus.forEach(function(g, i) { gcol[g.id] = CH[i % CH.length]; });
+  const gcol = hwInk();
   const servers = state.routing || [];
   const slotById = {};
   (state.slots || []).forEach(x => slotById[x.id] = x);
@@ -112599,15 +113184,19 @@ function buildNet() {
           : '<div class="nd-e">drop any number of providers here to link to server</div>')
       + '</div></div>';
   };
-  h += '<div class="netband netclus">';
+  h += '<div class="netband netclus"><div class="nethw">';
   if (!gpus.length) h += '<div class="hint">no GPUs detected</div>';
   gpus.forEach(function(g) {
     const nm = (g.brand ? g.brand + " " : "") + (g.name || g.id);
-    const row = servers.filter(s => s.gpuId === g.id).map(srvCol).join("") + netAudBox(g.id, gcol[g.id]);
+    const row = servers.filter(s => s.gpuId === g.id).map(srvCol).join("");
     h += '<div class="netclu"><div class="netdock" data-drop="gpu" data-id="' + esc(g.id) + '">'
       + netBox("gpu", g.id, esc(nm), esc(g.mem || ""), "#" + esc(g.index), gcol[g.id])
       + '</div>' + (row ? '<div class="netcrow">' + row + '</div>' : '') + '</div>';
   });
+  // THE PROCESSOR (v3.99 patch4, item 2), after the cards while it is switched on: an audio box is put on it, nothing stands under it
+  if (cpuOn())
+    h += '<div class="netclu"><div class="netdock" data-drop="gpu" data-id="cpu">'
+      + netBox("gpu", "cpu", esc(cpuName()), esc(cpuWords()), "CPU", gcol.cpu, "", String((state.cpu || {}).sig || "")) + '</div></div>';
   // NO "NO GPU" BOX (v3.98 patch60, item 12): a server with no GPU chosen, or whose GPU is hidden or gone, stands in the band
   // after the GPU clusters - no box above it, no line to a GPU; it still takes providers and can be dragged onto a GPU
   const loose = servers.filter(s => !(s.gpuId in gcol));
@@ -112617,7 +113206,7 @@ function buildNet() {
   const apart = loose.length > 0 && loose.length === servers.length;
   if (loose.length && !apart)
     h += '<div class="netclu netloose"><div class="netcrow">' + loose.map(srvCol).join("") + '</div></div>';
-  h += '</div>';
+  h += '</div>' + netAudCol(gcol) + '</div>';
   if (apart) h += '<div class="netband netsrvrow"><div class="netcrow">' + loose.map(srvCol).join("") + '</div></div>';
   if (!servers.length) h += '<div class="hint" style="text-align:center;margin-top:12px">no servers configured</div>';
 
@@ -112663,9 +113252,7 @@ function drawNetLines() {
     return { x: r.left - base.left + r.width / 2, top: r.top - base.top, bot: r.bottom - base.top };
   };
   let out = "";
-  const CH = ["#4da3ff","#3fd68f","#ff5dc8","#f0d429","#ffa94d","#b78bff"];
-  const gcol = {};
-  (state.gpus || []).filter(g => g.enabled !== false).forEach(function(g, i) { gcol[g.id] = CH[i % CH.length]; });
+  const gcol = hwInk();
   const tpOf = {};                                  // each tensor-parallel server's pool (v3.91 patch7)
   (state.slots || []).forEach(function (x) { if (x.tp && (x.tp.pool || []).length > 1) tpOf[x.id] = x.tp.pool; });
   const vlink = function(a, b, col) {
@@ -112691,13 +113278,20 @@ function drawNetLines() {
     // a single perpendicular drop line, and only once something is actually in the box
     if ((s.providers || []).length) vlink("srv:" + s.id, "drop:" + s.id, c);
   });
-  Object.keys(gcol).forEach(function(gid) { link("gpu:" + gid, "aud:" + gid, gcol[gid]); });
   svg.innerHTML = out;
+  const lit = netLit ? Date.now() - netLit.at : 0;
+  if (lit > 0 && lit < 7400) netTrace(netLit.kind, netLit.id, lit);
 }
 // click any box: light up everything it is wired to, backwards and forwards
-function netTrace(kind, id) {
+// since: how long it has been lit already - a redraw in between takes it up where it was (v3.99 patch4, item 1: a drop saves, and what
+// it saved redraws the page)
+let netLit = null;
+function netTrace(kind, id, since) {
   const wrap = document.getElementById("netwrap");
   if (!wrap) return;
+  since = since || 0;
+  if (!since) netLit = { kind: kind, id: id, at: Date.now() };
+  wrap.style.setProperty("--trd", "-" + since + "ms");
   const servers = state.routing || [];
   const keys = {};
   const add = function(k) { keys[k] = true; };
@@ -112710,9 +113304,12 @@ function netTrace(kind, id) {
     (tpOf[s.id] || []).forEach(function (gid) { add("gpu:" + gid); });
     (s.providers || []).forEach(function(p) { add("prov:" + p.id); });
   };
-  if (kind === "gpu") {
-    add("gpu:" + id);
+  if (kind === "aud") {                             // an audio box and the hardware that runs it (v3.99 patch4, item 1)
     add("aud:" + id);
+    add("gpu:" + ((audBox(id) || {}).at || ""));
+  } else if (kind === "gpu") {
+    add("gpu:" + id);
+    ((state.audioBoxes) || []).forEach(function (b) { if (b.at === id) add("aud:" + b.key); });
     servers.filter(function(s) { return s.gpuId === id || (tpOf[s.id] || []).indexOf(id) >= 0; }).forEach(withServer);
   } else if (kind === "srv") {
     const s = servers.filter(function(x) { return x.id === id; })[0];
@@ -112739,13 +113336,17 @@ function netTrace(kind, id) {
   });
   window.__netTraceT = setTimeout(function() {
     wrap.querySelectorAll(".trace").forEach(function(el) { el.classList.remove("trace"); });
-  }, 7500);
+  }, 7500 - since);
 }
 // Live Network dragging uses pointer events rather than HTML5 drag-and-drop:
 // the same approach the old graph used, and it works regardless of drag quirks.
 let netDrag = null;
 let netBusy = false;
 function netMoveLocal(kind, id, zone, zoneId) {
+  if (kind === "aud") {                             // a server takes its models with it, but for those with hardware of their own
+    (state.audioBoxes || []).forEach(function (b) { if (b.key === id || (b.srv === id && !b.own)) { b.at = zoneId; b.on = false; } });
+    return;
+  }
   if (kind === "srv") {
     const gid = (zone === "gpu") ? zoneId : "";
     ((state.routing || []).filter(x => x.id === id)[0] || {}).gpuId = gid;
@@ -112776,9 +113377,12 @@ function netCanDrag() {
   if (state && state.scope === "remote") return false;
   return !FRAMED || FRAMED.net;
 }
-function netZoneAt(x, y) {
+function netZoneAt(x, y, kind) {
   const under = document.elementFromPoint(x, y);
-  return (under && under.closest) ? under.closest("#netgraph [data-drop]") : null;
+  if (!under || !under.closest) return null;
+  if (kind !== "aud") return under.closest("#netgraph [data-drop]");
+  const c = under.closest("#netgraph .netclu");                      // an audio box: anywhere in a card's cluster, or on the processor
+  return c && c.querySelector("[data-drop=gpu]");
 }
 function netDragEnd(el) {
   if (netDrag && netDrag.ph && netDrag.ph.parentNode) netDrag.ph.remove();
@@ -112787,19 +113391,22 @@ function netDragEnd(el) {
     el.style.width = ""; el.style.zIndex = ""; el.style.pointerEvents = "";
     el.classList.remove("dragging");
   }
-  document.querySelectorAll("#netgraph .over").forEach(x => x.classList.remove("over"));
+  document.querySelectorAll("#netgraph .over").forEach(x => x.classList.remove("over", "yes", "no"));
 }
 document.addEventListener("pointerdown", e => {
   const b = e.target.closest && e.target.closest("#netgraph .netbox");
-  if (!b || b.dataset.kind === "gpu" || b.dataset.kind === "aud" || e.button !== 0 || netBusy || !netCanDrag()) return;
+  if (!b || b.dataset.kind === "gpu" || e.button !== 0 || netBusy || !netCanDrag()) return;
   e.preventDefault();
   const r = b.getBoundingClientRect();
   netDrag = { el: b, kind: b.dataset.kind, id: b.dataset.id,
               dx: e.clientX - r.left, dy: e.clientY - r.top,
-              w: r.width, h: r.height, moved: false, ph: null };
+              w: r.width, h: r.height, moved: false, ph: null,
+              // an audio box this page may not move still lights its hardware; a press on its ports opens them alone
+              still: b.dataset.kind === "aud" && !audCanDrag(audBox(b.dataset.id) || {}), ports: !!e.target.closest(".nbports"), x: e.clientX, y: e.clientY };
 });
 document.addEventListener("pointermove", e => {
-  if (!netDrag) return;
+  if (!netDrag || netDrag.still) return;
+  if (!netDrag.moved && netDrag.kind === "aud" && Math.hypot(e.clientX - netDrag.x, e.clientY - netDrag.y) < 4) return;
   if (!netDrag.moved) {
     netDrag.moved = true;
     const el = netDrag.el;
@@ -112817,15 +113424,17 @@ document.addEventListener("pointermove", e => {
   }
   netDrag.el.style.left = (e.clientX - netDrag.dx) + "px";
   netDrag.el.style.top = (e.clientY - netDrag.dy) + "px";
-  document.querySelectorAll("#netgraph .over").forEach(x => x.classList.remove("over"));
-  const z = netZoneAt(e.clientX, e.clientY);
+  document.querySelectorAll("#netgraph .over").forEach(x => x.classList.remove("over", "yes", "no"));
+  const z = netZoneAt(e.clientX, e.clientY, netDrag.kind);
   if (z) z.classList.add("over");
+  if (z && netDrag.kind === "aud") z.classList.add(((audBox(netDrag.id) || {}).no || {})[z.dataset.id] ? "no" : "yes");
 });
 document.addEventListener("pointerup", async e => {
   if (!netDrag) return;
   const d = netDrag;
-  if (!d.moved) { netDrag = null; netDragEnd(d.el); netTrace(d.kind, d.id); return; }
-  const z = netZoneAt(e.clientX, e.clientY);
+  if (!d.moved) { netDrag = null; netDragEnd(d.el); if (!d.ports) netTrace(d.kind, d.id); return; }
+  const z = netZoneAt(e.clientX, e.clientY, d.kind);
+  if (d.kind === "aud") { netDragEnd(d.el); netDrag = null; audDrop(audBox(d.id) || {}, z ? z.dataset.id : ""); return; }
   let zone = z ? z.dataset.drop : "";
   if (d.kind === "srv" && zone === "slot") zone = "";   // drop boxes hold providers only
   netDragEnd(d.el);
@@ -112836,6 +113445,11 @@ document.addEventListener("pointerup", async e => {
     : (((state.routing || []).filter(s => (s.providers || []).some(p => p.id === d.id))[0] || {}).id || "");
   const want = (zone === "gpu" || zone === "slot") ? (z ? z.dataset.id : "") : "";
   if (String(cur) === String(want)) { renderNetwork(); return; }
+  if (want === "cpu") {                            // the processor takes the audio boxes alone (v3.99 patch4, item 2)
+    netLog((d.kind === "srv" ? netName("srv", d.id) + " stays: how much of a model runs on the CPU is set on its server card" : netName("prov", d.id) + " goes on a server, not on hardware"));
+    renderNetwork();
+    return;
+  }
   const held = (d.kind === "prov" && zone === "slot") ? fleetOf(d.id) : null;
   if (held && (held.took || held.dbl)) {          // another panel of the group holds it (v3.97 patch6)
     netLog(held.y + " is placed on " + (held.took || held.dbl).join(" and ") + " - SkyrimNet holds a provider once, so detach it there first");
@@ -112971,6 +113585,7 @@ function netAllProvs() {
                                       (state.unallocated || []).slice());
 }
 function netName(kind, id) {
+  if (kind === "gpu" && id === "cpu") return "the CPU";
   if (kind === "gpu") {
     const g = (state.gpus || []).filter(x => x.id === id)[0];
     return g ? ((g.brand ? g.brand + " " : "") + (g.name || g.id)) : id;
@@ -114536,7 +115151,7 @@ function songVramLine() {
 // THE AUDIO SERVERS' ALLOCATION LINE (v3.91 patch3): the card by pin number, board partner and
 // name, as its selector reads - or the CPU, by its name, for a TTS server running on it
 function audioAllocLine(gid, cpu) {
-  if (cpu) return '<span class="alloclink" style="color:var(--ok);font-weight:600" title="Run on CPU is on">Allocated to the CPU - '
+  if (cpu) return '<span class="alloclink" style="color:var(--cpu);font-weight:600" title="Run on CPU is on">Allocated to the CPU - '
     + esc((state.cpu || {}).name || "this PC's processor") + '</span>' + backendTag("cpu");
   const g = (state.gpus || []).filter(x => String(x.id) === String(gid || ""))[0];
   if (!g) return '<span class="alloclink" style="color:var(--dim)" title="no card chosen: audio.cpp picks">Unallocated</span>';
@@ -114555,7 +115170,10 @@ function audioResLine(v, cls, none) {
     + (v.held !== undefined ? '<div class="vrow" title="' + esc(VRAM_TIPS["Held on the card"] || "") + '"><span class="vlab">Held on the card</span><span class="vval">' + gb(v.held) + '</span></div>'
         + '<div class="vrow" title="' + esc(VRAM_TIPS["In shared memory"] || "") + '"><span class="vlab">In shared memory</span><span class="vval">' + gb(v.shared) + '</span></div>' : "")
     + '<div class="vrow"><span class="vlab">' + esc(v.label || v.card || "the card") + '</span><span class="vval">'
-    + (v.approx ? "~" : "") + gb(v.used) + ' used of ' + gb(v.total) + '</span></div></div>';
+    + (v.approx ? "~" : "") + gb(v.used) + ' used of ' + gb(v.total) + '</span></div>'
+    // each further card a model of it is on: this server's share there, and the card's (v3.99 patch4, item 1)
+    + (v.more || []).map(function (m) { return '<div class="vrow" title="a model of this server runs on this card"><span class="vlab">' + esc(m.label) + '</span><span class="vval">'
+        + gb(m.mine) + ' of this server, ' + gb(m.used) + ' used of ' + gb(m.total) + '</span></div>'; }).join("") + '</div>';
 }
 function ttsAllocLine() {
   const st = (state && state.settings) || {};
@@ -114590,7 +115208,7 @@ function ttsCpuBuildHtml() {
   const c = ttsCpuBuild();
   if (c.state === "absent" || c.state === "wrong")
     return instPill("audio.cpp CPU build not installed", INST.warn) + ' ' + acppInstallBtn(c, "cpu");
-  return instPill("CPU " + (c.version || "") + (c.build && ACPP_BUILD[c.build] ? " · " + ACPP_BUILD[c.build] : ""), INST.dim,
+  return instPill("CPU " + (c.version || "") + (c.build && ACPP_BUILD[c.build] ? " · " + ACPP_BUILD[c.build] : ""), "var(--cpu)",
                   "the audio.cpp build Run on CPU runs - Settings › Backend Engines › audio.cpp");
 }
 // ggml-vulkan's two switches audio.cpp's maintainers name for AMD and Intel cards, live on Vulkan and greyed with the
@@ -114626,6 +115244,8 @@ function ttsRamPaint() {
   const h = ttsRamHtml();
   if (box.__last !== h) { box.innerHTML = h; box.__last = h; }
 }
+// a card's name without its maker's words, where room is short
+function gpuBare(n) { return String(n).replace(/^(NVIDIA (GeForce )?|AMD Radeon(\\(TM\\))? |Intel\\(R\\) (Arc\\(TM\\) )?)/i, ""); }
 // a pool in words: each card by pin number and name, and the shares (v3.91 patch7)
 function tpPoolText(tp, short) {
   const by = {};
@@ -114633,8 +115253,7 @@ function tpPoolText(tp, short) {
   const nm = function (id) {
     const g = by[id];
     if (!g) return id;
-    const n = String(g.name || id);
-    return "#" + g.index + " " + (short ? n.replace(/^(NVIDIA (GeForce )?|AMD Radeon(\\(TM\\))? |Intel\\(R\\) (Arc\\(TM\\) )?)/i, "") : n);
+    return "#" + g.index + " " + (short ? gpuBare(g.name || id) : String(g.name || id));
   };
   const shares = String(tp.split || "").split(",").join(":");
   return short ? (tp.pool || []).map(nm).join(" \u00b7 ") + " (" + shares + ")"
@@ -114657,7 +115276,7 @@ function allocLine(s) {
 // panel's choice, never a setting
 function backendTag(be, g) {
   if (!be) return "";
-  return " " + instPill(BACKEND_NAME[be] || be, INST.dim, be === "cpu" ? "audio.cpp's CPU build runs it"
+  return " " + instPill(BACKEND_NAME[be] || be, be === "cpu" ? "var(--cpu)" : INST.dim, be === "cpu" ? "audio.cpp's CPU build runs it"
     : "runs the " + (BACKEND_NAME[be] || be) + " build - picked from the card"
       + (g && g.vendor === "intel" && be === "vulkan" ? "; Intel cards are best effort: llama.cpp and audio.cpp test Vulkan mostly on AMD and NVIDIA" : ""));
 }
@@ -114868,7 +115487,7 @@ function cliBody(where, c) {
   else
     src = c.frame + "?page=" + (where === "net" ? "network" : where === "aud" ? "audio" : "servers")
       + "&net=" + (c.net && c.trusted ? 1 : 0) + "&cards=" + (c.cards && c.trusted ? 1 : 0)
-      + (where === "aud" ? CLI_AUDIO_PARTS.map(function (x) { return "&" + x[0] + "=" + (cliAudioOn(c, x[0]) ? 1 : 0); }).join("") : "");
+      + (where !== "srv" ? CLI_AUDIO_PARTS.map(function (x) { return "&" + x[0] + "=" + (cliAudioOn(c, x[0]) ? 1 : 0); }).join("") : "");
   const key = src || note;
   if (box.__key !== key) {
     box.__key = key;
@@ -116629,6 +117248,7 @@ document.addEventListener("change", ev => {
     if (d.id === "name" || d.id === "out") BCONV.form[d.id + "Mine"] = !!String(ev.target.value).trim();   // typed: kept; emptied: named again (item 13)
     renderBConv(); return;
   }    // (v3.98 patch44; its map and plan follow each row, patch51)
+  if (d.act === "hubBgX") { bggufX(d.id, String(ev.target.value || "")); return; }
   if (d.act === "hubBgForm") {                                   // the GGUF → Basalt Converter's rows (v3.98 patch51, item 1)
     if (d.id === "gguf") bggufPick(ev.target.value); else BCONV.g[d.id] = ev.target.value;
     if (d.id !== "name" && d.id !== "hfDir") renderBConv();
@@ -116651,7 +117271,8 @@ document.addEventListener("change", ev => {
     const gname = netName("gpu", d.id), on = !!ev.target.checked;
     post("/api/gpu-edit", { id: d.id, enabled: on }).then(r => {
       if (r.error) { netLog("could not change that GPU: " + r.error); return; }
-      netLog(gname + "  " + (on ? "enabled" : "disabled"));
+      const stay = on ? [] : (state.audioBoxes || []).filter(b => b.at === d.id).map(b => b.name);      // what stands on it (v3.99 patch4, item 4)
+      netLog(gname + "  " + (on ? "enabled" : "disabled") + (stay.length ? " - " + stay.join(", ") + (stay.length > 1 ? " stay" : " stays") + " on it until moved" : ""));
       load().then(renderCurrent);
     });
     return;
@@ -116710,12 +117331,11 @@ document.addEventListener("change", ev => {
       .then(r => { if (r && r.error) uiAlert(r.error); }).then(load).then(() => renderTts(true));
     return;
   }
-  if (d.act === "ttsSet" || d.act === "lineCleanGpu") {                          // one of the TTS page's own settings, saved as it is changed (v3.99 patch3)
+  if (d.act === "ttsSet" || d.act === "audGpu") {      // one of the TTS page's own settings, or an audio model's hardware, saved as it is changed (v3.99 patch3)
     if (ev.type !== "change") return;
     const body = {};
-    if (d.act === "lineCleanGpu") body.lineCleanGpuId = menuVal(ev.target);
-    else body[d.k] = ev.target.type === "checkbox" ? (ev.target.checked ? "on" : "off") : String(ev.target.value || "");
-    post("/api/settings", body).then(r => { if (r && r.error) uiAlert(r.error); }).then(load).then(() => renderTts(true));
+    body[d.k] = d.act === "audGpu" ? menuVal(ev.target) : ev.target.type === "checkbox" ? (ev.target.checked ? "on" : "off") : String(ev.target.value || "");
+    post("/api/settings", body).then(r => { if (r && r.error) uiAlert(r.error); }).then(load).then(() => d.k.indexOf("song") === 0 ? renderSong(true) : renderTts(true));
     return;
   }
   if (d.act === "asrSel") {                                                      // (v3.98 patch17)
@@ -116891,7 +117511,6 @@ document.addEventListener("click", ev => {
   const el = ev.target.closest ? ev.target.closest("[data-act]") : null;
   if (!el) return;
   const d = el.dataset;
-  if (d.act === "revealUuid") { el.classList.toggle("show"); return; }
   if (d.act.indexOf("ddg") === 0 && ddgAct(d, el)) return;   // Server > Host > JEV Diagnostics (v3.91 patch1)
   if (d.act === "pathPop") { pathPop(el, true); return; }
   if (d.act === "audPop") { audPop(el, true); return; }       // an audio server's ports: kept open by a click (update 9)     // an address behind its file's name: kept open by a click (v3.98 patch33)
@@ -116985,8 +117604,8 @@ document.addEventListener("click", ev => {
   // a row back to empty, and a pinned card back to automatic (v3.98 patch56, item 12)
   if (d.act === "ttsParamClear") { if (d.over) { delete OPT.test[d.key]; ttsOptTestChanged(); } else ttsParamSave(d.id, d.key, "", true); return; }
   if (d.act === "gpuAuto") {
-    const body = {}; body[d.k === "song" ? "songGpuId" : d.k === "asr" ? "asrGpuId" : d.k === "clean" ? "lineCleanGpuId" : "ttsGpuId"] = "";
-    post("/api/settings", body).then(async function () { await load(); if (d.k === "song") renderSong(true); else renderTts(true); });
+    const body = {}; body[d.k === "song" || d.k === "tts" ? d.k + "GpuId" : d.k] = "";
+    post("/api/settings", body).then(async function () { await load(); if (d.k.indexOf("song") === 0) renderSong(true); else renderTts(true); });
     return;
   }
   if (String(d.act || "").indexOf("opt") === 0 && ttsOptClick(d)) return;
@@ -118549,9 +119168,10 @@ function respPretty(text) {
     return;
   }
   if (d.act === "tagLimMode" || d.act === "tagLimSave") { tagLimAct(d.act, d.board === "player" ? "player" : "npc"); return; }
+  if (d.act === "copyAddr") { adCopy(el); return; }          // a start line's address (v3.99 patch4, item 8)
   if (d.act === "copyRawTail") {
     const txt = String(window.__rawTail || "");
-    const done = () => { t.textContent = "Copied"; setTimeout(() => { t.textContent = "Copy raw tail"; }, 1200); };
+    const done = () => { el.textContent = "Copied"; setTimeout(() => { el.textContent = "Copy raw tail"; }, 1200); };
     copyText(txt, done);
     return;
   }
