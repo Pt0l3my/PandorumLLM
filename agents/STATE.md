@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 02:40 UTC.
+Updated 2026-12-22 04:10 UTC.
 
 ## Versions
 
@@ -8,7 +8,7 @@ Updated 2026-12-22 02:40 UTC.
   Windows is not fixed; v3.98 patch56's waiting items 2 and 3 can be built. Report:
   `reports/audio.cpp v0.9.9 - release review (2026-12-21).md`. Its four proposals are v3.99 patch3's items 11-14 (approved 22 Dec 00:07).
 - **Recorded:** v3.99 patch3 items 15 (Audio Speed, its cuts planned together), 16 (Pause Speed, Skip pauses), 17 (Voice Cleaner for the
-  spoken lines) and 18 (Voice Viewer), approved 22 Dec 01:07. All items of patch3 are approved, 19 with Scene Reactions (01:19); the build waits for the owner's word.
+  spoken lines) and 18 (Voice Viewer), approved 22 Dec 01:07. All items of patch3 are approved, 19 with Scene Reactions (01:19); built 04:10.
 - **Recorded:** Scene Reactions by subject and verdict (patch3 item 19):
   `reports/Scene Reactions - too many, too alike, too many dropped (2026-12-22).md`.
 - **Basalt-Ampere:** v0.10.0-ampere.1 reviewed (`724df566`, 22 Dec): the three refusals lapse with it by themselves; Mistral 5 Nano
@@ -18,24 +18,28 @@ Updated 2026-12-22 02:40 UTC.
 - **Recorded:** patch3 items 21 (Mistral 5 Nano marked on Basalt-Ampere), 22 (the VRAM reserve means the same on every Basalt) and 23 (every
   v3.99 Beta setting carries over, with a gate section of its own).
 - **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
-- **Approved 22 Dec 02:00:** all 23 items of patch3 and the whole showcase. **Building since 02:03** (the owner: "start patch 3"), on patch2's tree so
-  that its fixes are in it: items 1-18, 21 and 22 written and tried on stand-ins, not gated; to do 19, 20, 23, the documents, the gate, the hand-over.
+- **Latest built and delivered:** v3.99 Beta patch3 (`v3.99-p3 Beta`, 22 Dec 02:03-04:10; [plans/v3.99-patch3.md](plans/v3.99-patch3.md), Build at its end) - all 23
+  items, on patch2's tree so that its fixes are in it; `fleet-panel.py` alone, applied through Update › choose file. sha256
+  `4f761258c699ad68351e573b0bc096315c92e367db77b20b9abafbb3e1894d4f`, at [`code/fleet-panel.py`](../code/fleet-panel.py). Gated. Not on main, no tag, no public release.
+  Waits for his test: On Their Mind and the special moments on his reader model, the Voice Cleaner's wait per line, the checkpoint delay's figure,
+  Basalt-Ampere v0.10.0-ampere.1 with the reserve written by the panel (the VRAM reserve set by hand on Server 3 can be emptied).
+- **Open:** a line in the public v3.99 notes about Basalt-Ampere's smaller free room (offered 22 Dec 02:00, not answered); a log set with Server 1 at 2,400 MiB of
+  checkpoints; a session with the Voice Cleaner on and off at +25%.
 - **Public:** v3.99 Beta (tag `v3.99-beta` at `5d8004f`, moved by the owner 14:50; the GitHub release, latest, carries rebuild
   2's zip `3b91dc41…8340a4` and its sha256 file, checked 14:53). Its notes' install paragraph still says "Install into a new
   folder" - the owner to replace it with the in-place line. `main` = `5d8004f`, the repo zip's tree byte for byte. v3.98
   Beta was never released publicly.
-- **Latest built:** v3.99 Beta, rebuild 2 (21 Dec 14:24-14:42; [plans/v3.99-patch1.md](plans/v3.99-patch1.md), Rebuild 2):
+- **The public release's build:** v3.99 Beta, rebuild 2 (21 Dec 14:24-14:42; [plans/v3.99-patch1.md](plans/v3.99-patch1.md), Rebuild 2):
   every update updates in place, v3.97's included (`beside_install` gone from `update-helper.py`); each card's launcher is
   written again from the card at a new version's first start (`launchers_rebuild`, `launchersBuiltFor`). Zips handed to the
   owner 14:42: release `3b91dc41…8340a4`, repo `9fce0e83…a483e323`. The owner replaced the release's zip and sha256 and
   moved the tag `v3.99-beta` to `5d8004f` (14:50; tag pushes from this session are refused, HTTP 403); the notes:
   [reports/2026-12-21-v3.99-beta-release-notes.md](reports/2026-12-21-v3.99-beta-release-notes.md) ("Update in place").
-- **Latest built:** v3.99 Beta patch2 (`v3.99-p2 Beta`, 21 Dec 16:52-17:40; [plans/v3.99-patch2.md](plans/v3.99-patch2.md),
+- **Built before it:** v3.99 Beta patch2 (`v3.99-p2 Beta`, 21 Dec 16:52-17:40; [plans/v3.99-patch2.md](plans/v3.99-patch2.md),
   Build) - `fleet-panel.py` alone, for the owner's own install (the owner, 16:50: "now release all this as a single py update
   just for me"), applied through Update › choose file. sha256 `54ce9f65f7492307d350d2b7c6ee8a7ada6b6a86ef357ec3689eeaa5e3f47a5d`.
   Not on main, no tag, no public release.
-- **Latest build on this branch:** v3.99 Beta patch2 - sha256 `54ce9f65…e3f47a5d`, at
-  [`code/fleet-panel.py`](../code/fleet-panel.py). Main stays at v3.99 Beta, rebuild 2 (`97da06f8…4fc35096`); its
+- **On this branch:** v3.99 Beta patch3 at [`code/fleet-panel.py`](../code/fleet-panel.py). Main stays at v3.99 Beta, rebuild 2 (`97da06f8…4fc35096`); its
   `PandorumLLM.exe` as v3.99's first build (`4d98fadb…e423`).
 - **The owner's rule (14:21):** "update means the existing one gets updated, it always was this way" - an update never puts a
   version in a new folder.
@@ -48,12 +52,7 @@ Updated 2026-12-22 02:40 UTC.
 - **Settled (16:46):** the owner chose Higgs TTS 3 himself - no v3.99 fault.
 - **Evaluated:** the session of 21 Dec 17:38 on patch2 - `reports/Session of 21 Dec evening (patch2) - evaluation
   (2026-12-21).md`; its fixes are patch3 items 2-7; Server 3's load is intended (the owner, 23:03).
-- **Open plan:** [plans/v3.99-patch3.md](plans/v3.99-patch3.md) - items 1-10: Fit max tokens on by default; the Resident
-  budget's fault; server warnings without a page; doubled logs; the slow state read (cause found: Python's lock);
-  the Checkpoint pool as a menu; small fixes; the viewer's window. All approved, the showcase of 6 and 8 too (the owner, 23:20:
-  "all approved, only add as items"). Items 9 and 10: each model's average speed as a label; the terminals' row
-  endings as labels, the checkpoint delay among them; approved with their showcase 23:48.
-  Not built; waits for his word.
+- **Built plan:** [plans/v3.99-patch3.md](plans/v3.99-patch3.md) - items 1-23; no plan is open.
 
 ## patch62 - the public release v3.99 Beta; built 21 Dec 00:29-02:40 - items 1-24, delivered
 

@@ -49,6 +49,8 @@ import secrets                # the client relay's token, and its constant-time 
 import ast                    # Hub > Converter: llama.cpp's converter maps read as the literals they are (v3.98 patch7)
 import math                   # Hub > Calibration's sums: a text's shares, two imatrices' correlation
 import queue                  # Hub > Calibration: each payload record wakes the harvest (v3.98 patch20)
+import functools              # a state read's kept file facts (v3.99 patch3)
+import operator               # a spoken line's speed: sums over its samples (v3.99 patch3)
 import fnmatch                # the log folder's listing, asked by pattern (v3.98 patch42)
 import html as _html          # Hub > LLM: a model card is drawn, then rebuilt from an allowlist (v3.91 patch3)
 from html.parser import HTMLParser as _HTMLParser
@@ -58,8 +60,8 @@ from urllib.error import HTTPError, URLError
 
 APP_NAME    = "PandorumLLM"
 APP_VERSION = "v3.99 Beta"
-APP_RELEASE_TAG = "v3.99-beta-patch2"  # the tag this build ships under - a patch of the public release (v3.99)
-APP_PATCH = 2                                # patch number; 0 = none
+APP_RELEASE_TAG = "v3.99-beta-patch3"  # the tag this build ships under - a patch of the public release (v3.99)
+APP_PATCH = 3                                # patch number; 0 = none
 # SIZES AS THE PAGE SAYS THEM (v3.98 patch12, the owner: "let the server do what it wants but we report accurate binary
 # sizes on our UI (1 MB = 1,048,576)"): 1,024, 1,048,576 and 1,073,741,824 bytes, as Windows Explorer counts them,
 # wherever a size reaches the page - a line the server writes included; the server's own arithmetic (room checks,
@@ -3128,12 +3130,12 @@ def repeat_view(key, ld):
                           "to": line_of(base[to]) if to is not None else None})
         block = {"head": flines[at].strip(), "at": [fbase + offs[at], fbase + offs[end] - 1],
                  "line": line_of(fbase + offs[at]), "items": items}
-    # Scene Reactions' block, as the payload log kept it beside the request
+    # Scene Reactions' or On Their Mind's block, as the payload log kept it beside the request
     react = None
     blk = (pay.get("sre") or {}).get("text") if isinstance(pay.get("sre"), dict) else None
     if blk and blk in final:
         a = fbase + final.index(blk)
-        react = {"at": [a, a + len(blk)], "line": line_of(a)}
+        react = {"at": [a, a + len(blk)], "line": line_of(a), "tool": str(pay["sre"].get("tool") or "sre")}
     task = final.find(SRE_ANCHOR)
     fl_line = None
     if flv:
@@ -3578,6 +3580,9 @@ PANEL_PROVIDERS = (
     # had a server setting to carry over
     {"id": "sre", "title": "SRE", "setting": "sceneReact", "long": "Scene Reaction Evaluation",
      "feature": "Scene Reactions", "srvKey": "sreSrv", "emoji": "\U0001F632", "color": "#c4b5fd"},
+    # On Their Mind's reader (v3.99 patch3, item 20): its switch is its own page's, Server > Host > On Their Mind
+    {"id": "otm", "title": "OTM", "setting": "otmOn", "long": "On Their Mind",
+     "feature": "On Their Mind", "srvKey": "otmSrv", "emoji": "\U0001F64B", "color": "#fda4af"},
 )
 PANEL_PROV_IDS = frozenset(p["id"] for p in PANEL_PROVIDERS)
 
@@ -3977,7 +3982,10 @@ DEF_SETTINGS = {
     # per-TTS sampler overrides keyed by family (v3.98 patch52, item 33)
     # audio.cpp's own pair for Higgs: narrower than Boson's client 50, and less prone to premature EOC
     "ttsSamplers": {"higgs_audio_tts": {"temperature": "0.8", "top_k": "30"}},
-    "ttsAudioSpeed": 100,                     # WSOLA playback speed %, 50-200 step 5, 100 = off (v3.98 patch52, item 34)
+    "ttsAudioSpeed": 100,                     # a finished line's speed %, 50-200 step 5, 100 = off (v3.98 patch52, item 34)
+    "ttsPauseSpeed": 0, "ttsPauseSkip": "off",          # its pauses' speed %, -100 to 500 step 10, 0 = off; cut out (v3.99 patch3, item 16)
+    "ttsLineCleaner": "off", "ttsLineCleanFile": "", "ttsLineClean": "off", "lineCleanGpuId": "",       # the lines' Voice Cleaner (item 17)
+    "ttsVoiceCheck": "off", "ttsVoiceCheckFam": "redimnet", "ttsVoiceCheckMin": {},                      # a take's voice (item 11)
     "ttsSpeechRate": {},                      # per-TTS forced prosody speed step (v3.98 patch52, item 35)
     # OFF by default (patch21): stepping the samplers colder on each retry was
     # driving the engine toward greedy decoding, and greedy decoding is how the
@@ -4015,6 +4023,11 @@ DEF_SETTINGS = {
     "ttsPtiBudget": "2000", "ttsPmeBudget": "3000",   # room to reason, in tokens
     # Server > Host > Scene Reactions (v3.98 patch33) - sre_cfg holds each to its range; blank = the built-in wording,
     # insertion point (## Task) and parts
+    # Server > Host > On Their Mind (v3.99 patch3, item 20) - otm_cfg holds each to its range; blank = the built-in wording, point and parts
+    "otmOn": "off", "otmOpen": "2", "otmAgain": "60", "otmFeel": "60", "otmQuiet": "20", "otmHistory": "15", "otmTimeout": "0", "otmBudget": "3000",
+    "otmInto": "Dialogue,Combat", "otmAnchor": "", "otmSide": "before", "otmPrompt": "", "otmBlock": "", "otmHint": "",
+    "otmFirst": "on", "otmFirstFor": "both",
+    "sreSpecial": "remark", "sreAgain": "60",              # what earns a line, and how long a subject stays told (v3.99 patch3, item 19)
     "sceneReact": "off", "sreEvery": "3", "sreHistory": "15", "sreTimeout": "0", "sreBudget": "3000",
     "sreIntensity": "1", "sreInto": "Dialogue", "sreAnchor": "", "sreSide": "before", "srePrompt": "", "sreBlock": "",
     # the block's last line as it was or stronger; roll-out A - the hint in SkyrimNet's speaker decision (v3.98 patch37)
@@ -4067,14 +4080,15 @@ DEF_SETTINGS = {
     # the button (patch38)
     "ttsActionOut": "on",                         # show the action ActionEval chose
     "ttsTargetOut": "on",                         # show who the target selector chose (p186)
-    "launchersBuiltFor": "",                      # the version whose first start wrote the cards' own launchers again (v3.99, rebuilt)
+    "launchersBuiltFor": "",                      # the build whose first start wrote the cards' own launchers again (v3.99, rebuilt)
+    "carried": [],                                # the steps of settings_carry this config has been through (v3.99 patch3, item 23)
     "ttsSpeedOut": "on",                          # the Audio Speed in a spoken line's realtime bracket - the terminals' Options (v3.99)
     "ttsDecisionOut": "on",                       # show a typed decision's other answers (v3.98 patch49, item 4)
     "termHideProv": "",                           # provider ids the Proxy terminal hides
     "termHideDirect": "",                         # server ids whose direct requests it hides (v3.97 patch7)
     "launchArc": False,               # the guide step highlights instead
     # SkyrimNet's pictures (v3.98 patch36): each kind kept or not, and the newest how many of a session
-    "ttsLogFull": False,              # the TTS server's log whole - its tensor dumps and health checks too (v3.98 patch36)
+    "ttsLogFull": False,              # the TTS server's log whole - its tensor dumps, step timings and health checks too (v3.98 patch36)
     "picOn_scene": True, "picOn_location": True, "picOn_character": True, "picOn_outfit": True, "picOn_item": True, "picOn_other": True,
     "picKeep_scene": "25", "picKeep_location": "25", "picKeep_character": "25", "picKeep_outfit": "25", "picKeep_item": "25",
     "picKeep_other": "25",
@@ -4095,7 +4109,7 @@ DEF_SETTINGS = {
     "songBridgeOn": True,        # the song bridge SkyrimNet's AceStep Local talks to (patch42)
     "songBridgePort": SONG_BRIDGE_PORT,
     "songBridgeMime": "mp3",     # how the bridge labels the song for SkyrimNet: "mp3" or "wav" (patch44)
-    "songMemSaver": "off",       # ACE Music's Memory saver, its session option mem_saver (v3.98 patch55, item 4)
+    "songMemSaver": "off",       # ACE Music's Memory saver: off, 1 or 2 (v3.98 patch55, item 4; its levels, v3.99 patch3)
     # a SkyrimNet song sung in the requesting NPC's own voice - the sample the TTS server learned
     # for the character whose reply the lyrics came from (patch50)
     "songBridgeVoice": True,       # on by default since patch51 - the log says when it cannot apply
@@ -4389,6 +4403,7 @@ def save_config(cfg, path=None):
     loses the settings the user just changed.
     """
     _dst = path or CONFIG                    # the self-test saves to a scratch copy (p192)
+    facts_drop()                             # a folder set, a model chosen: the kept file facts asked again (v3.99 patch3, item 5)
     tmp = "%s.%d.%d.tmp" % (_dst, os.getpid(), next(_SAVE_SEQ))
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2)
@@ -4471,7 +4486,7 @@ PLUGIN_PROVIDERS = (
     ("Familiarity", "familiarity_assess", 1300, False))
 DEFAULT_PROVIDERS_BY_EXPECTED_PORT[1238] += [(t, pp, thk, 1) for _pl, t, pp, thk in PLUGIN_PROVIDERS]
 # WHOSE PROVIDER IT IS (v3.98 patch25, the owner): a shipped provider is SkyrimNet's own - core - unless a plugin brings
-# it, named by the port that identifies it; PTI, PME and SRE are the panel's own. A provider the user added, or a test one,
+# it, named by the port that identifies it; PTI, PME, SRE and OTM are the panel's own. A provider the user added, or a test one,
 # is no one's the panel knows. The plugins' names are those the panel knows, or the SkyrimNet entries' prefix.
 PROVIDER_PLUGIN = {pp: pl for pl, _t, pp, _thk in PLUGIN_PROVIDERS}
 # the plugin providers' ports before 30 Nov, by the port each moves to - and SeverActions', which goes (plugPortsV1)
@@ -11277,9 +11292,46 @@ _ST_NOWAIT = threading.local()       # .on while a state read runs
 _ST_ASKING = set()                   # the ports a thread of their own is asking now
 
 
-def _st_nowait(on):
-    """A thread of a state read's own pool answers as the read does."""
+def _st_nowait(on, into=None):
+    """A thread of a state read's own pool answers as the read does - and its phases go to the read's own list (v3.99 patch3)."""
     _ST_NOWAIT.on = on
+    if into is not None:
+        _PH.t = into
+
+
+# WHAT CHANGES ONLY AT AN INSTALL OR A SETTING (v3.99 patch3, item 5; the owner, 21 Dec 23:03: "we need to look into that"). A state
+# read made 213 file checks and 23 opens; each lets go of Python's interpreter lock and waits up to its switch interval to get it back
+# while another thread works, so a 5 ms read took 745-891 ms beside one busy thread. More than half of the checks were the Song
+# Generator's and the recognisers' files. They are kept for a state read alone - every other caller still asks the disk - and dropped
+# when an install ends, a setting is saved, or FACTS_KEEP_S has passed.
+FACTS_KEEP_S = 30.0
+_FACTS = {}
+_FACTS_LOCK = threading.Lock()
+
+
+def facts_drop():
+    with _FACTS_LOCK:
+        _FACTS.clear()
+
+
+def facts_kept(fn):
+    """A file fact of a package kept for the state reads: by the function, the package it is asked of (one of the panel's own
+    tables, there for the run) and any folder it is given."""
+    @functools.wraps(fn)
+    def w(pack, *a, **k):
+        if not getattr(_ST_NOWAIT, "on", False):
+            return fn(pack, *a, **k)
+        key = (fn.__name__, id(pack)) + tuple(x for x in a if isinstance(x, str))
+        now = time.monotonic()
+        with _FACTS_LOCK:
+            hit = _FACTS.get(key)
+        if not hit or now - hit[0] > FACTS_KEEP_S:
+            hit = (now, fn(pack, *a, **k))
+            with _FACTS_LOCK:
+                _FACTS[key] = hit
+        v = hit[1]
+        return [dict(x) for x in v] if isinstance(v, list) else v
+    return w
 
 
 def _st_ask(key):
@@ -11502,7 +11554,6 @@ def api_state():
                 st = dict(st)
                 st["props"] = _pr
         spd = speeds_for_slot(s.get("id"), ld) if st["state"] in ("serving", "loading") else None
-        scan_slot_errors(s.get("id"), s.get("label", "?"), ld, slot_engine(s))
         last = next((h for h in hist if h.get("slotId") == s.get("id")), None)
         return {**s, "actualPort": actual, "status": st, "speeds": spd, "lastLaunch": last,
                 "model": (parse_ps1_model(script) if script else ""),
@@ -11513,6 +11564,7 @@ def api_state():
                 "userLauncher": slot_user_launcher(s),          # a launcher of the user's own (v3.98 patch32)
                 "gpuId": s.get("gpuId", ""), "gpu": s.get("gpu", ""),
                 "backend": slot_backend(cfg, s),                 # what its card runs (v3.96 patch2)
+                "speedGpu": speed_gpu(cfg, s),                   # the GPU its models' speeds are kept under (v3.99 patch3)
                 "lacks": slot_flags_lacking(cfg, s),             # its build's --help without a card flag (v3.98 patch27)
                 "sharing": server_prompt_sharing(s.get("id")),   # its own word on prompt sharing (v3.98 patch55, item 11)
                 "tp": (tp_view(cfg, s) if tp_on(s) else None),   # (v3.91 patch7)
@@ -11521,9 +11573,12 @@ def api_state():
                 "params": {k: v for k, v in (s.get("params", {}) or {}).items() if k != "prevCustom"},
                 "proj": slot_projection(cfg, s, st),             # the memory of its next start (v3.98 patch45, item 1)
                 **slot_engine_state(cfg, s, script)}
-    # the read's own pool answers as the read does - from the last probe when it is a state read (v3.98 patch13)
-    with ThreadPoolExecutor(max_workers=8, initializer=_st_nowait, initargs=(bool(getattr(_ST_NOWAIT, "on", False)),)) as ex:
+    # the read's own pool answers as the read does - from the last probe when it is a state read (v3.98 patch13); its wall time
+    # is the read's "server-cards", its threads' own phases a list of their own (v3.99 patch3, item 5)
+    _PH.pool, _t5 = {}, time.monotonic()
+    with ThreadPoolExecutor(max_workers=8, initializer=_st_nowait, initargs=(bool(getattr(_ST_NOWAIT, "on", False)), _PH.pool)) as ex:
         slots = list(ex.map(build, cfg.get("slots", [])))
+    _ph_add("server-cards", time.monotonic() - _t5)
     _ctx4 = {str(s.get("id")): server_ctx_size(s.get("script"), s.get("id")) for s in cfg.get("slots", [])}
     # ONCE A SERVER (v3.98 patch49, item 8): its sampler values as its log says them, shared by the server's row and
     # every provider on it - asked per provider, they were 47 log reads a state read (44 providers on 3 servers), the
@@ -11650,6 +11705,7 @@ def api_state():
             "runtimes": runtimes_view(cfg),            # what the panel and its launches run on (v3.98 patch29)
             "receipts": receipts_view(),               # each install's verdict (v3.98 patch60, item 10)
             "verify": verify_view(), "verifyJob": dict(VERIFY_JOB),   # each install matched against its release (v3.99, items 1-3)
+            "modelSpeeds": model_speeds_view(),        # each model's label (v3.99 patch3, item 9)
             "basalt": basalt_view(cfg),                # the second LLM engine: what is here, its packs, its card's table (v3.98 patch43)
             "fleetSeq": fleet_seq_view(),              # a start's sequence: what it waits for, the audio still to start (v3.98 patch59)
             "clockHold": clock_hold_view(),            # each card's held clocks (v3.98 patch51, item 26)
@@ -11663,7 +11719,7 @@ def api_state():
             # copy of it (p147)
             "acppMin": "%d.%d" % ACPP_MIN_VER,
             "speechTitles": list(SPEECH_TITLES),
-            "watchMarks": [[s, say] for _k, s, say in WATCH_MARKS],       # a reply's marks, drawn by the page (v3.98 patch31)
+            "watchMarks": [[s, say, k] for k, s, say in WATCH_MARKS],     # a reply's marks, drawn by the page (v3.98 patch31)
             # shown in the prompt editor so "the built-in wording" is not a mystery -
             # as it CURRENTLY reads, clicked-off tags and all
             # the tab compares this against the tag baked into its own page and
@@ -12581,8 +12637,8 @@ def panel_port_uses(cfg):
         add(st.get("ttsWrapperPort") or "7860", lh, "Proxy TTS", "ttswrap")
     if str(st.get("ttsAcppDir") or "").strip():
         add(tts_server_port(cfg), "127.0.0.1", "the audio.cpp TTS server", "ttssrv")
-        if asr_place(cfg)[0] == "cpu":
-            add(asr_server_port(cfg), "127.0.0.1", "Audio Transcription's CPU server - the TTS server's port + 1", "asrsrv")
+        if audio_on_cpu(cfg):
+            add(tts_server_port(cfg) + 1, "127.0.0.1", "%s's CPU server - the TTS server's port + 1" % " and ".join(audio_on_cpu(cfg)), "asrsrv")
     _sp7 = song_port_use(cfg)
     if _sp7:
         add(_sp7, "127.0.0.1", "the song server", "songsrv")
@@ -13228,6 +13284,7 @@ def basalt_warmup(sid, label, port):
         took, tm = time.time() - t0, ans.get("timings") or {}
         n = int((ans.get("usage") or {}).get("prompt_tokens") or tm.get("prompt_n") or 0)
         secs = float(tm["prompt_ms"]) / 1000.0 if tm.get("prompt_ms") else took
+        basalt_warm_note(sid, float(tm.get("prompt_ms") or 0.0))      # what a checkpoint adds, from starts with the pool and without (v3.99 patch3)
         stack_event(sid, "\U0001F525 %s warm-up: %s tokens read in %.2f s (%s tokens/s) - ready"
                     % (label, "{:,}".format(n), secs, "{:,}".format(int(n / secs)) if secs > 0 else "?"))
     except HTTPError as e:
@@ -13474,6 +13531,9 @@ def status_watch_loop():
                     if v is not None:
                         sig[k], seen[k] = v, w
             stack_watch(cfg, seen)
+            for _s3 in cfg.get("slots", []) or []:           # each server's log for its errors and warnings, page or no page
+                if seen.get(_s3.get("id")) or ERRTRACK.get(_s3.get("id")):                      # (v3.99 patch3, item 3)
+                    scan_slot_errors(_s3.get("id"), _s3.get("label", "?"), log_dir_path(cfg), slot_engine(_s3))
             ram_seen_sample(cfg)                             # what each server holds of RAM (v3.99 patch2, item 4)
             _cfgd = cfg.get("settings", {})
             if (_cfgd.get("ttsAcppDir") or "").strip():
@@ -15941,6 +16001,11 @@ def ram_seen_put(key, model, mib):
                 return
             mib = max(int(mib), int(cur.get("mib") or 0))
         RAM_SEEN["v"][key] = {"model": str(model), "mib": int(mib), "at": int(time.time())}
+    ram_seen_write()
+
+
+def ram_seen_write():
+    with RAM_SEEN_LOCK:
         snap = dict(RAM_SEEN["v"])
     try:
         p = os.path.join(log_dir(), RAM_SEEN_NAME)
@@ -15975,7 +16040,9 @@ def ram_seen_sample(cfg):
     if os.name != "nt" or now - RAM_SEEN["at"] < RAM_SEEN_EVERY_S:
         return
     RAM_SEEN["at"] = now
-    for key, model, pid in ram_seen_running(cfg):
+    running = ram_seen_running(cfg)
+    ram_play_sample(running, now)
+    for key, model, pid in running:
         t0 = RAM_SEEN["first"].setdefault((key, pid), now)
         if now - t0 >= RAM_SEEN_SETTLE_S:
             ram_seen_put(key, model, proc_rss_mib(pid))
@@ -16009,8 +16076,63 @@ def ram_due(cfg, s):
                             ("lipsync", "lip sync", "BFA")):
         r = seen.get(key) or {}
         if key not in live and r.get("model") == model:          # an audio server never run here is not counted
-            due.append((lab, float(r.get("mib") or 0)))
+            # at the most it needs while it loads (v3.99 patch3, item 2): on Windows a family that keeps its file mapped holds the
+            # whole file until Free RAM after Load gives it back - RAM fell to 1,043 MiB while Higgs loaded (21 Dec 17:40)
+            due.append((lab, max(float(r.get("mib") or 0), audio_map_mib(cfg, key))))
     return due, unknown
+
+
+# the families audio.cpp keeps whole in RAM on Windows as they load (v3.99 patch2, item 3's list, each read for release_storage())
+AUDIO_MAPS_WHOLE = ("higgs_audio_tts", "qwen3_tts", "dots_tts", "breeze_tts", "voxcpm2", "voxmel_tts", "m5_tts", "ming3_tts",
+                    "longcat_audiodit2", "xtts_v2", "ace_music", "yue2")
+
+
+def audio_map_mib(cfg, key):
+    """The RAM the TTS or the song server's model file takes as it loads, in MiB - 0 where its family does not keep it."""
+    try:
+        if key == "tts":
+            fam, path = tts_pack(cfg).get("fam"), str((cfg.get("settings", {}) or {}).get("ttsAcppModel") or "")
+        elif key == "song":
+            pk = song_pack_of(cfg)
+            fam, path = pk.get("fam"), song_model_path(pk, cfg)
+        else:
+            return 0.0
+        return os.path.getsize(path) / 1048576.0 if fam in AUDIO_MAPS_WHOLE and os.path.isfile(path) else 0.0
+    except (OSError, KeyError, TypeError, AttributeError):
+        return 0.0
+
+
+RAM_PLAY_LEAST_MIB = 2048.0                  # kept for the fleet's growth in play until a session showed more
+
+
+def ram_play_mib():
+    """What the available RAM fell by in play in the last session: from a fleet's last start to its lowest point - at least 2 GiB
+    (v3.99 patch3, item 2)."""
+    return max(RAM_PLAY_LEAST_MIB, float((ram_seen_all().get("play") or {}).get("mib") or 0))
+
+
+def ram_play_sample(running, now):
+    """One sample of it: the servers running for RAM_SEEN_SETTLE_S set the mark, the lowest after it is kept; another server
+    started or stopped sets a new mark. The record is the session's, begun again at its first fall."""
+    m, P = _mem_status(), RAM_SEEN
+    if not m.get("avail"):
+        return
+    sig = tuple(sorted(k for k, _m, _p in running))
+    if sig != P.get("sig"):
+        P.update(sig=sig, sigAt=now, mark=None)
+        return
+    if not sig or now - P["sigAt"] < RAM_SEEN_SETTLE_S:
+        return
+    if P.get("mark") is None or m["avail"] > P["mark"]:
+        P["mark"] = m["avail"]
+        return
+    fell = P["mark"] - m["avail"]
+    if fell > P.get("fell", 0) + 64:
+        P["fell"] = fell
+        ram_seen_all()
+        with RAM_SEEN_LOCK:
+            P["v"]["play"] = {"model": "", "mib": int(fell), "at": int(now)}
+        ram_seen_write()
 
 
 def basalt_locked_now(cfg, skip=()):
@@ -16047,14 +16169,19 @@ def basalt_auto_budget(cfg, s, mem=None):
     due, unknown = ram_due(cfg, s)
     if unknown:
         return None, "Resident budget: Basalt's own auto - no run of %s seen on this PC yet" % ", ".join(unknown[:3])
-    kept = sum(x[1] for x in due)
+    kept, play = sum(x[1] for x in due), ram_play_mib()
     need = basalt_ram_need(cfg, s)["need"]
-    room = m["avail"] - kept - need
+    room = m["avail"] - kept - play - need
     pin = basalt_pin_cap(m) - sum(x[1] for x in basalt_locked_now(cfg, skip=(s.get("id"),))) - basalt_own_locked(cfg, s)
     g = max(0.5, math.floor(min(room, pin) / 1024.0 * 2) / 2.0)
+    # never more than the copy the pack makes (v3.99 patch3, item 2): 10.0 GiB was written for a 6.75 GiB copy, which held nothing
+    # back. The whole copy is known from a start that no budget held down
+    copy, was = basalt_pin_copy(cfg, s), s.get("basaltAutoBudget")
+    if copy and g >= copy and not (was and copy >= float(was) - 0.3):
+        return None, "Resident budget: the pack's whole copy, %.1f GiB, fits this fleet - none written" % copy
     return g, ("Resident budget %.1f GiB for this fleet (auto): %.1f GiB of RAM available, %.1f GiB kept for %s, %.1f GiB "
-               "for this start's own parts and reserve, %.1f GiB of room to page-lock" % (
-                   g, m["avail"] / 1024.0, kept / 1024.0, ", ".join(x[0] for x in due) or "nothing else", need / 1024.0,
+               "for the fleet's growth in play, %.1f GiB for this start's own parts and reserve, %.1f GiB of room to page-lock" % (
+                   g, m["avail"] / 1024.0, kept / 1024.0, ", ".join(x[0] for x in due) or "nothing else", play / 1024.0, need / 1024.0,
                    max(0.0, pin) / 1024.0))
 
 
@@ -16094,17 +16221,27 @@ def basalt_pin_short(cfg, s, copy_gib=None, mem=None):
                 "; ".join("%s (%.1f GiB)" % (r[0], r[1] / 1024.0) for r in rows) or "-"))
 
 
+BASALT_SAID = {}                             # (server, line) -> when it was said
+BASALT_SAID_ONCE_S = 60.0
+
+
 def basalt_start_said(cfg, s, conf):
     """A Basalt launch's notes (items 4 and 5): its budget written into conf where the card leaves it on auto, and the
     page-lock check - [(text, a warning)], each also in the server's terminal; the budget kept on the card for its row."""
     g, why = basalt_auto_budget(cfg, s)
     said = []
+    s.pop("basaltAutoBudget", None)
     if g:
         conf["models"][0]["resident-budget-gib"] = g
         s["basaltAutoBudget"] = g
-    if why:
-        said.append((why, False))
-        stack_event(s.get("id"), why)
+    C = basalt_caps(cfg, slot_basalt_build(cfg, s) or "cuda")
+    rw = basalt_reserve_for(cfg, s, C, basalt_pack(str(slot_basalt(s, cfg).get("model") or "")))["why"]
+    for text in (why, rw):
+        if text:
+            said.append((text, False))
+            if BASALT_SAID.get((s.get("id"), text), 0.0) < time.time() - BASALT_SAID_ONCE_S:   # a Start hands its launch to the sequence,
+                BASALT_SAID[(s.get("id"), text)] = time.time()                                  # which writes it again (v3.99 patch3, item 7)
+                stack_event(s.get("id"), text)
     pw = basalt_pin_short(cfg, s, g)
     if pw:
         said.append(("Page-locked RAM: " + pw, True))
@@ -16488,10 +16625,7 @@ def tts_thought_make(who, text, cfg=None, origin="panel-auto"):
                 _wavs.append(wav)
             wav = _wav_join(_wavs)
             _syn = time.monotonic() - _t0m
-            _spd54 = tts_audio_speed(st)
-            _t_st54 = time.monotonic()
-            _out_wav = wav_wsola_stretch(wav, _spd54)
-            _stretch54 = (time.monotonic() - _t_st54) if _spd54 != 100 else 0.0
+            _out_wav, _fin3, _fs3 = tts_line_finish(wav, cfg)         # its speed, then the cleaner (v3.99 patch3)
             with open(out, "wb") as f:
                 f.write(_out_wav)
             tts_echo_wav(out)
@@ -16517,9 +16651,8 @@ def tts_thought_make(who, text, cfg=None, origin="panel-auto"):
                     _rt0 = (_sec0 / _syn) if _syn else 0.0
                     TTSW.log("\u26A1 %.2fx realtime (%.2fs \u2192 %.1fs audio)" % (_rt0, _syn, _sec0))
                     tts_rt_note(_rt0, _sec0)         # the TTS menu's label (v3.97 patch8 hotfix2)
-                    if _spd54 != 100 or _stretch54 >= 0.0005:
-                        TTSW.log("   %-9s%6.0f ms   (%+d%% audio speed)"
-                                 % ("stretch:", _stretch54 * 1000.0, _spd54 - 100))
+                    for _r3 in _fin3:
+                        TTSW.log(_r3)
                     TTSW.log("   %-9s%6.0f ms   (synthesis)" % ("server:", _syn * 1000.0))
                     TTSW.log("   %-9s%13d samples @ %d Hz" % ("audio:", _nf0, _fr0))
                     TTSW.log("\U0001F4BE Saved: %s (%.1f KiB)   voice: %s"
@@ -18305,7 +18438,7 @@ _PROJ_LOCK = threading.Lock()
 # names it (on Windows) - a model it names no figure for is said as not counted
 BASALT_RESERVE_MIB = {"gemma4": 1024, "inkling2": 1024, "inkling2_loop": 1024, "hy4flash": 1536, "hy_v4_flash": 1536,
                       "museglimmer": 1024, "mistral5": 512,           # vram-reserve-mib's doc, 0.10.0 (v3.98 patch58)
-                      "qwen3_5_moe": 700}
+                      "qwen3_5_moe": 700, "qwen4exp": 700}            # Windows' own; 544 elsewhere for the 35B
 
 
 def ps1_arg_tokens(text):
@@ -18707,6 +18840,12 @@ def _proj_view_basalt(cfg, s, res, free):
     if rsv is None:
         rsv = BASALT_RESERVE_MIB.get(pk.get("arch") or "")
         rsv_how = "Basalt's own for this model (its docs)"
+    try:
+        _w22 = basalt_reserve_for(cfg, s, basalt_caps(cfg, slot_basalt_build(cfg, s) or "cuda"), basalt_pack(str(b.get("model") or "")))
+    except Exception:
+        _w22 = {}
+    if _w22.get("mib"):                          # what the start is written, not what the card says (v3.99 patch3, item 22)
+        rsv, rsv_how = _w22["mib"], _w22["why"]
     if rsv is not None:
         rows.append(["b-reserve", "VRAM reserve · kept free", rsv, "vd", "", rsv_how])
     total = weights + (kv or 0) + (dh or 0) + (rsv or 0)
@@ -19355,6 +19494,14 @@ def api_settings(body):
             st["ttsAudioSpeed"] = max(50, min(200, _sp52))
         except (TypeError, ValueError):
             pass
+    if "ttsPauseSpeed" in body:                      # -100 to 500 %, step 10, 0 = off (v3.99 patch3, item 16)
+        st["ttsPauseSpeed"] = tts_pause_speed(body)
+    if isinstance(body.get("ttsVoiceCheckMin"), dict):         # an encoder's own mark, 0.30 to 0.95 (item 11)
+        _vm11 = dict(st.get("ttsVoiceCheckMin") or {}) if isinstance(st.get("ttsVoiceCheckMin"), dict) else {}
+        for _t11 in SPK_TOOLS:
+            if _t11["fam"] in body["ttsVoiceCheckMin"]:
+                _vm11[_t11["fam"]] = voice_check_min({"settings": body}, _t11["fam"])
+        st["ttsVoiceCheckMin"] = _vm11
     if "githubToken" in body:
         st["githubToken"] = str(body.get("githubToken") or "").strip()[:256]
     if "githubPeerCache" in body:
@@ -19393,7 +19540,7 @@ def api_settings(body):
         _why = tts_cpu_refusal(cfg)                # Run on CPU only with the RAM to hold it (v3.91 patch7)
         if _why:
             return {"error": _why}
-    _HANDLED_KEYS = ("onePC", "devMode", "welcomeSeen", "termBlack", "networkMode", "themeName", "themeVars", "termScaleMode", "termFontSize", "termScaleOn", "termScales", "statsMonitoring", "customThemes", "srvEdOpen", "observerOn", "autoRefresh", "trustHost", "trustHostIp", "fleetListOn", "termAnimBox", "termAnimRows", "ttsAudioSpeed", "ttsSpeechRate", "githubToken", "githubPeerCache")
+    _HANDLED_KEYS = ("onePC", "devMode", "welcomeSeen", "termBlack", "networkMode", "themeName", "themeVars", "termScaleMode", "termFontSize", "termScaleOn", "termScales", "statsMonitoring", "customThemes", "srvEdOpen", "observerOn", "autoRefresh", "trustHost", "trustHostIp", "fleetListOn", "termAnimBox", "termAnimRows", "ttsAudioSpeed", "ttsPauseSpeed", "ttsVoiceCheckMin", "ttsSpeechRate", "githubToken", "githubPeerCache")
     _fam47 = str(st.get("ttsAcppFamily") or "")
     for k in DEF_SETTINGS:
         if k not in body or k in _HANDLED_KEYS:
@@ -19482,6 +19629,16 @@ def api_settings(body):
             return {"error": "Basalt's converter's GPU is auto, cpu or one of this PC's cards by its id - detect the GPUs on Settings"}
         if k in LIST_HEIGHTS and v and not (v.isdigit() and 60 <= int(v) <= 20000):                 # (v3.98 patch13)
             return {"error": "a list's height is a number of pixels from 60"}
+        if k in ("ttsPauseSkip", "ttsLineClean", "ttsVoiceCheck") and v not in ("on", "off"):        # (v3.99 patch3)
+            return {"error": "%s is on or off" % {"ttsPauseSkip": "Skip pauses", "ttsLineClean": "Voice Cleaner"}.get(k, "Voice check")}
+        if k == "ttsLineCleaner" and v != "off" and v not in {t["fam"] for t in CLEAN_TOOLS}:
+            return {"error": "the Voice Cleaner is off or one of: %s" % ", ".join(t["label"] for t in CLEAN_TOOLS)}
+        if k == "ttsLineCleanFile" and v and v not in {n for t in CLEAN_TOOLS for n in t["offer"]}:
+            return {"error": "that is no Voice Cleaner's file"}
+        if k == "ttsVoiceCheckFam" and v not in {t["fam"] for t in SPK_TOOLS}:
+            return {"error": "the voice check's encoder is %s" % " or ".join(t["label"] for t in SPK_TOOLS)}
+        if k == "lineCleanGpuId" and v and v != "cpu" and not gpu_by_id(cfg, v):
+            return {"error": "the Voice Cleaner's GPU is the TTS's, the CPU or one of this PC's cards - detect the GPUs on Settings"}
         if k == "ttsClean" and v not in CLEAN_CHOICES:                                              # (v3.98 patch25)
             return {"error": "the Voice Sample Cleaner is one of: %s" % ", ".join(CLEAN_CHOICES)}
         if k == "songVoiceMethod" and v not in ("vc", "ref"):                                       # (v3.98 patch17)
@@ -19504,8 +19661,8 @@ def api_settings(body):
             return {"error": "Keep line state is on or off"}
         if k in ("ttsThoughtDrop", "ttsThoughtCut") and v not in ("on", "off"):                # (v3.98 patch28)
             return {"error": "%s is on or off" % ("Drop" if k == "ttsThoughtDrop" else "Cut")}
-        if k == "songMemSaver" and v not in ("on", "off"):                                     # (v3.98 patch55)
-            return {"error": "Memory saver is on or off"}
+        if k == "songMemSaver" and v not in ("on", "off", "1", "2"):                 # (v3.98 patch55; its levels, v3.99 patch3)
+            return {"error": "Memory saver is off, 1 or 2"}
         if k == "ttsSkipNarration" and v not in ("on", "off"):                                 # (v3.98 patch40)
             return {"error": "Skip Narration is on or off"}
         if k == "a2fPort" and v != str(st.get(k) or ""):
@@ -20034,7 +20191,12 @@ def asr_place(cfg):
     st = (cfg or {}).get("settings", {}) or {}
     if tts_asr_mode(st) != "on" or not asr_chosen(cfg) or acpp_no_asr(cfg):
         return "none", None
-    want = str(st.get("asrGpuId") or "")
+    return audio_place(cfg, str(st.get("asrGpuId") or ""))
+
+
+def audio_place(cfg, want):
+    """Where a model beside the TTS runs, of what its menu says - "" the TTS's card, a card's id, or "cpu": the recogniser's rule and
+    the lines' cleaner's (v3.99 patch3)."""
     if want == "cpu":
         return "cpu", None
     t = asr_tts_card(cfg)
@@ -20047,6 +20209,20 @@ def asr_place(cfg):
             or not _gpu_pin_value(cfg, t.get("id"), "acpp") or not _gpu_pin_value(cfg, g.get("id"), "acpp"):
         return "same", None
     return "card", g
+
+
+def audio_cards(cfg):
+    """The cards the TTS server is given beside the TTS's own, in the order they are pinned: the first is device 1 in-process."""
+    out = []
+    for where, g in (asr_place(cfg), line_clean_place(cfg)):
+        if where == "card" and g.get("id") not in [x.get("id") for x in out]:
+            out.append(g)
+    return out
+
+
+def audio_device(cfg, place):
+    """The device index a model's place is in the TTS server: 0 the TTS's own card."""
+    return 1 + [x.get("id") for x in audio_cards(cfg)].index(place[1].get("id")) if place[0] == "card" else 0
 
 
 def asr_tts_card(cfg):
@@ -20078,9 +20254,9 @@ def audio_env(cfg, env, which, backend):
     g = audio_gpu(cfg, which)
     pin = _gpu_pin_value(cfg, g.get("id"), "acpp") if g else ""
     if which == "tts":
-        _wa, _ga = asr_place(cfg)
-        if _wa == "card":           # the TTS's card first, the recogniser's second: device 1 in-process (item 20)
-            pin = _gpu_pin_value(cfg, asr_tts_card(cfg).get("id"), "acpp") + "," + _gpu_pin_value(cfg, _ga.get("id"), "acpp")
+        _more = audio_cards(cfg)    # the TTS's card first, then the recogniser's and the cleaner's: device 1 on, in-process (item 20)
+        if _more:
+            pin = ",".join(_gpu_pin_value(cfg, x.get("id"), "acpp") for x in [asr_tts_card(cfg)] + _more)
     if pin:
         env[PIN_VARS[backend]] = pin
     backend_env(cfg, env, backend)               # ROCm's DLLs on PATH (v3.98 patch16)
@@ -20747,8 +20923,64 @@ def launchers_migrate():
     return len(said)
 
 
+# EVERY SETTING OF THE RELEASED VERSION CARRIES OVER (v3.99 patch3, item 23; the owner, 22 Dec 01:56: "regardless what they set in v3.99
+# beta, the new version will have to be able to transition to what it needs to"). Most of a new version reads an old value for what it
+# meant - Memory saver's "on" is level 1, an older model speeds file is taken into the new one, a VRAM reserve keeps its meaning and
+# the number the build needs is written for it (basalt_reserve_for), an SRE session of before is read on. What the config itself has to
+# be changed for is a step here: run once a config, at the first start, before the launchers are written again. A step is given the
+# config and says what it did, in words, or nothing.
+def _carry_checkpoints(cfg):
+    """Checkpoint pool, a free number before v3.99 patch3: one that gives fewer checkpoints than the card's build runs a pool with
+    becomes the fewest it does; a card with none set, whose pack has read BASALT_CKPT_KNOWN prompts here, gets the smallest pool that
+    holds the most it ever held (item 6)."""
+    out = []
+    for s in cfg.get("slots", []) or []:
+        b = slot_basalt(s, cfg) if slot_engine(s) == "basalt" else {}
+        if not str(b.get("model") or "").strip():
+            continue
+        C = basalt_caps(cfg, slot_basalt_build(cfg, s) or "cuda")
+        V, was = basalt_ckpt_view(cfg, s, C), str(b.get("checkpoint-pool-mib") or "").strip()
+        if not V or basalt_key_why("checkpoint-pool-mib", C):
+            continue
+        mib = basalt_ckpt_write(cfg, s, C) if was else dict(map(tuple, V["rows"])).get(V["best"]) if V["best"] != V["dflt"] else None
+        if mib:
+            b["checkpoint-pool-mib"] = str(mib)
+            out.append("%s: checkpoint pool %s, %s MiB (%s)" % (s.get("label") or s.get("id"), "%d checkpoints" % (int(mib // V["mib"]) - 1), format(mib, ","),
+                       "it was %s MiB: too little for one" % was if was else "the most its pack held here"))
+    return out
+
+
+SETTINGS_CARRY = (("checkpoints", _carry_checkpoints),)
+
+
+def settings_carry():
+    """The steps this config has not been through, each once - one that fails is said and tried at the next start. A line a change in the
+    panel log."""
+    said, bad = [], []
+    with CFG_LOCK:
+        cfg = load_config()
+        st = cfg.setdefault("settings", {})
+        done = [x for x in st.get("carried") or [] if isinstance(x, str)] if isinstance(st.get("carried"), list) else []
+        todo = [(k, f) for k, f in SETTINGS_CARRY if k not in done]
+        if not todo:
+            return []
+        for k, f in todo:
+            try:
+                said += f(cfg)
+                done.append(k)
+            except Exception as ex:
+                bad.append("%s: %s: %s" % (k, type(ex).__name__, str(ex)[:120]))
+        st["carried"] = done
+        save_config(cfg)
+    for x in said:
+        panel_log("[slot] taken over for %s: %s" % (APP_VER_UI, x))
+    for x in bad:
+        log_error("settings", "a setting was not taken over: %s" % x)
+    return said
+
+
 def launchers_rebuild():
-    """ONCE A VERSION, AT ITS FIRST START (v3.99, rebuilt; the owner, 21 Dec 14:24: "make sure that the server cards and their
+    """ONCE A BUILD, AT ITS FIRST START (v3.99, rebuilt; the owner, 21 Dec 14:24: "make sure that the server cards and their
     template files are properly updated and user settings get taken over previous version templates (launcher files)"): every
     card that runs the panel's own launcher has it written again from the card - its settings, the user's, into this
     version's template (regen_slot_script; one edited by hand outside the panel is refused, as at a start). A launcher of the
@@ -20757,7 +20989,7 @@ def launchers_rebuild():
     with CFG_LOCK:
         cfg = load_config()
         st = cfg.setdefault("settings", {})
-        if st.get("launchersBuiltFor") == APP_VERSION:
+        if st.get("launchersBuiltFor") == APP_RELEASE_TAG:       # a build, not a version alone: a patch writes other launchers too (v3.99 patch3)
             return 0
         for s in cfg.get("slots", []) or []:
             if slot_user_launcher(s) or not ((s.get("params") or {}).get("model") or "").strip():
@@ -20767,7 +20999,7 @@ def launchers_rebuild():
                 said.append((s.get("label") or s.get("id"), str(r.get("error") or "") if isinstance(r, dict) else ""))
             except Exception as ex:
                 said.append((s.get("label") or s.get("id"), str(ex)[:120]))
-        st["launchersBuiltFor"] = APP_VERSION
+        st["launchersBuiltFor"] = APP_RELEASE_TAG
         save_config(cfg)
     for who, err in said:
         panel_log("[slot] %s: its launcher written again from its card for %s%s" % (who, APP_VER_UI, " - not written: " + err if err else ""))
@@ -28239,10 +28471,13 @@ class TtsWrapper:
             self._events[eid] = ev
             for k in list(self._events)[:-40]:      # keep the last 40
                 self._events.pop(k, None)
-        # Written once per request. Two of these fields are read and the rest are not;
-        # any TTS setting SkyrimNet exposes arrives among them, and nothing else in the
-        # panel would ever show it.
-        panel_log("[tts] fields: %s" % tts_fields_note(fields))
+        # Two of these fields are read and the rest are not; any TTS setting SkyrimNet exposes arrives among them, and
+        # nothing else in the panel would ever show it - a field it has not sent before is said once a session (v3.99 patch3,
+        # item 4: written with every line, they were 80% of panel.log)
+        _new4 = {(i, type(f).__name__) for i, f in enumerate(fields or [])} - _SN_FIELDS_SAID
+        if _new4:
+            _SN_FIELDS_SAID.update(_new4)
+            panel_log("[tts] fields: %s" % tts_fields_note(fields))
         _seen = sn_tts_params(fields)
         if _seen:
             _SN_TTS_SEEN.clear()
@@ -28341,9 +28576,11 @@ class TtsWrapper:
             player_said_note(_at50, mood_src or processed)      # the order said, read off the next request (v3.98 patch50, item 3)
         return _rk
 
-    def saved_line(self, body, ref_path, cfg, out, local):
-        """Keep a named copy and report it. Also written twice before."""
+    def saved_line(self, body, ref_path, cfg, out, local, raw=None):
+        """Keep a named copy - the line as it was spoken (v3.99 patch3: the take before its speed was changed until then) - and
+        report it. raw: the engine's own take, for the Voice Viewer."""
         kept = tts_save_named(body, tts_speaker_label(ref_path), cfg)
+        raw_take_keep(kept, body, raw)
         takes_note(kept, cfg)                 # the prune's own list of its character's takes (v3.98 patch35)
         take_remember(out, kept)              # the terminal replays the kept copy (p194)
         # NAME the reference. A line has come back in a voice two octaves off the sample,
@@ -28443,11 +28680,6 @@ class TtsWrapper:
             # whose thought-only reply these words are: the reply's speaker, whatever its sample is called (v3.98 patch40)
             _idname, _idrule = _th_who, "the thought-only reply these words are"
         raw = tts_normalize(text)
-        # The line EXACTLY as SkyrimNet sent it, before anything here touches it. Whether
-        # a performance tag survived the mod or was never sent is not answerable from the
-        # panel otherwise - the terminal only ever shows the processed line - and the
-        # difference decides whether a fault is here or upstream.
-        panel_log("[tts] in: %s" % raw[:200])
         # did this line's take run away, and was one asked for at all - the sample's record (v3.98 patch1). Not
         # `_ran`: that name is the line's runaway note, further down (the review)
         _ranaway = _took = False
@@ -28659,17 +28891,14 @@ class TtsWrapper:
             srv_s = time.monotonic() - _t_post
             if not body:
                 raise RuntimeError("no audio returned by audio.cpp")
-            # measure before WSOLA stretch so calibration, runaway and realtime read the raw take (v3.98 patch52, item 34)
+            # measured before its speed is changed, so calibration, runaway and realtime read the raw take (v3.98 patch52, item 34)
             rate, nframes = 0, 0
             try:
                 with _wave.open(io.BytesIO(body), "rb") as w:
                     rate, nframes = w.getframerate(), w.getnframes()
             except Exception:
                 pass
-            _spd53 = tts_audio_speed(st)
-            _t_str53 = time.monotonic()
-            out_body = wav_wsola_stretch(body, _spd53)
-            stretch_s = (time.monotonic() - _t_str53) if _spd53 != 100 else 0.0
+            out_body, _fin3, stretch_s = tts_line_finish(body, cfg)      # its speed, then the cleaner (v3.99 patch3)
             out = os.path.join(self.dir(), "out-%s.wav" % eid)
             with open(out, "wb") as f:
                 f.write(out_body)
@@ -28753,9 +28982,8 @@ class TtsWrapper:
                         _bits.append("panel %.0f" % _left)
                     self.log("   %-9s%6.0f ms   (%s)"
                              % ("prep:", (prep + est_s) * 1000.0, " + ".join(_bits)))
-                if _spd53 != 100 or stretch_s >= 0.0005:
-                    self.log("   %-9s%6.0f ms   (%+d%% audio speed)"
-                             % ("stretch:", stretch_s * 1000.0, _spd53 - 100))
+                for _r3 in _fin3:
+                    self.log(_r3)
                 _ran = tts_runaway_note(processed, secs)
                 if _ran:
                     self.log("   %s" % _ran)
@@ -28786,7 +29014,7 @@ class TtsWrapper:
                                 blank=False)
                 _rs18, _rb18 = tts_ref_facts(ref_path)
                 tts_timing_row(
-                    at=time.strftime("%H:%M:%S"),
+                    at=time.strftime("%Y-%m-%d %H:%M:%S"),          # its date too: the Data Check reads this day's (v3.99 patch3)
                     voice=os.path.splitext(os.path.basename(str(ref_path or "")))[0],
                     chars=len(str(processed or "")), tokens=round(toks, 1),
                     audio_s=round(secs, 2), final_ms=round(_fin18 * 1000.0),
@@ -28863,7 +29091,8 @@ class TtsWrapper:
                 if _unknown and not (gen_s or dec_s) and not _hdr_seen[0]:
                     _hdr_seen[0] = True        # once a session, not once a line
                     panel_log("[tts] audio.cpp response headers seen: %s" % ", ".join(sorted(_unknown)))
-                self.saved_line(body, ref_path, cfg, out, local)
+                self.saved_line(out_body, ref_path, cfg, out, local, body)
+                voice_check_later(body, tts_ref_canonical(ref_path) if ref_path else "", tts_speaker_label(ref_path))      # (v3.99 patch3, item 11)
             self.segment_open()
         except Exception as e:
             if _handed and ev.get("path") and not ev.get("err"):
@@ -30005,10 +30234,7 @@ def tts_sample_clean(wav, steps, cfg=None):
     restored (SR) - by the running TTS server's POST /v1/tasks/run at audio.cpp's own defaults: the cleaned copy's bytes,
     48 kHz 16-bit mono as audio.cpp writes them. Raises on anything else (v3.98 patch25)."""
     for s in steps:
-        req = _ureq.Request("http://127.0.0.1:%d/v1/tasks/run" % tts_server_port(cfg),
-                            data=json.dumps({"model": "clean-" + s, "request": {"audio_base64": base64.b64encode(wav).decode("ascii")}}).encode("utf-8"),
-                            headers={"Content-Type": "application/json"})
-        with _ureq.urlopen(req, timeout=60) as r:
+        with acpp_task_ask(tts_server_port(cfg), "clean-" + s, wav, 60) as r:
             wav = acpp_task_audio(r, "the TTS server")[0]
         sec, silent = tts_wav_brief(wav)
         if sec is None or silent or sec < 1.0:
@@ -30071,8 +30297,8 @@ def _tts_sample_adopt(src, vt, cfg):
     again = False
     if had and not changed:
         # made again for another cleaning - the plain copy again for Off; a choice not loaded, or one that failed,
-        # leaves the copy as it is
-        if have == want or (steps and not want):
+        # leaves the copy as it is; so does a track the user kept of its two voices (v3.99 patch3, item 11)
+        if have == want or (steps and not want) or have.startswith("split"):
             return dst
         if os.path.isfile(plain):
             src = plain
@@ -30831,7 +31057,7 @@ def takes_scan(out):
 # no listing. Read again after TAKES_RESCAN_S (takes put there or removed by hand), when the folder set changes, or
 # when a file it would remove is already gone.
 TAKES_RESCAN_S = 600.0
-_TAKE_IDX = {"dir": "", "at": 0.0, "by": None}    # by: name as in the file -> [(ts, file), ...]; None: not read
+_TAKE_IDX = {"dir": "", "at": 0.0, "by": None, "ver": 0}    # by: name as in the file -> [(ts, file), ...]; None: not read
 _TAKE_IDX_LOCK = threading.Lock()
 _TAKE_Q = []                                      # the worker's queue, made at its first prune
 
@@ -30848,6 +31074,16 @@ def takes_note(path, cfg=None):
     with _TAKE_IDX_LOCK:
         if _TAKE_IDX["by"] is not None and _TAKE_IDX["dir"] == _takes_dir(cfg):
             _TAKE_IDX["by"].setdefault(m.group(1), []).append((time.time(), m.group(0)))
+            _TAKE_IDX["ver"] += 1
+
+
+def _takes_idx_locked(out, stale=True):
+    """The list, the folder read when none is held of it, or - stale - when the one held is TAKES_RESCAN_S old."""
+    now = time.time()
+    if _TAKE_IDX["by"] is None or _TAKE_IDX["dir"] != out or (stale and now - _TAKE_IDX["at"] > TAKES_RESCAN_S):
+        # one read of the folder, for every character
+        _TAKE_IDX.update(dir=out, at=now, by={k: sorted((r["ts"], r["file"]) for r in v) for k, v in takes_scan(out).items()}, ver=_TAKE_IDX["ver"] + 1)
+    return _TAKE_IDX["by"]
 
 
 def tts_takes_prune(name, cfg=None):
@@ -30861,16 +31097,14 @@ def tts_takes_prune(name, cfg=None):
         keep = tts_takes_keep((cfg or load_config_cached()).get("settings", {}))
         if keep <= 0:
             return 0
-        out, safe, now = _takes_dir(cfg), takes_safe(name), time.time()
+        out, safe = _takes_dir(cfg), takes_safe(name)
         if not safe:
             return 0
         with _TAKE_IDX_LOCK:
-            if _TAKE_IDX["by"] is None or _TAKE_IDX["dir"] != out or now - _TAKE_IDX["at"] > TAKES_RESCAN_S:
-                # one read of the folder, for every character
-                _TAKE_IDX.update(dir=out, at=now, by={k: sorted((r["ts"], r["file"]) for r in v) for k, v in takes_scan(out).items()})
-            rows = _TAKE_IDX["by"].get(safe) or []
+            rows = _takes_idx_locked(out).get(safe) or []
             gone = rows[:max(0, len(rows) - keep)]
             del rows[:len(gone)]
+            _TAKE_IDX["ver"] += 1 if gone else 0
         n = 0
         for _ts, leaf in gone:
             try:
@@ -30903,6 +31137,122 @@ def takes_prune_later(name, cfg=None):
             _TAKE_Q.append(_queue.Queue())
             threading.Thread(target=_takes_worker, daemon=True).start()
     _TAKE_Q[0].put((name, cfg))
+
+
+# ---------------------------------------------------------------- THE VOICE VIEWER (v3.99 patch3, item 18)
+# The owner, 22 Dec 00:33: "for testing the audio in panel, you could implement a Voice viewer section ... drop down menu could be
+# used to select those saved voice lines, with play/pause/stop/restart buttons next to them". The saved lines are the takes' own list; the
+# sound is made by the functions a spoken line goes through, so what is heard is what OK gives. A line as the engine made it is kept
+# beside for this session's last RAW_KEEP lines - in audio.cpp's temp folder, emptied at the panel's first line - because a line
+# already changed cannot be changed again from the start.
+RAW_KEEP = 250
+VOICE_LINES_MIN = 250               # fewer lines than this in the session: earlier ones fill the menu
+VOICE_LINE_MAX_S = 120.0
+_RAW_TAKES = collections.OrderedDict()          # a saved take's file -> its raw take's, "" where the saved one is the raw one
+_TAKE_SECS = {}                                 # a take's file -> its length in seconds
+_VOICE_MADE = collections.OrderedDict()         # (file, what was asked) -> the answer, the last few
+
+
+def raw_take_dir():
+    d = os.path.join(acpp_temp(), "pandorum-raw")
+    if not _RAW_TAKES and os.path.isdir(d):
+        shutil.rmtree(d, ignore_errors=True)            # another run's
+    return d
+
+
+def raw_take_keep(kept, served, raw):
+    """A line just saved: its take as the engine made it, kept while its speed or a cleaner changed it."""
+    leaf = os.path.basename(str(kept or ""))
+    if not leaf:
+        return
+    _TAKE_SECS[leaf] = round(tts_wav_seconds(served) or 0.0, 1)
+    try:
+        d, path = raw_take_dir(), ""
+        if raw is not None and raw is not served:
+            os.makedirs(d, exist_ok=True)
+            path = os.path.join(d, leaf)
+            with open(path, "wb") as f:
+                f.write(raw)
+        _RAW_TAKES[leaf] = path
+        while len(_RAW_TAKES) > RAW_KEEP:
+            _n, old = _RAW_TAKES.popitem(last=False)
+            if old:
+                os.remove(old)
+    except OSError as x:
+        log_warn("tts", "a line's raw take was not kept: %s" % log_scrub(str(x))[:120])
+
+
+def _take_secs(out, leaf):
+    if leaf not in _TAKE_SECS:
+        try:
+            with _wave.open(os.path.join(out, leaf), "rb") as w:
+                _TAKE_SECS[leaf] = round(w.getnframes() / float(w.getframerate() or 1), 1)
+        except Exception:
+            _TAKE_SECS[leaf] = 0.0
+        if len(_TAKE_SECS) > 20000:
+            _TAKE_SECS.clear()
+    return _TAKE_SECS.get(leaf, 0.0)
+
+
+def voice_lines(ver=None, cfg=None):
+    """The viewer's menu: this session's saved lines, all of them, newest first - and earlier ones up to VOICE_LINES_MIN together -
+    each {"f", "who", "ts", "secs", "raw", "now"}; {"ver", "same"} alone while the list is the one the page has."""
+    cfg = cfg or load_config_cached()
+    out = _takes_dir(cfg)
+    try:
+        t0 = time.mktime(time.strptime(SESSION_STAMP, "%Y%m%d-%H%M%S"))
+    except ValueError:
+        t0 = time.time()
+    with _TAKE_IDX_LOCK:
+        rows = [(ts, f, who) for who, v in (_takes_idx_locked(out, False) if out else {}).items() for ts, f in v]
+        now = "%d|%s" % (_TAKE_IDX["ver"], SESSION_STAMP)
+    if ver and ver == now:
+        return {"ver": now, "same": True}
+    rows.sort(reverse=True)
+    n = sum(1 for r in rows if r[0] >= t0)
+    return {"ver": now, "folder": bool(out), "lines": [{"f": f, "who": who.replace("_", " "), "ts": int(ts), "secs": _take_secs(out, f), "raw": f in _RAW_TAKES,
+                                                      "now": i < n} for i, (ts, f, who) in enumerate(rows[:max(n, VOICE_LINES_MIN)])]}
+
+
+def voice_line(q, cfg=None):
+    """One saved line, to look at and to hear: {"wav" (base64), "secs", "pauses": [[from, to] in seconds], "was": its length as the engine
+    made it}. q: "f" its file's name - never a path - and "orig" for the take as the engine made it, or "a", "p" and "skip", the sliders and
+    the switch as they stand. A line whose raw take is not held is as it was saved, whatever is asked."""
+    cfg = cfg or load_config_cached()
+    get = lambda k, d="": str((q.get(k) or [d])[0])
+    leaf = get("f")
+    m = _TAKE_SPLIT_RX.match(leaf)
+    saved = tts_take_path(m.group(1), leaf, cfg) if m and leaf == os.path.basename(leaf) else ""
+    if not saved:
+        return {"error": "that line is no longer on disk"}
+    held = leaf in _RAW_TAKES
+    st = dict(cfg.get("settings", {}) or {})
+    if "a" in q:                                # the sliders as the page has them; a page without them hears the settings
+        st.update(ttsAudioSpeed=get("a"), ttsPauseSpeed=get("p", "0"), ttsPauseSkip="on" if get("skip") == "1" else "off")
+    ask = st if held and get("orig") != "1" else None
+    key = (leaf, held, json.dumps([str(ask.get(k)) for k in ("ttsAudioSpeed", "ttsPauseSpeed", "ttsPauseSkip")] + [line_clean_sig(cfg)]) if ask else "")
+    if key in _VOICE_MADE:
+        return _VOICE_MADE[key]
+    try:
+        with open(_RAW_TAKES.get(leaf) or saved, "rb") as f:
+            wav = f.read()
+    except OSError:
+        return {"error": "that line is no longer on disk"}
+    was = tts_wav_seconds(wav) or 0.0
+    if was > VOICE_LINE_MAX_S:
+        return {"error": "that line is over %d s" % VOICE_LINE_MAX_S}
+    if ask:
+        wav = tts_line_finish(wav, dict(cfg, settings=ask))[0]
+    got = speech_wav_in(wav)
+    if not got:
+        return {"error": "that line is no 16-bit WAV"}
+    ch, sr = got
+    out = {"ok": True, "f": leaf, "raw": held, "wav": base64.b64encode(wav).decode("ascii"), "secs": round(len(ch[0]) / float(sr), 2), "was": round(was, 2),
+           "pauses": [[round(a / float(sr), 3), round(b / float(sr), 3)] for a, b in speech_pauses(speech_mono(ch), sr)]}
+    _VOICE_MADE[key] = out
+    while len(_VOICE_MADE) > 6:
+        _VOICE_MADE.popitem(last=False)
+    return out
 
 
 def tts_take_path(name, leaf, cfg=None):
@@ -33665,8 +34015,9 @@ SONG_PACKS = {
     # ACE MUSIC V1 FLASH (v3.98 patch55, item 4; approved 19 Dec 03:19), read from audio.cpp's spec (model_specs/ace_music.json,
     # v0.9.8-mr3-acemusic, 13 Dec - experimental): songs from a description in prose and optional lyrics - a looped LM, two
     # text encoders, a DiT and a stereo waveform decoder. Three self-contained GGUFs; Q8_0 is its default, "the recommended
-    # package for lyrics". Its task is "music". Its Memory saver is its session option mem_saver: "Shortcut for CPU text
-    # encoding and waveform decoder tiles capped at 64 latent frames".
+    # package for lyrics". Its task is "music". Its Memory saver is its session option mem_saver_level from v0.9.9 - 1: CPU text
+    # encoding and decoder tiles capped at 64 frames; 2: the language model released before rendering too - and mem_saver, on
+    # or off, before it; audio.cpp refuses the two together (v3.99 patch3, item 13).
     "ace_music": {
         "fam": "ace_music", "id": "acemusic",
         "status": "experimental",
@@ -33690,7 +34041,7 @@ SONG_PACKS = {
         "licence": "ACE Music v1 Flash Community License Agreement",
         "task": "music",
         "langs": "auto",
-        "memSaver": "ace_music.mem_saver",
+        "memSaver": "ace_music.mem_saver", "memLevel": "mem_saver_level",
         "note": "A song from a description in prose and, if you like, lyrics. <b>Q8_0 (%s)</b> is audio.cpp's default and its "
                 "recommended package for lyrics; <b>F16 (%s)</b> is heavier, <b>Q4_0 (%s)</b> lighter." % (
                     _hub_gb(6.77e9), _hub_gb(10.3e9), _hub_gb(4.89e9)),
@@ -33726,7 +34077,7 @@ SONG_PACKS = {
     # pack, the same request and prompts, and two mixes more, each ONE FILE ("single") in the publisher's own subfolder:
     # audio.cpp is given the file, not the folder, with no session option and none of the 3B's sidecars. Its weights
     # are CC BY-NC-SA 4.0. No speed or memory figure is published. Each names the release that carries it ("since"); a
-    # start on an older build goes ahead and says so, as a TTS's does. The pack is "YuE2" since: it holds
+    # start on an older build goes ahead and says so, as a TTS's does. Its v2 is a mix each more (v3.99 patch3). The pack is "YuE2" since: it holds
     # both, and its mixes say which.
     "yue2": {
         "fam": "yue2", "id": "yue2",
@@ -33754,6 +34105,13 @@ SONG_PACKS = {
             {"id": "rsftw_bf16", "label": "RS-FTW 4.6B BF16 - one file, its VAE inside",
              "files": ("rs-ftw-4.6b/yue2-rs-ftw-4.6b-bf16.gguf",), "single": True, "since": "v0.9.8-mr3-acemusic",
              "gb": 9.54 * DEC_GB, "vram": "", "speed": ""},
+            # its second version (v3.99 patch3, item 12), in audio.cpp's package list from v0.9.9; the first one's rows stay
+            {"id": "rsftw2_q8_0", "label": "RS-FTW 4.6B v2 Q8_0 - one file, its VAE inside",
+             "files": ("rs-ftw-4.6b-v2/yue2-rs-ftw-4.6b-v2-q8_0.gguf",), "single": True, "since": "v0.9.9",
+             "gb": 5.60 * DEC_GB, "vram": "", "speed": ""},
+            {"id": "rsftw2_bf16", "label": "RS-FTW 4.6B v2 BF16 - one file, its VAE inside",
+             "files": ("rs-ftw-4.6b-v2/yue2-rs-ftw-4.6b-v2-bf16.gguf",), "single": True, "since": "v0.9.9",
+             "gb": 9.54 * DEC_GB, "vram": "", "speed": ""},
         ],
         "need": 12 * 1024 * 1024 * 1024,   # RS-FTW's BF16 is 9.5 GB (v3.98 patch44)
         "floor": 2e9,                      # the main model, at least
@@ -33765,7 +34123,8 @@ SONG_PACKS = {
                 "<b>smallest</b> ~%s and ~7.6 GB; <b>BF16</b> ~%s and ~12.2 GB - speeds and VRAM the publisher's, measured "
                 "on an RTX 5090 for a song of about three minutes. <b>RS-FTW 4.6B</b>: the same model grown from 28 "
                 "layers to 38, one file - Q8_0 ~%s, BF16 ~%s; no speed or memory figure is published - it runs on "
-                "<b>audio.cpp v0.9.8-mr3-acemusic</b> (13 Dec) or later." % (_hub_gb((4.26 + 0.265) * 1e9), _hub_gb((2.67 + 0.265) * 1e9), _hub_gb((7.26 + 0.531) * 1e9),
+                "<b>audio.cpp v0.9.8-mr3-acemusic</b> (13 Dec) or later. Its <b>v2</b> is the same size and needs "
+                "<b>audio.cpp v0.9.9</b>." % (_hub_gb((4.26 + 0.265) * 1e9), _hub_gb((2.67 + 0.265) * 1e9), _hub_gb((7.26 + 0.531) * 1e9),
                                 _hub_gb(5.60 * 1e9), _hub_gb(9.54 * 1e9)),
     },
 }
@@ -34038,9 +34397,15 @@ def song_instr_draw(st):
 SONG_PROMPT_UNDO = 20          # the edits Undo steps back through, per prompt
 
 
+def song_prompts(st):
+    """The user's own song prompts, {family: {which: text}} - a setting that is no such table is none."""
+    p = (st or {}).get("songPrompts")
+    return {k: v for k, v in p.items() if isinstance(v, dict)} if isinstance(p, dict) else {}
+
+
 def song_panel_text(st, fam, which):
     """The prompt in force: the owner's - an empty negative too, which asks to leave nothing out - else the built-in."""
-    own = (((st or {}).get("songPrompts") or {}).get(fam) or {}).get(which)
+    own = song_prompts(st).get(fam, {}).get(which)
     if isinstance(own, str) and (own.strip() or which == "neg"):
         return own
     return (SONG_PANEL_PROMPTS.get(fam) or {}).get(which, "")
@@ -34103,7 +34468,7 @@ def song_panel_state(cfg=None):
     """What the In-game song settings draw: the instruments, the built-in prompts, the ones in force, the negative
     board, which generators read no negative, and whether each has an edit to step back to."""
     st = (cfg or load_config()).get("settings", {}) or {}
-    own = st.get("songPrompts") or {}
+    own = song_prompts(st)
     return {"instruments": [list(i[:3]) for i in SONG_INSTRUMENTS], "builtin": SONG_PANEL_PROMPTS,
             "prompts": {f: {w: song_panel_text(st, f, w) for w in ("pos", "neg")} for f in SONG_PANEL_PROMPTS},
             "undo": {f: {w: bool((own.get(f) or {}).get("hist_" + w)) for w in ("pos", "neg")}
@@ -34126,7 +34491,7 @@ def api_song_prompt(body):
     with CFG_LOCK:
         c = load_config()
         st = c.setdefault("settings", {})
-        allp = dict(st.get("songPrompts") or {})
+        allp = song_prompts(st)
         mine = dict(allp.get(fam) or {})
         hist = [x for x in (mine.get("hist_" + which) or []) if x is None or isinstance(x, str)]
         was = mine[which] if isinstance(mine.get(which), str) else None          # None: the built-in
@@ -34336,6 +34701,7 @@ def song_mix_gb(pack, m):
     return _hub_gb((float(m["gb"]) + (0 if m.get("single") else float(pack.get("common_gb") or 0))) * SIZE_GB)
 
 
+@facts_kept
 def song_pack_root(pack, cfg=None):
     """A song package's folder: its own under the Song Generator's models folder - family, then variant (v3.97
     patch8) - or the one it had before ("was"), until the Sort button moves it."""
@@ -34348,6 +34714,7 @@ def song_pack_root(pack, cfg=None):
     return dir_under(str(st.get("songModelsDir") or "").strip() or base, pack["dir"]) if not os.path.isdir(root) else root
 
 
+@facts_kept
 def song_pack_present(pack, cfg=None):
     """Is the package here - every file of the chosen mix, above the floor for the
     big one, or the one file for a one-file package."""
@@ -34368,6 +34735,7 @@ def song_pack_present(pack, cfg=None):
         return False
 
 
+@facts_kept
 def song_variants(pack, cfg=None):
     """Every way this package can be had - a mix for a directory package, a file
     for the others - each with its size and whether it is already on disk. The
@@ -34434,7 +34802,8 @@ def song_state(cfg=None):
         "tags": SONG_TAGS,                                       # the tag board (v3.80 patch9)
         "disk": song_on_disk(cfg),                               # what the server may run
         "langs": pack.get("langs", ""), "licence": pack.get("licence", ""), "note": pack.get("note", ""),
-        "memSaver": bool(pack.get("memSaver")), "status": pack.get("status", ""),     # ACE Music's (v3.98 patch55, item 4)
+        "memSaver": ("" if not pack.get("memSaver") else "level" if song_mem_levels(pack, cfg) else "switch"),
+        "memLevel": song_mem_level(cfg), "status": pack.get("status", ""),     # ACE Music's (v3.98 patch55, item 4)
         "packs": [{"fam": SONG_PACKS[f]["fam"], "label": SONG_PACKS[f]["label"],
                    "held": list(SONG_PACKS[f].get("held") or ()),          # [label, why] (v3.98 patch58, item 15)
                    **song_pack_label_facts(SONG_PACKS[f], cfg)}      # any variant here; a size range (patch46)
@@ -35795,7 +36164,49 @@ CLEAN_ISO_TOOL = {
     "licence": "Apache-2.0",
     "note": "Inworld's Voice Isolator v1, its offline checkpoint, at 48 kHz, in audio.cpp v0.9.6 - from Etherll/voice-isolator-GGUF.",
 }
-CLEAN_TOOLS = (CLEAN_TOOL, CLEAN_ISO_TOOL)            # the cleaner's models, each publisher's own list
+# TWO MORE FOR THE SPOKEN LINES (v3.99 patch3, item 17), read from their specs and their pages on Hugging Face: RE-USE, NVIDIA's
+# NemotronLabs versions - "commercial-friendly", where the first RE-USE and the real-time one keep a noncommercial licence and are
+# not offered - which restores speech at the line's own rate and length; and Sidon v0.1, which makes the speech anew at 48 kHz.
+# Every offline RE-USE runs on audio.cpp's "existing reuse family", so any build whose specs name it.
+REUSE_TOOL = {
+    "fam": "reuse", "label": "RE-USE", "repo": "audio-cpp/RE-USE-GGUF", "listdir": "",
+    "path": "reuse-laughter-f32.gguf",
+    "picks": (("reuse-laughter-f32.gguf", ""), ("reuse-nemotronlabs-f32.gguf", "")),
+    "offer": ("reuse-laughter-f32.gguf", "reuse-nemotronlabs-f32.gguf"),
+    "licence": "OpenMDW-1.1",
+    "note": "NVIDIA's NemotronLabs RE-USE: restores speech at its own rate and length. Laughter keeps laughs better. Its publisher "
+            "measured 5.1 s of speech in 0.28 s and 3.0 GiB of VRAM at the peak on an RTX 5090.",
+}
+SIDON_TOOL = {
+    "fam": "sidon", "label": "Sidon", "repo": "audio-cpp/audio.cpp-gguf", "listdir": "Sidon-GGUF",
+    "path": "Sidon-GGUF/sidon-v0.1-f32.gguf",
+    "picks": (("sidon-v0.1-f32.gguf", ""),), "offer": ("sidon-v0.1-f32.gguf",),
+    "licence": "MIT",
+    "note": "Sidon v0.1 makes the speech anew, at 48 kHz. It may change a voice a little.",
+}
+CLEAN_TOOLS = (CLEAN_TOOL, REUSE_TOOL, SIDON_TOOL, CLEAN_ISO_TOOL)     # the cleaners, by name
+# TWO VOICES IN ONE SAMPLE (v3.99 patch3, item 11; planned in v3.98 patch55): DialogueSidon2 separates a recording of two people into
+# two restored 24 kHz tracks, whose numbers are arbitrary. Run when asked, by audio.cpp's own command-line program: nothing stays loaded.
+SPLIT_TOOL = {
+    "fam": "dialogue_sidon2", "label": "DialogueSidon2", "repo": "audio-cpp/audio.cpp-gguf", "listdir": "DialogueSidon2-GGUF",
+    "path": "DialogueSidon2-GGUF/dialogue-sidon2-q8_0.gguf",
+    "picks": (("dialogue-sidon2-q8_0.gguf", ""), ("dialogue-sidon2-f16.gguf", "")),
+    "offer": ("dialogue-sidon2-q8_0.gguf", "dialogue-sidon2-f16.gguf"),
+    "licence": "CC BY-NC 4.0", "since": "v0.9.9",
+    "note": "Separates a recording of two people into two restored tracks at 24 kHz.",
+}
+# A TAKE'S VOICE AGAINST ITS SAMPLE (item 11; the wrong-voice lines, measured instead of guessed): two speaker encoders, each one's
+# vectors compared by dot product and each with a threshold of its own - audio.cpp: "recalibrate thresholds when changing encoders"
+SPK_TOOLS = (
+    {"fam": "redimnet", "label": "ReDimNet2+", "repo": "audio-cpp/audio.cpp-gguf", "listdir": "ReDimNet2-Plus-LMFT-GGUF",
+     "path": "ReDimNet2-Plus-LMFT-GGUF/redimnet2-plus-lmft-f32.gguf", "picks": (("redimnet2-plus-lmft-f32.gguf", ""),),
+     "offer": ("redimnet2-plus-lmft-f32.gguf",), "licence": "Apache-2.0", "since": "v0.9.9",
+     "note": "A speaker encoder: how alike two voices are, as a number."},
+    {"fam": "wespeaker", "label": "WeSpeaker ResNet34-LM", "repo": "audio-cpp/audio.cpp-gguf", "listdir": "WeSpeaker-ResNet34-LM-GGUF",
+     "path": "WeSpeaker-ResNet34-LM-GGUF/wespeaker-resnet34-lm-f32.gguf", "picks": (("wespeaker-resnet34-lm-f32.gguf", ""),),
+     "offer": ("wespeaker-resnet34-lm-f32.gguf",), "licence": "CC BY 4.0", "since": "v0.9.9",
+     "note": "A second speaker encoder, smaller."})
+CLEAN_FOLDER_TOOLS = CLEAN_TOOLS + (SPLIT_TOOL,) + SPK_TOOLS           # every tool whose files are in the Sample Cleaner folder
 CLEAN_STEPS = {"se": "mossformer2-se-48k-f32.gguf", "sr": "mossformer2-sr-48k-f16.gguf",      # a step, the file it runs
                "iso": "voice-isolator-offline-f32.gguf"}
 CLEAN_STEP_TOOL = {"se": CLEAN_TOOL, "sr": CLEAN_TOOL, "iso": CLEAN_ISO_TOOL}
@@ -35811,8 +36222,8 @@ def clean_since(steps):
 
 
 def audio_tool(fam):
-    """A tool of the TTS page's own by its family: a recogniser, or one of the Voice Sample Cleaner's (v3.98 patch25)."""
-    return ASR_TOOLS.get(fam) or next((t for t in CLEAN_TOOLS if t["fam"] == fam), None)
+    """A tool of the TTS page's own by its family: a recogniser, or one of the Sample Cleaner folder's (v3.98 patch25)."""
+    return ASR_TOOLS.get(fam) or next((t for t in CLEAN_FOLDER_TOOLS if t["fam"] == fam), None)
 
 
 def clean_dir(cfg=None):
@@ -35839,7 +36250,7 @@ def clean_why(cfg=None):
         return "the Sample Vault's adoption is off, so there is no copy to clean"
     miss = [CLEAN_STEPS[s] for s in steps if not os.path.isfile(os.path.join(clean_dir(cfg), CLEAN_STEPS[s]))]
     if miss:
-        return "%s is not downloaded - press Download under Voice Sample Cleaner" % " or ".join(miss)
+        return "%s is not downloaded - press Download under Voice Cleaner" % " or ".join(miss)
     if acpp_no_clean(cfg):
         return "this audio.cpp build exited at its start with the cleaner loaded - it is left out until audio.cpp is updated"
     held = tts_pack_since({"since": clean_since(steps)}, cfg)
@@ -35853,27 +36264,354 @@ def clean_loaded():
     return tuple((TTS_PROC.get("run") or {}).get("clean") or ()) if TTS_PROC.get("pid") else ()
 
 
-def clean_state(cfg=None):
-    """What the TTS page needs to offer the Voice Sample Cleaner: its files by name, each here or not and the step it is,
-    from the cached list alone; why the cleaning chosen is not loaded; what the running TTS server loaded."""
-    cfg = cfg or load_config()
-    root = clean_dir(cfg)
-    return {"fam": CLEAN_TOOL["fam"], "label": CLEAN_TOOL["label"], "licence": CLEAN_TOOL["licence"],
-            "note": CLEAN_TOOL["note"], "repo": CLEAN_TOOL["repo"], "listdir": CLEAN_TOOL["listdir"],
-            # each publisher's tool by its family, for a file's own line in the Download (v3.98 patch30)
-            "tools": {t["fam"]: {k: t[k] for k in ("fam", "label", "licence", "note", "repo", "listdir")} for t in CLEAN_TOOLS},
-            "files": clean_files(root),
-            "listError": next((w for w in (_TTS_FILES_WHY.get("song:%s/%s" % (t["repo"], t["listdir"]), "") for t in CLEAN_TOOLS) if w), ""),
-            "why": clean_why(cfg), "running": bool(TTS_PROC.get("pid")), "loaded": list(clean_loaded())}
-
-
-def clean_files(root):
-    """The cleaner's files, every tool's in order (tool_files - each tool names its own, so a file in the folder they
-    share is one tool's): each by name, the step it is, its tool's family, and here or not. From the lists held, never
-    the network: the page's state is built from this on every poll, and its Download reads the publishers first
-    (api_song_tool_list). (patch30's first build asked the publisher here - its second build)"""
+def folder_tool_state(t, cfg, root):
+    """One tool of the Sample Cleaner folder for the page: what it is, its files here or not (never the network), and why the
+    installed audio.cpp does not run it."""
     steps = {n: s for s, n in CLEAN_STEPS.items()}
-    return [dict(f, step=steps.get(f["name"], ""), fam=t["fam"]) for t in CLEAN_TOOLS for f in tool_files(t, root)]
+    return dict({k: t[k] for k in ("fam", "label", "licence", "note", "repo", "listdir")}, held=acpp_family_why(t, cfg),
+                files=[dict(f, step=steps.get(f["name"], "")) for f in tool_files(t, root)],
+                listError=_TTS_FILES_WHY.get("song:%s/%s" % (t["repo"], t["listdir"]), ""))
+
+
+def acpp_family_why(tool, cfg=None):
+    """Why the installed audio.cpp does not run a tool's family, or "": its own specs name every family it carries - a build with none
+    on disk is judged by its release."""
+    if tts_spec_raw(tool["fam"], cfg):
+        return ""
+    if any(glob.glob(os.path.join(glob.escape(d), "*.json")) for d in tts_acpp_spec_dirs(cfg)):
+        return tts_pack_since(tool, cfg) or "this audio.cpp build does not carry %s - update it on Settings \u203a Backend Engines \u203a audio.cpp" % tool["label"]
+    return tts_pack_since(tool, cfg)
+
+
+def clean_state(cfg=None):
+    """What the TTS page needs of the Sample Cleaner folder's tools: the cleaners - the voice samples' Cleaning and the spoken lines'
+    Voice Cleaner share them - the two-voice splitter and the speaker encoders."""
+    cfg = cfg or load_config()
+    st, root = cfg.get("settings", {}) or {}, clean_dir(cfg)
+    tool, path = line_cleaner(cfg)
+    return {"tools": [folder_tool_state(t, cfg, root) for t in CLEAN_TOOLS],
+            "why": clean_why(cfg), "running": bool(TTS_PROC.get("pid")), "loaded": list(clean_loaded()),
+            "line": {"fam": tool["fam"] if tool else "off", "file": os.path.basename(path), "on": line_clean_on(cfg), "why": line_clean_why(cfg),
+                     "gpu": str(st.get("lineCleanGpuId") or ""), "loaded": bool(line_clean_sig(cfg)) and line_clean_loaded() == line_clean_sig(cfg),
+                     "fault": dict(LINE_CLEAN_FAULT)},
+            "split": folder_tool_state(SPLIT_TOOL, cfg, root), "splitJob": split_state(),
+            "check": dict(voice_check_state(cfg), tools=[folder_tool_state(t, cfg, root) for t in SPK_TOOLS])}
+
+
+# ---------------------------------------------------------------- THE VOICE CLEANER, FOR THE SPOKEN LINES (v3.99 patch3, item 17)
+# The owner, 22 Dec 00:33: "is there a way to implement audio enhancement/restoration TTS to clean out audio after audio speed
+# feature?". A cleaner chosen as Audio Transcription's model is; with its switch on, each spoken line and each thought goes through it
+# after its speed was changed and before it is saved, played or given to lip sync - every line waits for it, and the Audio terminal
+# says how long. Beside the TTS model in its server, on another card of the same build, or on the CPU in the small server Audio
+# Transcription's CPU place has.
+LINE_CLEAN_ID = "line-clean"
+LINE_CLEAN_TIMEOUT = 20.0
+LINE_CLEAN_FAULT = {}               # what the last line that came back uncleaned says, for the page's corner: {"at", "say"}
+_LINE_CLEAN_SAID = set()            # (the TTS server's start, why): said once
+
+
+def line_cleaner(cfg=None):
+    """(the cleaner chosen for the lines or None, its file here or "")."""
+    st = (cfg or load_config_cached()).get("settings", {}) or {}
+    tool = next((t for t in CLEAN_TOOLS if t["fam"] == str(st.get("ttsLineCleaner") or "off")), None)
+    if not tool:
+        return None, ""
+    here = [n for n in tool["offer"] if os.path.isfile(os.path.join(clean_dir(cfg), n))]
+    want = str(st.get("ttsLineCleanFile") or "")
+    name = want if want in here else here[0] if here else ""
+    return tool, os.path.join(clean_dir(cfg), name) if name else ""
+
+
+def line_clean_why(cfg=None):
+    """Why the lines cannot go through the cleaner, or ""."""
+    tool, path = line_cleaner(cfg)
+    if not tool:
+        return "Voice Cleaner is Disabled - choose one at the top of this page"
+    if not path:
+        return "%s is not downloaded - its Download is under Voice Cleaner" % tool["label"]
+    if acpp_no_clean(cfg):
+        return "this audio.cpp build exited at its start with the cleaner loaded - it is left out until audio.cpp is updated"
+    return acpp_family_why(tool, cfg)
+
+
+def line_clean_on(cfg=None):
+    cfg = cfg or load_config_cached()
+    return str((cfg.get("settings", {}) or {}).get("ttsLineClean") or "off") == "on" and not line_clean_why(cfg)
+
+
+def line_clean_place(cfg):
+    """Where the lines' cleaner runs, as asr_place says it of the recogniser."""
+    if not line_clean_on(cfg):
+        return "none", None
+    return audio_place(cfg, str(((cfg or {}).get("settings", {}) or {}).get("lineCleanGpuId") or ""))
+
+
+def line_clean_sig(cfg):
+    """The cleaner a start loads, as one word - its file and its place; "" for none. The running server's own is line_clean_loaded."""
+    where, g = line_clean_place(cfg)
+    return "" if where == "none" else "%s|%s|%s" % (os.path.basename(line_cleaner(cfg)[1]), where, (g or {}).get("id") or "")
+
+
+def line_clean_loaded():
+    return str((TTS_PROC.get("run") or {}).get("line") or "") if TTS_PROC.get("pid") else ""
+
+
+def clean_entry(mid, tool, path, task="s2s"):
+    return {"id": mid, "family": tool["fam"], "path": path.replace("\\", "/"), "task": task, "mode": "offline", "busy_timeout_ms": 30000}
+
+
+def acpp_task_ask(port, mid, wav, timeout=30.0):
+    """POST /v1/tasks/run with a WAV, to a model of the panel's audio.cpp servers: the answer, unread."""
+    req = _ureq.Request("http://127.0.0.1:%d/v1/tasks/run" % port, headers={"Content-Type": "application/json"},
+                        data=json.dumps({"model": mid, "request": {"audio_base64": base64.b64encode(wav).decode("ascii")}}).encode("utf-8"))
+    return _ureq.urlopen(req, timeout=timeout)
+
+
+def tts_line_clean(wav, cfg):
+    """A finished line through the Voice Cleaner: (its bytes, the terminal's row) - the line as it was, and "", with the switch off or
+    the running server without the cleaner. A failure, silence or another length leaves the line as it was too, said once a start."""
+    sig = line_clean_sig(cfg)
+    if not wav or not sig or line_clean_loaded() != sig or not TTS_PROC.get("ready_at"):
+        return wav, ""
+    tool, path = line_cleaner(cfg)
+    who, t0, why = tool["label"], time.monotonic(), ""
+    try:
+        port = tts_server_port(cfg) + (1 if line_clean_place(cfg)[0] == "cpu" else 0)
+        with acpp_task_ask(port, LINE_CLEAN_ID, wav, LINE_CLEAN_TIMEOUT) as r:
+            out = acpp_task_audio(r, who)[0]
+        was, (sec, silent) = tts_wav_brief(wav)[0], tts_wav_brief(out)
+        why = ("it gave no WAV" if sec is None else "it gave silence" if silent
+               else "it gave %.1f s for a line of %.1f s" % (sec, was) if abs(sec - was) > max(0.15, 0.03 * was) else "")
+    except Exception as x:
+        out, why = wav, str(x)[:160]
+    row = "   %-9s%6.0f ms   (%s)" % ("cleaner:", (time.monotonic() - t0) * 1000.0, who + (" - not cleaned" if why else ""))
+    if not why:
+        LINE_CLEAN_FAULT.clear()
+        return out, row
+    key = (TTS_PROC.get("t0"), why[:60])
+    if key not in _LINE_CLEAN_SAID:
+        _LINE_CLEAN_SAID.add(key)
+        say = "a spoken line was not cleaned by %s: %s - it was spoken as it was" % (who, log_scrub(why))
+        LINE_CLEAN_FAULT.update(at=time.time(), say=say)
+        log_error("tts", say)
+        TTSW.log("\u26A0\uFE0F " + say)
+    return wav, row
+
+
+# ---------------------------------------------------------------- THE VOICE CHECK (v3.99 patch3, item 11)
+VOICE_CHECK_ID = "voice-check"
+VOICE_CHECK_MIN = 0.65              # the mark's start, until the user sets the encoder's own
+VOICE_CHECK_S = 30.0                # audio.cpp takes 125 ms to 30 s
+_VOICE_REF = collections.OrderedDict()          # (encoder, sample, its size and time) -> its vector
+_VOICE_Q = []                       # the worker's queue, made at its first take
+
+
+def voice_check_tool(cfg=None):
+    """(the encoder chosen, its file here or "")."""
+    st = (cfg or load_config_cached()).get("settings", {}) or {}
+    tool = next((t for t in SPK_TOOLS if t["fam"] == str(st.get("ttsVoiceCheckFam") or "")), SPK_TOOLS[0])
+    p = os.path.join(clean_dir(cfg), tool["offer"][0])
+    return tool, p if os.path.isfile(p) else ""
+
+
+def voice_check_why(cfg=None):
+    tool, path = voice_check_tool(cfg)
+    return "%s is not downloaded - its Download is under Voice check" % tool["label"] if not path else acpp_family_why(tool, cfg)
+
+
+def voice_check_on(cfg=None):
+    cfg = cfg or load_config_cached()
+    return str((cfg.get("settings", {}) or {}).get("ttsVoiceCheck") or "off") == "on" and not voice_check_why(cfg)
+
+
+def voice_check_min(cfg, fam):
+    m = ((cfg or load_config_cached()).get("settings", {}) or {}).get("ttsVoiceCheckMin")
+    try:
+        return max(0.30, min(0.95, round(float((m if isinstance(m, dict) else {}).get(fam, VOICE_CHECK_MIN)), 2)))
+    except (TypeError, ValueError):
+        return VOICE_CHECK_MIN
+
+
+def voice_check_state(cfg):
+    tool, path = voice_check_tool(cfg)
+    return {"fam": tool["fam"], "on": str((cfg.get("settings", {}) or {}).get("ttsVoiceCheck") or "off") == "on", "why": voice_check_why(cfg),
+            "min": {t["fam"]: voice_check_min(cfg, t["fam"]) for t in SPK_TOOLS}, "loaded": (TTS_PROC.get("run") or {}).get("check") == tool["fam"] if TTS_PROC.get("pid") else False}
+
+
+def voice_vector(wav, cfg):
+    """A clip's voice as the loaded encoder reads it: its vector, from the first 30 s."""
+    got = speech_wav_in(wav)
+    if got and len(got[0][0]) > VOICE_CHECK_S * got[1]:
+        wav = speech_wav_out([c[:int(VOICE_CHECK_S * got[1])] for c in got[0]], got[1])
+    with acpp_task_ask(tts_server_port(cfg), VOICE_CHECK_ID, wav, 15.0) as r:
+        ans = json.loads(r.read().decode("utf-8", "replace"))
+    pay = next((a.get("payload") for a in ans.get("artifacts") or [] if a.get("kind") == "speaker_embedding"), "")
+    raw = base64.b64decode(pay or "")
+    if not raw or len(raw) % 4:
+        raise RuntimeError("the encoder gave no vector")
+    v = array.array("f")
+    v.frombytes(raw)
+    if sys.byteorder != "little":
+        v.byteswap()
+    return v
+
+
+def voice_alike(wav, ref_path, cfg):
+    """How alike a take and its sample are: the dot product of their vectors, 1 the same voice."""
+    st = os.stat(ref_path)
+    key = (voice_check_tool(cfg)[0]["fam"], ref_path, st.st_size, st.st_mtime_ns)
+    ref = _VOICE_REF.get(key)
+    if ref is None:
+        with open(ref_path, "rb") as f:
+            ref = voice_vector(f.read(), cfg)
+        _VOICE_REF[key] = ref
+        while len(_VOICE_REF) > 64:
+            _VOICE_REF.popitem(last=False)
+    return sum(map(operator.mul, voice_vector(wav, cfg), ref))
+
+
+def _voice_check_worker():
+    while True:
+        wav, ref, who = _VOICE_Q[0].get()
+        try:
+            cfg = load_config_cached()
+            tool = voice_check_tool(cfg)[0]
+            v, least = voice_alike(wav, ref, cfg), voice_check_min(cfg, tool["fam"])
+            TTSW.log("%s Voice check: %s %.2f%s   (%s)" % ("\u26A0\uFE0F" if v < least else "\U0001F50E", who, v,
+                                                          " - below %.2f" % least if v < least else "", tool["label"]))
+        except Exception as x:
+            log_error("tts", "a take's voice was not checked: %s" % log_scrub(str(x))[:160])
+
+
+def voice_check_later(wav, ref_path, who):
+    """A take's voice measured against its sample, on a worker of its own: the line has gone out, and is never made again for it."""
+    if not wav or not ref_path or not os.path.isfile(ref_path) or (TTS_PROC.get("run") or {}).get("check") is None or not voice_check_on():
+        return
+    if (TTS_PROC.get("run") or {}).get("check") != voice_check_tool()[0]["fam"] or not TTS_PROC.get("ready_at"):
+        return
+    with _TAKE_IDX_LOCK:
+        if not _VOICE_Q:
+            _VOICE_Q.append(_queue.Queue(maxsize=32))
+            threading.Thread(target=_voice_check_worker, daemon=True, name="voice-check").start()
+    try:
+        _VOICE_Q[0].put_nowait((wav, ref_path, who))
+    except _queue.Full:
+        pass                            # far behind: this take goes unmeasured
+
+
+# ---------------------------------------------------------------- TWO VOICES IN A SAMPLE, SPLIT (v3.99 patch3, item 11)
+SPLIT_TIMEOUT = 300.0
+_SPLIT = {"running": False, "name": "", "err": "", "tracks": [], "at": 0.0, "secs": 0.0}
+
+
+def split_dir():
+    return os.path.join(acpp_temp(), "pandorum-split")
+
+
+def split_state():
+    return dict(_SPLIT, tracks=[dict(t) for t in _SPLIT["tracks"]])
+
+
+def split_file(cfg):
+    """DialogueSidon2's file here - audio.cpp's default one first - or ""."""
+    return next((p for p in (os.path.join(clean_dir(cfg), n) for n in SPLIT_TOOL["offer"]) if os.path.isfile(p)), "")
+
+
+def _split_vt(name):
+    """The voicetype a Sample Vault clip's name says - samples/<voicetype>.wav - and its file, or None."""
+    p = song_voice_path(str(name or "")) if str(name or "").startswith("samples/") else ""
+    return (os.path.splitext(os.path.basename(p))[0].lower(), p) if p and p.lower().endswith(".wav") else None
+
+
+def _split_run(name, src, exe, model, env, backend):
+    d = split_dir()
+    try:
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d)
+        shutil.copyfile(src, os.path.join(d, "source.wav"))
+        args = [exe, "--task", "sep", "--family", SPLIT_TOOL["fam"], "--model", model, "--backend", backend, "--audio", os.path.join(d, "source.wav"), "--out-dir", d]
+        r = subprocess.run(args, env=env, cwd=os.path.dirname(exe) or None, capture_output=True, timeout=SPLIT_TIMEOUT, **NOWIN)
+        got = []
+        for n in (1, 2):
+            p = os.path.join(d, "speaker_%d.wav" % n)
+            sec = None
+            if os.path.isfile(p):
+                with open(p, "rb") as f:
+                    sec = tts_wav_brief(f.read())[0]
+            if sec is None:
+                tail = (r.stderr or r.stdout or b"").decode("utf-8", "replace").strip().splitlines()
+                raise RuntimeError("it gave no track %d%s" % (n, (" - " + tail[-1][:160]) if tail else ""))
+            got.append({"n": n, "secs": round(sec, 1), "alike": None})
+        cfg = load_config_cached()
+        if (TTS_PROC.get("run") or {}).get("check") == voice_check_tool(cfg)[0]["fam"] and TTS_PROC.get("ready_at"):
+            try:                        # the character speaks most of a sample: the track nearer the whole recording is theirs
+                for t in got:
+                    with open(os.path.join(d, "speaker_%d.wav" % t["n"]), "rb") as f:
+                        t["alike"] = round(voice_alike(f.read(), os.path.join(d, "source.wav"), cfg), 2)
+            except Exception as x:
+                panel_log("[tts] the two tracks were not measured: %s" % log_scrub(str(x))[:120])
+        _SPLIT.update(running=False, tracks=got)
+    except subprocess.TimeoutExpired:
+        _SPLIT.update(running=False, err="it took longer than %d s and was stopped" % SPLIT_TIMEOUT)
+    except Exception as x:
+        _SPLIT.update(running=False, err=log_scrub(str(x))[:240])
+    if _SPLIT["err"]:
+        log_error("tts", "the two voices of %s were not split: %s" % (os.path.basename(name), _SPLIT["err"]))
+    sse_notify("state")
+
+
+def api_sample_split(body):
+    """Host only. A Sample Vault clip's two voices: {"name"} splits it, on a thread; {"keep": 1 or 2} gives the vault that track as the
+    voice's copy, the recording kept beside it; {"keep": 0} gives the recording back; {} what stands."""
+    cfg, b = load_config(), body or {}
+    if "keep" in b:
+        n, it = b.get("keep"), _split_vt(_SPLIT["name"])
+        if n not in (0, 1, 2) or not it or _SPLIT["running"]:
+            return {"error": "no split sample is open"}
+        vt, dst = it
+        src = os.path.join(split_dir(), "speaker_%d.wav" % n)
+        plain = os.path.join(os.path.dirname(dst), CLEAN_PLAIN_DIR, "%s.wav" % vt)
+        d = os.path.dirname(dst)
+        with _ADOPT_LOCKS[vt]:
+            try:
+                if n == 0:
+                    if _vault_index_get(d, vt, "clean").startswith("split") and os.path.isfile(plain):
+                        os.replace(plain, dst)
+                        _vault_index_set(d, vt, _vault_index_get(d, vt), "", tts_ref_fingerprint(dst)[2])
+                else:
+                    if not os.path.isfile(plain):
+                        os.makedirs(os.path.dirname(plain), exist_ok=True)
+                        shutil.copyfile(dst, plain)
+                    shutil.copyfile(src, dst + ".part")
+                    os.replace(dst + ".part", dst)
+                    _vault_index_set(d, vt, _vault_index_get(d, vt), "split:%d" % n, tts_ref_fingerprint(dst)[2])
+                _vault_ledger_take(vt, dst)
+            except OSError as x:
+                return {"error": "the sample was not changed: %s" % log_scrub(str(x))[:160]}
+        panel_log("[tts] %s: %s" % (vt, "the recording kept" if n == 0 else "track %d of its two voices kept" % n))
+        _SPLIT.update(name="", tracks=[], err="")
+        return {"ok": True, "job": split_state()}
+    if not b.get("name"):
+        if b.get("close") and not _SPLIT["running"]:
+            _SPLIT.update(name="", tracks=[], err="")
+        return {"ok": True, "job": split_state()}
+    if _SPLIT["running"]:
+        return {"error": "a sample is being split already"}
+    it, model = _split_vt(b["name"]), split_file(cfg)
+    be = "cpu" if tts_on_cpu(cfg) else audio_backend(cfg, "tts")
+    srv = find_acpp_exe(engine_dir(cfg, "acpp", be)) or ""
+    exe = os.path.join(os.path.dirname(srv), "audiocpp_cli" + os.path.splitext(srv)[1]) if srv else ""
+    why = ("that sample is not in the Sample Vault" if not it else "DialogueSidon2 is not downloaded - its Download is under Two voices" if not model
+           else acpp_family_why(SPLIT_TOOL, cfg) or ("" if os.path.isfile(exe) else "this audio.cpp install has no audiocpp_cli beside its server"))
+    if why:
+        return {"error": why}
+    env = os.environ.copy()
+    audio_env(cfg, env, "tts", be)
+    plain = os.path.join(os.path.dirname(it[1]), CLEAN_PLAIN_DIR, "%s.wav" % it[0])      # split before: from its recording, not its track
+    src = plain if _vault_index_get(os.path.dirname(it[1]), it[0], "clean").startswith("split") and os.path.isfile(plain) else it[1]
+    _SPLIT.update(running=True, name=str(b["name"]), err="", tracks=[], at=time.time(), secs=round(tts_wav_seconds(open(src, "rb").read()) or 0.0, 1))
+    threading.Thread(target=_split_run, args=(str(b["name"]), src, exe, model, env, acpp_backend_word(be)), daemon=True, name="voice-split").start()
+    return {"ok": True, "job": split_state()}
 
 
 def asr_adopt_copies(cfg=None):
@@ -36005,6 +36743,8 @@ class _InstallView(collections.abc.MutableMapping):
 
     def __setitem__(self, k, v):
         self._rec()[k] = v
+        if k == "running" and not v:
+            facts_drop()                     # an install ended: its files are here now (v3.99 patch3, item 5)
 
     def __delitem__(self, k):
         del self._rec()[k]
@@ -55848,6 +56588,7 @@ def basalt_pack_head(path, src=None):
                         if isinstance(_pb50, int) and _pb50 > 0:
                             out["pleBytes"] = _pb50
                     out["mxfp8"] = bool(re.search(r'"experts_mxfp8"\s*:', raw.decode("utf-8", "replace")))   # (v3.98 patch61, item 14)
+                    out["mxfp4"] = bool(re.search(r'"experts_mxfp4"\s*:', raw.decode("utf-8", "replace")))   # (v3.99 patch3, item 21)
                     out["drafters"] = basalt_drafters(names, m)
                     out["drafterRead"] = bool(out["drafters"]) or str(m.get("arch") or arch) in BASALT_DRAFTER_ARCHES
             out["ok"] = True
@@ -55870,7 +56611,7 @@ def basalt_pack(path):
             return got[1]
     with _KIND_LOCK:                    # basalt-kinds.json: read once for a file as it stands, across starts (v3.98 patch44)
         hit = _kind_map(_BKIND).get(_kind_key(path))
-    if isinstance(hit, dict) and not _kind_stale(hit, st) and "drafterRead" in hit and "pleBytes" in hit and "parts" in hit and "mxfp8" in hit:     # read again for its table's size (v3.98 patch50), its parts and dmtp (patch51)
+    if isinstance(hit, dict) and not _kind_stale(hit, st) and "drafterRead" in hit and "pleBytes" in hit and "parts" in hit and "mxfp4" in hit:     # read again for its table's size (v3.98 patch50), its parts and dmtp (patch51)
         facts = {k: v for k, v in hit.items() if not k.startswith("_")}
     else:
         facts = basalt_pack_head(path)
@@ -55945,8 +56686,9 @@ def list_packs(cfg, wait=True):
 # docs/configuration/index.md, every row. (key - Basalt's setting; where it goes in the config file: "entry" the
 # model's entry, "engine" an engine flag (written in the model's entry, which takes it), "server" the server block;
 # kind; options or (lowest, highest); Basalt's default, said on the card and never written; group; label; what it does.)
-# A value left empty is not written: Basalt's own default stands, and the card shows it greyed. The panel has no defaults of
-# its own since v3.98 patch59 (item 7: the RAM reserve's 0 went - Basalt's 2048 stands).
+# A value left empty is not written: Basalt's own default stands, and the card shows it greyed. The panel has one default of
+# its own, BASALT_PANEL_DEFAULT's (v3.99 patch3, item 1); every other went in v3.98 patch59 (item 7).
+BASALT_PANEL_DEFAULT = {"fit-max-tokens": "true"}   # the owner, 21 Dec 18:27: "make fit-max-tokens on by default for basalt server cards"
 BASALT_PARAMS = (
     ("vision", "entry", "sel", ("off", "dynamic", "cpu"), "off", "", "Vision",
      "Image input, from the projector inside the pack. dynamic: the encoder shares the card and is loaded when a "
@@ -55959,16 +56701,19 @@ BASALT_PARAMS = (
      "The n-gram table of Qwen4-35B-A3B, DeepSeek and Hy4-flash: direct reads the rows it needs from the SSD, ram "
      "holds the whole table in memory - page-locked, for the server's life (Qwen4-35B-A3B's is ~10.7 GiB at IQ4_NL)."),
     ("vram-reserve-mib", "engine", "int", (0, 1048576), "the model's own", "GPU", "VRAM reserve (MiB)",
-     "VRAM kept free on the card for graphs, scratch and the head. Raise it on a card that also drives the desktop."),
+     "VRAM kept free on the card for graphs, scratch and the head, with up to 1 GiB more while a prompt is read. Raise it on a "
+     "card that also drives the desktop. Basalt-Ampere 0.10.0 keeps a number exactly, so the panel writes it the number that "
+     "leaves the same room; the card's own stays as set."),
     ("expert-cache", "engine", "text", r"^(auto|\d{1,7})$", "auto", "Experts and memory", "Expert cache",
      "Expert blobs kept in VRAM: auto takes what fits after the weights, the session and the reserve; or a count."),
     ("resident-experts", "engine", "sel", ("true",), "by its profile", "Experts and memory", "Resident experts",
      "Keep the experts the card does not hold in page-locked RAM."),
     ("resident-budget-gib", "engine", "int", (0, 4096), "auto", "Experts and memory", "Resident budget (GiB)",
      "At most this many GiB of experts in RAM, the hottest first. With auto, the panel writes one at each start for the fleet: "
-     "the RAM available, less what the servers not running yet held when they last ran here and this start's own parts, and "
-     "no more than Windows leaves the cards to page-lock - half the RAM by default, across the cards; until each of those "
-     "servers has run here once, Basalt sizes its copy from the RAM free at its start. A number here is used as it is."),
+     "the RAM available, less what the servers not running yet need, 2 GiB or more for the fleet's growth in play and this "
+     "start's own parts, and no more than Windows leaves the cards to page-lock - half the RAM by default, across the cards. Where "
+     "the whole copy fits, none is written. Until each of those servers has run here once, Basalt sizes its copy from the RAM free at "
+     "its start. A number here is used as it is."),
      # (v3.98 patch60, items 4 and 17; v3.99 patch2, item 4)
     ("ram-reserve-mib", "engine", "int", (0, 4194304), str(BASALT_RAM_RESERVE_MIB), "Experts and memory", "RAM reserve (MiB)",
      "Basalt's RAM guard, 2048 by default. Under this much free RAM a new request waits up to 30 s for RAM to come back; "
@@ -55976,8 +56721,11 @@ BASALT_PARAMS = (
      "with an error. Basalt never page-locks into it as it loads: its expert cache and file-read staging leave it free "
      "for the rest of the fleet. 0 turns the guard off - on a PC whose RAM the fleet fills, Basalt's page-locked RAM "
      "then takes what the others need."),
-    ("checkpoint-pool-mib", "engine", "int", (0, 4194304), "4096", "Experts and memory", "Checkpoint pool (MiB)",
-     "Page-locked RAM the conversation checkpoints of every slot share, held from the start."),
+    ("checkpoint-pool-mib", "engine", "int", (0, 4194304), "4096", "Experts and memory", "Checkpoint pool",
+     "Page-locked RAM for the points a conversation can be read on from, held from the start - in checkpoints of this pack's own "
+     "size, with one block more for the save in progress. More than are used only take RAM. With fewer than two (one on Basalt-Ada "
+     "and Basalt-Ampere) the pool is off and each save makes the prompt wait. \"best here\": the most this pack ever held on this "
+     "PC, from its own log. Its sizes are known once the pack has started here."),
     ("max-context", "engine", "int", (256, 4194304), "8192", "Context and cache", "Max context",
      "The longest context. Every slot reaches it, and the KV cache grows with it."),
     ("kv", "engine", "sel", ("fp16", "int8", "nvfp4", "fp8", "f32", "k8v4", "k8v5"), "model's own", "Context and cache", "KV type",
@@ -56018,10 +56766,10 @@ BASALT_PARAMS = (
     # Basalt refuses a request whose prompt and max_tokens pass the context (a 400), where llama.cpp starts it and stops
     # the reply at the context's end; this is Basalt's own answer to it (docs/configuration: "Clamp max_tokens to the
     # remaining context instead of a 400") - v3.98 patch51, item 29
-    ("fit-max-tokens", "entry", "sel", ("true",), "off", "Request features", "Fit max tokens",
-     "Off, Basalt refuses a request whose prompt and max_tokens together pass the context (HTTP 400); on, it lowers that "
-     "request's max_tokens to what the context has left. SkyrimNet's Dialogue asks 4,096 tokens; llama.cpp lets such a "
-     "request run and stops the reply at the context's end."),
+    ("fit-max-tokens", "entry", "sel", ("true", "off"), "on", "Request features", "Fit max tokens",
+     "On, the panel's default: Basalt lowers a request's max_tokens to what the context has left, so a reply can run to the "
+     "context's end, as with llama.cpp. Off, Basalt's own default: a request whose prompt and max_tokens together pass the "
+     "context is refused (HTTP 400). A prompt that fills the context alone is refused either way."),
     ("gbnf-grammar", "server", "sel", ("on", "off"), "off", "Request features", "GBNF grammar",
      "on: a request may hold its text to its own GBNF grammar - the Target rail's. off, Basalt refuses such a "
      "request - the proxy leaves the grammar out for this server and says so once."),
@@ -56067,10 +56815,15 @@ BASALT_ARCH_SINCE = {"mistral5": (0, 9, 0), "museglimmer": (0, 10, 0)}
 # NOT BASALT-ADA (v3.99 patch2, item 2): its moe_mxfp8.cu says "prefill mxfp8 requires sm_120+" only in the #else of
 # BASALT_CUDA_CC >= 89 - a build for cards before RTX 40; the sm_89 build compiles the real path, and its README lists
 # "NVFP4/MXFP8/MMQ prefill" among its native sm_89 kernels (v0.9.0-ada.1 to v0.10.0-ada.2). patch61's row was a misread.
+# READ AGAIN AT v0.10.0-ampere.1 (v3.99 patch3, item 21): the first three rows' kernels run there (fp8_mma.cuh's FP16
+# products, hc_fp8's rows turned BF16 at load, moe_mxfp8.cu's sm_86 path), so they end with v0.7.2-ampere.1; what still stops
+# it is a product with MXFP4 weights, "prefill mxfp8: MXFP4 weights require sm_89 or higher" - Mistral 5 Nano's experts, at its
+# first prompt of more than 32 tokens (src/models/mistral5/prompt.cpp, expert_products).
 BASALT_BUILD_REFUSES = {
     "ampere": (("arch", "gemma4", "Gemma 4 reads its prompts with FP8 kernels, built for RTX 40 and 50 cards - Basalt-Ampere is the RTX 30 build", ((0, 7, 2), 1)),
                ("section", "hc_fp8", "its hc_fp8 section is read in a prompt with FP8 kernels, built for RTX 40 and 50 cards - Basalt-Ampere is the RTX 30 build", ((0, 7, 2), 1)),
-               ("mxfp8", "", "its MXFP8 experts are read in a prompt with kernels built for RTX 40 and 50 cards - Basalt-Ampere is the RTX 30 build", ((0, 7, 2), 1)))}
+               ("mxfp8", "", "its MXFP8 experts are read in a prompt with kernels built for RTX 40 and 50 cards - Basalt-Ampere is the RTX 30 build", ((0, 7, 2), 1)),
+               ("mxfp4", "mistral5", "its MXFP4 experts are read in a prompt with FP8 kernels, built for RTX 40 and 50 cards - Basalt-Ampere is the RTX 30 build", ((0, 10, 0), 1)))}
 # what a fork's release has before upstream's: (build, the upstream version it is built on) -> BASALT_CAPS names
 BASALT_BUILD_EXTRA = {("ampere", (0, 7, 2)): ("health-loading",)}       # v0.7.2-ampere.1 (Basalt-Ada v0.7.2-ada.6's)
 _BASALT_FLAGS = {}                             # build -> ((path, mtime, size), {section: {name: flag}})
@@ -56201,9 +56954,170 @@ def basalt_pack_why(pk, C):
         if not basalt_row_holds(C, until):
             continue
         if ((kind == "arch" and pk.get("arch") == what) or (kind == "section" and what in (pk.get("sections") or []))
-                or (kind == "mxfp8" and pk.get("mxfp8"))):
+                or (kind == "mxfp8" and pk.get("mxfp8")) or (kind == "mxfp4" and pk.get("mxfp4") and pk.get("arch") == what)):
             return why
     return ""
+
+
+# THE VRAM RESERVE MEANS THE SAME ON EVERY BASALT (v3.99 patch3, item 22; the owner, 22 Dec 01:56: "regardless what they set in
+# v3.99 beta, the new version will have to be able to transition to what it needs"). While it reads a prompt, Basalt keeps the
+# reserve and 1 GiB more free on the card (serve/prompt_read.cpp, kOwnHeadroom) - Basalt and Basalt-Ada to 0.10.0, Basalt-Ampere
+# to 0.7.2. Basalt-Ampere 0.10.0 keeps a set number exactly, and 128 MiB where none is set (serve/loan_moves.cpp, prompt_floor;
+# a Qwen4 pack, one card, one slot), which leaves a TTS, a game or the desktop on that card too little. So the card's setting keeps its
+# meaning and the start is written the number this build needs for it. Read at each release (the upstream check).
+BASALT_RESERVE_EXACT = {"ampere": (0, 10, 0)}      # build -> the first release that keeps the number exactly
+BASALT_RESERVE_ARCHES = ("qwen4exp",)
+BASALT_PROMPT_ROOM_MIB = 1024                      # what every other Basalt keeps beside the reserve during a prompt
+BASALT_ROOM_SLACK_MIB = 128
+
+
+def basalt_last_parts(cfg, s, pk=None):
+    """What a Basalt card's last start on its pack said of itself - its engine.log's parts and "ctx", the context it loaded with
+    - {} when its last start was another pack's, or none is known."""
+    pack = str(slot_basalt(s, cfg).get("model") or "")
+    path = basalt_run_log(cfg, s.get("id")) if pack else None
+    if not path:
+        return {}
+    st = basalt_start_lines(path)
+    E = basalt_eng_of(st, _sess_header_time(path), pack).get("parts") or {}
+    return dict(E, ctx=int(st.get("ctx") or 0)) if E else {}
+
+
+def basalt_reserve_for(cfg, s, C, pk):
+    """{"mib": the VRAM reserve to write in place of the card's - None: the card's own, or none - "own": the card's or the
+    model's, "why": what is said of it}. No expert leaves the card for it: more than the card's own is written only where the last
+    start held every expert on the card and had that much free."""
+    b = slot_basalt(s, cfg)
+    out = {"mib": None, "own": None, "why": ""}
+    set_to = str(b.get("vram-reserve-mib") or "").strip()
+    since = BASALT_RESERVE_EXACT.get(C.get("build") or "")
+    if (not since or not C.get("base") or C["base"] < since or not pk or pk.get("arch") not in BASALT_RESERVE_ARCHES
+            or (str(b.get("max-running") or "1").strip() or "1") != "1" or (set_to and not set_to.isdigit())):
+        return out
+    E = basalt_last_parts(cfg, s, pk)
+    own = int(set_to) if set_to else BASALT_RESERVE_MIB.get(pk["arch"], 700)
+    out["own"] = own
+    try:
+        ctx = int(str(b.get("max-context") or "").strip() or 8192)
+    except ValueError:
+        ctx = 0
+    if not E.get("freeLoaded") or not E.get("vramPct") or (E.get("ctx") and ctx > E["ctx"]):
+        return out                                         # not known yet: as the card has it, until the next start
+    if E["vramPct"] >= 100:
+        n = max(own, min(own + BASALT_PROMPT_ROOM_MIB, int(E["freeLoaded"]) - BASALT_ROOM_SLACK_MIB))
+    elif set_to or E.get("reserveLowered"):
+        return out                                         # experts off the card: the card's number, or Basalt's own smaller one
+    else:
+        n = own
+    if not set_to or n != own:
+        out["mib"] = n
+        out["why"] = ("VRAM reserve %s MiB for this start: %s %s keeps the number exactly while it reads a prompt, where every other Basalt keeps "
+                      "1 GiB more - %s MiB is %s" % ("{:,}".format(n), C["label"], _bver(C["base"]), "{:,}".format(own),
+                                                    "the card's" if set_to else "the model's own"))
+    return out
+
+
+# THE CHECKPOINT POOL IN CHECKPOINTS (v3.99 patch3, item 6; the owner, 21 Dec 23:13: "if only certain values work for the
+# checkpoints then it needs to become a selector menu with fixed numbers and we determine the one from our logs that works best").
+# A checkpoint is one size for a model, and one block is kept for the save in progress (session_pool.cpp, conv_cache.hpp): a pool
+# holds floor(MiB / size) - 1, at most what the slots can (pool_most). Basalt turns a pool of fewer than two off - each save then
+# waits; Basalt-Ada and Basalt-Ampere run with one. The size, the most this pack ever held and its prompts are in its engine.log.
+BASALT_CKPT_KEEP = 6                       # prompt-cache, Basalt's default: checkpoints a conversation keeps
+BASALT_CKPT_SLOT = 3                       # conv_cache.hpp kSlotCheckpoints
+BASALT_CKPT_KNOWN = 100                    # prompts before "best here" is said
+BASALT_CKPT_RX = re.compile(rb"checkpoint pool: \d+ checkpoints of ([\d.]+) MiB|checkpoint pool off: .*?([\d.]+) MiB per checkpoint")
+BASALT_CKPT_HELD_RX = re.compile(rb"\bprompt \d+ tokens = .*?\b(\d+) checkpoints?\b")
+_BCKPT = {}                                # engine.log -> {"off", "mib", "most", "n", "busy", "at"}
+_BCKPT_LOCK = threading.Lock()
+
+
+def basalt_ckpt_facts(cfg, s, wait=True):
+    """{"mib": a checkpoint's size for the card's pack, "most": the most its log ever held, "n": its prompts} - zeros while not
+    known - and "on": whether the pool ran at its last start, None while not known. Read on from where the last read ended; wait
+    False - a state read's: as last read, the log read beside it."""
+    pack = str(slot_basalt(s, cfg).get("model") or "")
+    path = basalt_engine_log(basalt_pack(pack).get("meta")) if pack else ""
+    zero = {"mib": 0.0, "most": 0, "n": 0, "on": None}
+    try:
+        size = os.path.getsize(path) if path else 0
+    except OSError:
+        size = 0
+    if not size:
+        return zero
+    with _BCKPT_LOCK:
+        c = _BCKPT.setdefault(path, dict(zero, off=0, busy=False, at=0.0))
+        if size < c["off"]:
+            c.update(zero, off=0)                          # a new log
+        stale = size != c["off"] and not c["busy"] and (wait or time.time() - c["at"] > 30)
+        if stale:
+            c["busy"] = True
+    if stale:
+        def read():
+            try:
+                with open(path, "rb") as f:
+                    f.seek(max(c["off"], size - BASALT_ENGINE_KEEP))
+                    data = f.read(BASALT_ENGINE_KEEP)
+                end = data.rfind(b"\n") + 1
+                at = max(c["off"], size - BASALT_ENGINE_KEEP) + end
+                said = BASALT_CKPT_RX.findall(data[:end])
+                sizes = [float(a or b) for a, b in said]
+                held = [int(x) for x in BASALT_CKPT_HELD_RX.findall(data[:end])]
+                with _BCKPT_LOCK:
+                    c.update(off=at if end else c["off"], mib=sizes[-1] if sizes else c["mib"], on=bool(said[-1][0]) if said else c["on"],
+                             most=max(held + [c["most"]]), n=c["n"] + len(held))
+            except OSError:
+                pass
+            finally:
+                c.update(busy=False, at=time.time())
+        if wait:
+            read()
+        else:
+            threading.Thread(target=read, daemon=True, name="basalt-ckpt").start()
+    return {k: c[k] for k in zero}
+
+
+def basalt_ckpt_least(C):
+    """The fewest checkpoints a build's pool runs with."""
+    return 1 if (C or {}).get("build") in ("ada", "ampere") else 2
+
+
+def basalt_ckpt_mib(n, size):
+    """The pool for n checkpoints and the block for a save - the size as the log prints it, to a tenth, taken at its most."""
+    return int(math.ceil((n + 1) * (size + 0.05)))
+
+
+def basalt_ckpt_view(cfg, s, C, wait=True):
+    """The menu's rows for a card: {"mib": a checkpoint's size, "rows": [[checkpoints, MiB]], "now": the row the card's number
+    gives, "dflt": the row Basalt's own default gives, "best": the smallest that holds the most this pack ever held - 0 until it
+    is known}; {} while no start of the pack has said its size."""
+    F = basalt_ckpt_facts(cfg, s, wait)
+    if not F["mib"]:
+        return {}
+    b = slot_basalt(s, cfg)
+    try:
+        slots = max(1, int(str(b.get("max-running") or "1").strip() or 1))
+    except ValueError:
+        slots = 1
+    least = basalt_ckpt_least(C)
+    top = max(least, BASALT_CKPT_KEEP + BASALT_CKPT_SLOT if slots == 1 else 2 * BASALT_CKPT_KEEP + BASALT_CKPT_SLOT * slots)
+    row = lambda mib: min(top, max(least, int(mib // F["mib"]) - 1))
+    v = str(b.get("checkpoint-pool-mib") or "").strip()
+    return {"mib": F["mib"], "rows": [[n, basalt_ckpt_mib(n, F["mib"])] for n in range(least, top + 1)],
+            "now": row(int(v)) if v.isdigit() else row(BASALT_CKPT_POOL_MIB), "dflt": row(BASALT_CKPT_POOL_MIB),
+            "best": max(least, min(top, F["most"])) if F["n"] >= BASALT_CKPT_KNOWN and F["most"] else 0, "held": F["most"], "n": F["n"]}
+
+
+def basalt_ckpt_write(cfg, s, C):
+    """The Checkpoint pool to write in place of the card's - None: the card's own, or Basalt's default - where the number set gives
+    fewer checkpoints than this build runs a pool with: the fewest it does (v3.99's free number: 2,048 MiB at 800 a checkpoint was off)."""
+    size = basalt_ckpt_facts(cfg, s)["mib"]
+    v = str(slot_basalt(s, cfg).get("checkpoint-pool-mib") or "").strip()
+    if not size or (v and not v.isdigit()) or basalt_key_why("checkpoint-pool-mib", C):
+        return None
+    least = basalt_ckpt_least(C)
+    if int((int(v) if v else BASALT_CKPT_POOL_MIB) // size) - 1 >= least:
+        return None
+    return basalt_ckpt_mib(least, size)
 
 
 def basalt_ver_say(C):
@@ -56247,7 +57161,8 @@ def _semver(v):
 def basalt_param_defs():
     """The table as the page draws it - what a card's build takes, the card's own state says (basaltOff)."""
     return [{"key": k, "where": w, "kind": kind, "opts": list(o) if kind == "sel" else [],
-             "lim": list(o) if kind in ("int", "num") else [], "def": d, "group": g, "label": lab, "tip": tip}
+             "lim": list(o) if kind in ("int", "num") else [], "def": d, "group": g, "label": lab, "tip": tip,
+             "own": BASALT_PANEL_DEFAULT.get(k, "")}
             for k, w, kind, o, d, g, lab, tip in BASALT_PARAMS]
 
 
@@ -56363,10 +57278,16 @@ def basalt_config(cfg, s, left=None):
     C = basalt_caps(cfg, slot_basalt_build(cfg, s) or "cuda")   # what this card's build takes (v3.98 patch58, item 25)
     pk = basalt_pack(str(b.get("model"))) if str(b.get("model") or "").strip() else None
     entry, server = {"model": str(b.get("model") or "")}, {}
+    # what this build needs for the card's setting (v3.99 patch3, items 6 and 22) - the card's own is left as it is set
+    needs = {"checkpoint-pool-mib": basalt_ckpt_write(cfg, s, C), "vram-reserve-mib": basalt_reserve_for(cfg, s, C, pk)["mib"]} if pk else {}
     for key, where, kind, _o, _d, _g, _lab, _tip in BASALT_PARAMS:
-        v, why = basalt_param_ok(key, b.get(key) if str(b.get(key) or "").strip() else "")
+        v, why = basalt_param_ok(key, b.get(key) if str(b.get(key) or "").strip() else BASALT_PANEL_DEFAULT.get(key, ""))
+        if needs.get(key):
+            v, why = needs[key], ""
         if why or v == "" or basalt_key_why(key, C) or basalt_opt_why(key, v, C):
             continue
+        if key in BASALT_PANEL_DEFAULT and v == "off":
+            continue                                       # Basalt's own off: not written
         off = basalt_pack_off(key, pk, C)
         if off:
             if left is not None:
@@ -56618,38 +57539,223 @@ def basalt_refusal(cfg, s):
     return ""
 
 
+# EACH MODEL'S SPEEDS (v3.99 patch3, item 9; the owner, 21 Dec 23:32: "add speed labels to models"), one keeper for both engines: a row
+# a GPU, engine, model file and drafter, from the replies' own timings - prompt_n and prompt_ms, predicted_n and predicted_ms, which
+# Basalt sends in llama.cpp's names. A prompt counts when it was read whole: 2,000 tokens or more, nothing reused - what is left of a
+# reused one reads at 100 to 240 tokens a second, and is no measure of the card. A reply counts as the slow-reply review takes them:
+# 32 tokens or more. Both alone at the server, neither cancelled. A label is all tokens over all time of the last 50.
 # DRAFTER SPEEDS, MEASURED AND THEN PROJECTED (v3.98 patch50, item 10; the owner 14 Dec 15:57: "would it be possible to add a
 # speed projection to them? could be a simple multiplier like x3.5"; 16:15: "I want those figures to be measured and then
-# projected"; 16:25: "I would just use labels inside the selector menu"). Measured: the decode speed of a Basalt card's own
-# replies (timings.predicted_per_second, which Basalt sends in llama.cpp's names), each alone at the server and long enough
-# to measure, as the slow-reply review takes them - free text and JSON answers apart - kept per card, pack, drafter and
-# ple-io across runs (the latest BASALT_SPEED_KEEP, in the log folder). The run's own setup is the config file its launch
-# wrote. Projected: a drafter not measured, from one measured by Basalt's own decode figures for the model - the
-# installed copy's docs/models/<guide> (the release archive carries docs/) - conversation for free text, structured output
-# for JSON answers. A model whose guide has no such table: measured alone.
-BASALT_SPEED_NAME = "basalt-speeds.json"
-BASALT_SPEED_KEEP = 50
+# projected"; 16:25: "I would just use labels inside the selector menu"), from the same rows: free text and JSON answers apart, and
+# per ple-io. The run's own setup is the config file its launch wrote. Projected: a drafter not measured, from one measured by
+# Basalt's own decode figures for the model - the installed copy's docs/models/<guide> (the release archive carries docs/) -
+# conversation for free text, structured output for JSON answers. A model whose guide has no such table: measured alone.
+MODEL_SPEED_NAME = "model-speeds.json"
+MODEL_SPEED_OLD = "basalt-speeds.json"          # v3.98 patch50's: decode speeds of Basalt cards alone, carried over once
+MODEL_SPEED_KEEP = 50
+MODEL_SPEED_SHOW = 5                            # a label is shown once it has this many
+MODEL_SPEED_PROMPT = 2000                       # tokens: a prompt shorter than this says nothing of the card's reading speed
+MODEL_WARM_KEEP = 20
 BASALT_SPEED_KINDS = (("text", "conversation"), ("json", "structured"))
 BASALT_TABLE_ROWS = {"conversation": "conversation", "structured output": "structured"}
-_BSPEED = {"path": None, "rows": {}}
-_BSPEED_LOCK = threading.Lock()
+_MSPEED = {"path": None, "rows": {}, "warm": {}, "n": 0, "view": None}
+_MSPEED_LOCK = threading.Lock()
 _BTABLE = {}                                   # guide path -> (its mtime, its table)
 
 
-def _bspeed_rows_locked():
-    p = os.path.join(log_dir(), BASALT_SPEED_NAME)
-    if _BSPEED["path"] != p:
-        got = load_json(p, {})
-        _BSPEED["path"] = p
-        _BSPEED["rows"] = {str(k): [float(x) for x in v if isinstance(x, (int, float)) and x > 0][-BASALT_SPEED_KEEP:]
-                           for k, v in (got.items() if isinstance(got, dict) else ()) if isinstance(v, list)}
-    return _BSPEED["rows"]
+def _mspeed_rows(v):
+    """A list of a file's as [tokens, milliseconds, when] rows, whatever else it holds left out - the newest MODEL_SPEED_KEEP."""
+    rows = [x for x in v if isinstance(x, list) and len(x) == 3] if isinstance(v, list) else []
+    rows = [[float(a), float(b), float(c)] for a, b, c in rows if isinstance(a, (int, float)) and isinstance(b, (int, float)) and isinstance(c, (int, float)) and a > 0 and b > 0]
+    return rows[-MODEL_SPEED_KEEP:]
+
+
+def _mspeed_locked():
+    """The rows as the log folder's file has them, read once a folder: {"gpu|engine|file|drafter": {"pp": [[tokens, ms, when]],
+    "tg": {"text|direct": [[tokens, ms, when]]}}}."""
+    p = os.path.join(log_dir(), MODEL_SPEED_NAME)
+    if _MSPEED["path"] != p:
+        got, ok = load_json(p, None), _mspeed_rows
+        rows, warm = {}, {}
+        for k, r in ((got or {}).get("rows") or {}).items() if isinstance(got, dict) and isinstance(got.get("rows"), dict) else ():
+            if isinstance(r, dict) and str(k).count("|") == 3:
+                rows[str(k)] = {"pp": ok(r.get("pp")), "tg": {str(j): ok(v) for j, v in (r.get("tg") or {}).items()} if isinstance(r.get("tg"), dict) else {}}
+        for k, r in ((got or {}).get("warm") or {}).items() if isinstance(got, dict) and isinstance(got.get("warm"), dict) else ():
+            if isinstance(r, dict):
+                warm[str(k)] = {"arch": str(r.get("arch") or ""), "bytes": int(r.get("bytes") or 0),
+                                **{j: [float(x) for x in r.get(j) or [] if isinstance(x, (int, float)) and x > 0][-MODEL_WARM_KEEP:] for j in ("on", "off")}}
+        _MSPEED.update(path=p, rows=rows, warm=warm, n=_MSPEED["n"] + 1)
+        if got is None:
+            _mspeed_carry_locked()
+    return _MSPEED["rows"]
+
+
+def _mspeed_write_locked():
+    _MSPEED["n"] += 1
+    tmp = _MSPEED["path"] + ".%d.tmp" % os.getpid()
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"rows": _MSPEED["rows"], "warm": _MSPEED["warm"]}, f, sort_keys=True)
+    os.replace(tmp, _MSPEED["path"])
+
+
+def _mspeed_carry_locked():
+    """The file of before v3.99 patch3 taken into this one, and removed once written: its keys name a card, its rows bare speeds - a
+    speed becomes that many tokens in a second. A pack without a drafter was filed as "off" while Basalt drafted by lookup."""
+    old = os.path.join(os.path.dirname(_MSPEED["path"]), MODEL_SPEED_OLD)
+    got = load_json(old, None)
+    if not isinstance(got, dict):
+        return
+    cfg = load_config_cached()
+    cards = {str(s.get("id")): s for s in cfg.get("slots", []) or []}
+    paths = {os.path.basename(str(slot_basalt(s).get("model") or "")): str(slot_basalt(s).get("model") or "") for s in cards.values()}
+    for k, v in got.items():
+        bit = str(k).split("|")
+        gpu = speed_gpu(cfg, cards.get(bit[0])) if len(bit) == 5 else ""
+        speeds = [float(x) for x in v if isinstance(x, (int, float)) and x > 0][-MODEL_SPEED_KEEP:] if isinstance(v, list) else []
+        if not gpu or not speeds:
+            continue
+        d = "lookup" if bit[2] == "off" and paths.get(bit[1]) and not basalt_pack(paths[bit[1]]).get("drafters") else bit[2]
+        r = _MSPEED["rows"].setdefault("|".join((gpu, "basalt", bit[1], d)), {"pp": [], "tg": {}})
+        r["tg"][bit[4] + "|" + bit[3]] = [[x, 1000.0, 0.0] for x in speeds]
+    try:
+        _mspeed_write_locked()
+        os.remove(old)
+    except OSError:
+        pass                        # read again at the next start
+
+
+def speed_gpu(cfg, s):
+    """The GPU a card's speeds are kept under, by its name - the same model on another GPU is another speed; "" with none chosen."""
+    g = gpu_by_id(cfg, (s or {}).get("gpuId"))
+    return gpu_short(g) if g else ""
+
+
+def speed_run(cfg, s):
+    """(engine, model file, drafter, ple-io) a card's server runs with, or None - Basalt's from the config its launch wrote, llama.cpp's
+    from its launcher: "off", "lookup" (n-grams alone), "draft" (a small model), or the head's own name - mtp, dflash, eagle3 ..."""
+    if slot_engine(s) == "basalt":
+        run = basalt_run_setup(s)
+        return ("basalt",) + run if run else None
+    path = slot_model_path(s)
+    if not path:
+        return None
+    try:
+        with open(s["script"], encoding="utf-8-sig", errors="replace") as f:
+            live = _ps1_live(f.read())
+    except (OSError, KeyError, TypeError):
+        return None
+    kinds = [k.strip() for k in str(_ps1_flag_value(live, "--spec-type") or "").split(",") if k.strip() and k.strip() != "none"]
+    heads = [k[6:] for k in kinds if k.startswith("draft-")]
+    if heads and heads[0] != "simple":
+        d = heads[0]
+    elif heads or any(_ps1_flag_value(live, f) for f in ("--spec-draft-model", "--model-draft", "-md")):
+        d = "draft"
+    else:
+        d = "lookup" if kinds else "off"
+    return "llama.cpp", os.path.basename(path.replace("\\", "/")), d, ""
+
+
+def model_speed_note(rt, fin, timings, out, delay=0.0):
+    """One request's reading and writing speed, kept under its server's run. delay: seconds its prompt waited for a checkpoint
+    (basalt_ckpt_delay), not the read's. Never raises."""
+    try:
+        T, sid = timings or {}, str(rt.get("slotId") or "")
+        if not sid or len(fin.get("infl") or ()) > 1:
+            return
+        pn, pms = int(T.get("prompt_n") or 0), float(T.get("prompt_ms") or 0.0) - 1000.0 * float(delay or 0.0)
+        n, ms = int(T.get("predicted_n") or out or 0), float(T.get("predicted_ms") or 0.0)
+        if not ms and float(T.get("predicted_per_second") or 0.0) > 0:
+            ms = n * 1000.0 / float(T["predicted_per_second"])
+        read = pn >= MODEL_SPEED_PROMPT and pms > 0 and not cached_tokens(T)
+        wrote = n >= WATCH_SLOW_TOKENS and ms > 0
+        if not read and not wrote:
+            return
+        cfg = load_config_cached()
+        s = next((x for x in cfg.get("slots", []) or [] if x.get("id") == sid), None)
+        gpu, run = speed_gpu(cfg, s), speed_run(cfg, s) if s else None
+        if not gpu or not run:
+            return
+        now = float(int(time.time()))
+        with _MSPEED_LOCK:
+            r = _mspeed_locked().setdefault("|".join((gpu,) + run[:3]), {"pp": [], "tg": {}})
+            if read:
+                r["pp"].append([float(pn), round(pms, 1), now])
+                del r["pp"][:-MODEL_SPEED_KEEP]
+            if wrote:
+                keep = r["tg"].setdefault("%s|%s" % ("json" if (fin.get("limit") or {}).get("json") else "text", run[3]), [])
+                keep.append([float(n), round(ms, 1), now])
+                del keep[:-MODEL_SPEED_KEEP]
+            _mspeed_write_locked()
+    except Exception:
+        pass                    # a speed that cannot be kept is not the reply's problem
+
+
+def model_speeds_view():
+    """The labels' figures: {model file: [[GPU, drafter, prompt tokens/s, over how many, reply tokens/s, over how many]]}, the row last
+    written first; a figure of fewer than MODEL_SPEED_SHOW is None."""
+    with _MSPEED_LOCK:
+        rows = _mspeed_locked()
+        if _MSPEED["view"] and _MSPEED["view"][0] == _MSPEED["n"]:
+            return _MSPEED["view"][1]
+        out = {}
+        for key, r in rows.items():
+            gpu, _eng, name, d = key.split("|")
+            pp, tg = r["pp"], sorted((x for v in r["tg"].values() for x in v), key=lambda x: x[2])[-MODEL_SPEED_KEEP:]
+            rate = lambda v: int(round(sum(x[0] for x in v) * 1000.0 / sum(x[1] for x in v))) if len(v) >= MODEL_SPEED_SHOW else None
+            if rate(pp) or rate(tg):
+                out.setdefault(name, []).append((max(x[2] for x in pp + tg), [gpu, d, rate(pp), len(pp), rate(tg), len(tg)]))
+        out = {k: [x for _t, x in sorted(v, key=lambda y: -y[0])] for k, v in out.items()}
+        _MSPEED["view"] = (_MSPEED["n"], out)
+        return out
+
+
+# THE CHECKPOINT DELAY (v3.99 patch3, item 10; the owner, 21 Dec 23:42): with its pool off Basalt saves a prompt's checkpoint before it
+# answers, and says no figure of it. The panel's warm-up - the same prompt at every start - says it: its reads with the pool off
+# less those with it on, for the same GPU, architecture and size of pack.
+def basalt_warm_note(sid, ms):
+    """A warm-up's read, kept under the GPU, the pack and whether the pool ran. Never raises."""
+    try:
+        cfg = load_config_cached()
+        s = next((x for x in cfg.get("slots", []) or [] if x.get("id") == sid), None)
+        gpu, pack = speed_gpu(cfg, s), str(slot_basalt(s, cfg).get("model") or "") if s else ""
+        pool = basalt_ckpt_facts(cfg, s)["on"] if pack else None
+        if not gpu or pool is None or not float(ms or 0) > 0:
+            return
+        pk = basalt_pack(pack)
+        with _MSPEED_LOCK:
+            _mspeed_locked()
+            w = _MSPEED["warm"].setdefault("%s|%s" % (gpu, os.path.basename(pack)), {"on": [], "off": []})
+            w.update(arch=pk.get("arch") or "", bytes=int(pk.get("bytes") or 0))
+            w["on" if pool else "off"].append(round(float(ms), 1))
+            del w["on" if pool else "off"][:-MODEL_WARM_KEEP]
+            _mspeed_write_locked()
+    except Exception:
+        pass
+
+
+def basalt_ckpt_delay(sid):
+    """Seconds a request at this server waited for its checkpoint: None where none waits - the pool on, not a Basalt server, its log not
+    read yet - and 0.0 where one does and no pair of warm-ups has measured it."""
+    try:
+        cfg = load_config_cached()
+        s = next((x for x in cfg.get("slots", []) or [] if x.get("id") == sid), None)
+        if not s or slot_engine(s) != "basalt" or basalt_ckpt_facts(cfg, s, False)["on"] is not False:
+            return None
+        pk, gpu = basalt_pack(str(slot_basalt(s, cfg).get("model") or "")), speed_gpu(cfg, s)
+        with _MSPEED_LOCK:
+            _mspeed_locked()
+            like = [w for k, w in _MSPEED["warm"].items() if k.split("|")[0] == gpu and w["arch"] == pk.get("arch")
+                    and abs(w["bytes"] - (pk.get("bytes") or 0)) <= 0.03 * (pk.get("bytes") or 1)]
+            on, off = [x for w in like for x in w["on"]], [x for w in like for x in w["off"]]
+        return max(0.0, round((statistics.median(off) - statistics.median(on)) / 1000.0, 3)) if on and off else 0.0
+    except Exception:
+        return None
 
 
 def basalt_run_setup(s):
     """(pack file name, drafter, ple-io) a Basalt card's server was started with - read from the config file its launch
-    wrote; None without one. The drafter: "off" with a draft window of 0, else the one set, else Basalt's default on one
-    card (basalt_default_drafter)."""
+    wrote; None without one. The drafter: "off" with a draft window of 0 or 1, else the one set, else Basalt's default on one
+    card (basalt_default_drafter); a pack with none drafts by prompt lookup (suffix-draft, 3 tokens unless set to 0)."""
     c = load_json(basalt_config_path(s), {})
     ent = ((c.get("models") or [{}])[0] if isinstance(c, dict) and isinstance(c.get("models"), list) and c["models"] else {}) or {}
     model = str(ent.get("model") or "") if isinstance(ent, dict) else ""
@@ -56659,9 +57765,10 @@ def basalt_run_setup(s):
         spec = int(ent.get("spec", 8))
     except (TypeError, ValueError):
         spec = 8
-    return os.path.basename(model), ("off" if spec == 0 else str(ent.get("drafter") or basalt_default_drafter(model, slot_basalt_build(None, s) or "cuda"))), str(ent.get("ple-io") or "direct")
-
-
+    d = "off" if spec in (0, 1) else str(ent.get("drafter") or basalt_default_drafter(model, slot_basalt_build(None, s) or "cuda"))
+    if d == "off" and spec not in (0, 1) and str(ent.get("suffix-draft", 3)) != "0":
+        d = "lookup"
+    return os.path.basename(model.replace("\\", "/")), d, str(ent.get("ple-io") or "direct")
 
 
 def basalt_default_drafter(pack_path, b="cuda"):
@@ -56671,29 +57778,6 @@ def basalt_default_drafter(pack_path, b="cuda"):
     if "dmtp" in d and "dmtp-default" in basalt_caps(None, b)["caps"]:
         return "dmtp"
     return "dflash2" if "dflash2" in d else "mtp" if "mtp" in d else "off"
-
-
-def basalt_speed_note(sid, tps, shaped):
-    """One reply's decode speed on a Basalt card, alone at the server - kept under its run's setup. Never raises."""
-    try:
-        s = next((x for x in load_config_cached().get("slots", []) or [] if x.get("id") == sid), None)
-        if not s or slot_engine(s) != "basalt" or not float(tps) > 0:
-            return
-        run = basalt_run_setup(s)
-        if not run:
-            return
-        key = "|".join((sid,) + run + ("json" if shaped else "text",))
-        with _BSPEED_LOCK:
-            rows = _bspeed_rows_locked()
-            keep = rows.setdefault(key, [])
-            keep.append(round(float(tps), 1))
-            del keep[:-BASALT_SPEED_KEEP]
-            tmp = _BSPEED["path"] + ".%d.tmp" % os.getpid()
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(rows, f, sort_keys=True)
-            os.replace(tmp, _BSPEED["path"])
-    except Exception:
-        pass                    # a speed that cannot be kept is not the reply's problem
 
 
 def basalt_drafter_table(text):
@@ -56773,13 +57857,13 @@ def basalt_speed_view(cfg, s):
         return {}
     pk, pname, ple = basalt_pack(path), os.path.basename(path), str(b.get("ple-io") or "direct")
     table, src = basalt_guide_table(cfg, pk, pname)
-    sid = str(s.get("id") or "")
-    with _BSPEED_LOCK:
-        rows = {k: list(v) for k, v in _bspeed_rows_locked().items()}
-    meas = {}
-    for d in ("dmtp", "dflash2", "mtp", "off"):
+    gpu, meas = speed_gpu(cfg, s), {}
+    with _MSPEED_LOCK:
+        rows = {d: {k: [x[0] * 1000.0 / x[1] for x in v] for k, v in (_mspeed_locked().get("|".join((gpu, "basalt", pname, d))) or {"tg": {}})["tg"].items()}
+                for d in ("dmtp", "dflash2", "mtp", "off")}
+    for d in rows:
         for k, _t in BASALT_SPEED_KINDS:
-            v = rows.get("|".join((sid, pname, d, ple, k)))
+            v = rows[d].get("%s|%s" % (k, ple))
             if v:
                 meas.setdefault(d, {})[k] = (statistics.median(v), len(v))
     out = {}
@@ -57812,6 +58896,8 @@ def slot_engine_state(cfg, s, script):
         out["basaltOptOff"] = {k: v for k, v in out["basaltOptOff"].items() if v}
         out["basaltPackWhy"] = {x["path"]: w for x, w in ((x, basalt_pack_why(x, C)) for x in list_packs(cfg, wait=False)) if w}
         out["basaltVerSay"] = basalt_ver_say(C)                                         # "Not supported by ..." (v3.98 patch61, item 14)
+        if slot_engine(s) == "basalt":
+            out["basaltCkpt"] = basalt_ckpt_view(cfg, s, C, wait=False)                 # (v3.99 patch3, item 6)
         _p61 = str(slot_basalt(s, cfg).get("model") or "")
         _pk61 = basalt_pack(_p61) if _p61 else None
         out["basaltPackOff"] = {r[0]: w for r in BASALT_PARAMS for w in (basalt_pack_off(r[0], _pk61, C),) if w}   # (item 11)
@@ -58756,7 +59842,7 @@ def verify_ref_python(cfg, key, d):
             continue
         before = set(verify_tree(img)) if os.path.isdir(img) else set()
         rc = subprocess.run(["msiexec", "/a", msi, "/qn", "TARGETDIR=" + img], capture_output=True, timeout=900, **NOWIN).returncode
-        new = set(verify_tree(img)) - before
+        new = {n for n in set(verify_tree(img)) - before if not n.lower().endswith(".msi")}     # msiexec's copy of the package itself
         laid[part] = (rc, new)
         if part not in PY_MSI_NEED:
             optional |= new
@@ -58855,7 +59941,7 @@ def verify_match(cfg, key, kinds=None):
             fs[n] = [int(size), dig, int(st.st_mtime) if same else 0]
         rec = {"rel": receipt_rel(here) or "@", "release": r["release"], "what": label, "host": r["host"], "repo": r.get("repo", ""),
                "asset": r.get("asset") or [], "sha256": r.get("sha256") or [], "hash": r.get("hash", "sha256"), "at": int(time.time()),
-               "by": "match", "files": fs, "optional": r.get("optional") or []}
+               "by": "match", "files": fs, "optional": r.get("optional") or [], "rule": VERIFY_RULES.get(key, 1)}
         with _RCPT_LOCK:
             verify_records()[key] = rec
             try:
@@ -58899,6 +59985,9 @@ def verify_run(group=None, full=False, said="Verify All"):
             sse_notify("state")
             try:
                 with _RCPT_LOCK:
+                    rec7 = verify_records().get(key) or {}
+                    if rec7.get("by") == "match" and rec7.get("rule", 1) < VERIFY_RULES.get(key, 1):
+                        verify_records().pop(key)          # read by a rule since mended: matched again, once (v3.99 patch3, item 7)
                     has = key in verify_records()
                 if has:
                     v = verify_judge(cfg, key, full=full, kinds=kinds)
@@ -58920,6 +60009,7 @@ def verify_run(group=None, full=False, said="Verify All"):
         sse_notify("state")
 
 
+VERIFY_RULES = {"python": 2}             # an install whose reference is laid out anew: 2, its installer's packages told apart from msiexec's copy
 VERIFY_START_WAIT = 45.0                 # the start's match waits this long: the panel's own start work, and a Launch All, first
 
 
@@ -61688,14 +62778,14 @@ def tool_fetch(pack, root, files):
 
 def asr_install_worker(fam, name):
     """A recogniser's file into its folder under the Transcription folder, then chosen - downloaded on purpose, it is
-    the one meant (v3.98 patch17) - or the Voice Sample Cleaner's into the Sample Cleaner folder, which its own choice
-    uses (v3.98 patch25). The TTS page's install record: the field is on its page."""
+    the one meant (v3.98 patch17) - or a cleaner's, a splitter's or an encoder's into the Sample Cleaner folder, which its own
+    choice uses (v3.98 patch25; v3.99 patch3). The TTS page's install record: the field is on its page."""
     install_bind("tts")
     clean = False
     try:
         cfg = load_config()
         tool = audio_tool(fam)
-        clean = tool in CLEAN_TOOLS
+        clean = tool in CLEAN_FOLDER_TOOLS
         root = clean_dir(cfg) if clean else asr_tool_root(tool, cfg)
         # the model, and what goes beside it - Phonon-2's NOTICE and licences (v3.98 patch18)
         files = [(f if not tool["listdir"] else tool["listdir"] + "/" + f, f) for f in (name,) + tuple(tool.get("beside") or ())]
@@ -61713,8 +62803,7 @@ def asr_install_worker(fam, name):
                                                     if _off26 else " and chosen",
                                                     " - Stop and Start the TTS server to load it" if TTS_PROC.get("pid") else ""))
     except Exception as e:
-        msg = "cancelled" if "cancelled" in str(e) else ("%s install failed: %s" % ("Voice Sample Cleaner" if clean
-                                                                                    else "transcription model", e))
+        msg = "cancelled" if "cancelled" in str(e) else ("%s install failed: %s" % (tool["label"] if clean else "transcription model", e))
         HIGGS_INSTALL.update(error=msg, step="", done=False)
         _hi_log("❌ " + msg)
         if "cancelled" not in msg:
@@ -61736,8 +62825,8 @@ def api_asr_install(body):
     if not (body or {}).get("confirm"):
         return {"error": "not confirmed"}
     fam, name = str((body or {}).get("fam") or ""), str((body or {}).get("variant") or "")
-    if not audio_tool(fam):                               # a recogniser, or the Voice Sample Cleaner (v3.98 patch25)
-        return {"error": "unknown transcription model: %s" % fam}
+    if not audio_tool(fam):                               # a recogniser, or a tool of the Sample Cleaner folder (v3.98 patch25)
+        return {"error": "unknown model: %s" % fam}
     if name not in song_tool_picks(audio_tool(fam)):        # the publisher's live list
         return {"error": "unknown %s file: %s" % (audio_tool(fam)["label"], name)}
     HIGGS_INSTALL.update(running=True, cancel=False, step="", pct=0.0, error="", done=False, engine="", model="",
@@ -62534,16 +63623,12 @@ def api_song_tool_list(body):
     if not tool:
         return {"error": "no such tool"}
     sub = tool.get("listdir", "")
-    if tool in CLEAN_TOOLS:                           # the cleaner's Download lists every one of its tools' files (v3.98 patch30)
-        for t in CLEAN_TOOLS:
-            song_repo_files(t, t.get("listdir", ""), ttl=0)
-        return {"ok": True, "files": clean_files(clean_dir()),
-                "error": next((w for w in (_TTS_FILES_WHY.get("song:%s/%s" % (t["repo"], t["listdir"]), "") for t in CLEAN_TOOLS) if w), "")}
     song_repo_files(tool, sub, ttl=0)                 # past the cache, into it
     return {"ok": True, "files": song_tool_picks(tool, live=False, full=True),
             "error": _TTS_FILES_WHY.get("song:%s/%s" % (tool.get("repo"), sub), "")}
 
 
+@facts_kept
 def tool_files(tool, base):
     """ONE RULE FOR A TOOL'S FILES (v3.98 patch31, the owner's sweep: "can you check other model selector menus ... can
     you do a sweep for the whole code for this"): the publisher's list as held - never the network - each here or not;
@@ -63079,6 +64164,9 @@ def sn_tts_observed():
     return dict(_SN_TTS_SEEN)
 
 
+_SN_FIELDS_SAID = set()                 # (place, kind) of each argument SkyrimNet's call has carried this session
+
+
 def tts_fields_note(fields):
     """Every argument SkyrimNet sent, as one readable line.
 
@@ -63442,7 +64530,7 @@ def acpp_retry_rung(cfg=None, tail=""):
             if x.get("task") == task and fam and fam in tail:
                 return True
         return False
-    if not acpp_no_clean(cfg) and named("s2s"):
+    if not acpp_no_clean(cfg) and (named("s2s") or named("spk")):      # the samples' cleaner, the lines' and the voice check together
         return "clean"
     if not acpp_no_asr(cfg) and named("asr"):     # whichever recogniser (v3.98 patch17)
         return "asr"
@@ -63557,15 +64645,21 @@ def tts_acpp_config(cfg=None, no_opts=False):
             "default_request_options": asr_request_options(_asr17[0], st),
         })
         if _wa20 == "card":
-            models[-1]["device"] = 1                  # the second card pinned (audio_env, item 20)
+            models[-1]["device"] = audio_device(cfg, asr_place(cfg))      # a card pinned after the TTS's (audio_env, item 20)
     _cl25 = clean_steps(cfg)
     if _cl25 and not clean_why(cfg) and acpp_at_least(cfg, clean_since(_cl25)):
         # THE VOICE SAMPLE CLEANER (v3.98 patch25): each step's model beside the TTS model while it is chosen, as the
         # recogniser is - at audio.cpp's own defaults, asked by POST /v1/tasks/run as a sample is adopted
         for _s25 in _cl25:
-            models.append({"id": "clean-" + _s25, "family": CLEAN_STEP_TOOL[_s25]["fam"],
-                           "path": os.path.join(clean_dir(cfg), CLEAN_STEPS[_s25]).replace("\\", "/"),
-                           "task": "s2s", "mode": "offline", "busy_timeout_ms": 30000})
+            models.append(clean_entry("clean-" + _s25, CLEAN_STEP_TOOL[_s25], os.path.join(clean_dir(cfg), CLEAN_STEPS[_s25])))
+    # the lines' Voice Cleaner and the voice check, each while its switch is on (v3.99 patch3, items 17 and 11)
+    _lp17 = line_clean_place(cfg)
+    if _lp17[0] in ("same", "card"):
+        models.append(clean_entry(LINE_CLEAN_ID, *line_cleaner(cfg)))
+        if _lp17[0] == "card":
+            models[-1]["device"] = audio_device(cfg, _lp17)
+    if voice_check_on(cfg) and not acpp_no_clean(cfg):
+        models.append(clean_entry(VOICE_CHECK_ID, *voice_check_tool(cfg), task="spk"))
     # on the CPU the backend's compute threads are the PC's physical cores; on a card one is
     # all it uses (v3.91 patch3)
     cpu = tts_on_cpu(cfg)
@@ -63806,6 +64900,23 @@ TTS_TIMING_COLS = ("at", "voice", "chars", "tokens", "audio_s", "final_ms",
                    "ref_s", "ref_bytes", "ref_text_chars", "cap", "queued_ms")
 
 
+TTS_TIMING_KEEP = 10000                  # rows kept, the newest (v3.99 patch3, item 4: 49,859 were there)
+_TIMING_TRIMMED = []
+
+
+def tts_timing_trim(p):
+    """The file held to its newest rows, once a session."""
+    try:
+        with open(p, encoding="utf-8", errors="replace", newline="") as f:
+            rows = f.readlines()
+        if len(rows) > TTS_TIMING_KEEP + 1:
+            with open(p + ".tmp", "w", encoding="utf-8", newline="") as f:
+                f.writelines(rows[:1] + rows[-TTS_TIMING_KEEP:])
+            os.replace(p + ".tmp", p)
+    except OSError:
+        pass
+
+
 def tts_timing_row(**kw):
     """Append one line's numbers, machine-readable, for fitting later.
 
@@ -63816,6 +64927,9 @@ def tts_timing_row(**kw):
     """
     try:
         p = os.path.join(log_dir(), TTS_TIMING_CSV)
+        if not _TIMING_TRIMMED:
+            _TIMING_TRIMMED.append(p)
+            tts_timing_trim(p)
         new = not os.path.isfile(p)
         with open(p, "a", encoding="utf-8", newline="") as f:
             if new:
@@ -64183,18 +65297,28 @@ SRE_STEPS = (
      "You are beside yourself. You shout, sob or stammer about this alone; you cannot answer what was asked of you "
      "until it has passed."),
 )
+# THE READER DECIDES BEFORE IT WRITES (v3.99 patch3, item 19; the owner, 22 Dec 01:14: "If SRE could not identify something really outstanding
+# or special I'd rather not have it fire mostly"): the 21 Dec session's 173 readings found something in 167, 8% of it new. The answer
+# opens with the subject and a verdict, said to be "ordinary" most of the time; what the character was told is numbered under Already Told,
+# and what is new since their last reading stands apart from the background. What is given is the panel's to decide (sre_keep)
 SRE_READER = (
-    "You are shown a moment in Skyrim: the place, the people near, what was just said and done.\n\n"
-    "Find the one thing in it that the person named under `Names` could hardly overlook right now - something seen, "
-    "heard, or just done. Most moments are ordinary and hold no such thing: then leave `notable` empty and name no one.\n\n"
-    "If it would stir them, write one sentence about them by name: how hard it strikes them, what they feel, and how "
-    "their next words come out. Judge it by their own nature, their trade and standing, and their bond to whoever is "
-    "involved - a guard of the hold, a market trader and a sworn companion each take the same sight their own way.\n"
-    "{intensity}\n\n"
-    "Write only if they would notice it from where they stand. Leave them out if what they were last given, under "
-    "`Already shown`, already says it - unless something new has happened since.\n\n"
-    "Answer as JSON: {\"notable\": \"one sentence, or empty\", \"reactions\": [{\"who\": \"a name as listed\", "
-    "\"reaction\": \"one sentence about them\"}]}")
+    "You are shown a moment in Skyrim: first what is new since the person under `Names` was last asked about it, then the background.\n\n"
+    "Decide in this order:\n"
+    "- subject: the one thing under `New Since Last Time` they would notice most, in one to three words. Is it a subject listed under "
+    "`Already Told`, use the words written there.\n"
+    "- special: ordinary, worth a remark or outstanding. Most moments are ordinary - talk, walking, trade, weather, people coming and going - "
+    "and saying so is the right answer. Worth a remark: something they would bring up by themselves, even in passing. Outstanding: something "
+    "nobody there could overlook - a dragon, a death, a drawn blade, a wonder.\n"
+    "- told: the number under `Already Told` it repeats, or none.\n"
+    "- changed: for one already told, what is new or worse about it in a few words; else empty.\n"
+    "- about: place, person or event.\n\n"
+    "For an ordinary moment leave `notable` and `reactions` empty. Otherwise:\n"
+    "- notable: one sentence - what is seen, heard or just done, from where they stand.\n"
+    "- reactions: one sentence about the person by name - what they feel, and how their next words come out. Judge it by their own nature, "
+    "their trade and standing, and their bond to whoever is involved - a guard of the hold, a market trader and a sworn companion each take "
+    "the same sight their own way. For this sentence alone: {intensity}\n\n"
+    "Answer as JSON: {\"subject\": \"\", \"special\": \"\", \"told\": \"\", \"changed\": \"\", \"about\": \"\", \"notable\": \"\", "
+    "\"reactions\": [{\"who\": \"a name as listed\", \"reaction\": \"one sentence about them\"}]}")
 SRE_BLOCK = "## What Strikes You Now\n{notable}\n{reaction}\n{intensity}"
 # ROLL-OUT A's hint, added to the instructions of SkyrimNet's own `speaker` question (v3.98 patch37): its last sentence
 # is SkyrimNet's own wording for when someone speaks ("a concrete reason to speak")
@@ -64210,7 +65334,16 @@ SRE_WHERE = "## Current Location"       # the heading whose part names the place
 SRE_PARTS = ("## Current Location", "## Current Time", "## Current Weather", "## Nearby People", "## Recent Events",
              "## Scene Summary", "## What You Currently See Around You", "## Scene mood")
 SRE_KEYS = ("sceneReact", "sreEvery", "sreHistory", "sreTimeout", "sreBudget", "sreIntensity", "sreInto", "sreAnchor",
-            "sreSide", "sreParts", "srePrompt", "sreBlock", "sreWording", "sreRoll", "sreRollEvery", "sreHint")
+            "sreSide", "sreParts", "srePrompt", "sreBlock", "sreWording", "sreRoll", "sreRollEvery", "sreHint", "sreSpecial", "sreAgain")
+SRE_SPECIAL = ("ordinary", "worth a remark", "outstanding")
+SRE_ABOUT = ("place", "person", "event")
+SRE_TOLD = 12               # a character's latest subjects listed to the reader, numbered
+SRE_TOLD_KEEP = 60          # ... kept for them
+SRE_REMARK_TURNS = 10       # one remark in this many of a character's turns
+SRE_NEAR_S = 600.0          # a subject given to someone near them in this time is not given again as a remark
+SRE_NEW_TURNS = 3           # a first reading's newest turns
+SRE_EVENTS = "## Recent Events"
+SRE_PEOPLE = "## Nearby People"
 SRE_HEAD_RX = re.compile(r"(?m)^(#{1,4}) +(\S.*?)[ \t]*$")
 SRE_NAME_RX = re.compile(r"(?m)^\d+\.[ \t]+(?!\[)(\S.*?):[ \t]*$")     # a numbered person of a list; "[DEAD] ..." is none
 SRE_TAG_RX = re.compile(r"\s*\[[^\]]*\]\s*$")
@@ -64219,18 +65352,40 @@ SRE_TEXT = 8000             # a prompt or a block of the user's own; an insertio
 SRE_ANCHOR_MAX = 2000
 SRE_NAMES = 40              # people a reading may name
 SRE_TURN = 600              # a turn of the chat history given to the reader, this far
-SRE_SHOWN = 3               # a character's latest spent lines, told to the next reading
 SRE_ANSWER_TOKENS = 900
 SRE_CONV_GAP = 180.0       # a conversation ends at a dialogue prompt this long after the last one (the owner: 3 minutes)
 SRE_SESSIONS = 3            # sessions whose dialogue prompts stay listed for the page
 SRE_LIST = 200              # a session's newest dialogue prompts the page lists and Check looks in
 # conv: this conversation - {"id", "place", "last" (its last dialogue prompt's time), "turns": {NPC: their turns}};
 # queue: the readings waiting their turn, one at a time; out: the lines written into replies not yet ended (v3.98 patch46)
-SRE = {"busy": False, "conv": None, "convs": 0, "queue": [], "out": {}, "lines": {}, "shown": {}, "spoken": 0,
-       "read": None, "place": {"n": None, "bad": 0, "at": 0.0}, "note": "",
-       # the journal's reading number; roll-out: the readings that stirred someone, counted, the reading a hint is due
-       # for ({"rid", "n", "of", "due", "done"}), and the session's hints written and taken up (v3.98 patch37)
-       "rid": 0, "stirred": 0, "roll": None, "hints": 0, "taken": 0}
+# told: {NPC: what they were given - [{"s" subject, "w" its words, "nw" the sentence's, "at", "v" verdict, "who", "c" changed}]}; seen: {NPC:
+# what their last reading was given - {"turns", "ev", "pe"}}; turns: {NPC: their turns in the session}; remark: {NPC: the turn of their
+# last remark} (v3.99 patch3, item 19)
+# rid: the journal's reading number; roll-out: the readings that stirred someone, counted, the reading a hint is due for ({"rid", "n", "of",
+# "due", "done"}), and the session's hints written and taken up (v3.98 patch37). mind: On Their Mind's own (otm_state)
+def sre_state_new():
+    """What the play session keeps, as it begins - its file's `state`."""
+    return {"conv": None, "convs": 0, "lines": {}, "told": {}, "seen": {}, "turns": {}, "remark": {}, "spoken": 0, "rid": 0,
+            "stirred": 0, "roll": None, "hints": 0, "taken": 0, "mind": otm_state(None)}
+
+
+def otm_state(was):
+    """On Their Mind's part of a play session (v3.99 patch3, item 20) - was: as its file has it, or None. lines: {NPC: the matter waiting
+    for their next reply}; told: {NPC: the matters given}; seen: {NPC: their parts at their last reading}; turns; feel: {NPC: [when a
+    feeling, worry or wish of theirs was last given, their name]}; asks: what they were asked to tell - [{"id", "who", "what", "w", "at", "by", "told"}];
+    heard: the player's lines looked at for one."""
+    was = was if isinstance(was, dict) else {}
+    new = {"lines": {}, "told": {}, "seen": {}, "turns": {}, "feel": {}, "asks": [], "heard": [], "rid": 0, "aid": 0, "spoken": 0, "hints": 0, "taken": 0}
+    return {k: was[k] if isinstance(was.get(k), type(v)) else v for k, v in new.items()}
+
+
+def scene_run():
+    """What one of the two tools holds while the panel runs, and no session keeps."""
+    return {"busy": False, "queue": [], "out": {}, "read": None, "place": {"n": None, "bad": 0, "at": 0.0}, "note": ""}
+
+
+SRE = dict(scene_run(), **sre_state_new())
+OTM = scene_run()
 _SRE_JLOCK = threading.Lock()
 SRE_TEST = {"id": 0, "kind": "", "state": "", "result": None}
 _SRE_LOCK = threading.Lock()
@@ -64238,29 +65393,37 @@ _SRE_FILES = collections.OrderedDict()      # a payload log's path -> {"size": r
 _SRE_FILES_LOCK = threading.Lock()
 
 
+def cfg_num(st, k, lo, hi, d):
+    try:
+        return max(lo, min(hi, int(float(str(st.get(k) if st.get(k) not in (None, "") else d)))))
+    except Exception:
+        return d
+
+
+def scene_cfg(st, key, into, parts):
+    """The settings Scene Reactions and On Their Mind have in common (v3.99 patch3, item 20), each held to its range. key: "sre" or "otm";
+    into, parts: the defaults."""
+    # "none" is nothing ticked: an empty setting reads as the default, as every setting's does
+    to = [t for t in SPEECH_TITLES if t in {x.strip() for x in str(st.get(key + "Into") or into).split(",")}]
+    own = st.get(key + "Parts")
+    text = lambda k: str(st.get(key + k) or "").strip()
+    return {"on": panel_prov_on(key, st), "history": cfg_num(st, key + "History", 0, 100, 15), "into": to,
+            "parts": [str(p)[:200] for p in own][:200] if isinstance(own, list) else list(parts),
+            "anchor": str(st.get(key + "Anchor") or "") or SRE_ANCHOR,
+            # the built-in point may stand aside for the end of the last message (sre_place); one the user set never does
+            "builtin": not str(st.get(key + "Anchor") or ""),
+            "side": "after" if text("Side").lower() == "after" else "before",
+            "prompt": text("Prompt"), "block": text("Block"), "hint": text("Hint")}
+
+
 def sre_cfg(st):
     """Scene Reactions' settings, each held to its range - read here and nowhere else."""
     st = st or {}
-
-    def num(k, lo, hi, d):
-        try:
-            return max(lo, min(hi, int(float(str(st.get(k) if st.get(k) not in (None, "") else d)))))
-        except Exception:
-            return d
-    # "none" is nothing ticked: an empty setting reads as the default, as every setting's does
-    into = [t for t in SPEECH_TITLES if t in {x.strip() for x in str(st.get("sreInto") or "Dialogue").split(",")}]
-    parts = st.get("sreParts")
-    parts = [str(p)[:200] for p in parts][:200] if isinstance(parts, list) else list(SRE_PARTS)
-    return {"on": panel_prov_on("sre", st), "every": num("sreEvery", 1, 20, 3), "history": num("sreHistory", 0, 100, 15),
-            "intensity": num("sreIntensity", 1, len(SRE_STEPS), 1), "into": into, "parts": parts,
-            "anchor": str(st.get("sreAnchor") or "") or SRE_ANCHOR,
-            # the built-in point may stand aside for the end of the last message (sre_place); one the user set never does
-            "builtin": not str(st.get("sreAnchor") or ""),
-            "side": "after" if str(st.get("sreSide") or "").lower() == "after" else "before",
-            "prompt": str(st.get("srePrompt") or "").strip(), "block": str(st.get("sreBlock") or "").strip(),
-            "wording": "today" if str(st.get("sreWording") or "").lower() == "today" else "strong",
-            "roll": str(st.get("sreRoll") or "").lower() == "on", "rollEvery": num("sreRollEvery", 1, SRE_ROLL_MAX, 1),
-            "hint": str(st.get("sreHint") or "").strip()}
+    return dict(scene_cfg(st, "sre", "Dialogue", SRE_PARTS), every=cfg_num(st, "sreEvery", 1, 20, 3),
+                intensity=cfg_num(st, "sreIntensity", 1, len(SRE_STEPS), 1),
+                wording="today" if str(st.get("sreWording") or "").lower() == "today" else "strong",
+                roll=str(st.get("sreRoll") or "").lower() == "on", rollEvery=cfg_num(st, "sreRollEvery", 1, SRE_ROLL_MAX, 1),
+                special="out" if str(st.get("sreSpecial") or "").lower() == "out" else "remark", again=cfg_num(st, "sreAgain", 15, 240, 60))
 
 
 def sre_key(name):
@@ -64328,14 +65491,122 @@ def sre_place_key(sec):
     return re.split(r"[,:]", m.group(1))[0].strip().casefold()
 
 
-def sre_snap_text(parts, turns, who):
-    """The reader's text: the parts, the latest turns, and whose line it is."""
-    text = parts
-    if turns:
-        text += "\n\n## Latest Turns\n" + "\n".join("- " + t for t in turns)
-    if who:
-        text += "\n\n## About To Speak\n" + who
-    return text.strip()
+_SRE_STOP = frozenset("""about above after again along also another around away back because been before behind being below between both brought came cannot close come
+    comes could does doing done down each else even ever every feel feels felt from gets gives goes going gone hard have having here hers herself himself into itself
+    just keep keeps kept know less like likes little long look looks made make makes many more most much must near nearby never next nothing once only onto other others over
+    past said same says seem seems seen sees several should since some someone something soon still stood such take takes than that their them themselves then there these
+    they thing things this those though three through time told took toward towards turn turned turns under until upon very walk walks want wants well went were what when
+    where which while whole whom whose will with within without would your yours
+    the and her his him she for was are out off old new one two its but not you they all any has had who why how our own too see saw say did let get got""".split())
+
+
+def sre_words(text, names=(), n=4):
+    """A text's telling words, each cut to its first five letters so that an ending does not tell two apart - people's names, short words
+    and words that say nothing of a subject left out. n: the shortest word taken - 3 for a subject, `war` is one."""
+    drop = {w for n in names for w in re.findall(r"[^\W\d_]{3,}", str(n).casefold())}
+    return sorted({w[:5] for w in re.findall(r"[^\W\d_]{%d,}" % n, str(text or "").casefold()) if w not in _SRE_STOP and w not in drop and not (w.endswith("s") and w[:-1] in drop)})
+
+
+def sre_same(a, b, loose=False):
+    """Whether two subjects are one by their words, whatever they are called: half of the shorter's words are the other's, or one's all stand
+    in what the other's sentence said - loose, for a remark, half of them."""
+    x, y = set(a.get("w") or ()), set(b.get("w") or ())
+    if x & y and 2 * len(x & y) >= min(len(x), len(y)):
+        return True
+    return any(w and len(w & (v | set(o.get("nw") or ()))) * (2 if loose else 1) >= len(w) for w, v, o in ((x, y, b), (y, x, a)))
+
+
+def sre_told(rows):
+    """What a character was told, for the reader and the panel's own look: each subject once, its latest time, the newest SRE_TOLD of them."""
+    out = []
+    for t in reversed(rows):
+        if t.get("s") and len(out) < SRE_TOLD and not any(sre_same(t, x) for x in out):
+            out.append(t)
+    return out[::-1]
+
+
+def sre_ago(at, now=None):
+    m = max(0, int(((time.time() if now is None else now) - float(at or 0)) / 60))
+    return "just now" if m < 1 else "1 minute ago" if m == 1 else "%d minutes ago" % m if m < 90 else "%d hours ago" % round(m / 60.0)
+
+
+_SRE_CLOCK_RX = re.compile(r"\([^()]*?ago\)|\b(?:\d+|a|an|few|some) ?(?:second|minute|hour|day)s? ago|\d+")
+
+
+def sre_line_key(line):
+    """A line of a part as itself, whatever its clock says: no "(3 minutes ago)", no number."""
+    return hashlib.sha1(" ".join(_SRE_CLOCK_RX.sub("", line).split()).casefold().encode("utf-8", "replace")).hexdigest()[:10]
+
+
+def sre_part_lines(parts, head):
+    """A part's lines below its heading - of the reader's text, whose parts stand one after another."""
+    m = re.search(r"(?m)^%s[ \t]*\n((?:(?!#{1,2} ).*(?:\n|$))*)" % re.escape(head), parts or "")
+    return [l.strip() for l in m.group(1).split("\n") if l.strip()] if m else []
+
+
+def sre_news(snap, was):
+    """What a reading may be about: the turns, events and people that were not in the character's last one - ({"turns", "ev", "pe"} for the
+    next, [the new turns], [the new events], [the new people], whether anything is new). was: that record, or None for a first reading:
+    its newest turns, and every event. A turn of the character's own is no news to them."""
+    turns, parts, who = list(snap.get("turns") or []), snap.get("parts") or "", snap.get("who") or ""
+    ev, pe = sre_part_lines(parts, SRE_EVENTS), [l for l in sre_part_lines(parts, SRE_PEOPLE) if re.match(r"\d+\.", l)]
+    now = {"turns": [sre_line_key(t) for t in turns], "ev": [sre_line_key(l) for l in ev], "pe": [sre_line_key(l) for l in pe]}
+    if not was:
+        nt, ne, np_ = turns[-SRE_NEW_TURNS:], ev, []
+    else:
+        nt = [t for t, k in zip(turns, now["turns"]) if k not in was["turns"]]
+        ne = [l for l, k in zip(ev, now["ev"]) if k not in was["ev"]]
+        np_ = [l for l, k in zip(pe, now["pe"]) if k not in was["pe"]]
+    return now, nt, ne, np_, bool(ne or np_ or any(not t.startswith(who + ": ") for t in nt))
+
+
+def sre_reader_text(snap, news, told, near, now):
+    """The reader's text (v3.99 patch3, item 19): what is new, the background under it, what the character and those near them were
+    already told, and whose line it is."""
+    _k, nt, ne, np_, _any = news
+    old = [t for t in snap.get("turns") or [] if t not in nt]
+    text = "## New Since Last Time\n" + "\n".join("- " + re.sub(r"^(?:[-*]|\d+\.)\s*", "", x) for x in np_ + ne + nt)
+    text += "\n\n## Background\n" + re.sub(r"(?m)^(#{1,5}) ", r"#\1 ", snap.get("parts") or "")
+    if old:
+        text += "\n\n### Earlier Turns\n" + "\n".join("- " + t for t in old)
+    if told:
+        text += "\n\n## Already Told\n" + "\n".join("%d. %s (%s)" % (i, t["s"], sre_ago(t["at"], now)) for i, t in enumerate(told, 1))
+    if near:
+        text += "\n\n## Told To Others Here\n" + "\n".join("- %s: %s (%s)" % (t["who"], t["s"], sre_ago(t["at"], now)) for t in near)
+    return text.strip() + ("\n\n## About To Speak\n" + snap["who"] if snap.get("who") else "")
+
+
+def sre_near(snap, k, now):
+    """What others near the character were given in the last SRE_NEAR_S, or wait with, newest first. Caller holds _SRE_LOCK."""
+    here = {sre_key(n) for n in snap.get("near") or ()} - {k}
+    out = [t for x in here for t in SRE["told"].get(x) or [] if now - t["at"] <= SRE_NEAR_S]
+    out += [v for x, v in SRE["lines"].items() if x in here and v.get("s") and now - v["at"] <= SRE_NEAR_S]
+    return sorted(out, key=lambda t: -t["at"])[:SRE_TOLD]
+
+
+def sre_keep(a, told, near, turn, last, c, now):
+    """Whether a reading's line is given, and why not, in words - ("", "") for an ordinary moment, which needs none. a: the answer, its
+    subject's words with it; told: the character's own, oldest first, as they were numbered; turn, last: their turn, and that of their
+    last remark. The one place this is decided."""
+    if a["special"] == SRE_SPECIAL[0] or not a["notable"] or not a["reactions"]:
+        return False, ""
+    fresh, loose = [t for t in told if now - t["at"] <= c["again"] * 60], a["special"] == SRE_SPECIAL[1]
+    same = told[a["told"] - 1] if a["told"] and a["told"] <= len(told) else None
+    same = same or next((t for t in reversed(fresh) if sre_same(t, a, loose)), None)
+    if a["special"] == SRE_SPECIAL[2]:
+        if same and not a["changed"]:
+            return False, "%s was told %s, and nothing about it has changed" % (same["s"], sre_ago(same["at"], now))
+        return True, ""
+    if c["special"] == "out":
+        return False, "only outstanding moments are given"
+    if same and now - same["at"] <= c["again"] * 60:
+        return False, "%s was told %s" % (same["s"], sre_ago(same["at"], now))
+    other = next((t for t in near if sre_same(t, a, loose)), None)
+    if other:
+        return False, "%s was given %s %s" % (other["who"], other["s"], sre_ago(other["at"], now))
+    if last and turn - last < SRE_REMARK_TURNS:
+        return False, "their last remark was %d turn%s ago: one in %d" % (turn - last, "" if turn - last == 1 else "s", SRE_REMARK_TURNS)
+    return True, ""
 
 
 def sre_for(snap, reply, c):
@@ -64348,7 +65619,7 @@ def sre_for(snap, reply, c):
     said = " ".join(str(reply or "").split())
     if said and c["history"]:
         turns = (turns + [("%s: %s" % (who, said))[:SRE_TURN]])[-c["history"]:]
-    return dict(snap, names=[who], keys=frozenset([sre_key(who)]), turns=turns, text=sre_snap_text(snap.get("parts") or "", turns, who))
+    return dict(snap, names=[who], keys=frozenset([sre_key(who)]), turns=turns, near=list(snap.get("names") or []))
 
 
 def sre_snapshot(d, who, c):
@@ -64381,24 +65652,30 @@ def sre_snapshot(d, who, c):
         if n and sre_key(n) not in seen and len(names) < SRE_NAMES:
             seen.add(sre_key(n))
             names.append(n)
-    return {"who": who, "where": where, "place": place, "parts": "\n\n".join(parts), "turns": turns,
-            "text": sre_snap_text("\n\n".join(parts), turns, who), "names": names, "keys": frozenset(sre_key(n) for n in names)}
+    return {"who": who, "where": where, "place": place, "player": player, "secs": parts, "parts": "\n\n".join(parts), "turns": turns, "near": names,
+            "names": names, "keys": frozenset(sre_key(n) for n in names)}
 
 
-def sre_journal_path(stamp=None, ld=None):
-    return os.path.join(ld or log_dir(), SRE_JOURNAL % (stamp or SESSION_STAMP))
+def sre_journal_path(stamp=None, ld=None, tool="sre"):
+    return os.path.join(ld or log_dir(), SCENE_TOOLS[tool]["journal"] % (stamp or SESSION_STAMP))
 
 
-def sre_note(ev, save=True):
-    """One line of the journal: what was read, or what became of a line - with the SRE session it is of and its player
-    (v3.98 patch47, item 5). Never raises - the journal is the page's, and a request, a reading and a reply go on without
-    it. Each is a change of the session's: it is written whole after it."""
+def sre_note(ev, save=True, tool="sre"):
+    """One line of a tool's journal: what was read, or what became of a line - with the play session it is of and its player (v3.98 patch47,
+    item 5). ev's "mind": the waiting matters of On Their Mind that ended with a conversation - its own journal's (v3.99 patch3). Never
+    raises - the journal is the page's, and a request, a reading and a reply go on without it. Each is a change of the session's: it is
+    written whole after it."""
     try:
         live = SRES["live"] or {}
         ev = dict({"sre": live.get("id") or "", "player": live.get("player") or ""}, **ev)
-        line = json.dumps(dict(ev, at=round(float(ev.get("at") or time.time()), 2)), ensure_ascii=False) + "\n"
-        with _SRE_JLOCK, open(sre_journal_path(), "a", encoding="utf-8") as f:
-            f.write(line)
+        mind = ev.pop("mind", None) if tool == "sre" else None
+        rows = [] if ev["k"] == "carry" and not ev["lines"] else [(tool, ev)]
+        if mind:
+            rows.append(("otm", {"sre": ev["sre"], "player": ev["player"], "k": "fell", "rids": mind, "why": ev.get("why") or "", "at": ev.get("at")}))
+        for to, x in rows:
+            line = json.dumps(dict(x, at=round(float(x.get("at") or time.time()), 2)), ensure_ascii=False) + "\n"
+            with _SRE_JLOCK, open(sre_journal_path(tool=to), "a", encoding="utf-8") as f:
+                f.write(line)
     except Exception as ex:
         log_error("scene reactions", "journal: %s: %s" % (type(ex).__name__, ex))
     if save:
@@ -64422,7 +65699,7 @@ def sre_note(ev, save=True):
 #     prompt; the place is checked at the next prompt) - else dropped, said in the journal ({"k": "carry"}).
 #   - Kept only by the running panel (SRES_ON, set by main): a run that imports this file writes no session.
 SRE_SESS_DIR = "Scene Reactions"
-SRE_SESS_KEYS = ("conv", "convs", "lines", "shown", "spoken", "rid", "stirred", "roll", "hints", "taken")
+SRE_SESS_KEYS = tuple(sre_state_new())
 SRE_SESS_TOUCH_S = 5.0             # a session's conversation clock written at most this often between its changes
 SRE_SESS_ID_RX = re.compile(r"^S-\d{8}-\d{4}(?:-\d{1,2})?$")
 SRES = {"live": None, "sensed": "", "switched": None, "booted": False, "saved": 0.0}
@@ -64468,8 +65745,7 @@ def sre_sess_new(player, now):
     while sid in taken:
         sid, n = "%s-%d" % (base, n), n + 1
     return {"id": sid, "player": "" if player == PLAYER_PLACEHOLDER else player, "started": now, "last": now, "liveAt": now,
-            "logs": [SESSION_STAMP], "state": {"conv": None, "convs": 0, "lines": {}, "shown": {}, "spoken": 0, "rid": 0,
-                                               "stirred": 0, "roll": None, "hints": 0, "taken": 0}}
+            "logs": [SESSION_STAMP], "state": sre_state_new()}
 
 
 def sre_sess_save(force=False):
@@ -64500,9 +65776,13 @@ def _sre_sess_take(s, now, why):
     """Make s the live session: Scene Reactions holds its state from now. Caller holds _SRE_LOCK. Its waiting lines are
     kept only while their conversation would still be open; what it carries, or drops, is the journal's (returned)."""
     st = json.loads(json.dumps(s.get("state") or {}))
-    for k in SRE_SESS_KEYS:
-        SRE[k] = st.get(k) if k in st else ({} if k in ("lines", "shown") else None if k in ("conv", "roll") else 0)
-    SRE["lines"], SRE["shown"] = SRE["lines"] or {}, SRE["shown"] or {}
+    if "told" not in st and isinstance(st.get("shown"), dict):       # a session of before v3.99 patch3: its latest given lines are what was told
+        st["told"] = {k: [dict(sre_subject("", x.get("notable"), [x.get("who") or ""]), at=float(x.get("at") or 0), v=SRE_SPECIAL[1], who=x.get("who") or "", c="")
+                          for x in v if isinstance(x, dict)] for k, v in st["shown"].items() if isinstance(v, list)}
+    for k, v in sre_state_new().items():
+        SRE[k] = st.get(k) if v is None or isinstance(st.get(k), type(v)) else v
+    SRE["mind"] = otm_state(SRE["mind"])
+    OTM["queue"], OTM["out"] = [], {}
     SRE["queue"], SRE["out"] = [], {}
     s["liveAt"], s["last"] = now, max(float(s.get("last") or 0), now if why != "restart" else float(s.get("last") or now))
     if SESSION_STAMP not in s.setdefault("logs", []):
@@ -64511,11 +65791,12 @@ def _sre_sess_take(s, now, why):
     lines = [dict(v, key=k) for k, v in SRE["lines"].items() if not v.get("spent")]
     conv = SRE["conv"]
     fresh = bool(conv) and now - float(conv.get("last") or 0) <= SRE_CONV_GAP
+    mind = [] if fresh else otm_let_go()
     if not fresh:
         SRE["conv"], SRE["lines"], SRE["roll"] = None, {}, None
-    if not lines:
+    if not lines and not mind:
         return None
-    return {"k": "carry", "why": why, "dropped": not fresh,
+    return {"k": "carry", "why": why, "dropped": not fresh, "mind": mind,
             "lines": [{x: v.get(x) for x in ("rid", "who", "reaction", "notable", "at", "conv", "turn")} for v in lines]}
 
 
@@ -64649,59 +65930,68 @@ def sre_sess_delete(sid):
     return ""
 
 
-def sre_sess_view():
+def sre_sess_view(tool="sre"):
     """What the page shows of the sessions: the live one, each kept one - its ID, player, readings, last play, the log
     sessions it was played in - and the last switch."""
     sre_sess_boot()
     with _SRE_LOCK:
         live = SRES["live"]
-        lid, rid = (live or {}).get("id") or "", SRE["rid"]
+        lid = (live or {}).get("id") or ""
+        rid = lambda s: int(((s.get("mind") or {}) if tool == "otm" else s).get("rid") or 0)      # a play session's readings, by the tool's own count
+        now = rid(SRE)
         sw = dict(SRES["switched"]) if SRES["switched"] else None
-    rows = [{"id": s["id"], "player": s.get("player") or "", "readings": rid if s["id"] == lid else int((s.get("state") or {}).get("rid") or 0),
+    rows = [{"id": s["id"], "player": s.get("player") or "", "readings": now if s["id"] == lid else rid(s.get("state") or {}),
              "last": s.get("last") or s.get("started"), "started": s.get("started"), "logs": list(s.get("logs") or [])}
             for s in sre_sess_all()]
     return {"live": lid, "sessions": rows, "switched": sw, "kept": SRES_ON[0], "placeholder": PLAYER_PLACEHOLDER}
 
 
-def sre_hint_text(c, notable, names):
-    """The hint as it is added: the user's own wording or the built-in, the subject and the names filled in."""
-    t = (c["hint"] or SRE_HINT).replace("{notable}", notable or "").replace("{names}", ", ".join(names))
-    return "\n".join(l.rstrip() for l in t.split("\n") if l.strip())
+def sre_hint_text(text, **fill):
+    """The hint as it is added: the user's own wording or the built-in, its placeholders filled in."""
+    for k, v in fill.items():
+        text = text.replace("{%s}" % k, v or "")
+    return "\n".join(l.rstrip() for l in text.split("\n") if l.strip())
+
+
+def _sre_hint_due(c, speakers):
+    """Scene Reactions' hint for a decision that lists these speakers: the last reading that stirred someone, its hint due and not written
+    yet, one of them among those who can be chosen. Caller holds _SRE_LOCK."""
+    r = SRE["roll"]
+    if not c["roll"] or not r or not r["due"] or r["done"]:
+        return None
+    mine = [v for v in SRE["lines"].values() if v.get("rid") == r["rid"]]
+    if not any(sre_key(v["who"]) in speakers for v in mine):
+        return None                             # none of them can be chosen in this decision: the next one
+    r["done"] = True
+    SRE["hints"] += 1
+    names = [v["who"] for v in mine]
+    return {"rid": r["rid"], "names": names, "text": sre_hint_text(c["hint"] or SRE_HINT, notable=mine[0].get("notable"), names=", ".join(names))}
 
 
 def sre_hint(req):
-    """Roll-out A, for a typed decision the proxy is about to pass on: when it asks who speaks next, lists someone a
-    reading stirred - and whose line still waits - as a speaker, and that reading's hint is due and not written yet,
-    the hint is added to the question's instructions. Returns (the request to send, what the journal is told) - or
-    (None, None), and the request goes as it came. Never raises."""
+    """Roll-out A, for a typed decision the proxy is about to pass on: when it asks who speaks next, a tool's hint that is due is added to the
+    question's instructions - Scene Reactions' or On Their Mind's Speaks First (v3.99 patch3, item 20), the first in that order, never two in
+    one decision. Returns (the request to send, what the journal is told) - or (None, None), and the request goes as it came. Never raises."""
     try:
         q = (req.get("questions") or {}).get("speaker") if isinstance(req, dict) else None
         if not (isinstance(q, dict) and isinstance(q.get("criteria"), dict) and isinstance(q.get("instructions"), str)):
             return None, None
-        cfg = load_config_cached()
-        st = cfg.get("settings", {})
-        if not panel_prov_on("sre", st):
-            return None, None
-        c = sre_cfg(st)
-        if not c["roll"]:
-            return None, None
+        st = load_config_cached().get("settings", {})
         speakers = {sre_key(m.group(1)) for m in (SRE_SPEAKS_RX.match(str(v)) for v in q["criteria"].values()) if m}
-        with _SRE_LOCK:
-            r = SRE["roll"]
-            if not r or not r["due"] or r["done"]:
-                return None, None
-            mine = [v for v in SRE["lines"].values() if v.get("rid") == r["rid"]]
-            if not any(sre_key(v["who"]) in speakers for v in mine):
-                return None, None               # none of them can be chosen in this decision: the next one
-            r["done"] = True
-            SRE["hints"] += 1
-            names, notable = [v["who"] for v in mine], mine[0].get("notable") or ""
-            rid = r["rid"]
-        text = sre_hint_text(c, notable, names)
+        note = None
+        for t, T in SCENE_TOOLS.items():
+            if note is None and panel_prov_on(t, st):
+                c = T["cfg"](st)
+                with _SRE_LOCK:
+                    note = T["hint"](c, speakers)
+                if note:
+                    note["tool"] = t
+        if not note:
+            return None, None
         out = json.loads(json.dumps(req))
         was = out["questions"]["speaker"]["instructions"]
-        out["questions"]["speaker"]["instructions"] = was + ("" if was.endswith("\n") or not was else "\n") + text
-        return out, {"rid": rid, "names": names, "text": text}
+        out["questions"]["speaker"]["instructions"] = was + ("" if was.endswith("\n") or not was else "\n") + note["text"]
+        return out, note
     except Exception as ex:
         log_error("scene reactions", "hint: %s: %s" % (type(ex).__name__, ex))
         return None, None
@@ -64719,18 +66009,35 @@ def sre_hint_done(note, req, ans, pid):
         probs = sorted(((k, float(p)) for k, p in (a.get("probabilities") or {}).items()
                         if isinstance(p, (int, float)) and not isinstance(p, bool)), key=lambda x: -x[1])[:3]
         m = SRE_SPEAKS_RX.match(str(crit.get(choice) or ""))
-        taken = bool(m) and sre_key(m.group(1)) in {sre_key(n) for n in note["names"]}
+        taken, tool = bool(m) and sre_key(m.group(1)) in {sre_key(n) for n in note["names"]}, note.get("tool") or "sre"
         if taken:
             with _SRE_LOCK:
-                SRE["taken"] += 1
+                (SRE["mind"] if tool == "otm" else SRE)["taken"] += 1
         sre_note({"k": "hint", "rid": note["rid"], "names": note["names"], "pid": pid, "choice": choice,
                   "said": said(choice) if choice else "", "probs": [[said(k), round(p, 3)] for k, p in probs],
-                  "taken": taken, "failed": not choice})
-        panel_script_line("react", "roll-out: the hint named %s in SkyrimNet's speaker decision - %s" % (
-            ", ".join(note["names"]), ("it answered: %s" % said(choice)) if choice else "the decision gave no answer"),
+                  "taken": taken, "failed": not choice}, tool=tool)
+        panel_script_line(SCENE_TOOLS[tool]["script"], "%s: the hint named %s in SkyrimNet's speaker decision - %s" % (
+            "speaks first" if tool == "otm" else "roll-out", ", ".join(note["names"]), ("it answered: %s" % said(choice)) if choice else "the decision gave no answer"),
             ref_mark("dlg", pid) if pid is not None else "")
     except Exception as ex:
         log_error("scene reactions", "hint's answer: %s: %s" % (type(ex).__name__, ex))
+
+
+def sre_events(tool, stamp, ld, sre):
+    """A tool's journal of a log session as its events; sre: one play session's alone. A line that is none is left out."""
+    out = []
+    try:
+        with open(sre_journal_path(stamp, ld, tool), encoding="utf-8") as f:
+            for l in f:
+                try:
+                    ev = json.loads(l)
+                except ValueError:
+                    continue
+                if isinstance(ev, dict) and (sre is None or str(ev.get("sre") or "") == sre):
+                    out.append(ev)
+    except OSError:
+        pass
+    return out
 
 
 def sre_overview(stamp=None, ld=None, sre=None):
@@ -64741,17 +66048,8 @@ def sre_overview(stamp=None, ld=None, sre=None):
     are cards of their own.
     {"cards", "counts"}; a session with no journal has none."""
     cards, by, open_ = [], {}, []           # open_: the lines still waiting, as the readings left them
-    counts = {"readings": 0, "found": 0, "lines": 0, "given": 0, "replaced": 0, "dropped": 0, "waiting": 0, "hints": 0, "taken": 0}
-    try:
-        with open(sre_journal_path(stamp, ld), encoding="utf-8") as f:
-            evs = [json.loads(l) for l in f if l.strip()]
-    except (OSError, ValueError):
-        evs = []
-    for ev in evs:
-        if not isinstance(ev, dict):
-            continue
-        if sre is not None and str(ev.get("sre") or "") != sre:
-            continue
+    counts = {"readings": 0, "ordinary": 0, "held": 0, "found": 0, "lines": 0, "given": 0, "replaced": 0, "dropped": 0, "waiting": 0, "hints": 0, "taken": 0}
+    for ev in sre_events("sre", stamp, ld, sre):
         k = ev.get("k")
         key = (str(ev.get("sre") or ""), ev.get("rid"))
         if k == "carry":                        # waiting lines read in an earlier log session (v3.98 patch47, item 5)
@@ -64784,14 +66082,23 @@ def sre_overview(stamp=None, ld=None, sre=None):
                     "secs": ev.get("secs"), "server": ev.get("server") or "", "after": ev.get("after") or "",
                     "pid": ev.get("pid"), "notable": ev.get("notable") or "", "error": ev.get("error") or "",
                     "left": bool(ev.get("dropped")), "roll": ev.get("roll"), "hint": None,
-                    "lines": [{"who": r.get("who"), "reaction": r.get("reaction"), "fate": "waiting"}
-                              for r in ev.get("reactions") or [] if isinstance(r, dict)]}
+                    # its subject and verdict, and why its line was held back (v3.99 patch3, item 19) - "" in an older session's
+                    "subject": ev.get("subject") or "", "special": ev.get("special") or "", "changed": ev.get("changed") or "",
+                    "held": ev.get("held") or "", "lines": [{"who": r.get("who"), "reaction": r.get("reaction"), "fate": "waiting"}
+                                                           for r in ev.get("reactions") or [] if isinstance(r, dict)]}
+            card["ordinary"] = card["special"] == SRE_SPECIAL[0] or (not card["error"] and not card["lines"])
             counts["readings"] += 1
-            counts["found"] += 1 if card["lines"] else 0
-            counts["lines"] += len(card["lines"])
+            counts["ordinary"] += 1 if card["ordinary"] else 0
             cards.append(card)
             by[key] = card
             card.update(conv=ev.get("conv"), turn=ev.get("turn"))
+            if card["held"] or card["ordinary"]:
+                counts["held"] += 1 if card["held"] else 0
+                for ln in card["lines"]:
+                    ln["fate"] = "held"
+                continue
+            counts["found"] += 1 if card["lines"] else 0
+            counts["lines"] += len(card["lines"])
             if card["left"] or card["error"]:
                 for ln in card["lines"]:
                     ln["fate"] = "left"         # read in a conversation that had ended (a scene left, before patch46): never kept
@@ -64808,6 +66115,11 @@ def sre_overview(stamp=None, ld=None, sre=None):
             for ln in open_:
                 ln.update(fate="dropped", when=ev.get("at"), why=ev.get("why") or "")
             open_ = []
+        elif k == "fell":                       # one line, with the place it was about (v3.99 patch3, item 19)
+            for ln in (by.get(key) or {}).get("lines") or []:
+                if sre_key(ln["who"]) == sre_key(ev.get("who")) and ln["fate"] == "waiting":
+                    ln.update(fate="dropped", when=ev.get("at"), why=ev.get("why") or "")
+                    open_ = [x for x in open_ if x is not ln]
         elif k == "given":
             card = by.get(key)
             for ln in (card or {}).get("lines") or []:
@@ -64828,7 +66140,7 @@ def sre_overview(stamp=None, ld=None, sre=None):
                 counts["taken"] += 1 if ev.get("taken") else 0
     for c in cards:
         for ln in c["lines"]:
-            if ln["fate"] in counts:
+            if ln["fate"] in ("given", "replaced", "dropped", "waiting"):
                 counts[ln["fate"]] += 1
     return {"cards": cards[::-1][:SRE_CARDS], "counts": counts}
 
@@ -64910,72 +66222,122 @@ def sre_conv_end(why, at):
     Called under _SRE_LOCK; the journal is written by the caller."""
     conv = SRE["conv"]
     SRE["conv"], SRE["lines"], SRE["roll"], SRE["out"] = None, {}, None, {}    # a reply still out spends its own line
-    SRE["queue"] = [j for j in SRE["queue"] if j.get("conv") != (conv or {}).get("id")]
-    return {"k": "end", "why": why, "conv": (conv or {}).get("id"), "at": at}
+    for run in (SRE, OTM):
+        run["queue"] = [j for j in run["queue"] if j.get("conv") != (conv or {}).get("id")]
+    return {"k": "end", "why": why, "conv": (conv or {}).get("id"), "at": at, "mind": otm_let_go()}
 
 
-def sre_request(d, rt, who):
-    """The proxy's one call for a chat request it is about to pass on, its route's shape applied: the conversation kept
-    - begun, carried on, or ended by a quiet of SRE_CONV_GAP or another place - and the speaker's waiting line written
-    in. Returns what the request's record and row are told, and what its reply's end needs to count the turn - or None
-    for a request it has nothing to do with. Never raises: a request passes whatever happens here."""
+def scene_request(d, rt, who):
+    """The proxy's one call for a chat request it is about to pass on, its route's shape applied, for Scene Reactions and On Their Mind (one
+    door for both since v3.99 patch3, item 20): the conversation kept - begun, carried on, or ended by a quiet of SRE_CONV_GAP - and the
+    speaker's waiting line written in, one at most: a Scene Reactions line goes first, a matter of On Their Mind's then waits for their next
+    turn. Returns {tool: its note} - what the request's record and row are told, and what its reply's end needs to count the turn - or None
+    for a request neither has anything to do with. Never raises: a request passes whatever happens here."""
     try:
         cfg = load_config_cached()
         st = cfg.get("settings", {})
-        if not panel_prov_on("sre", st):
-            return None
-        if not panel_prov_ready("sre", cfg):
-            return None                         # on, and no running server: inactive, said once (v3.98 patch34)
-        c = sre_cfg(st)
-        got = sre_msgs(d)
-        if got is None or rt.get("title") not in c["into"]:
+        # on, and no running server: inactive, said once (v3.98 patch34)
+        cs = {t: SCENE_TOOLS[t]["cfg"](st) for t in SCENE_TOOLS if panel_prov_on(t, st) and panel_prov_ready(t, cfg)}
+        cs = {t: c for t, c in cs.items() if rt.get("title") in c["into"]}
+        got = sre_msgs(d) if cs else None
+        if got is None:
             return None
         _both47 = sre_both(*got)
         if prompt_kind(_both47) != "dialogue":
             return None                         # a thought or a summary on the same provider is not a line to react in
-        snap = sre_snapshot(d, who, c)          # read before anything is written into it
-        now, ended = time.time(), None
+        snaps = {t: sre_snapshot(d, who, c) for t, c in cs.items()}          # read before anything is written into it
+        place, now, ended = next(iter(snaps.values()))["place"], time.time(), None
         # THE PLAYER THIS PROMPT NAMES (v3.98 patch47, item 5): by the marks the TTS trusts - the session it belongs to
         _pm47 = player_marks_read((_both47[1] + "\n" + _both47[0]).encode("utf-8", "replace"), who)[0]
+        player = _pm47.group(1).decode("utf-8", "replace").strip() if _pm47 else ""
         if _pm47:
-            sre_sess_sense(_pm47.group(1).decode("utf-8", "replace").strip(), now)
+            sre_sess_sense(player, now)
         else:
             sre_sess_boot()
         with _SRE_LOCK:
             conv = SRE["conv"]
             if conv and now - conv["last"] > SRE_CONV_GAP:
                 ended = sre_conv_end("quiet", conv["last"] + SRE_CONV_GAP)
-            elif conv and snap["place"] and conv["place"] and snap["place"] != conv["place"]:
-                ended = sre_conv_end("place", now)
             if SRE["conv"] is None:
                 SRE["convs"] += 1
-                SRE["conv"] = {"id": SRE["convs"], "place": snap["place"], "last": now, "turns": {}}
-            conv = SRE["conv"]
+                SRE["conv"] = {"id": SRE["convs"], "place": place, "last": now, "turns": {}}
+            conv, k, fell = SRE["conv"], sre_key(who), []
+            # ANOTHER PLACE ENDS NOBODY'S TURNS BY ITSELF (v3.99 patch3, item 19; 66 of the 78 lines that fell in the 21 Dec session fell to
+            # one, most of a companion who spoke again within the 3 minutes): a waiting line about the place falls with it; a character who
+            # has not spoken for SRE_CONV_GAP when they do so elsewhere starts anew
+            if place and conv["place"] and place != conv["place"]:
+                fell = [x for x, v in SRE["lines"].items() if v.get("about") == SRE_ABOUT[0]]
+            at = conv.setdefault("spoke", {}).get(k)
+            if who and at and at[1] and place and at[1] != place and now - at[0] > SRE_CONV_GAP:
+                conv["turns"].pop(k, None)
+                fell += [k] if k in SRE["lines"] and k not in fell else []
+            fell = [SRE["lines"].pop(x) for x in fell]
+            if who:
+                conv["spoke"][k] = [now, place or (at or [0, ""])[1]]
             conv["last"] = now
-            conv["place"] = conv["place"] or snap["place"]
-            line = SRE["lines"].get(sre_key(who)) if who else None
+            conv["place"] = place or conv["place"]
+            line = SRE["lines"].get(k) if who else None
+            mind = SRE["mind"]["lines"].get(k) if who else None
         if ended:
             sre_note(ended)
-        note = {"who": who, "conv": conv["id"], "snap": snap, "line": None, "sre": (SRES["live"] or {}).get("id") or ""}
-        spot = sre_place(d, c["anchor"], c["side"], sre_block_text(c, line) if line else None, builtin=c["builtin"])
-        with _SRE_LOCK:
-            was = SRE["place"]["bad"]
-            SRE["place"] = {"n": spot["n"], "bad": 0 if spot["n"] == 1 else was + 1, "at": time.time()}
-        if spot["n"] != 1 and not was:
-            panel_log("[scene] the insertion point is found %s in a %s request - nothing is added until it is set again on "
-                      "Server > Host > Scene Reactions" % ("%d times" % spot["n"] if spot["n"] else "nowhere", rt.get("title")))
-        if line and spot["n"] == 1:
-            note.update(line=line, text=sre_block_text(c, line), msg=spot["msg"], at=spot["at"])
-            with _SRE_LOCK:
-                SRE["out"][id(note)] = line     # out in a reply: a reading told of it as it starts (v3.98 patch46)
-        elif line:
-            note["lost"] = spot["n"]
+        for v in fell:
+            sre_note({"k": "fell", "rid": v.get("rid"), "who": v.get("who"), "why": "place"})
+        out, wrote, fight = {}, False, rt.get("title") == "Combat"
+        # in a fight a matter waits, but one read in it or asked for (v3.99 patch3, item 20)
+        lines = {"sre": line, "otm": mind if mind and (not fight or mind.get("fight") or mind.get("ask")) else None}
+        for t, c in cs.items():
+            note = out[t] = {"who": who, "conv": conv["id"], "snap": snaps[t], "line": None, "sre": (SRES["live"] or {}).get("id") or "",
+                             "player": player or snaps[t]["player"], "fight": fight}
+            wrote = scene_write(d, rt, t, c, None if wrote else lines[t], note, now) or wrote
         if SRES_ON[0] and now - SRES["saved"] > SRE_SESS_TOUCH_S:
             sre_sess_save()                     # its conversation's clock, for a restart's 3 minutes (item 5)
-        return note
+        return out
     except Exception as e:
         log_error("scene reactions", "%s: %s" % (type(e).__name__, e))
         return None
+
+
+def scene_write(d, rt, tool, c, line, note, now):
+    """A waiting line written into a request at its tool's insertion point - or, with none waiting, the point only looked for. The note is
+    told; True when a line was written."""
+    T, text = SCENE_TOOLS[tool], None
+    text = T["text"](c, line) if line else None
+    spot = sre_place(d, c["anchor"], c["side"], text, builtin=c["builtin"])
+    with _SRE_LOCK:
+        was = T["run"]["place"]["bad"]
+        T["run"]["place"] = {"n": spot["n"], "bad": 0 if spot["n"] == 1 else was + 1, "at": now}
+    if spot["n"] != 1 and not was:
+        panel_log("[scene] the insertion point is found %s in a %s request - nothing is added until it is set again on "
+                  "Server > Host > %s" % ("%d times" % spot["n"] if spot["n"] else "nowhere", rt.get("title"), T["name"]))
+    if line and spot["n"] == 1:
+        note.update(line=line, text=text, msg=spot["msg"], at=spot["at"])
+        with _SRE_LOCK:
+            T["run"]["out"][id(note)] = line    # out in a reply: a reading told of it as it starts (v3.98 patch46)
+        return True
+    if line:
+        note["lost"] = spot["n"]
+    return False
+
+
+def scene_wrote(notes):
+    """What was written into a request, for its record: {"who", "text", "msg", "at", "tool"} - or None."""
+    for t, n in (notes or {}).items():
+        if n.get("text"):
+            return dict({k: n.get(k) for k in ("who", "text", "msg", "at")}, tool=t)
+    return None
+
+
+def scene_done(notes, said, cancel, pid=None):
+    """A reply's end for each tool that saw its request: the turn counted, the line it carried spent, what was done with it said in the
+    PandorumLLM terminal. Returns the marks its row wears."""
+    marks = []
+    for t, n in (notes or {}).items():
+        T = SCENE_TOOLS[t]
+        marks.append(T["done"](n, said, cancel, pid))
+        word = T["said"](n, said, cancel)
+        if word:
+            panel_script_line(T["script"], word, ref_mark("dlg", pid))
+    return [m for m in marks if m]
 
 
 def sre_done(note, said, cancel, pid=None):
@@ -64999,21 +66361,24 @@ def sre_done(note, said, cancel, pid=None):
             if SRE["lines"].get(k) is line:
                 SRE["lines"].pop(k, None)
             if mine:
-                SRE["shown"][k] = (SRE["shown"].get(k) or [])[-(SRE_SHOWN - 1):] + [line]
                 SRE["spoken"] += 1
+                if line.get("s"):               # told, from now (v3.99 patch3, item 19)
+                    SRE["told"][k] = (SRE["told"].get(k) or [])[-(SRE_TOLD_KEEP - 1):] + [dict({x: line.get(x) for x in ("s", "w", "nw", "v", "c")}, at=time.time(), who=who)]
+                    if line.get("v") == SRE_SPECIAL[1]:
+                        SRE["remark"][k] = SRE["turns"].get(k, 0) + 1
         conv = SRE["conv"]
         if words and who and conv and mine and conv["id"] == note.get("conv"):
             n = conv["turns"][k] = conv["turns"].get(k, 0) + 1
+            SRE["turns"][k] = SRE["turns"].get(k, 0) + 1
             c = sre_cfg(load_config_cached().get("settings", {}))
             if (n - 1) % c["every"] == 0:
                 snap = sre_for(note.get("snap") or {}, said, c)
                 if snap:
                     job = {"key": k, "who": who, "conv": conv["id"], "turn": n, "snap": snap, "sre": note.get("sre", "")}
-                    SRE["queue"] = [j for j in SRE["queue"] if j["key"] != k] + [job]   # a later one for them takes its place
     if given:
         sre_note({"k": "given", "rid": line.get("rid"), "who": who, "pid": pid, "sre": note.get("sre", "")})
     if job:
-        sre_pump()
+        scene_queue("sre", job)
     if not line:
         return ""
     # A LINE CARRIED OVER (v3.98 patch49, item 16; the owner 13 Dec 23:07, on a record of 22:32 "cancelled by SkyrimNet"
@@ -65024,14 +66389,45 @@ def sre_done(note, said, cancel, pid=None):
                                                      ", carried to the next request" if carried else ""))
 
 
-def sre_pump():
-    """The next queued reading, when none runs - in its own thread. One at a time."""
+def scene_queue(tool, job):
+    """A reading queued - a later one for the same character takes its place - and started when none runs."""
+    run = SCENE_TOOLS[tool]["run"]
     with _SRE_LOCK:
-        if SRE["busy"] or not SRE["queue"]:
+        run["queue"] = [j for j in run["queue"] if j["key"] != job["key"]] + [job]
+    scene_pump(tool)
+
+
+def scene_pump(tool):
+    """A tool's next queued reading, when none of its runs - in its own thread. One at a time."""
+    run = SCENE_TOOLS[tool]["run"]
+    with _SRE_LOCK:
+        if run["busy"] or not run["queue"]:
             return
-        job = SRE["queue"].pop(0)
-        SRE["busy"] = True                      # held for the reading's thread, which takes it over
-    threading.Thread(target=sre_read, args=(job["snap"],), kwargs={"job": job}, daemon=True).start()
+        job = run["queue"].pop(0)
+        run["busy"] = True                      # held for the reading's thread, which takes it over
+    threading.Thread(target=SCENE_TOOLS[tool]["read"], args=(job["snap"],), kwargs={"job": job}, daemon=True).start()
+
+
+def scene_begin(tool, job):
+    """A reading begins: (the settings, the tool's, its route, "") - or why it cannot in the last place. The tool is held busy from here."""
+    cfg = load_config()
+    st, T = cfg.get("settings", {}), SCENE_TOOLS[tool]
+    run, rt = T["run"], panel_route(tool, cfg)
+    with _SRE_LOCK:
+        if not rt:
+            run["note"] = "%s is not wired to a server yet - drag it onto one in Live Network" % panel_prov(tool)["title"]
+            if job:
+                run["busy"] = False             # the pump held it for this reading
+            return st, None, None, run["note"]
+        if run["busy"] and not job:
+            return st, None, None, "a reading is running - try again when it has ended"
+        run["busy"] = True
+    return st, T["cfg"](st), rt, ""
+
+
+def scene_live(job):
+    """Whether a reading's conversation - and its play session - is still the live one. Caller holds _SRE_LOCK."""
+    return bool(SRE["conv"] and SRE["conv"]["id"] == job["conv"] and job.get("sre", "") == ((SRES["live"] or {}).get("id") or ""))
 
 
 def sre_said(note, said, cancel):
@@ -65047,41 +66443,86 @@ def sre_said(note, said, cancel):
         who, "spent by the reply" if str(said or "").strip() and not cancel else "kept: no words came back")
 
 
-def sre_answer(said, names):
-    """The reader's answer read: (what stands out, [(name, their sentence)]) - or None for one that is no such JSON.
-    A name is one the reader was given, by its own spelling; any other is left out, never matched by guessing."""
+def reader_json(said):
+    """A reader's answer as the object it was asked for, or None."""
     s = str(said or "").strip()
-    j = None
     for cand in (s, s[s.find("{"):s.rfind("}") + 1] if "{" in s and "}" in s else ""):
         try:
             j = json.loads(cand)
-            break
-        except Exception:
+            return j if isinstance(j, dict) else None
+        except ValueError:
             continue
-    if not isinstance(j, dict) or not isinstance(j.get("reactions", []), list):
+    return None
+
+
+def reader_one(v, n=SRE_LINE):
+    return " ".join(str(v or "").split())[:n]
+
+
+def sre_subject(subject, notable, names):
+    """A subject with its telling words and its sentence's: its own words, or - from an answer that names none - the sentence's first."""
+    s, nw = reader_one(subject, 60).strip(" ."), sre_words(notable, names)
+    if not s:
+        low = str(notable or "").casefold()
+        s = " ".join(w for w in re.findall(r"[^\W\d_]{4,}", low) if w[:5] in nw)
+        s = " ".join(s.split()[:3])
+    return {"s": s, "w": sre_words(s, names, 3) or [x for x in [s.casefold()] if x], "nw": nw}
+
+
+def sre_answer(said, names):
+    """The reader's answer read: {"s", "w", "nw" (the subject and its words), "special", "told" (a number, 0 for none), "changed", "about",
+    "notable", "reactions": [(name, their sentence)]} - or None for one that is no such JSON. A name is one the reader was given, by its
+    own spelling; any other is left out, never matched by guessing. An answer without a verdict - a Reader Prompt of the user's own on
+    a server that holds no shape - is worth a remark, its subject the first telling words of its sentence (v3.99 patch3, item 19)."""
+    j = reader_json(said)
+    if j is None or not isinstance(j.get("reactions", []), list):
         return None
-    one = lambda v: " ".join(str(v or "").split())[:SRE_LINE]
-    known = {sre_key(n): n for n in names}
-    out, seen = [], set()
+    known, out, seen = {sre_key(n): n for n in names}, [], set()
     for r in j.get("reactions") or []:
         if not isinstance(r, dict):
             continue
-        k, x = sre_key(r.get("who")), one(r.get("reaction"))
+        k, x = sre_key(r.get("who")), reader_one(r.get("reaction"))
         if k in known and x and k not in seen:
             seen.add(k)
             out.append((known[k], x))
-    return one(j.get("notable")), out[:SRE_NAMES]
+    notable, special = reader_one(j.get("notable")), reader_one(j.get("special")).lower()
+    special = special if special in SRE_SPECIAL else SRE_SPECIAL[1] if notable else SRE_SPECIAL[0]
+    told, about = reader_one(j.get("told")), reader_one(j.get("about")).lower()
+    return dict(sre_subject(j.get("subject"), notable, names), special=special, told=int(told) if told.isdigit() and int(told) <= SRE_TOLD else 0,
+                changed=reader_one(j.get("changed"), 160), about=about if about in SRE_ABOUT else SRE_ABOUT[2], notable=notable, reactions=out[:SRE_NAMES])
 
 
-def sre_schema(names):
-    """The answer's shape, held by the server (llama.cpp's response_format): `who` is one of the names given."""
-    who = {"type": "string", "enum": list(names)} if names else {"type": "string"}
-    return {"type": "json_schema", "json_schema": {"name": "scene_reactions", "strict": True, "schema": {
-        "type": "object", "additionalProperties": False, "required": ["notable", "reactions"],
-        "properties": {"notable": {"type": "string"},
-                       "reactions": {"type": "array", "maxItems": SRE_NAMES, "items": {
-                           "type": "object", "additionalProperties": False, "required": ["who", "reaction"],
-                           "properties": {"who": who, "reaction": {"type": "string"}}}}}}}}
+def reader_schema(name, fields):
+    """An answer's shape, held by the server (llama.cpp's response_format): its fields in the order they are decided in."""
+    return {"type": "json_schema", "json_schema": {"name": name, "strict": True, "schema": {
+        "type": "object", "additionalProperties": False, "required": [k for k, _v in fields], "properties": dict(fields)}}}
+
+
+def sre_schema(names, told=0):
+    """The answer's shape: `who` is one of the names given, `told` one of the numbers listed or none."""
+    one = lambda v: {"type": "string", "enum": list(v)}
+    who = one(names) if names else {"type": "string"}
+    return reader_schema("scene_reactions", (
+        ("subject", {"type": "string"}), ("special", one(SRE_SPECIAL)), ("told", one(["none"] + [str(i) for i in range(1, told + 1)])), ("changed", {"type": "string"}),
+        ("about", one(SRE_ABOUT)), ("notable", {"type": "string"}),
+        ("reactions", {"type": "array", "maxItems": SRE_NAMES, "items": {"type": "object", "additionalProperties": False, "required": ["who", "reaction"],
+                                                                         "properties": {"who": who, "reaction": {"type": "string"}}}})))
+
+
+def reader_ask(rt, st, sysp, user, schema, key, tag):
+    """One reading of a panel tool's, on its server: Scene Reactions' and On Their Mind's (v3.99 patch3). key: the settings its timeout and
+    thinking budget are under ("sre" - sreTimeout, sreBudget). Returns (the answer's text, why it failed or None, {"secs", "server", "in",
+    "out"}, its record's id)."""
+    think, t0 = bool(rt.get("thinking")), time.monotonic()
+    with _GateHeld(route_gate_key(rt)):
+        said, reason, timings, usage = _chat(
+            rt, sysp, user, cfg_max=SRE_ANSWER_TOKENS, timeout=chat_timeout(st, key + "Timeout", 300.0 if think else 60.0),
+            think_budget=think_budget(st, key + "Budget", 3000) if think else 0, extra={"response_format": schema})
+    secs = time.monotonic() - t0
+    fail = rt.get("_fail")                      # read before the report takes it
+    pid = PROXY.report(rt, reason, usage, timings, round(secs * 1000), 0)
+    ptipme_log(tag, rt["server"], sysp, user, said or chat_fail_line(fail), secs, cached=(timings or {}) and cached_tokens(timings), pid=pid)
+    return said, fail, {"secs": round(secs, 1), "server": str(rt["server"]), "in": (usage or {}).get("prompt_tokens"), "out": (usage or {}).get("completion_tokens")}, pid
 
 
 def sre_read(snap, keep=True, job=None):
@@ -65089,49 +66530,27 @@ def sre_read(snap, keep=True, job=None):
     kept as their line for their next turn, while its conversation lasts; the next queued one started after it. None: the
     page's Read scene - only given back (keep False). One at a time."""
     keep = keep and job is not None
-    cfg = load_config()
-    st = cfg.get("settings", {})
-    c = sre_cfg(st)
-    rt = panel_route("sre", cfg)
-    if not rt:
-        with _SRE_LOCK:
-            SRE["note"] = "SRE is not wired to a server yet - drag it onto one in Live Network"
-            if job:
-                SRE["busy"] = False             # the pump held it for this reading
-        return {"error": SRE["note"]}
+    st, c, rt, err = scene_begin("sre", job)
+    if err:
+        return {"error": err}
     with _SRE_LOCK:
-        if SRE["busy"] and not job:
-            return {"error": "a reading is running - try again when it has ended"}
-        SRE["busy"] = True
-        # what this NPC was last given - spent, or out in a reply now - so the reader does not write it again
-        shown = []
+        k, now = sre_key(snap.get("who")), time.time()
+        # out in a reply now, or waiting: told, for this reading (v3.98 patch46)
+        told = sre_told((SRE["told"].get(k) or []) + [v for v in list(SRE["out"].values()) + [SRE["lines"].get(k)] if keep and v and sre_key(v.get("who")) == k
+                                                      and not v.get("spent")])
+        near, news = sre_near(snap, k, now), sre_news(snap, SRE["seen"].get(k) if keep else None)
+        turn, last = SRE["turns"].get(k, 0) + 1, SRE["remark"].get(k)      # the turn its line would be given in
         if keep:
-            shown = [(x["who"], x["reaction"]) for k, v in SRE["shown"].items() if k in snap["keys"] for x in v[-1:]]
-            shown += [(x["who"], x["reaction"]) for x in SRE["out"].values() if sre_key(x.get("who")) in snap["keys"]
-                      and (x["who"], x["reaction"]) not in shown]
+            SRE["seen"][k] = news[0]
     try:
-        _sys = sre_reader_prompt(c)
-        user = snap["text"]
+        if keep and not news[4]:
+            return {"none": True}               # nothing new since their last reading: nobody is asked (v3.99 patch3, item 19)
+        user = sre_reader_text(snap, news, told, near, now)
         if snap["names"]:
             user += "\n\n## Names\n" + "\n".join("- " + n for n in snap["names"])
-        if shown:
-            user += "\n\n## Already shown\n" + "\n".join("- %s: %s" % x for x in shown)
-        _think = bool(rt.get("thinking"))
-        _t0 = time.monotonic()
-        with _GateHeld(route_gate_key(rt)):
-            said, reason, timings, usage = _chat(
-                rt, _sys, user, cfg_max=SRE_ANSWER_TOKENS,
-                timeout=chat_timeout(st, "sreTimeout", 300.0 if _think else 60.0),
-                think_budget=think_budget(st, "sreBudget", 3000) if _think else 0,
-                extra={"response_format": sre_schema(snap["names"])})
-        _secs = time.monotonic() - _t0
-        _f = rt.get("_fail")                    # read before the report takes it
-        _pid = PROXY.report(rt, reason, usage, timings, round(_secs * 1000), 0)
-        ptipme_log("SRE", rt["server"], _sys, user, said or chat_fail_line(_f), _secs,
-                   cached=(timings or {}) and cached_tokens(timings), pid=_pid)
+        said, _f, q, _pid = reader_ask(rt, st, sre_reader_prompt(c), user, sre_schema(snap["names"], len(told)), "sre", "SRE")
         got = sre_answer(said, snap["names"])
-        res = {"secs": round(_secs, 1), "server": str(rt["server"]), "in": (usage or {}).get("prompt_tokens"),
-               "out": (usage or {}).get("completion_tokens"), "names": len(snap["names"])}
+        res = dict(q, names=len(snap["names"]))
         # the journal's line for this reading (v3.98 patch37): a reading of the game's, never the page's own Read scene
         _ev37 = {"k": "read", "where": snap["where"], "step": SRE_STEPS[c["intensity"] - 1][0], "secs": res["secs"],
                  "server": res["server"], "after": snap.get("who") or "", "pid": _pid,
@@ -65147,30 +66566,34 @@ def sre_read(snap, keep=True, job=None):
             if keep:
                 sre_note(dict(_ev37, error=res["error"]))
             return res
-        res.update(notable=got[0], reactions=[{"who": n, "reaction": x} for n, x in got[1]])
+        give, held = sre_keep(got, told, near, turn, last, c, now)          # (v3.99 patch3, item 19)
+        verdict = {"subject": got["s"], "special": got["special"], "changed": got["changed"], "about": got["about"], "held": held}
+        res.update(verdict, notable=got["notable"], reactions=[{"who": n, "reaction": x} for n, x in got["reactions"]])
         if keep:
             with _SRE_LOCK:
                 SRE["rid"] += 1
                 rid = _ev37["rid"] = SRE["rid"]
-                if (not SRE["conv"] or SRE["conv"]["id"] != job["conv"]
-                        or job.get("sre", "") != ((SRES["live"] or {}).get("id") or "")):
+                if not scene_live(job):
                     res["dropped"] = True       # its conversation - or its session (item 5) - ended while it was read
                 else:
                     now = time.time()
-                    for n, x in got[1]:         # this NPC's line alone takes the place of theirs (v3.98 patch46)
-                        SRE["lines"][sre_key(n)] = {"who": n, "reaction": x, "notable": got[0], "at": now, "rid": rid,
+                    for n, x in got["reactions"] if give else ():         # this NPC's line alone takes the place of theirs (v3.98 patch46)
+                        SRE["lines"][sre_key(n)] = {"who": n, "reaction": x, "notable": got["notable"], "at": now, "rid": rid,
                                                     "conv": job["conv"], "turn": job["turn"],
+                                                    "s": got["s"], "w": got["w"], "nw": got["nw"], "v": got["special"], "c": got["changed"], "about": got["about"],
                                                     "pid": _pid}       # the reading's record: its mark opens it (v3.98 patch48)
                     SRE["read"] = {"at": now, "secs": res["secs"], "server": res["server"], "where": snap["where"],
-                                   "n": len(got[1]), "notable": got[0]}
+                                   "n": len(got["reactions"]) if give else 0, "notable": got["notable"] if give else "", "subject": got["s"], "special": got["special"],
+                                   "held": held}
                     SRE["note"] = ""
-                    SRE["roll"] = None
-                    if got[1] and c["roll"]:    # a reading that stirred someone, counted: its hint is due, or not its turn
+                    if give:
+                        SRE["roll"] = None
+                    if give and c["roll"]:      # a reading that stirred someone, counted: its hint is due, or not its turn
                         SRE["stirred"] += 1
                         _n = (SRE["stirred"] - 1) % c["rollEvery"] + 1
                         SRE["roll"] = {"rid": rid, "n": _n, "of": c["rollEvery"], "due": _n == c["rollEvery"], "done": False}
                         _ev37["roll"] = {"n": _n, "of": c["rollEvery"], "due": _n == c["rollEvery"]}
-            sre_note(dict(_ev37, notable=got[0], reactions=res["reactions"], dropped=bool(res.get("dropped"))))
+            sre_note(dict(_ev37, notable=got["notable"], reactions=res["reactions"], dropped=bool(res.get("dropped")), **verdict))
         return res
     except Exception as e:
         log_error("scene reactions", "reading: %s: %s" % (type(e).__name__, e))
@@ -65179,20 +66602,19 @@ def sre_read(snap, keep=True, job=None):
         with _SRE_LOCK:
             SRE["busy"] = False
         if job:
-            sre_pump()                          # the next one waiting (v3.98 patch46)
+            scene_pump("sre")                   # the next one waiting (v3.98 patch46)
 
 
-def sre_status(cfg=None):
-    """What the page's status line says: the switch, the wiring, the last reading, who has a line waiting."""
-    cfg = cfg or load_config()
-    c = sre_cfg(cfg.get("settings", {}))
-    rt = panel_route("sre", cfg)
+def sre_status(cfg=None, tool="sre"):
+    """What a tool's status line on its page says: the switch, the wiring, the last reading, who has a line waiting."""
+    cfg, T = cfg or load_config(), SCENE_TOOLS[tool]
+    rt, run = panel_route(tool, cfg), T["run"]
     with _SRE_LOCK:
-        rd = dict(SRE["read"]) if SRE["read"] else None
-        out = {"on": c["on"], "wired": bool(rt), "busy": SRE["busy"], "spoken": SRE["spoken"],
-               "waiting": [v["who"] for v in SRE["lines"].values()], "note": SRE["note"],
-               "hints": SRE["hints"], "taken": SRE["taken"],
-               "place": {"n": SRE["place"]["n"], "bad": SRE["place"]["bad"]}}
+        rd, kept = dict(run["read"]) if run["read"] else None, SRE["mind"] if tool == "otm" else SRE
+        out = {"on": T["cfg"](cfg.get("settings", {}))["on"], "wired": bool(rt), "busy": run["busy"], "spoken": kept["spoken"],
+               "waiting": [v["who"] for v in kept["lines"].values()], "note": run["note"],
+               "hints": kept["hints"], "taken": kept["taken"],
+               "place": {"n": run["place"]["n"], "bad": run["place"]["bad"]}}
     if rd:
         rd["ago"] = max(0, int(time.time() - rd.pop("at")))
     out["read"] = rd
@@ -65295,17 +66717,22 @@ def sre_clean(rec):
     return d
 
 
-def sre_view(rec, c, line=None):
+def sre_sample(c, line, who):
+    """The block the page shows for a line - or, with none given, for a line of placeholders."""
+    if not (line or {}).get("reaction"):
+        line = {"notable": "(what stands out in the scene)", "reaction": "(%s's own line of it)" % (who or "this character")}
+    return sre_block_text(c, line)
+
+
+def sre_view(rec, c, line=None, tool="sre"):
     """A logged dialogue prompt as the page shows it: its system messages and its last message as one text, the chat
     history between them counted and not shown; the insertion point's place and the block that would be written
     there, as offsets in that text; its headings, each with whether the reader is given its part."""
     d = sre_clean(rec)
     who = rec.get("who") or ""
     player = player_name_setting() or _spk_player[0] or ""
-    sample = {"notable": (line or {}).get("notable") or "", "reaction": (line or {}).get("reaction") or ""}
-    if not sample["reaction"]:
-        sample = {"notable": "(what stands out in the scene)", "reaction": "(%s's own line of it)" % (who or "this character")}
-    spot = sre_place(d, c["anchor"], c["side"], sre_block_text(c, sample), builtin=c["builtin"])
+    T = SCENE_TOOLS[tool]
+    spot = sre_place(d, c["anchor"], c["side"], T["sample"](c, line, who), builtin=c["builtin"])
     msgs, sysi, last = sre_msgs(d)
     bar = lambda label, n: "%s %s · %s characters %s" % ("═" * 3, label, format(n, ","), "═" * 3)
     text, marks, heads, want = "", {"anchor": None, "block": None}, [], set(c["parts"])
@@ -65331,10 +66758,11 @@ def sre_view(rec, c, line=None):
             text += "%s chat history · %d turns, not shown here %s\n" % (
                 "═" * 3, sum(1 for m in msgs[:last] if m.get("role") != "system"), "═" * 3)
     snap = sre_snapshot(sre_clean(rec), who, c)
+    said = T["reader"](snap)
     return {"pid": rec["pid"], "who": who, "at": rec["at"], "title": rec["title"], "text": text, "marks": marks,
             "heads": heads, "n": spot["n"], "anchor": c["anchor"], "side": c["side"], "end": bool(spot.get("end")),
             "line": (text[:(marks["anchor"] or marks["block"])[0]].count("\n") + 1) if (marks["anchor"] or marks["block"]) else None,
-            "reader": {"chars": len(snap["text"]), "tokens": len(snap["text"]) // 4, "names": len(snap["names"])}}
+            "reader": {"chars": len(said), "tokens": len(said) // 4, "names": len(snap["names"])}}
 
 
 def sre_check(path, recs, anchor):
@@ -65395,32 +66823,29 @@ def sre_test_start(kind, fn):
     return {"ok": True, "test": tid}
 
 
-def sre_save(key, value):
-    """One setting of the page's, held to what it may be, saved under the lock. Returns an error's words or ""."""
-    if key not in SRE_KEYS:
-        return "not a Scene Reactions setting"
-    if key in ("srePrompt", "sreBlock"):
+def sre_save(key, value, tool="sre"):
+    """One setting of a tool's page, held to what it may be, saved under the lock. Returns an error's words or ""."""
+    T = SCENE_TOOLS[tool]
+    if key not in T["keys"]:
+        return "not a setting of %s" % T["name"]
+    part = key[len(tool):] if key.startswith(tool) else ""
+    if part in ("Prompt", "Block", "Hint"):
         value = str(value or "").replace("\r\n", "\n").strip()[:SRE_TEXT]
-        if key == "sreBlock" and value and "{reaction}" not in value:
-            return "the block has no {reaction} in it - that is where a character's line goes"
-    elif key == "sreParts":
+        need, why = T["must"].get(part) or ("", "")
+        if value and need not in value:
+            return "the %s has no %s in it - that is where %s" % (part.lower(), need, why)
+    elif part == "Parts":
         if not isinstance(value, list):
             return "the reader's parts are a list of headings"
         value = [str(v)[:200] for v in value][:200]
-    elif key == "sreInto":
+    elif part == "Into":
         value = ",".join(t for t in SPEECH_TITLES if t in (value if isinstance(value, list) else str(value or "").split(","))) or "none"
-    elif key == "sreAnchor":
+    elif part == "Anchor":
         value = str(value or "")[:SRE_ANCHOR_MAX]
-    elif key == "sreSide":
+    elif part == "Side":
         value = "after" if str(value).lower() == "after" else "before"
-    elif key in ("sceneReact", "sreRoll"):
-        value = "on" if str(value).lower() == "on" else "off"
-    elif key == "sreWording":
-        value = "today" if str(value).lower() == "today" else "strong"
-    elif key == "sreHint":
-        value = str(value or "").replace("\r\n", "\n").strip()[:SRE_TEXT]
-        if value and "{names}" not in value:
-            return "the hint has no {names} in it - that is where the people the scene stirs are named"
+    elif key in T["picks"]:                     # one of a few words, the first when it is none of them
+        value = str(value).lower() if str(value).lower() in T["picks"][key] else T["picks"][key][0]
     else:
         value = str(value if value is not None else "").strip()[:8]
     with CFG_LOCK:
@@ -65430,22 +66855,525 @@ def sre_save(key, value):
     return ""
 
 
+# ON THEIR MIND (v3.99 patch3, item 20; the owner, 22 Dec 01:26): characters who say what is going on with them - a vampire companion who tells
+# in time that she must feed, as she was asked to - without a drama of every mood. The second tool on Scene Reactions' machinery: a model reads
+# what is going on with a character themselves, and their next line is given it as a block of its own.
+#   - Not every turn: a reading only when one of their own parts of the prompt changed since the last one, when the player asked them to tell
+#     something, or after Quiet Reading. The scene's parts (SRE_PARTS) are given to the reader and start none.
+#   - The reader decides before it writes, and the panel decides what is given (otm_keep).
+#   - ASKED TO TELL is kept with the character in the play session, taken from the player's own lines or written on the page: given at its
+#     first sign, at every turn until a reply has said it, then only when it is worse.
+OTM_KINDS = ("need", "feeling", "worry", "wish")
+OTM_STATES = ("new", "worse", "unchanged", "over")
+OTM_TELLS = ("say it", "let it show", "keep it in")
+OTM_OPEN = ("Reserved", "Natural", "Open")
+OTM_PARTS = ("## Current Location", "## Current Time", "## Nearby People", "## Vampire Physiology: Hunger State", "## How You Feel",
+             "## Appearance & Physical State", "## Personality & Psychology", "## Relationships", "## Goals & Aspirations", "## Recent Events")
+# ... of these a character's looks start no reading: undressed and dressed, 201 of the 21 Dec session's 379 replies would have read somebody again,
+# most for their clothes; without them 38. Under that part only a heading that names something they feel does - a wound, a burn, an illness, the cold
+OTM_LOOKS = "## Appearance & Physical State"
+OTM_FELT_RX = re.compile(r"(?i)wound|burn|frost|bleed|poison|drain|disease|sick|illness|injur|pain|hung|thirst|starv|tired|exhaust|fatigue|cold|freez|pregnan|drunk|curse")
+OTM_READER = (
+    "You are shown one person in Skyrim: their body, needs, feelings, goals and bonds, and what was last said around them.\n\n"
+    "Find the one thing about themselves that weighs on them most right now. What stands under `Since Last Time` comes first. Most of the "
+    "time nothing weighs on them enough to speak of: then leave `matter` empty.\n\n"
+    "Decide in this order:\n"
+    "- matter: the thing, in one to three words - the words under `Already Told` when it is the same thing\n"
+    "- kind: need, feeling, worry or wish\n"
+    "- state: new, worse, unchanged or over\n"
+    "- asked: the number of the line under `Asked to Tell` it answers, or none\n"
+    "- tell: what this person would do by their own nature and their bond to those present - say it, let it show, or keep it in. What they "
+    "were asked to tell, they say\n"
+    "- mind: one sentence about them by name - what weighs on them and how they bring it up\n\n"
+    "Answer as JSON: {\"matter\": \"\", \"kind\": \"\", \"state\": \"\", \"asked\": \"\", \"tell\": \"\", \"mind\": \"\"}")
+OTM_FIGHT = "There is a fight. Only what endangers someone, or what they were asked to tell, weighs on them now."
+OTM_BLOCK = "## On Your Mind\n{matter}: {mind}\n{asked}\nSay it now, in your own way and in few words, then go on with the talk."
+OTM_SHOW = ("Say it now", "Let it show now")            # the built-in block's last line for what they would only let show
+OTM_ASKED = "You were asked to tell of this: %s."
+OTM_HINT = "{name} has something of their own to say: {matter}.\nThey have a concrete reason to speak now - about this."
+# a player's line that may ask for something to be told later: warn, remind or let know, or another word of telling with one of a time - the
+# reader then decides (otm_hear). The words are English; in another language what was asked is written on the page
+OTM_ASK_RX = re.compile(r"(?is).*(?:\b(?:warn|remind|alert|notify|inform) (?:me|us)\b|\blet (?:me|us) know\b)|"
+                        r"(?=.*\b(?:tell (?:me|us)|say so|say something|speak up|give (?:me|us) (?:a )?(?:word|sign|warning)|wake me|call me|hide it|keep it from|promise)\b)"
+                        r"(?=.*\b(?:when|whenever|if|before|beforehand|first|ahead|once|until|unless|as soon as|as long as|should|next time|in time|again|always|"
+                        r"from now on|the moment|any ?time|every time)\b)")
+OTM_HEAR = (
+    "You are shown a line {player} said to {who} in Skyrim. Decide whether it asks {who} to tell, warn or remind {player} of something later "
+    "on, once it happens. A question to be answered now, an order to do something, and a threat are no such request.\n"
+    "- asked: yes or no\n"
+    "- what: what to tell of and when, in a few words close to the ones said, beginning with when, if, before or about; empty for no\n\n"
+    "Answer as JSON: {\"asked\": \"\", \"what\": \"\"}")
+OTM_PARTY_S = 900.0         # one feeling, worry or wish in this time for everyone
+OTM_ASK_TRIES = 3           # replies that carry an asked-for matter without saying it, before it counts as told
+OTM_ASKS = 40               # requests kept in a play session
+OTM_HEARD = 60              # player's lines remembered as looked at
+
+
+def otm_cfg(st):
+    """On Their Mind's settings, each held to its range - read here and nowhere else."""
+    st = st or {}
+    return dict(scene_cfg(st, "otm", "Dialogue,Combat", OTM_PARTS), open=cfg_num(st, "otmOpen", 1, len(OTM_OPEN), 2),
+                again=cfg_num(st, "otmAgain", 15, 240, 60), feel=cfg_num(st, "otmFeel", 15, 240, 60), quiet=cfg_num(st, "otmQuiet", 0, 60, 20),
+                first=str(st.get("otmFirst") or "on").lower() != "off", firstFor="asked" if str(st.get("otmFirstFor") or "").lower() == "asked" else "both")
+
+
+def otm_let_go():
+    """The waiting matters end with their conversation; the characters are read again after their next reply. Their readings' numbers, for
+    the journal. Caller holds _SRE_LOCK."""
+    m = SRE["mind"]
+    rids = [v.get("rid") for v in m["lines"].values()]
+    for k in m["lines"]:
+        m["seen"].pop(k, None)
+    m["lines"], OTM["out"] = {}, {}
+    return rids
+
+
+def otm_news(snap, was, now, c):
+    """What is new about a character since their last reading: {"now": the record for the next one, "own": [new lines of their own parts, each
+    under the heading it stands below], "more": [new events, new turns], "changed", "quiet": Quiet Reading's time has come, or they were asked something}. Numbers and clocks are no
+    change. was: that record, or None for a first reading, which is all new."""
+    own, lines, was_own = {}, [], (was or {}).get("own") or {}
+    for s in snap.get("secs") or []:
+        key = top = ""
+        for l in (x.strip() for x in s.split("\n")):
+            if l.startswith("#"):
+                key = sre_head_key(l, snap["who"], snap.get("player") or "")
+                top = top or key
+            elif l and top not in SRE_PARTS and (top != OTM_LOOKS or key != top and OTM_FELT_RX.search(key)):
+                own.setdefault(key, {})[sre_line_key(l)] = l
+    changed = [k for k, v in own.items() if set(v) != set(was_own.get(k) or ())]
+    for k in changed:
+        new = [l for x, l in own[k].items() if x not in (was_own.get(k) or ())]
+        lines += ["%s: %s" % (k.lstrip("# "), re.sub(r"^[-*]\s*", "", l)) for l in new] or ["%s: something of it is gone" % k.lstrip("# ")]
+    rec, nt, ne, _p, _any = sre_news(snap, was)
+    return {"now": dict(rec, own=dict(was_own, **{k: sorted(v) for k, v in own.items()}), at=now), "own": lines if was else [], "more": ne + nt,
+            "changed": bool(changed), "quiet": bool(was and (was.get("ask") or c["quiet"] and now - float(was.get("at") or 0) >= c["quiet"] * 60))}
+
+
+def otm_asks_of(asks, k):
+    """What one character was asked to tell. A name written short on the page is theirs too: `mjoll` is Mjoll the Lioness."""
+    return [a for a in asks if k and (k == a.get("k") or k.startswith((a.get("k") or "?") + " "))]
+
+
+def otm_reader_text(snap, news, told, asks, fight, now):
+    """The reader's text: what is new about them, they themselves, the talk, what they told and what they were asked to tell."""
+    new = news["own"] + news["more"]
+    text = "## Since Last Time\n" + ("\n".join("- " + re.sub(r"^(?:[-*]|\d+\.)\s*", "", x) for x in new) or "- nothing new")
+    text += "\n\n## %s\n" % (snap["who"] or "This person") + re.sub(r"(?m)^(#{1,5}) ", r"#\1 ", snap.get("parts") or "")
+    if snap.get("turns"):
+        text += "\n\n## Latest Turns\n" + "\n".join("- " + t for t in snap["turns"])
+    if told:
+        text += "\n\n## Already Told\n" + "\n".join("- %s (%s)" % (t["s"], sre_ago(t["at"], now)) for t in told)
+    if asks:
+        text += "\n\n## Asked to Tell\n" + "\n".join("%d. %s (%s)" % (i, a["what"], "told %s" % sre_ago(a["told"], now) if a.get("told") else "not told yet")
+                                                         for i, a in enumerate(asks, 1))
+    return text + ("\n\n## A Fight\n" + OTM_FIGHT if fight else "")
+
+
+def otm_schema(asks):
+    """The answer's shape, held by the server, in the order it is decided in."""
+    one = lambda v: {"type": "string", "enum": list(v)}
+    return reader_schema("on_their_mind", (("matter", {"type": "string"}), ("kind", one(OTM_KINDS)), ("state", one(OTM_STATES)),
+                                           ("asked", one(["none"] + [str(i) for i in range(1, asks + 1)])), ("tell", one(OTM_TELLS)), ("mind", {"type": "string"})))
+
+
+def otm_answer(said, who):
+    """The reader's answer read, its matter's words with it - or None for one that is no such JSON. An answer that leaves a field out - a
+    Reader Prompt of the user's own on a server that holds no shape - is a new feeling they would say."""
+    j = reader_json(said)
+    if j is None:
+        return None
+    pick = lambda k, vals, d: next((v for v in vals if reader_one(j.get(k)).lower() == v), d)
+    mind, asked = reader_one(j.get("mind")), reader_one(j.get("asked"))
+    a = {"matter": reader_one(j.get("matter"), 60).strip(" ."), "mind": mind, "kind": pick("kind", OTM_KINDS, OTM_KINDS[1]), "state": pick("state", OTM_STATES, OTM_STATES[0]),
+         "asked": int(asked) if asked.isdigit() else 0, "tell": pick("tell", OTM_TELLS, OTM_TELLS[0])}
+    return dict(a, **sre_subject(a["matter"], mind, [who])) if a["matter"] and mind else dict(a, matter="", s="", w=[], nw=[])
+
+
+def otm_keep(a, told, ask, feel, party, c, now, fight):
+    """Whether a matter is given, and why not, in words - ("", "") for nothing on their mind, or something that is over. told: what was given
+    of theirs, oldest first; ask: what they were asked to tell that it answers, or None; feel: when a feeling, worry or wish of theirs was
+    last given; party: (when, whose) for everyone's. The one place this is decided, beside Scene Reactions' sre_keep."""
+    if not a["matter"] or a["state"] == OTM_STATES[3]:
+        return False, ""
+    if a["tell"] == OTM_TELLS[2]:
+        return False, "they would keep it to themselves"
+    if ask:                                     # at each turn until it is said, then only when it is worse
+        return (False, "it was asked for and told %s, and nothing about it has changed" % sre_ago(ask["told"], now)) if ask.get("told") and a["state"] != "worse" else (True, "")
+    same = next((t for t in reversed(told) if sre_same(t, a)), None)
+    if same and a["state"] != "worse" and now - same["at"] <= c["again"] * 60:
+        return False, "%s was told %s, and nothing about it has changed" % (same["s"], sre_ago(same["at"], now))
+    if a["kind"] == OTM_KINDS[0]:
+        return True, ""
+    if fight:
+        return False, "there is a fight: only what endangers someone, or what they were asked to tell"
+    if c["open"] == 1:
+        return False, "Openness is Reserved: needs, and what they were asked to tell"
+    if a["tell"] == OTM_TELLS[1] and c["open"] < len(OTM_OPEN):
+        return False, "they would only let it show: given at Openness Open"
+    if feel and now - feel < c["feel"] * 60:
+        return False, "their last feeling was given %s: one in %d minutes" % (sre_ago(feel, now), c["feel"])
+    if party[0] and now - party[0] < OTM_PARTY_S:
+        return False, "%s was given a feeling %s: one in %d minutes for everyone" % (party[1], sre_ago(party[0], now), OTM_PARTY_S / 60)
+    return True, ""
+
+
+def otm_block_text(c, line):
+    """A character's matter as the block that goes into their prompt; a placeholder with nothing to say leaves no line."""
+    t, matter = c["block"] or OTM_BLOCK, str(line.get("matter") or "")
+    if not c["block"] and line.get("tell") == OTM_TELLS[1]:
+        t = t.replace(*OTM_SHOW)
+    for k, v in (("{matter}", matter[:1].upper() + matter[1:]), ("{mind}", line.get("mind") or ""), ("{asked}", OTM_ASKED % line["what"].strip(" .") if line.get("what") else "")):
+        t = t.replace(k, v)
+    return "\n".join(l.rstrip() for l in t.split("\n") if l.strip())
+
+
+def otm_sample(c, line, who):
+    """The block the page shows for a matter - or, with none given, for one of placeholders."""
+    return otm_block_text(c, line if (line or {}).get("mind") else {"matter": "(matter)", "mind": "(what weighs on %s, in one sentence)" % (who or "this character")})
+
+
+def otm_told(line, said, who):
+    """Whether a reply said the matter it carried: one of the matter's own words in it, or two of its sentence's."""
+    w = set(sre_words(said, [who], 3))
+    return bool(w & set(line.get("w") or ())) or len(w & set(line.get("nw") or ())) > 1
+
+
+def otm_heard(snap, k, heard):
+    """The player's lines in a prompt's turns that may ask this character to tell something and were not looked at yet: [(its key, the line)]."""
+    player, out = snap.get("player") or "", []
+    if not player:
+        return out
+    others = [n for n in snap.get("near") or [] if sre_key(n) != k]
+    for t in snap.get("turns") or []:
+        m = re.match(r"\W*%s(?: \(([^)]*)\))?: *(.+)" % re.escape(player), t, re.S)
+        if m and OTM_ASK_RX.match(m.group(2)) and not any(n in (m.group(1) or "") for n in others):
+            x = sre_line_key(m.group(2))
+            if x not in heard and x not in [o[0] for o in out]:
+                out.append((x, m.group(2)[:SRE_TURN]))
+    return out[-3:]
+
+
+def otm_ask_add(who, what, by, now=None):
+    """What a character was asked to tell, kept in the live play session - by: "line" or "page". Its entry, or None when it is kept already."""
+    now, who, what = now or time.time(), reader_one(who, 80), reader_one(what, 200).strip(" .")
+    with _SRE_LOCK:
+        m = SRE["mind"]
+        new = {"k": sre_key(who), "who": who, "what": what, "w": sre_words(what, [who]), "at": now, "by": by, "told": 0}
+        if any(a["what"].casefold() == what.casefold() or sre_same(a, new) for a in otm_asks_of(m["asks"], new["k"])):
+            return None
+        m["aid"] += 1
+        new["id"] = m["aid"]
+        m["asks"] = m["asks"][-(OTM_ASKS - 1):] + [new]
+        for k in [x for x in m["seen"] if otm_asks_of([new], x)]:
+            m["seen"][k] = dict(m["seen"][k], ask=1)      # read after their next reply, though nothing about them has changed
+    return new
+
+
+def otm_hear(snap, key, line, rt, st, job):
+    """One line of the player's looked at: does it ask the character to tell something later? What it asks is kept, and said in the journal."""
+    who = snap["who"]
+    fill = lambda t: t.replace("{player}", snap["player"]).replace("{who}", who)
+    said, fail, q, pid = reader_ask(rt, st, fill(OTM_HEAR), "%s to %s: %s" % (snap["player"], who, line),
+                                    reader_schema("asked_to_tell", (("asked", {"type": "string", "enum": ["yes", "no"]}), ("what", {"type": "string"}))), "otm", "OTM")
+    j = reader_json(said)
+    if fail or j is None:
+        return
+    with _SRE_LOCK:
+        SRE["mind"]["heard"] = (SRE["mind"]["heard"] + [key])[-OTM_HEARD:]
+    what = reader_one(j.get("what"), 200)
+    if reader_one(j.get("asked")).lower() == "yes" and what:
+        new = otm_ask_add(who, what, "line")
+        if new:
+            sre_note({"k": "ask", "who": who, "what": new["what"], "by": "line", "pid": pid, "secs": q["secs"], "where": snap["where"], "sre": job.get("sre", "")}, tool="otm")
+
+
+def otm_read(snap, keep=True, job=None):
+    """One reading of a character on OTM's server, in its own thread. job: a queued one after a reply of theirs - its answer kept as their
+    matter for their next turn, while its conversation lasts; None: the page's Read mind, only given back. One at a time."""
+    keep = keep and job is not None
+    st, c, rt, err = scene_begin("otm", job)
+    if err:
+        return {"error": err}
+    k, fight = sre_key(snap.get("who")), bool((job or {}).get("fight"))
+    try:
+        for x, l in (job or {}).get("heard") or [] if keep else ():
+            otm_hear(snap, x, l, rt, st, job)
+        now = time.time()
+        with _SRE_LOCK:
+            m = SRE["mind"]
+            told, asks = sre_told(m["told"].get(k) or []), [dict(a) for a in otm_asks_of(m["asks"], k)]
+            was = m["seen"].get(k) if keep else None
+            party = max(m["feel"].values(), key=lambda v: v[0], default=(0, ""))
+            feel = (m["feel"].get(k) or [0])[0]
+        news = otm_news(snap, was, now, c)
+        if keep and not (news["changed"] or news["quiet"]):
+            return {"none": True}               # what started it was read meanwhile
+        said, fail, q, pid = reader_ask(rt, st, c["prompt"] or OTM_READER, otm_reader_text(snap, news, told, asks, fight, now), otm_schema(len(asks)), "otm", "OTM")
+        a, res = otm_answer(said, snap["who"]), dict(q)
+        ev = {"k": "read", "where": snap["where"], "secs": q["secs"], "server": q["server"], "after": snap["who"], "pid": pid, "fight": fight,
+              "conv": (job or {}).get("conv"), "turn": (job or {}).get("turn"), "sre": (job or {}).get("sre", "")}
+        if a is None:
+            res["error"] = chat_fail_line(fail) if fail else "the reader's answer could not be read as the JSON it was asked for"
+            if keep:
+                with _SRE_LOCK:
+                    OTM["note"] = res["error"]
+                    SRE["mind"]["rid"] += 1
+                    ev["rid"] = SRE["mind"]["rid"]
+                sre_note(dict(ev, error=res["error"]), tool="otm")
+            return res
+        ask = asks[a["asked"] - 1] if 0 < a["asked"] <= len(asks) else None
+        give, held = otm_keep(a, told, ask, feel, party, c, now, fight)
+        verdict = {"matter": a["matter"], "kind": a["kind"], "state": a["state"], "tell": a["tell"], "what": ask["what"] if ask else "", "held": held}
+        res.update(verdict, mind=a["mind"], give=give)
+        if keep:
+            with _SRE_LOCK:
+                m = SRE["mind"]
+                m["rid"] += 1
+                rid = ev["rid"] = m["rid"]
+                old = m["lines"].get(k)
+                if not scene_live(job):
+                    res["dropped"] = True       # its conversation - or its session - ended while it was read
+                else:
+                    m["seen"][k] = news["now"]
+                    if a["state"] == OTM_STATES[3] and a["matter"]:      # over: what was told of it is forgotten, and it waits no more
+                        m["told"][k] = [t for t in m["told"].get(k) or [] if not sre_same(t, a)]
+                        for x in m["asks"]:
+                            if ask and x["id"] == ask["id"]:
+                                x["told"] = 0
+                        if old and sre_same(old, a):
+                            m["lines"].pop(k)
+                            res["ended"] = old.get("rid")
+                    # what was asked for and is not said yet does not give way to another matter
+                    if give and old and old.get("ask") and not ask and not sre_same(old, a):
+                        give, held = False, "%s, which they were asked to tell, goes first" % old["s"]
+                        res["held"] = verdict["held"] = held
+                    if give:
+                        first = c["first"] and bool(ask or (c["firstFor"] == "both" and a["kind"] == OTM_KINDS[0] and a["state"] == "worse"))
+                        m["lines"][k] = {"who": snap["who"], "matter": a["matter"], "mind": a["mind"], "s": a["s"], "w": a["w"], "nw": a["nw"], "at": now, "rid": rid,
+                                         "kind": a["kind"], "state": a["state"], "tell": a["tell"], "ask": ask["id"] if ask else 0, "what": ask["what"] if ask else "",
+                                         "fight": fight, "first": first, "conv": job["conv"], "turn": job["turn"], "pid": pid}
+                    OTM["read"] = dict(verdict, at=now, secs=q["secs"], server=q["server"], where=snap["where"], who=snap["who"], give=give)
+                    OTM["note"] = ""
+            sre_note(dict(ev, mind=a["mind"], give=give, dropped=bool(res.get("dropped")), **verdict), tool="otm")
+            if res.get("ended"):
+                sre_note({"k": "fell", "rids": [res["ended"]], "why": "over", "sre": ev["sre"]}, tool="otm")
+        return res
+    except Exception as e:
+        log_error("on their mind", "reading: %s: %s" % (type(e).__name__, e))
+        return {"error": "%s: %s" % (type(e).__name__, e)}
+    finally:
+        with _SRE_LOCK:
+            OTM["busy"] = False
+        if job:
+            scene_pump("otm")
+
+
+def otm_done(note, said, cancel, pid=None):
+    """A reply's end for a request On Their Mind passed: a reply with words is the speaker's turn, and starts a reading of them when something
+    about them changed, the player may have asked them for something, or Quiet Reading's time has come. A matter it carried is given; one
+    that was asked for stays for their next turn until a reply has said it. Its row's mark: "OTM matter", with the reading's record."""
+    if not note:
+        return ""
+    words, line, who = bool(str(said or "").strip()) and not cancel, note.get("line"), note.get("who") or ""
+    k, now, evs, job = sre_key(who), time.time(), [], None
+    c = otm_cfg(load_config_cached().get("settings", {}))
+    with _SRE_LOCK:
+        OTM["out"].pop(id(note), None)
+        m, mine = SRE["mind"], note.get("sre", "") == ((SRES["live"] or {}).get("id") or "")
+        if line and words and not line.get("spent"):
+            hit = note["hit"] = otm_told(line, said, who)
+            ask = next((a for a in m["asks"] if a["id"] == line.get("ask")), None)
+            line["n"] = line.get("n", 0) + 1
+            stay = note["stay"] = bool(ask) and not hit and line["n"] < OTM_ASK_TRIES
+            m["spoken"] += 1 if line["n"] == 1 else 0
+            if not stay:
+                line["spent"] = True
+                if m["lines"].get(k) is line:
+                    m["lines"].pop(k)
+                if mine:
+                    m["told"][k] = (m["told"].get(k) or [])[-(SRE_TOLD_KEEP - 1):] + [dict({x: line.get(x) for x in ("s", "w", "nw", "kind")}, at=now, who=who)]
+                    if ask:
+                        ask["told"] = now
+                    elif line.get("kind") != OTM_KINDS[0]:
+                        m["feel"][k] = [now, who]
+            evs.append({"k": "given", "rid": line.get("rid"), "who": who, "matter": line.get("matter"), "mind": line.get("mind"), "pid": pid, "said": hit, "stay": stay})
+        if words and who and mine and SRE["conv"] and SRE["conv"]["id"] == note.get("conv"):
+            n = m["turns"][k] = m["turns"].get(k, 0) + 1
+            snap = sre_for(note.get("snap") or {}, said, c)
+            if snap:
+                heard, news = otm_heard(dict(snap, player=note.get("player") or snap.get("player") or ""), k, m["heard"]), otm_news(snap, m["seen"].get(k), now, c)
+                if heard or news["changed"] or news["quiet"]:
+                    job = {"key": k, "who": who, "conv": note["conv"], "turn": n, "snap": dict(snap, player=note.get("player") or snap.get("player") or ""),
+                           "heard": heard, "fight": bool(note.get("fight")), "sre": note.get("sre", "")}
+                else:
+                    evs.append({"k": "same", "who": who})
+    for ev in evs:
+        sre_note(dict(ev, sre=note.get("sre", "")), save=ev["k"] == "given", tool="otm")
+    if job:
+        scene_queue("otm", job)
+    if not line:
+        return ""
+    return watch_mark("mind", "OTM%s matter%s" % ("%ssre:%d%s" % (REF_L, line["pid"], REF_R) if isinstance(line.get("pid"), int) else "",
+                                                  "" if words else ", carried to the next request"))
+
+
+def otm_said(note, said, cancel):
+    """What On Their Mind did with one request, in words - its line in the PandorumLLM terminal; "" when it wrote nothing into it."""
+    if not note.get("line") and "lost" not in note:
+        return ""
+    who = str(note.get("who") or "the speaker")
+    if "lost" in note:
+        return "no place: the insertion point was found %s in %s's prompt - nothing was written" % ("%d times" % note["lost"] if note["lost"] else "nowhere", who)
+    return "what is on %s's mind was written into the prompt - %s" % (
+        who, "kept: no words came back" if not str(said or "").strip() or cancel else "the reply said it" if note.get("hit")
+        else "the reply did not say it: it stays for their next turn" if note.get("stay") else "the reply did not say it")
+
+
+def _otm_hint_due(c, speakers):
+    """Speaks First: a waiting matter that was asked for, or a need that got worse, of someone this decision can choose - told of once.
+    Caller holds _SRE_LOCK."""
+    m = SRE["mind"]
+    line = next((v for k, v in m["lines"].items() if v.get("first") and not v.get("hinted") and k in speakers), None) if c["first"] else None
+    if not line:
+        return None
+    line["hinted"] = True
+    m["hints"] += 1
+    return {"rid": line["rid"], "names": [line["who"]], "text": sre_hint_text(c["hint"] or OTM_HINT, name=line["who"], matter=line["matter"])}
+
+
+def otm_overview(stamp=None, ld=None, sre=None):
+    """A log session's journal folded into the Overview's cards, newest first: each reading with what became of its matter, each request the
+    player made, and in one row each stretch of turns that nobody was read after. {"cards", "counts"}."""
+    cards, by = [], {}
+    counts = dict.fromkeys(("readings", "nothing", "held", "given", "said", "waiting", "fell", "asks", "hints", "taken"), 0)
+    for ev in sre_events("otm", stamp, ld, sre):
+        k, key = ev.get("k"), (str(ev.get("sre") or ""), ev.get("rid"))
+        if k == "same":
+            if cards and cards[-1]["k"] == "same":
+                cards[-1].update(n=cards[-1]["n"] + 1, to=ev.get("at"))
+            else:
+                cards.append({"k": "same", "n": 1, "at": ev.get("at"), "to": ev.get("at"), "who": ""})
+        elif k == "ask":
+            cards.append({x: ev.get(x) for x in ("k", "at", "who", "what", "by", "pid", "secs", "where")})
+            counts["asks"] += 1
+        elif k == "read":
+            card = by[key] = dict({x: ev.get(x) or "" for x in ("k", "rid", "where", "server", "after", "error", "matter", "kind", "state", "tell", "what", "mind", "held")},
+                                  at=ev.get("at"), secs=ev.get("secs"), pid=ev.get("pid"), turn=ev.get("turn"), who=ev.get("after") or "", hint=None)
+            card["fate"] = "error" if card["error"] else "left" if ev.get("dropped") else "waiting" if ev.get("give") else "held" if card["held"] else "nothing"
+            if card["fate"] == "waiting":       # a later matter of theirs takes the place of one that still waits
+                for x in cards:
+                    if x["k"] == "read" and x["fate"] == "waiting" and sre_key(x["who"]) == sre_key(card["who"]):
+                        x.update(fate="replaced", by=card["at"])
+            cards.append(card)
+            counts["readings"] += 1
+        elif k == "given":
+            card = by.get(key)
+            if card is None:                    # read in an earlier log session of this play session
+                card = by[key] = {"k": "read", "rid": ev.get("rid"), "at": ev.get("at"), "who": ev.get("who") or "", "after": "", "where": "", "secs": None, "server": "", "error": "",
+                                  "matter": ev.get("matter") or "", "mind": ev.get("mind") or "", "kind": "", "state": "", "tell": "", "what": "", "held": "", "pid": None,
+                                  "turn": None, "hint": None, "carried": True}
+                cards.append(card)
+            card.update(fate="given", to=ev.get("pid"), when=ev.get("at"), said=bool(ev.get("said")), stay=bool(ev.get("stay")), n=card.get("n", 0) + 1)
+            if card["hint"] and not card["hint"].get("spoke"):
+                card["hint"].update(spoke=card["who"], spokeAt=ev.get("at"))
+        elif k == "fell":
+            for r in ev.get("rids") or []:
+                card = by.get((key[0], r))
+                if card and (card["fate"] == "waiting" or card.get("stay")):
+                    card.update(fate="dropped" if card["fate"] == "waiting" else "given", why=ev.get("why") or "", when=ev.get("at") if card["fate"] == "waiting" else card.get("when"), stay=False)
+        elif k == "hint" and by.get(key):
+            by[key]["hint"] = {x: ev.get(x) for x in ("at", "names", "pid", "choice", "said", "probs", "taken", "failed")}
+            counts["hints"] += 1
+            counts["taken"] += 1 if ev.get("taken") else 0
+    for x in cards:
+        if x["k"] == "read" and not x.get("carried"):
+            f = "fell" if x["fate"] in ("dropped", "replaced", "left") else x["fate"]
+            if f in counts:                     # a reading that failed is none of them
+                counts[f] += 1
+        counts["said"] += 1 if x.get("said") else 0
+    return {"cards": cards[::-1][:SRE_CARDS], "counts": counts}
+
+
+def otm_asks_view(sid):
+    """What was asked in a play session, newest last - the live one's as it stands, another's from its file."""
+    with _SRE_LOCK:
+        live = not sid or sid == ((SRES["live"] or {}).get("id") or "")
+        asks = [dict(a) for a in SRE["mind"]["asks"]] if live else None
+    if asks is None:
+        s = next((s for s in sre_sess_all() if s["id"] == sid), None) or {}
+        asks = otm_state((s.get("state") or {}).get("mind"))["asks"]
+    return {"live": live, "asks": [{x: a.get(x) for x in ("id", "who", "what", "at", "by", "told")} for a in asks]}
+
+
+def otm_ask_edit(b):
+    """Asked to Tell on the page: one written (who, what), or one taken away (id) - of the live play session. An error's words, or ""."""
+    if b.get("id") is not None:
+        with _SRE_LOCK:
+            m = SRE["mind"]
+            n = len(m["asks"])
+            m["asks"] = [a for a in m["asks"] if a["id"] != b["id"]]
+            gone = len(m["asks"]) < n
+            for v in m["lines"].values():
+                if v.get("ask") == b["id"]:
+                    v.update(ask=0, what="")
+        if not gone:
+            return "that request is not kept any more"
+    else:
+        who, what = reader_one(b.get("who"), 80), reader_one(b.get("what"), 200)
+        if not who or not what:
+            return "a request needs a name and what they should tell you"
+        if SRES_ON[0]:
+            sre_sess_boot()
+            with _SRE_LOCK:
+                if not SRES["live"]:
+                    return "there is no play session yet - one begins when a dialogue prompt names the player"
+        if not otm_ask_add(who, what, "page"):
+            return "%s was asked that already" % who
+    sre_sess_save()
+    return ""
+
+
+# WHAT DIFFERS BETWEEN THE TWO TOOLS, in one place (v3.99 patch3, item 20) - everything else of the request, the reply's end, the queue, the
+# hint, the journal, the play session, the page's view, its tests and its settings is one function for both. In the order they go first; the
+# readers by name, so that a stand-in is the one that reads
+SCENE_TOOLS = {
+    "sre": {"name": "Scene Reactions", "run": SRE, "cfg": sre_cfg, "journal": SRE_JOURNAL, "script": "react", "keys": SRE_KEYS, "read": lambda *a, **k: sre_read(*a, **k), "text": sre_block_text,
+            "done": sre_done, "said": sre_said, "hint": _sre_hint_due, "sample": sre_sample, "overview": sre_overview,
+            "reader": lambda snap: sre_reader_text(snap, sre_news(snap, None), [], [], 0),
+            "must": {"Block": ("{reaction}", "a character's line goes"), "Hint": ("{names}", "the people the scene stirs are named")},
+            "picks": {"sceneReact": ("off", "on"), "sreRoll": ("off", "on"), "sreWording": ("strong", "today"), "sreSpecial": ("remark", "out")}},
+    "otm": {"name": "On Their Mind", "run": OTM, "cfg": otm_cfg, "journal": "%s_mind.jsonl", "script": "mind",
+            "keys": ("otmOn", "otmOpen", "otmAgain", "otmFeel", "otmQuiet", "otmHistory", "otmTimeout", "otmBudget", "otmInto", "otmAnchor", "otmSide", "otmParts",
+                     "otmPrompt", "otmBlock", "otmFirst", "otmFirstFor", "otmHint"),
+            "read": lambda *a, **k: otm_read(*a, **k), "text": otm_block_text, "done": otm_done, "said": otm_said, "hint": _otm_hint_due, "sample": otm_sample, "overview": otm_overview,
+            "reader": lambda snap: otm_reader_text(snap, otm_news(snap, None, 0, otm_cfg({})), [], [], False, 0),
+            "must": {"Block": ("{mind}", "what weighs on a character goes"), "Hint": ("{name}", "the character is named")},
+            "picks": {"otmOn": ("off", "on"), "otmFirst": ("on", "off"), "otmFirstFor": ("both", "asked")}}}
+
+
 def api_scene_react(body=None):
-    """Server > Host > Scene Reactions' one door (v3.98 patch33). Host only: it shows the game's prompts and can run a
+    """Server > Host > Scene Reactions' and On Their Mind's one door (v3.98 patch33; tool: "sre" or "otm", v3.99 patch3). Host only: it shows the game's prompts and can run a
     model. state: the settings as held, the status line, the sessions and the session's dialogue prompts; view: one
     of them as the page shows it; save / anchor: a setting, the insertion point (it must be found exactly once in the
     request it was selected in); check: the insertion point in every prompt of the session; read / try: the reader on
     this prompt's scene, the prompt's own server asked twice - each in a thread, ended with poll."""
     b = body if isinstance(body, dict) else {}
-    act = str(b.get("act") or "state")
+    act, tool = str(b.get("act") or "state"), "otm" if b.get("tool") == "otm" else "sre"
+    T = SCENE_TOOLS[tool]
     if act == "save":
-        err = sre_save(str(b.get("key") or ""), b.get("value"))
+        err = sre_save(str(b.get("key") or ""), b.get("value"), tool)
         if err:
             return {"error": err}
     if act == "poll":
         with _SRE_LOCK:
             test = dict(SRE_TEST)
-        return {"ok": True, "test": test, "status": sre_status()}     # the status takes the lock itself
+        return {"ok": True, "test": test, "status": sre_status(tool=tool)}     # the status takes the lock itself
+    if act == "ask" and tool == "otm":          # Asked to Tell: one written, or one taken away (v3.99 patch3, item 20)
+        err = otm_ask_edit(b)
+        if err:
+            return {"error": err}
+        act = "overview"
     if act in ("sessLive", "sessDelete"):       # an SRE session chosen live, or deleted (v3.98 patch47, item 5)
         err = (sre_sess_choose if act == "sessLive" else sre_sess_delete)(str(b.get("sre") or ""))
         if err:
@@ -65453,7 +67381,7 @@ def api_scene_react(body=None):
         act = "overview"
     if act == "overview":                       # a session's readings as cards (v3.98 patch37)
         want = str(b.get("session") or "")
-        ss = sre_sess_view()
+        ss = sre_sess_view(tool)
         pick = str(b.get("sre") or ss["live"] or "")
         row = next((s for s in ss["sessions"] if s["id"] == pick), None)
         if not row:
@@ -65462,10 +67390,10 @@ def api_scene_react(body=None):
         if row:                                 # the log sessions this SRE session was played in, newest first
             logs = [s for s in logs if s in set(row["logs"])] or [SESSION_STAMP]
         stamp = want if want in logs else (logs[0] if logs else SESSION_STAMP)      # one of the sessions there, never a path
-        return dict(sre_overview(stamp, sre=pick if row else None), ok=True, session=stamp, status=sre_status(), running=SESSION_STAMP,
-                    sre=dict(ss, pick=pick if row else "", logs=logs))
+        return dict(T["overview"](stamp, sre=pick if row else None), ok=True, session=stamp, status=sre_status(tool=tool), running=SESSION_STAMP,
+                    sre=dict(ss, pick=pick if row else "", logs=logs), **(otm_asks_view(pick if row else "") if tool == "otm" else {}))
     cfg = load_config()
-    c = sre_cfg(cfg.get("settings", {}))
+    c = T["cfg"](cfg.get("settings", {}))
     stamp, path, recs, rec = sre_pick(b)
     if act == "anchor":
         piece, side = str(b.get("text") or "")[:SRE_ANCHOR_MAX], str(b.get("side") or c["side"])
@@ -65477,14 +67405,14 @@ def api_scene_react(body=None):
         if n != 1:
             return {"error": ("that piece is found %d times in this request - select a longer piece, so it stands for one place" % n) if n
                     else "that piece is not part of the request as SkyrimNet wrote it - select within the system text or the final instructions"}
-        for k, v in (("sreAnchor", piece), ("sreSide", side)):
-            sre_save(k, v)
-        c = sre_cfg(load_config().get("settings", {}))
+        for k, v in (("Anchor", piece), ("Side", side)):
+            sre_save(tool + k, v, tool)
+        c = T["cfg"](load_config().get("settings", {}))
     if act in ("view", "anchor"):
         if not rec:
             return {"error": "that request is not in the log any more"}
         ln = b.get("line") if isinstance(b.get("line"), dict) else None
-        return {"ok": True, "view": sre_view(rec, c, ln), "check": sre_check(path, recs, c["anchor"])}
+        return {"ok": True, "view": sre_view(rec, c, ln, tool), "check": sre_check(path, recs, c["anchor"])}
     if act == "check":
         return {"ok": True, "check": sre_check(path, recs, c["anchor"])}
     if act == "read":
@@ -65492,16 +67420,15 @@ def api_scene_react(body=None):
             return {"error": "that request is not in the log any more"}
         snap = sre_snapshot(sre_clean(rec), rec.get("who") or "", c)
         snap = sre_for(snap, rec.get("resp") if isinstance(rec.get("resp"), str) else "", c) or snap      # as a game reading (v3.98 patch46)
-        return sre_test_start("read", lambda: dict(sre_read(snap, keep=False), pid=rec["pid"], who=rec.get("who") or ""))
+        return sre_test_start("read", lambda: dict(T["read"](snap, keep=False), pid=rec["pid"], who=rec.get("who") or ""))
     if act == "try":
         if not rec:
             return {"error": "that request is not in the log any more"}
-        line = {"notable": " ".join(str(b.get("notable") or "").split())[:SRE_LINE],
-                "reaction": " ".join(str(b.get("reaction") or "").split())[:SRE_LINE]}
-        if not line["reaction"]:
-            return {"error": "there is no line to try - write one, or Read scene first"}
+        line = {k: reader_one(b.get(k)) for k in (("matter", "mind", "what", "tell") if tool == "otm" else ("notable", "reaction"))}
+        if not line["mind" if tool == "otm" else "reaction"]:
+            return {"error": "there is no line to try - write one, or %s first" % ("Read mind" if tool == "otm" else "Read scene")}
         plain, with_block = sre_clean(rec), sre_clean(rec)
-        blk = sre_block_text(c, line)
+        blk = T["text"](c, line)
         if sre_place(with_block, c["anchor"], c["side"], blk, builtin=c["builtin"])["n"] != 1:
             return {"error": "the insertion point is not found exactly once in this request - set it first"}
 
@@ -65510,7 +67437,7 @@ def api_scene_react(body=None):
             if a.get("error"):
                 return a
             return {"pid": rec["pid"], "who": rec.get("who") or "", "plain": a, "block": sre_reply(rec, with_block),
-                    "text": blk, "step": SRE_STEPS[c["intensity"] - 1][0]}
+                    "text": blk, "step": "" if tool == "otm" else SRE_STEPS[c["intensity"] - 1][0]}
         return sre_test_start("try", both)
     ses = []
     for s, _p in sre_sessions()[:30]:
@@ -65520,15 +67447,16 @@ def api_scene_react(body=None):
         except Exception:
             label = s
         ses.append({"id": s, "label": label, "current": s == SESSION_STAMP})
-    return {"ok": True, "status": sre_status(cfg), "session": stamp, "sessions": ses, "running": SESSION_STAMP,
-            "cfg": dict(c, steps=[s[0] for s in SRE_STEPS], promptBuiltin=SRE_READER, blockBuiltin=SRE_BLOCK,
-                        titles=list(SPEECH_TITLES), timeout=str(cfg.get("settings", {}).get("sreTimeout") or "0"),
-                        budget=str(cfg.get("settings", {}).get("sreBudget") or "3000"),
-                        ownPrompt=bool(c["prompt"]), ownBlock=bool(c["block"]),
-                        promptStep="{intensity}" in (c["prompt"] or SRE_READER),
-                        blockStep="{intensity}" in (c["block"] or SRE_BLOCK),
-                        stepLines=[[s[2], s[3]] for s in SRE_STEPS], hintBuiltin=SRE_HINT, ownHint=bool(c["hint"]),
-                        rollMax=SRE_ROLL_MAX),
+    st, own = cfg.get("settings", {}), {k: bool(c[k]) for k in ("prompt", "block", "hint")}
+    shown = dict(c, titles=list(SPEECH_TITLES), timeout=str(st.get(tool + "Timeout") or "0"), budget=str(st.get(tool + "Budget") or "3000"),
+                 ownPrompt=own["prompt"], ownBlock=own["block"], ownHint=own["hint"])
+    if tool == "otm":
+        shown.update(promptBuiltin=OTM_READER, blockBuiltin=OTM_BLOCK, hintBuiltin=OTM_HINT, opens=list(OTM_OPEN))
+    else:
+        shown.update(promptBuiltin=SRE_READER, blockBuiltin=SRE_BLOCK, hintBuiltin=SRE_HINT, steps=[s[0] for s in SRE_STEPS],
+                     promptStep="{intensity}" in (c["prompt"] or SRE_READER), blockStep="{intensity}" in (c["block"] or SRE_BLOCK),
+                     stepLines=[[s[2], s[3]] for s in SRE_STEPS], rollMax=SRE_ROLL_MAX)
+    return {"ok": True, "status": sre_status(cfg, tool), "session": stamp, "sessions": ses, "running": SESSION_STAMP, "cfg": shown,
             "list": [{"pid": r["pid"], "at": r["at"], "title": r["title"], "who": r["who"], "in": r["in"]} for r in recs]}
 
 
@@ -65563,7 +67491,7 @@ def ptipme_log(who, port, prompt, line, answer, secs, cached=None, pid=None):
 # side logs done by LLM and panel scripts"). A script's line is one line of the same file, opened by the panel's mark:
 # "[stamp] <mark> <emoji> <Title>: <what it did><reference>". The mark is how the page knows it for a script's line, a
 # model job's record that is no provider's opens "<mark> <emoji> <Title>" where a provider's opens its title.
-PANEL_SCRIPTS = {"repeat": ("\U0001F501", "Repeat Watch"), "react": ("\U0001F632", "Scene Reactions")}
+PANEL_SCRIPTS = {"repeat": ("\U0001F501", "Repeat Watch"), "react": ("\U0001F632", "Scene Reactions"), "mind": ("\U0001F64B", "On Their Mind")}
 
 
 def panel_script_line(script, text, ref=""):
@@ -65948,122 +67876,343 @@ def tts_speech_rate(st, fam=None):
     return v if v in TTS_SPEED_STEPS else ""
 
 
-def wav_wsola_stretch(wav_bytes, speed_pct):
-    """Pitch-kept time-stretch of a 16-bit PCM WAV using WSOLA in the standard library (v3.98 patch52, item 34).
-
-    ~25 ms periodic Hann frames, 50% overlap, +/-10 ms cross-correlation search (1-in-4 decimated,
-    refined at full resolution). Returns wav_bytes unchanged when speed_pct == 100 or input cannot be stretched.
-    """
+def tts_pause_speed(st):
+    """Pause Speed percentage, -100 to 500 step 10, 0 = off (v3.99 patch3, item 16)."""
     try:
-        pct = int(speed_pct)
+        return max(-100, min(500, int(round(int((st or {}).get("ttsPauseSpeed", 0)) / 10.0) * 10)))
     except (TypeError, ValueError):
-        return wav_bytes
-    if pct == 100 or not wav_bytes:
-        return wav_bytes
-    factor = max(0.5, min(2.0, pct / 100.0))
-    if abs(factor - 1.0) < 1e-6:
-        return wav_bytes
+        return 0
+
+
+def tts_pause_skip(st):
+    return str((st or {}).get("ttsPauseSkip") or "off").strip().lower() == "on"
+
+
+# ---------------------------------------------------------------- A SPOKEN LINE'S SPEED (v3.99 patch3, items 15 and 16)
+# The owner, 22 Dec 00:07: "audio speed makes the audio sound dull". Until then (v3.98 patch52) the whole line was cut into 25 ms
+# frames laid over each other by half, whatever the speed: two places always mixed, and high sounds partly cancelled where they did
+# not line up to the sample. Now the line is COPIED AS IT IS but for short cuts, all of them PLANNED TOGETHER: every 4 ms the lag
+# of 2.5 to 30 ms that fits best is found - whole voice periods - and priced by how a cut there would be heard: how unlike its two
+# sides are, how loud the place is, whether the piece left out or said twice holds a burst or a stop ("t", "k") that neither side
+# has. The cheapest set of cuts that gives the length asked for is taken, the words at most CUT_SLACK from their even place, so the
+# cuts gather in pauses and steady vowels. Each join is 12 ms, placed to the sample, its level by how alike its sides are.
+# Moments clearly changed at +25%: 4.6% (17.2% before); about 40 ms of work a second of speech. PAUSE SPEED finds the stretches near
+# the line's own silence and shortens or lengthens those alone, before Audio Speed; Skip pauses cuts them out.
+CUT_HZ = 4000                       # the rate the search runs at
+CUT_STEP = 16                       # a cut may start every 16 of those samples (4 ms)
+CUT_JOIN = 48                       # its join: 12 ms
+CUT_LAG = (0.0025, 0.030)           # what one cut leaves out or says twice: one or more voice periods
+CUT_LSTEP = 3                       # every third lag is tried; the join itself is then placed to the sample
+CUT_GRID = 0.010                    # places this alike (s) are one in the planning
+CUT_BEAM = 0.6                      # a way this much dearer than the cheapest is dropped
+CUT_SLACK = 0.120                   # how far the words may run ahead of or behind their even place
+PAUSE_JOIN_S = 0.008
+PAUSE_MIN_S = 0.120                 # a quiet stretch from this long on is a pause: a stop inside a word is shorter
+PAUSE_EDGE_S = 0.030                # left as it is at both ends of a pause: the end of one word, the soft start of the next
+PAUSE_KEEP_S = 0.060                # a pause is never made shorter than this, skipped or not: its two ends
+
+
+def speech_wav_in(b):
+    """A 16-bit PCM WAV's channels as sample arrays, and its rate - None for any other."""
     try:
-        with wave.open(io.BytesIO(wav_bytes), "rb") as wr:
-            nch, sw, sr, nframes, ctype, _ = wr.getparams()
-            if sw != 2 or ctype != "NONE" or nch < 1 or nch > 2 or sr < 4000 or nframes <= 0:
-                return wav_bytes
-            raw_frames = wr.readframes(nframes)
-    except Exception:
-        return wav_bytes
-    win = max(64, int(round(sr * 0.025)))
-    if win & 1:
-        win += 1
-    if nframes < win * 2:
-        return wav_bytes
-    hop_s = win // 2
-    hop_a = hop_s * factor
-    tol = max(16, int(round(sr * 0.010)))
-    samples = array.array("h")
-    samples.frombytes(raw_frames)
+        with wave.open(io.BytesIO(b), "rb") as w:
+            nch, sw, sr, n, ct, _ = w.getparams()
+            if sw != 2 or ct != "NONE" or nch not in (1, 2) or sr < 8000 or n <= 0:
+                return None
+            x = array.array("h")
+            x.frombytes(w.readframes(n))
+    except (wave.Error, EOFError, ValueError):
+        return None
     if sys.byteorder != "little":
-        samples.byteswap()
-    mono = samples if nch == 1 else samples[0::nch]
-    hann = [0.5 * (1.0 - math.cos(2.0 * math.pi * i / win)) for i in range(win)]
-    out_len = max(win, int(round(nframes / factor)))
-    out_ch = [[0.0] * out_len for _ in range(nch)]
-    wsum = [0.0] * out_len
-    ch_data = [samples] if nch == 1 else [samples[c::nch] for c in range(nch)]
-    from operator import mul as _mul
+        x.byteswap()
+    return ([x] if nch == 1 else [x[0::2], x[1::2]]), sr
 
-    max_pos = nframes - win
-    prev_pos = 0
-    # first frame placed at 0
-    for c in range(nch):
-        cd, oc = ch_data[c], out_ch[c]
-        for i in range(win):
-            oc[i] += cd[i] * hann[i]
-    for i in range(win):
-        wsum[i] += hann[i]
 
-    out_pos = hop_s
-    in_pos_f = hop_a
-    while out_pos < out_len:
-        nominal = int(round(in_pos_f))
-        if nominal >= max_pos:
-            best_pos = max_pos
+def speech_wav_out(ch, sr):
+    x = ch[0]
+    if len(ch) > 1:
+        x = array.array("h", bytes(4 * len(ch[0])))
+        x[0::2], x[1::2] = ch
+    if sys.byteorder != "little":
+        x = array.array("h", x)
+        x.byteswap()
+    b = io.BytesIO()
+    with wave.open(b, "wb") as w:
+        w.setnchannels(len(ch))
+        w.setsampwidth(2)
+        w.setframerate(sr)
+        w.writeframes(x.tobytes())
+    return b.getvalue()
+
+
+def speech_mono(ch):
+    return ch[0] if len(ch) == 1 else array.array("h", [(a + b) >> 1 for a, b in zip(*ch)])
+
+
+def _speech_join(fa, fb, rho):
+    """fa fading into fb, the level kept by how alike they are (rho, 0 to 1)."""
+    w = len(fa)
+    out = array.array("h", bytes(2 * w))
+    for i in range(w):
+        g = 0.5 - 0.5 * math.cos(math.pi * (i + 0.5) / w)
+        h = 1.0 - g
+        v = math.floor((fa[i] * h + fb[i] * g) / math.sqrt(g * g + h * h + 2 * rho * g * h) + 0.5)
+        out[i] = 32767 if v > 32767 else -32768 if v < -32768 else v
+    return out
+
+
+def speech_pauses(mono, sr):
+    """[(start, end)] in samples: the stretches near the line's own silence. The limit sits 6 dB over the line's quietest
+    tenth, never under 38 dB nor over 28 dB below its loud parts - so a clone of a noisy sample has pauses too. A pause goes
+    on through a short rustle up to 8 dB over the limit, while at least half of it is under; it begins and ends under it."""
+    h, lev = int(sr * 0.010), []
+    for i in range(0, len(mono) - h + 1, h):
+        s = mono[i:i + h]
+        lev.append(sum(map(operator.mul, s, s)) / h)
+    if not lev:
+        return []
+    o = sorted(lev)
+    loud, floor = o[int(len(o) * 0.95)], o[int(len(o) * 0.10)]
+    thr = max(9.0, loud * 10 ** -3.8, min(loud * 10 ** -2.8, floor * 10 ** 0.6))
+    hi = max(thr, min(thr * 10 ** 0.8, loud * 10 ** -2.2))
+    need, out, a, last, under = int(round(PAUSE_MIN_S / 0.010)), [], None, 0, 0
+    for k, v in enumerate(lev + [hi + 1]):
+        if v <= thr:
+            if a is None:
+                a, under = k, 0
+            last = k
+            under += 1
+        elif v > hi and a is not None:
+            m = last + 1 - a
+            if m >= need and under * 2 >= m:
+                out.append((a * h, len(mono) if last + 1 == len(lev) else (last + 1) * h))
+            a = None
+    return out
+
+
+def speech_pause_len(n, v, skip=False):
+    """How long a pause of n samples becomes at Pause Speed v: +100 half, +500 a sixth, -50 half as long again, -100 twice."""
+    return 0 if skip else n * 100 // (100 + v) if v > 0 else n * (100 - v) // 100
+
+
+def speech_set_pauses(ch, sr, v, skip=False):
+    """Each pause at Pause Speed v (-100 to 500), or skipped; every other sample stays as it is. The silence before and after
+    the line is shortened too, never lengthened: that would only delay it."""
+    mono = speech_mono(ch)
+    n, e, w, keep = len(mono), int(sr * PAUSE_EDGE_S), int(sr * PAUSE_JOIN_S), int(sr * PAUSE_KEEP_S)
+    out, pos = [array.array("h") for _ in ch], 0
+    for a, b in speech_pauses(mono, sr):
+        want = max(keep, speech_pause_len(b - a, v, skip))
+        if want == b - a or (want > b - a and (a == 0 or b == n or v >= 0 or skip)):
+            continue
+        lo, hi, cut = a + e, b - e, (b - a) - want
+        if cut > 0:
+            cut = min(cut, hi - lo - w)
+            if cut < w:
+                continue
+            q = lo + (hi - lo - w - cut) // 2
+            for o, c in zip(out, ch):
+                o.extend(c[pos:q])
+                o.extend(_speech_join(c[q:q + w], c[q + cut:q + cut + w], 0.0))
+            pos = q + cut + w
         else:
-            ref_start = min(max(0, prev_pos + hop_s), max_pos)
-            lo = max(0, nominal - tol)
-            hi = min(max_pos, nominal + tol)
-            if lo >= hi:
-                best_pos = lo
-            else:
-                ref_dec = mono[ref_start:ref_start + hop_s:4]
-                best_coarse = nominal
-                best_score = -1e300
-                for cand in range(lo, hi + 1, 4):
-                    sc = sum(map(_mul, ref_dec, mono[cand:cand + hop_s:4]))
-                    if sc > best_score:
-                        best_score = sc
-                        best_coarse = cand
-                r_lo = max(lo, best_coarse - 3)
-                r_hi = min(hi, best_coarse + 3)
-                ref_full = mono[ref_start:ref_start + hop_s]
-                best_pos = best_coarse
-                best_score = -1e300
-                for cand in range(r_lo, r_hi + 1):
-                    sc = sum(map(_mul, ref_full, mono[cand:cand + hop_s]))
-                    if sc > best_score:
-                        best_score = sc
-                        best_pos = cand
-        n_copy = min(win, out_len - out_pos)
-        for c in range(nch):
-            cd, oc = ch_data[c], out_ch[c]
-            for i in range(n_copy):
-                oc[out_pos + i] += cd[best_pos + i] * hann[i]
-        for i in range(n_copy):
-            wsum[out_pos + i] += hann[i]
-        prev_pos = best_pos
-        out_pos += hop_s
-        in_pos_f += hop_a
+            need, q = -cut, hi - w
+            for o, c in zip(out, ch):
+                o.extend(c[pos:q])
+            while need > 0:                       # its own quiet once more, joined on
+                back = min(need, q - lo)
+                if back < w:
+                    break
+                for o, c in zip(out, ch):
+                    o.extend(_speech_join(c[q:q + w], c[q - back:q - back + w], 0.0))
+                    o.extend(c[q - back + w:q])
+                need -= back
+            pos = q
+    for o, c in zip(out, ch):
+        o.extend(c[pos:])
+    return out
 
-    packed = array.array("h", [0]) * (out_len * nch)
-    for i in range(out_len):
-        ws = wsum[i]
-        inv = (1.0 / ws) if ws > 1e-6 else 1.0
-        base = i * nch
-        for c in range(nch):
-            v = int(round(out_ch[c][i] * inv))
-            if v > 32767:
-                v = 32767
-            elif v < -32768:
-                v = -32768
-            packed[base + c] = v
-    if sys.byteorder != "little":
-        packed.byteswap()
-    buf = io.BytesIO()
-    with wave.open(buf, "wb") as ww:
-        ww.setnchannels(nch)
-        ww.setsampwidth(2)
-        ww.setframerate(sr)
-        ww.writeframes(packed.tobytes())
-    return buf.getvalue()
+
+def speech_cuts(mono, sr, pct):
+    """([(place, lag)] in samples, how many samples one of the search's is): the cuts that together take out, or say twice, what
+    pct asks for and are heard least."""
+    mul, add, div, rep = operator.mul, operator.add, operator.truediv, itertools.repeat
+    db = lambda v: 10.0 * math.log10(v + 1.0)
+    r, dec = pct / 100.0, max(1, int(round(sr / float(CUT_HZ))))
+    m, G, W = len(mono) // dec, CUT_STEP, CUT_JOIN
+    nb = m // G
+    low, sg, last = list(map(float, map(sum, zip(*[mono[i:m * dec:dec] for i in range(dec)])))), 1 if r > 1 else -1, nb - W // G
+    if last < 8:
+        return [], dec
+
+    def blocks(p):                                # sums of G at a time, then of a join's length at every step
+        b = [sum(p[i:i + G]) for i in range(0, len(p) - G + 1, G)]
+        return list(map(add, map(add, b, b[1:]), b[2:]))
+    sq = list(map(mul, low, low))
+    ce = [0.0] + list(itertools.accumulate(sq))
+    E = list(map(float.__sub__, ce[W:], ce))      # a join's energy at every sample
+    EP = E[0:last * G:G]
+    loud = sorted(EP)[int(len(EP) * 0.98)] + 1.0
+    # what lies inside a cut: the level of everything and of the highs, every 4 ms
+    h, L = G * dec, []
+    hi = array.array("i", map(int.__sub__, mono[1:], mono))
+    for s in (mono, hi):
+        lv = [db(sum(map(mul, q, q)) / h) for q in (s[i:i + h] for i in range(0, nb * h, h))]
+        top = sorted(lv)[int(len(lv) * 0.95)] - 45.0
+        L.append([v if v > top else top for v in lv] + [top] * 12)
+    t0, t1 = int(CUT_LAG[0] * sr / dec), int(CUT_LAG[1] * sr / dec)
+    n4, opts = (t1 - t0 + 4) // 4, [[] for _ in range(last)]
+    for q in range(4):                            # the best-fitting lag in each quarter of the range
+        best = [(-9.0, 0)] * last
+        for t in range(t0 + q * n4, min(t1 + 1, t0 + (q + 1) * n4), CUT_LSTEP):
+            if sg > 0:
+                k = min(last, (m - W - t) // G)
+                if k < 1:
+                    break
+                num, eb, ea, off = blocks(list(map(mul, low[:(k + 3) * G], low[t:]))), E[t:t + k * G:G], EP[:k], 0
+            else:
+                off = -(-t // G)
+                k = last - off
+                if k < 1:
+                    break
+                num, eb, ea = blocks(list(map(mul, low[off * G:], low[off * G - t:]))), E[off * G - t::G][:k], EP[off:]
+            fit = map(div, map(add, num, num), map(add, map(add, ea, eb), rep(1.0)))
+            best[off:off + k] = map(max, best[off:off + k], zip(fit, rep(t)))
+        for i, (f, t) in enumerate(best):
+            b = i * G + sg * t
+            if not t or b < 0 or b + W > m:
+                continue
+            ea, eb, pen, j = EP[i], E[b], 0.0, b // G
+            lv, (lo, up) = max(ea, eb) / loud, (i, j) if i < j else (j, i)
+            for l in L:
+                x, y, z = l[i + 1], l[j + 1], l[lo:up + 4]
+                if x > y:
+                    x, y = y, x
+                a, c = max(z) - y - 3.0, x - min(z) - 6.0
+                pen += (a if a > 0 else 0.0) + (0.5 * c if c > 0 else 0.0)
+            opts[i].append((max(0.0, 1.0 - f) ** 0.6 * (math.sqrt(lv) + 0.002)
+                            + 0.35 * abs(math.sqrt(ea / loud) - math.sqrt(eb / loud)) + 0.02 * pen + 0.004, t))
+    due = abs(1.0 - 1.0 / r)
+    for beam in (CUT_BEAM, 6 * CUT_BEAM, 1e9):    # no way through at that price: dearer cuts are let in
+        cuts = _speech_way(opts, last, m, sr / dec, due, sg, beam)
+        if cuts is not None:
+            return [(i * h, t * dec) for i, t in cuts], dec
+    return [], dec
+
+
+def _speech_way(opts, last, m, hz, due, sg, beam):
+    """The cheapest way through the line, its removed (or added) time kept near what is due: at each place a step on, or a
+    cut. None when there is none under this beam."""
+    G, W, slack, Q = CUT_STEP, CUT_JOIN, CUT_SLACK * hz, CUT_GRID * hz
+    at = [None] * (last + 1)
+    at[0] = {0: (0.0, 0, None, None)}
+    for i in range(last):
+        cur, at[i] = at[i], None
+        if not cur:
+            continue
+        lim, w1 = min(v[0] for v in cur.values()) + beam, (i + 1) * G * due
+        if at[i + 1] is None:
+            at[i + 1] = {}
+        nx = at[i + 1]
+        op = [(c, t, min(last, -(-(i * G + (t if sg > 0 else 0) + W) // G))) for c, t in opts[i] if c < 0.75 * beam]
+        for k, v in cur.items():
+            co, R = v[0], v[1]
+            if co > lim:
+                continue
+            if -slack <= R - w1 <= slack:
+                o = nx.get(k)
+                if o is None or co < o[0]:
+                    nx[k] = (co, R, v, None)
+            for c, t, ii in op:
+                R2 = R + t
+                d = R2 - ii * G * due
+                if d > slack or d < -slack:
+                    continue
+                c2 = co + c
+                if at[ii] is None:
+                    at[ii] = {}
+                k2 = int(R2 / Q)
+                o = at[ii].get(k2)
+                if o is None or c2 < o[0]:
+                    at[ii][k2] = (c2, R2, v, (i, t))
+    if not at[last]:
+        return None
+    v, cuts = min(at[last].values(), key=lambda x: x[0] + abs(x[1] - m * due) / hz * 4.0), []
+    while v[2]:
+        if v[3]:
+            cuts.append(v[3])
+        v = v[2]
+    return cuts[::-1]
+
+
+def speech_fit(ch, sr, pct):
+    """The line pct/100 as fast at its own pitch: copied as it is but for the planned cuts, each joined to the sample."""
+    mul, mono = operator.mul, speech_mono(ch)
+    n, (cuts, dec) = len(mono), speech_cuts(mono, sr, pct)
+    w, sg = CUT_JOIN * dec, 1 if pct > 100 else -1
+    fs = [0] + list(itertools.accumulate(map(mul, mono, mono)))
+    out, pos = [array.array("h") for _ in ch], 0
+    for a, t in cuts:
+        a = max(a, pos)
+        if a + w > n:
+            break
+        ref, ea, rho, b = mono[a:a + w], fs[a + w] - fs[a], -2.0, -1
+        for tt in range(max(1, t - CUT_LSTEP * dec), t + CUT_LSTEP * dec + 1):
+            p = a + sg * tt
+            if p < 0 or p + w > n:
+                continue
+            eb = fs[p + w] - fs[p]
+            s = sum(map(mul, ref, mono[p:p + w])) / math.sqrt(ea * eb) if ea and eb else 1.0
+            if s > rho:
+                rho, b = s, p
+        if b < 0:
+            continue
+        for o, c in zip(out, ch):
+            o.extend(c[pos:a])
+            o.extend(_speech_join(c[a:a + w], c[b:b + w], max(0.0, min(1.0, rho))))
+        pos = b + w
+    for o, c in zip(out, ch):
+        o.extend(c[pos:])
+    return out
+
+
+def wav_speech_speed(wav_bytes, audio_pct=100, pause_v=0, skip=False):
+    """A finished line at Audio Speed and Pause Speed: its pauses first, then the whole, so a pause gets both. Its rate and
+    channels stay. Returned as it came with everything off, and where it is no 16-bit WAV."""
+    if audio_pct == 100 and not pause_v and not skip:
+        return wav_bytes
+    got = speech_wav_in(wav_bytes) if wav_bytes else None
+    if not got:
+        return wav_bytes
+    ch, sr = got
+    if pause_v or skip:
+        ch = speech_set_pauses(ch, sr, pause_v, skip)
+    if audio_pct != 100:
+        ch = speech_fit(ch, sr, audio_pct)
+    return speech_wav_out(ch, sr)
+
+
+def speech_speed_say(audio_pct, pause_v, skip):
+    """What was done, as the terminal's stretch line names it - the page reads the Audio Speed's figure from it."""
+    return ", ".join(x for x in ("%+d%% audio speed" % (audio_pct - 100) if audio_pct != 100 else "",
+                                 "pauses skipped" if skip else "%+d%% pause speed" % pause_v if pause_v else "") if x)
+
+
+def tts_line_finish(wav_bytes, cfg):
+    """What a line's audio goes through after the engine made it: its speed (items 15 and 16), then the Voice Cleaner (item 17) -
+    spoken lines and thoughts alike: (the bytes to serve, [the terminal's lines for it], the seconds it took). A step that fails
+    leaves the line as it was."""
+    st, rows, t0 = (cfg or {}).get("settings", {}) or {}, [], time.monotonic()
+    pct, pv, skip = tts_audio_speed(st), tts_pause_speed(st), tts_pause_skip(st)
+    out = wav_bytes
+    if pct != 100 or pv or skip:
+        try:
+            out = wav_speech_speed(wav_bytes, pct, pv, skip)
+        except Exception as x:
+            log_error("tts", "a line's speed was not changed: %s" % log_scrub(str(x))[:160])
+        rows.append("   %-9s%6.0f ms   (%s)" % ("stretch:", (time.monotonic() - t0) * 1000.0, speech_speed_say(pct, pv, skip)))
+    out, row = tts_line_clean(out, cfg)
+    return out, rows + ([row] if row else []), (time.monotonic() - t0) if rows or row else 0.0
 
 
 def tts_acpp_spec_dirs(cfg=None):
@@ -68730,9 +70879,13 @@ def tts_launch_banner(cfg, args, uuid_=""):
         lines.append("  gpu    %s" % (uuid_ or "(not pinned - every visible card)"))
     _wa, _ga = asr_place(cfg)
     if _wa == "card":
-        lines.append("  asr    on %s (%s) - device 1" % (gpu_label(_ga), (_ga or {}).get("uuid") or "?"))
+        lines.append("  asr    on %s (%s) - device %d" % (gpu_label(_ga), (_ga or {}).get("uuid") or "?", audio_device(cfg, (_wa, _ga))))
     elif _wa == "cpu":
         lines.append("  asr    on the CPU - its own server on :%d" % asr_server_port(cfg))
+    _wl, _gl = line_clean_place(cfg)
+    if _wl != "none":
+        lines.append("  lines  cleaned by %s on %s" % (line_cleaner(cfg)[0]["label"], "the CPU - a server of its own on :%d" % (tts_server_port(cfg) + 1) if _wl == "cpu"
+                                                       else "%s - device %d" % (gpu_label(_gl), audio_device(cfg, (_wl, _gl))) if _wl == "card" else "the TTS's own card"))
     v = tts_vram_line(uuid_, "  vram  ")
     if v:
         lines.append(v)
@@ -68832,14 +70985,17 @@ _TTS_LOAD_RX = re.compile(r"\] (\S+)\.weights\.upload_progress ([0-9.]+)|\] serv
 # THE TTS SERVER'S LOG, THINNED (v3.98 patch36): the reader the server's output is piped through - a program of its own,
 # run by the panel's Python with -I, so the log is written whether or not the panel is there. It leaves out audio.cpp's
 # [TRACE lines - the tensors of every line it speaks - but those the panel reads the load from (_TTS_LOAD_RX) and any
-# that speaks of an error, a failure or a warning, and the two [SERVER_HTTP_DEBUG] lines of each /health ask. Every
-# other line is written as it came, at once.
+# that speaks of an error, a failure or a warning, its [TIMING lines - each step of every line, 2.9 of a session's 3.6 MiB -
+# but the weight buffers' sizes, which tts_loaded_record reads (v3.99 patch3, item 4), and the two [SERVER_HTTP_DEBUG]
+# lines of each /health ask. Every other line is written as it came, at once.
 ACPP_LOG_THIN_SRC = """import re, sys
 keep = re.compile(%r)
 said = re.compile(rb"(?i)error|fail|warn")
 out = open(sys.argv[1], "ab", buffering=0)
 for raw in sys.stdin.buffer:
     if raw.startswith(b"[TRACE ") and not keep.search(raw[:400]) and not said.search(raw[:400]):
+        continue
+    if raw.startswith(b"[TIMING ") and b".buffer_" not in raw[:400] and not keep.search(raw[:400]) and not said.search(raw[:400]):
         continue
     if raw.startswith(b"[SERVER_HTTP_DEBUG]") and b" path=/health " in raw[:200]:
         continue
@@ -69159,6 +71315,17 @@ def song_model_path(pack, cfg=None):
     return os.path.join(root, os.path.basename(str(st.get(pack.get("setting", "songModel")) or pack["path"])))
 
 
+def song_mem_level(cfg):
+    """The Memory saver's level: 0, 1 or 2 - "on", its value before v3.99 patch3, is 1."""
+    v = str(((cfg or {}).get("settings", {}) or {}).get("songMemSaver") or "off").strip().lower()
+    return {"on": 1, "1": 1, "2": 2}.get(v, 0)
+
+
+def song_mem_levels(pack, cfg=None):
+    """Whether the installed audio.cpp takes the pack's memory saver by level - its own spec's word."""
+    return bool(pack.get("memLevel")) and pack["memLevel"] in tts_spec_names(pack["fam"], "session", cfg)
+
+
 def song_acpp_config(cfg=None):
     """The server.json the song server starts with: one model, task gen, offline.
     A directory package's chosen mix is named component by component through the
@@ -69177,8 +71344,11 @@ def song_acpp_config(cfg=None):
         # one-file mix is the model itself and takes none (v3.98 patch44)
         entry["session_options"] = dict(zip(pack["mix_options"], mix["files"]))
     if pack.get("memSaver"):                 # ACE Music's Memory saver, on the model field (v3.98 patch55, item 4)
-        entry.setdefault("session_options", {})[pack["memSaver"]] = (
-            "true" if str((cfg.get("settings", {}) or {}).get("songMemSaver") or "") == "on" else "false")
+        _lv13 = song_mem_level(cfg)
+        if song_mem_levels(pack, cfg):       # by level where the build's spec names one, never both (v3.99 patch3, item 13)
+            entry.setdefault("session_options", {})[pack["memSaver"].split(".")[0] + "." + pack["memLevel"]] = str(_lv13)
+        else:
+            entry.setdefault("session_options", {})[pack["memSaver"]] = "true" if _lv13 else "false"
     models = [entry]
     # the second model, when its package is here - pinned to its own task (patch30) - and of the Voice Converters the one
     # chosen alone: one is all a song is re-sung with, and each holds its card's memory (v3.98 patch14)
@@ -73294,20 +75464,28 @@ ASR_PROC = {"proc": None, "pid": None}
 
 
 def asr_cpu_config(cfg):
-    """server.json for the recogniser alone, on the CPU (item 20)."""
-    st = cfg.get("settings", {}) or {}
-    a = asr_chosen(cfg)
-    return json.dumps({"host": "127.0.0.1", "port": asr_server_port(cfg), "backend": "cpu", "device": 0,
-                       "threads": cpu_info()["cores"],
-                       "models": [{"id": "asr", "family": a[0]["fam"], "path": a[1].replace("\\", "/"), "task": "asr",
-                                   "mode": "offline", "busy_timeout_ms": 30000,
-                                   "default_request_options": asr_request_options(a[0], st)}]}, indent=2)
+    """server.json for what runs on the CPU beside a TTS on a card: the recogniser (item 20), the lines' cleaner (v3.99 patch3)."""
+    st, models = cfg.get("settings", {}) or {}, []
+    if asr_place(cfg)[0] == "cpu":
+        a = asr_chosen(cfg)
+        models.append({"id": "asr", "family": a[0]["fam"], "path": a[1].replace("\\", "/"), "task": "asr",
+                       "mode": "offline", "busy_timeout_ms": 30000, "default_request_options": asr_request_options(a[0], st)})
+    if line_clean_place(cfg)[0] == "cpu":
+        models.append(clean_entry(LINE_CLEAN_ID, *line_cleaner(cfg)))
+    return json.dumps({"host": "127.0.0.1", "port": tts_server_port(cfg) + 1, "backend": "cpu", "device": 0,
+                       "threads": cpu_info()["cores"], "models": models}, indent=2)
+
+
+def audio_on_cpu(cfg):
+    """What runs in the CPU server beside the TTS's, by name - [] for no such server."""
+    return [n for n, p in (("Audio Transcription", asr_place(cfg)), ("Voice Cleaner", line_clean_place(cfg))) if p[0] == "cpu"]
 
 
 def asr_cpu_start(cfg, exe, env):
-    """The CPU recogniser's server, beside a TTS server the panel started - its cards hidden, its log of its own, ended
-    with the panel (job_take)."""
-    if asr_place(cfg)[0] != "cpu" or (ASR_PROC.get("proc") and ASR_PROC["proc"].poll() is None):
+    """The CPU server beside a TTS server the panel started - the recogniser's and the cleaner's when either is placed there - its cards
+    hidden, its log of its own, ended with the panel (job_take)."""
+    who = " and ".join(audio_on_cpu(cfg))
+    if not who or (ASR_PROC.get("proc") and ASR_PROC["proc"].poll() is None):
         return
     cfgp = os.path.join(log_dir(cfg), "tts-asr-server.json")          # its own config and log, both of the TTS's category
     try:
@@ -73325,9 +75503,9 @@ def asr_cpu_start(cfg, exe, env):
         logf.close()
         job_take(p)
         ASR_PROC.update(proc=p, pid=p.pid)
-        stack_event("tts", "\u25B6 Audio Transcription on the CPU - its own server on :%d (pid %s)" % (asr_server_port(cfg), p.pid))
+        stack_event("tts", "\u25B6 %s on the CPU - a server of its own on :%d (pid %s)" % (who, tts_server_port(cfg) + 1, p.pid))
     except Exception as ex:
-        log_error("tts", "Audio Transcription's CPU server did not start: %s" % ex)
+        log_error("tts", "%s's CPU server did not start: %s" % (who, ex))
 
 
 def asr_cpu_stop():
@@ -73589,8 +75767,8 @@ def _api_tts_server(body, _retry=False):
             return _api_tts_server(body, _retry=True)
         if _rung == "clean":
             _ACPP_NO_CLEAN[0] = acpp_build_key(cfg)
-            stack_event("tts", "\u26A0\uFE0F exited at once - retrying without the Voice Sample Cleaner (this build exited with it "
-                        "loaded; samples are not cleaned until audio.cpp is updated)")
+            stack_event("tts", "\u26A0\uFE0F exited at once - retrying without the cleaners and the voice check (this build exited with one "
+                        "loaded; samples and lines are not cleaned until audio.cpp is updated)")
             return _api_tts_server(body, _retry=True)
         if _rung == "asr":
             # one rung further down: a build that never heard of the recogniser's family exits
@@ -73612,11 +75790,15 @@ def _api_tts_server(body, _retry=False):
     TTS_PROC["adopted"] = False
     # what it serves: the request asks for this until it is restarted (v3.97 patch7)
     try:                                      # the cleaning steps it loaded (v3.98 patch25)
-        _cl25 = [m["id"][len("clean-"):] for m in json.loads(_cf17).get("models") or [] if m.get("task") == "s2s"]
+        _ms25 = json.loads(_cf17).get("models") or []
+        _cl25 = [m["id"][len("clean-"):] for m in _ms25 if str(m.get("id") or "").startswith("clean-")]
     except (ValueError, KeyError, TypeError):
-        _cl25 = []
+        _ms25, _cl25 = [], []
     TTS_PROC["run"] = {"id": st.get("ttsAcppModelId") or "higgs", "file": str(st.get("ttsAcppModel") or ""),
-                       "fam": str(st.get("ttsAcppFamily") or "higgs_audio_tts"), "clean": _cl25}
+                       "fam": str(st.get("ttsAcppFamily") or "higgs_audio_tts"), "clean": _cl25,
+                       # the lines' cleaner and the voice check it loaded (v3.99 patch3) - the cleaner on the CPU in the server beside it
+                       "line": line_clean_sig(cfg) if any(m.get("id") == LINE_CLEAN_ID for m in _ms25) or line_clean_place(cfg)[0] == "cpu" else "",
+                       "check": next((m.get("family") for m in _ms25 if m.get("id") == VOICE_CHECK_ID), None)}
     tts_own_write(p.pid, port, exe, TTS_PROC["run"])   # so a restarted panel still knows (patch5)
     tts_clock_hold(uuid_ if be == "cuda" else "",       # a CPU run has no card to hold, a Vulkan one no nvidia-smi
                    dict(st, ttsGpuClockHold=_TTS_OPT_CLOCK[0]) if _TTS_OPT_CLOCK[0] else st)   # an Optimizer side's own (item 23)
@@ -73682,6 +75864,8 @@ LOG_CATS = (
      r"^repeats\.jsonl$|^repeat-report_.*\.md$"),
     ("scene", "\U0001F632 Scene Reactions", "each reading of a scene and what became of its lines (Server > Host > Scene Reactions > Overview)",
      r"^scene\.jsonl$"),
+    ("mind", "\U0001F64B On Their Mind", "each reading of a character and what became of what was on their mind (Server > Host > On Their Mind > Overview)",
+     r"^mind\.jsonl$"),
     ("packed", "\U0001F5DC Packed logs", "sessions saved as one archive", r"\.7z$"),
     ("other", "\U0001F4C4 Other", "anything else in the log folder", r""),
 )
@@ -73740,27 +75924,134 @@ def session_hours(sess):
     return hit[1]
 
 
-VIEWER_EST_HTML = 500 << 10         # the viewer's page inside the archive, about
-VIEWER_EST_PAY, VIEWER_EST_XZ, VIEWER_EST_FEED = 0.04, 0.65, 0.15      # of a session's requests and replies - plain, sealed; of its terminals' logs
+VIEWER_EST_HTML = 700 << 10         # the viewer's page inside the archive, about
 
 
-def viewer_estimate(sess):
-    """About how large a session's file for the viewer will be, without its pictures, from its files' sizes alone -
-    nothing is opened. Measured on a 14-hour session: its prompts repeat each other line for line, and a file holds
-    each line once."""
-    n = 0.0
-    for p in sess["paths"]:
+# WHAT A SESSION'S FILE WILL HOLD, PART BY PART (v3.99 patch3, item 8; the owner, 21 Dec 23:09: "expandable tree symbols and more
+# details what gets added (size of each)"): counted from the session's logs on a thread of its own, once a size of them; the sizes
+# are about - each log's share of the file, measured on five sessions of 14 to 21 December - until the file is made, whose own
+# blocks then say them
+VIEWER_EST = {"req": 0.035, "main": 0.36, "spoken": 0.15, "think": 0.22, "vision": 0.20, "jev": 0.045, "rep": 0.04, "sre": 0.17, "otm": 0.17}
+_VIEWER_PARTS_OF = {}                           # a session's name -> (its files' sizes, the parts or None while counted)
+_VIEWER_SPOKEN = "\u3030\ufe0f".encode("utf-8")
+
+
+def _viewer_count(sess, ld):
+    def size(p):
         try:
-            b = os.path.basename(p)
-            if b.endswith("_payloads.jsonl"):
-                n += os.path.getsize(p) * VIEWER_EST_PAY
-            elif b.endswith("_payloads.jsonl" + PAY_XZ):
-                n += os.path.getsize(p) * VIEWER_EST_XZ
-            elif b.endswith(("_dashboard.log", "_thinking.log", "_audio.log", "_tts.log")):
-                n += os.path.getsize(p) * VIEWER_EST_FEED
+            return os.path.getsize(p) if p else 0
         except OSError:
+            return 0
+
+    def lines(p):
+        if not p:
+            return []
+        try:
+            with open(p, "rb") as f:
+                return [l for l in f if l.strip()]
+        except OSError:
+            return []
+    names = {str(s.get("port") or ""): str(s.get("label") or s.get("id") or "").split(":")[0].strip() for s in load_config_cached().get("slots", []) or []}
+    by, pay = {}, _viewer_file(sess, ("_payloads.jsonl",)) or next((p[:-len(PAY_XZ)] for p in sess["paths"] if p.endswith("_payloads.jsonl" + PAY_XZ)), None)
+    if pay:
+        try:
+            with pay_open(pay) as f:
+                for ln in f:
+                    m = _VIEWER_SERVER_RX.search(ln[:400])
+                    c = by.setdefault(m.group(1).decode("ascii", "replace") if m else "", [0, 0])
+                    c[0] += 1
+                    c[1] += len(ln)
+        except (OSError, ValueError):
             pass
-    return int(n)
+    req = sorted(([names.get(k) or (("port " + k) if k else "other"), n, int(b * VIEWER_EST["req"])] for k, (n, b) in by.items()), key=lambda r: r[0])
+    said = lines(_viewer_file(sess, ("_audio.log", "_tts.log")))
+    spoken = [l for l in said if _VIEWER_SPOKEN in l and b"(thought): " not in l]
+    said_b = sum(map(len, spoken)) * VIEWER_EST["spoken"]             # they are in the main feed's pages: its share holds theirs
+    feeds = [["Main feed", 0, max(0, size(_viewer_file(sess, ("_dashboard.log",))) * VIEWER_EST["main"] - said_b)], ["Spoken lines", len(spoken), said_b],
+             ["Thinking", 0, size(_viewer_file(sess, ("_thinking.log",))) * VIEWER_EST["think"]],
+             ["Vision", 0, size(_viewer_file(sess, ("_vision.log",))) * VIEWER_EST["vision"]]]
+    feeds = [[a, n, int(b)] for a, n, b in feeds if b]
+    # (JEV Diagnostics' and the repeat watch's records are kept by counts of their own - no session's files, LOG_KEPT_RX)
+    kept = [os.path.join(ld, "%s_%s.jsonl" % (sess["key"], n)) for n in ("targets-player", "targets-npc", "repeats")]
+    tgt, rep = kept[:2], kept[2]
+    scenes = [(t, _viewer_file(sess, (T["journal"][2:],))) for t, T in SCENE_TOOLS.items()]
+
+    def repeats():
+        n = 0
+        for l in lines(rep):
+            try:
+                r = json.loads(l)
+                n += 1 if r.get("line") or r.get("thought") else 0
+            except (ValueError, AttributeError):
+                pass                # a torn line at the file's end
+        return n
+    pics = {}
+    for _n, p in session_pictures(ld, sess["key"]):
+        c = pics.setdefault(os.path.basename(p).split("-")[0], [0, 0])
+        c[0] += 1
+        c[1] += size(p)
+    kinds = [[lab, pics[k][0], pics[k][1]] for k, lab in PIC_KINDS if k in pics]
+    out = [("req", sum(r[1] for r in req), sum(r[2] for r in req), req if len(req) > 1 else []), ("term", len(feeds), sum(r[2] for r in feeds), feeds),
+           ("jev", sum(len(lines(p)) for p in tgt), int(sum(map(size, tgt)) * VIEWER_EST["jev"]), []),
+           ("rep", repeats(), int(size(rep) * VIEWER_EST["rep"]), []),
+           *[(t, sum(1 for l in lines(p) if b'"k": "read"' in l), int(size(p) * VIEWER_EST[t]), []) for t, p in scenes],
+           ("pic", sum(r[1] for r in kinds), sum(r[2] for r in kinds), kinds)]
+    return [{"id": a, "n": n, "b": b, "kids": k} for a, n, b, k in out]
+
+
+_VIEWER_SERVER_RX = re.compile(rb'"server": "([^"]*)"')
+VIEWER_BLOCKS = (("tail|dashboard", "term", "Main feed"), ("tail|thinking", "term", "Thinking"), ("tail|vision", "term", "Vision"),
+                 ("diag", "jev", ""), ("rep", "rep", ""), ("sre", "sre", ""), ("otm", "otm", ""), ("pic|", "pic", ""))
+
+
+def viewer_made_parts(W, whole):
+    """A made file's parts by its own blocks: {part: bytes, "term|<feed>": bytes}, together the file's own size (whole); the text
+    the pages share is counted to the page that brought each piece of it, the file's own head to its records."""
+    out = {}
+
+    def add(name, n):
+        part, feed = next(((p, f) for pre, p, f in VIEWER_BLOCKS if name.startswith(pre)), ("req", ""))
+        for k in [part] + (["term|" + feed] if feed else []):
+            out[k] = out.get(k, 0) + n
+    shared = sum(n for name, _k, _at, n in W.blocks if name.startswith("pieces|"))
+    for name, _k, _at, n in W.blocks:
+        if not name.startswith("pieces|"):
+            add(name, n)
+    chars = sum(W.new.values())
+    for name, n in W.new.items():
+        add(name, shared * n / chars)
+    out = {k: int(round(v)) for k, v in out.items()}
+    out["req"] = whole - sum(v for k, v in out.items() if k != "req" and "|" not in k)
+    return out
+
+
+def api_logs_viewer(body=None):
+    """The viewer's window: what each ticked session's file will hold ({"id", "n", "b", "kids": [[name, how many, bytes]]}), None
+    while it is counted. Host only, as Save."""
+    ld = log_dir()
+    want, out = [str(x) for x in ((body or {}).get("sessions") or [])][:SAVE_SESSIONS_MAX], {}
+    for s in log_sessions(ld):
+        if s["name"] not in want:
+            continue
+        try:
+            sig = (sum(os.path.getsize(p) for p in s["paths"] if os.path.isfile(p)), pics_size(s["key"], ld))
+        except OSError:
+            sig = None
+        hit = _VIEWER_PARTS_OF.get(s["name"])
+        # the running session's logs grow: what was counted stands while it is counted again, at most every 20 s
+        if not hit or (hit[0] != sig and hit[1] is not None and time.time() - hit[2] > 20):
+            _VIEWER_PARTS_OF[s["name"]] = hit = (sig, hit[1] if hit else None, time.time())
+
+            def count(s=s, sig=sig):
+                try:
+                    got = _viewer_count(s, ld)
+                except Exception as x:
+                    log_error("viewer", "a session's parts could not be counted: %s" % log_scrub(str(x))[:160])
+                    got = []
+                _VIEWER_PARTS_OF[s["name"]] = (sig, got, time.time())
+            threading.Thread(target=count, daemon=True, name="viewer-parts").start()
+        out[s["name"]] = hit[1]
+    return {"parts": out}
 
 
 def api_logs(want=""):
@@ -73790,9 +76081,9 @@ def api_logs(want=""):
                          "logSize": _hub_gb(log_sz), "picsSize": _hub_gb(pb),
                          "current": s["name"] == cur,
                          # the list of sessions (v3.98 patch38): when it was last written, its hours with play in them,
-                         # its bytes, its pictures', and about what its file for the viewer will be
+                         # its bytes and its pictures'
                          "until": time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(last)) if last else "",
-                         "hours": session_hours(s), "bytes": sz, "pics": pb, "viewer": viewer_estimate(s)})
+                         "hours": session_hours(s), "bytes": sz, "pics": pb})
     named = {s["name"]: s for s in sess}
     shown = "" if want == "~" else want if want in named else cur
     paths = (named.get(shown) or {}).get("paths") or [] if shown else \
@@ -73832,7 +76123,7 @@ def api_logs(want=""):
 # background into a temporary file outside the log folder, sent once as a download, then removed. Host only: the logs
 # are not masked for a viewer.
 import lzma as _lzma
-SAVE7Z = {"busy": False, "done": 0, "total": 0, "bytes": 0, "file": "", "name": "", "err": "", "say": ""}
+SAVE7Z = {"busy": False, "done": 0, "total": 0, "bytes": 0, "file": "", "name": "", "err": "", "say": "", "parts": None}
 SAVE_SESSIONS_MAX = 50                                   # sessions one archive takes: as many as the page keeps
 _SAVE7Z_LOCK = threading.Lock()
 SAVE7Z_SKIP = ("pwsh-check.ps1", "tts-identity.log")   # a check's scratch script; the old shared ledger (item 4)
@@ -74195,6 +76486,8 @@ BASALT_ENG_PARTS = (
     ("embVram", 1.0, re.compile(r"\bits first \d+ rows in VRAM \(([\d.]+) MiB\)")),
     ("compute", 1.0, re.compile(r"\bverify: window up to \d+ tokens, ([\d.]+) MiB of device buffers")),
     ("ramExperts", 1024.0, re.compile(r"\bresident RAM mode: ([\d.]+) GiB of experts in RAM")),
+    ("vramPct", 1.0, re.compile(r"\bexperts live in VRAM [\d.]+ GiB \(([\d.]+)%\)")),           # (v3.99 patch3, item 22)
+    ("reserveLowered", 1.0, re.compile(r"\bleaves too few slots on this card .*?: a (\d+) MiB reserve instead")),
     ("checkpoints", 1.0, re.compile(r"\bcheckpoint pool: .*?([\d.]+) MiB page-locked")),
     ("embRam", 1.0, re.compile(r"\btoken embedding \S+ in mapped host memory \(([\d.]+) MiB")),
     ("embRam", 1024.0, re.compile(r"\bembedding ([\d.]+) GiB in RAM")),
@@ -74446,7 +76739,7 @@ def api_logs_save(body=None):
             fd, out = tempfile.mkstemp(prefix="pandorum-logs-", suffix="." + _fmt)
             os.close(fd)
             _what = "viewer" if isinstance(_view, dict) else "pictures" if _pics else "logs"
-            SAVE7Z.update(busy=True, done=0, total=len(paths), bytes=0, file="", err="", say="",
+            SAVE7Z.update(busy=True, done=0, total=len(paths), bytes=0, file="", err="", say="", parts=None,
                           name="PandorumLLM-%s-%s.%s" % (_what, _sel[0]["key"] if _one else "%d-sessions" % len(_sel), _fmt))
 
             def _run():
@@ -74466,7 +76759,7 @@ def api_logs_save(body=None):
                             _k60[0] += 1
                             if _k60[0] % 50 == 0 or _k60[0] == _n60:
                                 with _SAVE7Z_LOCK:
-                                    SAVE7Z.update(say="checking the installs - file %d of %d" % (_k60[0], _n60))
+                                    SAVE7Z.update(say="checking the installed programs - file %d of %d (not the session's files)" % (_k60[0], _n60))
                         try:
                             _v60 = receipts_check(full=True, step=_rs60, said=False)
                         except Exception as _x60:
@@ -74478,12 +76771,15 @@ def api_logs_save(body=None):
                         def _say(done, total, text):
                             with _SAVE7Z_LOCK:
                                 SAVE7Z.update(done=done, total=total or 1, say=text)
-                        items = viewer_pack(_sel, ld, _view, made, _say)
+                        _sz8 = {}
+                        items = viewer_pack(_sel, ld, _view, made, _say, _sz8)
                         with _SAVE7Z_LOCK:
                             SAVE7Z.update(done=0, total=len(items), bytes=0, say="writing the archive")
                     (savezip_write if _fmt == "zip" else save7z_write)(out, items, ld, _step)
+                    if isinstance(_view, dict):         # a session's file is packed already: the rest of the archive is its page
+                        _sz8["html"] = max(0, os.path.getsize(out) - sum(os.path.getsize(p) for p in made))
                     with _SAVE7Z_LOCK:
-                        SAVE7Z.update(busy=False, file=out, say="")
+                        SAVE7Z.update(busy=False, file=out, say="", parts=_sz8 if isinstance(_view, dict) else None)
                 except Exception as e:
                     try:
                         os.remove(out)
@@ -74502,7 +76798,7 @@ def api_logs_save(body=None):
             _size = os.path.getsize(SAVE7Z["file"]) if SAVE7Z["file"] else 0
         except OSError:
             _size = 0
-        return dict({k: SAVE7Z[k] for k in ("busy", "done", "total", "bytes", "name", "err", "say")}, ready=bool(SAVE7Z["file"]), size=_size)
+        return dict({k: SAVE7Z[k] for k in ("busy", "done", "total", "bytes", "name", "err", "say", "parts")}, ready=bool(SAVE7Z["file"]), size=_size)
 
 
 def save7z_take():
@@ -74516,7 +76812,7 @@ def save7z_take():
 # ---------------------------------------------------------------- THE SESSION VIEWER (v3.98 patch38)
 # The owner, 3 and 4 Dec: a session he can hand to someone - or open on his phone - and read as the panel shows it: the
 # Proxy terminal with its rows and chips, the Payload viewer, the Thinking terminal, JEV Diagnostics, Repeat Watch,
-# Scene Reactions' Overview. ONE HTML WITH NO SESSION IN IT, and a file a session, added by its button or dropped on
+# Scene Reactions' Overview and On Their Mind's. ONE HTML WITH NO SESSION IN IT, and a file a session, added by its button or dropped on
 # it. THE VIEWER IS THE PANEL'S OWN PAGE - not a second set of painters: viewer_html is page_html with a policy in its
 # head by which the browser refuses every connection, and a flag the page's script reads before anything else; with
 # the flag, the script answers its own requests from the loaded file. So what a page draws there is what it draws here.
@@ -74530,7 +76826,7 @@ VIEWER_HTML = "PandorumLLM-viewer.html"
 VIEWER_FLAG = "__PLS_VIEWER"
 VIEWER_CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; "
               "connect-src 'none'; form-action 'none'; base-uri 'none'")
-VIEWER_PARTS = (("term", "Proxy Terminal"), ("jev", "JEV Diagnostics"), ("rep", "Repeat Watch"), ("sre", "Scene Reactions"))
+VIEWER_PARTS = (("term", "Proxy Terminal"), ("jev", "JEV Diagnostics"), ("rep", "Repeat Watch"), ("sre", "Scene Reactions"), ("otm", "On Their Mind"))
 PLS_MAGIC = b"PLS1\n"
 PLS_VERSION = 1
 PLS_KEY = "$L"                      # a folded text: {"$L": [first piece, how many, ...]}
@@ -74589,6 +76885,7 @@ class _Pls:
         self.f = open(path, "wb")
         self.f.write(PLS_MAGIC)
         self.blocks, self.pieces, self.ids, self.pend, self.pend_n, self.first = [], [], {}, [], 0, 0
+        self.part, self.new = "", {}                # the block being folded, and the shared text each brought, in characters
 
     def _put(self, name, kind, data):
         self.blocks.append([name, kind, self.f.tell(), len(data)])
@@ -74614,6 +76911,7 @@ class _Pls:
                     i = self.ids[piece] = len(self.ids)
                     self.pend.append(piece)
                     self.pend_n += len(piece)
+                    self.new[self.part] = self.new.get(self.part, 0) + len(piece)
                 if runs and runs[-2] + runs[-1] == i:
                     runs[-1] += 1
                 else:
@@ -74628,7 +76926,9 @@ class _Pls:
 
     def add(self, name, obj):
         """A block of JSON, its long texts folded."""
+        self.part = name
         self._put(name, "j", _pls_gz(json.dumps(self.fold(obj), separators=(",", ":")).encode("ascii")))
+        self.part = ""
         if self.pend_n >= PLS_BLOCK:
             self._flush()
 
@@ -74714,7 +77014,7 @@ def viewer_spoken(path, firsts):
     return out, sum(1 for i in keep if "〰️" in lines[i] and "(thought): " not in lines[i])
 
 
-def viewer_session(out, sess, ld, parts, pics=True, progress=None):
+def viewer_session(out, sess, ld, parts, pics=True, progress=None, sizes=None):
     """A session's .pls at out - what the viewer's pages ask, answered now by the panel's own functions and cleaned as
     Save cleans a log. parts: the pages it is for, of VIEWER_PARTS; the records are always in it, for every page's
     chips open one. Its header's counts."""
@@ -74850,8 +77150,9 @@ def viewer_session(out, sess, ld, parts, pics=True, progress=None):
                 v = repeat_view(k, ld)
                 if isinstance(v, dict):
                     W.add("repview|%s" % k, clean(v))
-        if "sre" in parts:
-            W.add("sre", clean(dict(sre_overview(key, ld), ok=True, session=key)))
+        for t, T in SCENE_TOOLS.items():
+            if t in parts:
+                W.add(t, clean(dict(T["overview"](key, ld), ok=True, session=key)))
         # the pictures its records name, as they are
         if pics:
             for name, p in session_pictures(ld, key):
@@ -74874,6 +77175,8 @@ def viewer_session(out, sess, ld, parts, pics=True, progress=None):
                                "settings": {k: v for k, v in (st.get("settings") or {}).items() if VIEWER_SETTING_RX.match(k)}})
     finally:
         W.close(head)
+    if sizes is not None:
+        sizes[sess["name"]] = viewer_made_parts(W, os.path.getsize(out))       # what its window says once it is made (v3.99 patch3, item 8)
     return head["counts"]
 
 
@@ -74884,7 +77187,7 @@ def viewer_routing(routing):
             for s in routing if isinstance(s, dict)] if isinstance(routing, list) else []
 
 
-def viewer_pack(sessions, ld, view, made, say=None):
+def viewer_pack(sessions, ld, view, made, say=None, sizes=None):
     """The viewer's archive's items: the HTML, and a .pls a session - each written beside the archive first (its path
     is added to `made`, for the caller to remove). say(done, total, text): which session and how far, for Save's own
     progress - the caller's, which holds its lock: nothing here takes one."""
@@ -74900,7 +77203,7 @@ def viewer_pack(sessions, ld, view, made, say=None):
         def step(read, total, recs, _n=n):
             say(read, total, "packing session %d of %d - %s records" % (_n, len(sessions), format(recs, ",")))
         say(0, 1, "packing session %d of %d" % (n, len(sessions)))
-        viewer_session(p, s, ld, parts, view.get("pics") is not False, step)
+        viewer_session(p, s, ld, parts, view.get("pics") is not False, step, sizes)
         items.append(("session-%s.pls" % s["key"], p))
     return items
 
@@ -75288,7 +77591,7 @@ def spoken_keep(l):
     had the step run on past the spoken line's own figure. It wears a plain wave: no spoken line to the splice. AND ITS
     STRETCH (v3.98 patch59, item 9; the owner, 19 Dec: "everything seemed to work except for speed indicator on TTS"): the
     Audio Speed line under a realtime line - "stretch: N ms (+N% audio speed)" - which the page's tag is read from."""
-    return ("\u3030\ufe0f" in l or "x realtime" in l or "hold:" in l or "% audio speed)" in l
+    return ("\u3030\ufe0f" in l or "x realtime" in l or "hold:" in l or "% audio speed" in l
             or ("\U0001F4AD" in l and ("(thought): " in l or "Thought voiced" in l)) or PLAYER_ORDER_MARK in l
             or l.startswith(SEAM_MARK))
 
@@ -75492,7 +77795,7 @@ def _tail_read(body):
                             "at least once)" % TTS_SERVER_LOG_NAME, "file": ""}
         if kind == "ptipme":
             return {"text": "(nothing yet - this fills in once one of the panel's own model jobs or scripts has "
-                            "run: PTI, PME, SRE, a calibration question, Repeat Watch, Scene Reactions)", "file": ""}
+                            "run: PTI, PME, SRE, OTM, a calibration question, Repeat Watch, Scene Reactions, On Their Mind)", "file": ""}
         return {"text": "(no log file yet - hit [Launch] first, or check the log folder in [Setup])", "file": ""}
     def _tail_of(p, cap=131072):
         if pay_part(p):                 # (v3.98 patch36)
@@ -77023,10 +79326,13 @@ WATCH_MARKS = (
     ("empty", "\u2b1c", "an empty reply: the model stopped by its own stop token"),
     ("token", "\U0001F9E9", "a template token written into the reply - SkyrimNet received it as text"),
     ("slow", "\U0001F422", "tokens a second, alone at the server - under half this server's usual"),
+    ("ckpt", "\U0001F3C1", "the checkpoint pool is off on this server: the prompt's checkpoint was saved before the reply began - as long as the "
+     "panel's warm-ups took longer without the pool than with it. Without a number, only one of the two was measured on this PC yet. The row's prompt speed is without it"),
     # Scene Reactions (v3.98 patch33): not a report of the setup, but a mark of the same kind on the same row
     ("react", "\U0001F632", "Scene Reactions: this request carried the character's reaction line - click SRE for the reading "
      "that wrote it. Carried to the next request: SkyrimNet cancelled this one before its reply, so the line was not used "
      "here and went with the speaker's next request"),
+    ("mind", "\U0001F64B", "On Their Mind: this request carried what weighs on the character - click OTM for the reading that found it"),
 )
 
 
@@ -77261,7 +79567,6 @@ def watch_reply(rt, fin, said, think, inp, out, timings, ms, cancel):
         except (TypeError, ValueError, ZeroDivisionError):
             n_pred, tps = 0, 0.0
         if n_pred >= WATCH_SLOW_TOKENS and tps > 0 and len(fin.get("infl") or ()) <= 1:      # alone at the server (the review)
-            basalt_speed_note(sid, tps, bool(lim.get("json")))     # a Basalt card's drafter speeds (v3.98 patch50, item 10)
             with _WATCH_LOCK:
                 dq = _WATCH["speed"].setdefault(str(rt.get("server")), collections.deque(maxlen=WATCH_SLOW_KEEP))
                 usual = sorted(dq)[len(dq) // 2] if len(dq) >= WATCH_SLOW_HAVE else 0.0
@@ -77531,10 +79836,10 @@ class ProxyManager:
                     "ovSamp": rt.get("_ovSamp") or {}}
                 if _lr36 or _lt36:
                     _rec["loop"] = _lr36 + _lt36
-                if sre and sre.get("text"):
-                    # the block Scene Reactions wrote into `req`, and where: the request less it is what SkyrimNet
-                    # sent (v3.98 patch33)
-                    _rec["sre"] = {"who": sre.get("who"), "text": sre["text"], "msg": sre.get("msg"), "at": sre.get("at")}
+                if sre:
+                    # the block Scene Reactions or On Their Mind wrote into `req`, whose, and where: the request less it is what
+                    # SkyrimNet sent (v3.98 patch33)
+                    _rec["sre"] = sre
                 if fl and fl.get("n"):
                     # Fresh Lines' version line, removed from `req` before the model, and where it stood (v3.98 patch37)
                     _rec["fl"] = {"version": fl.get("version"), "fields": fl.get("fields") or {}, "n": fl.get("n"),
@@ -77796,6 +80101,10 @@ class ProxyManager:
         # the count the server reported when there is one, the estimate when there
         # is not - met is right here and this line used to ignore it
         tn, tn_exact = think_tokens(think, met.get("think_n"))
+        # what its prompt waited for a checkpoint is no part of its reading speed: a mark of its own (v3.99 patch3, item 10)
+        _ck = basalt_ckpt_delay(str(rt.get("slotId") or "")) if fin is not None and not rt.get("direct") and pf and inp else None
+        if _ck and inp / float(pf) > 2 * _ck:
+            pf = inp / (inp / float(pf) - _ck)
         emoji = rt.get("emoji") or "\u2022"
         # a drilldown record wears its provider's title with the drill mark, so the
         # provider filter still owns it and the eye still knows whose traffic it is
@@ -77829,7 +80138,7 @@ class ProxyManager:
         pid = None
         if _req is not None:
             pid = self.pay_add(rt, _req, _resp, think, ms, inp, out, streaming,
-                               think_n=met.get("think_n"), sre=(fin or {}).get("sre"), fl=(fin or {}).get("fl"),
+                               think_n=met.get("think_n"), sre=scene_wrote((fin or {}).get("scene")), fl=(fin or {}).get("fl"),
                                think_tok=tn, think_exact=tn_exact, pid=_reserved)
             if rt.get("title") in SPEECH_TITLES:
                 for _spid, _swho, _miss in speech_live_close(pid, speaker, said):   # complete, as it left (p179)
@@ -77910,18 +80219,19 @@ class ProxyManager:
                 except Exception:
                     pass                # a row the watch cannot make is not the reply's problem
         _marks = []
+        if fin is not None and not rt.get("direct") and not cancel:
+            # its model's label (v3.99 patch3, item 9) - a typed decision is all prompt, over the request's own time
+            model_speed_note(rt, fin, timings if decision is None else {"prompt_n": inp, "prompt_ms": ms}, out, _ck)
         if fin is not None and not rt.get("direct"):
             # what this reply says of the setup: marks on its row, and said in the Server Terminal (v3.98 patch29;
             # marks, not rows, since v3.98 patch31)
             _marks = watch_reply(rt, fin, said, think, inp, out, timings, ms, cancel)
+            if _ck is not None:
+                _marks.append(watch_mark("ckpt", "%.3f s" % _ck if _ck else ""))
         if fin is not None and rt.get("title") in SPEECH_TITLES:
             fl_spoke(speaker, said, cancel)                   # Fresh Lines would write a block for them next (v3.98 patch37)
-        if fin is not None and fin.get("sre"):
-            _m33 = sre_done(fin["sre"], said, cancel, pid)    # the speaker's turn, and the line it carried spent (v3.98 patch46)
-            _marks = list(_marks) + ([_m33] if _m33 else [])
-            _s33 = sre_said(fin["sre"], said, cancel)
-            if _s33:
-                panel_script_line("react", _s33, ref_mark("dlg", pid))
+        if fin is not None and fin.get("scene"):
+            _marks = list(_marks) + scene_done(fin["scene"], said, cancel, pid)    # the speaker's turn, and the line it carried spent (v3.98 patch46)
         ld = log_dir()
         try:
             # THE ROW WEARS ITS ID: p184 lost every id to a misplaced elif and the
@@ -78290,7 +80600,7 @@ def _mk_handler(mgr, listen_port):
                 is_chat = True
                 try: wants_stream = bool(json.loads(body).get("stream"))
                 except Exception: pass
-            _sre33 = None                    # what Scene Reactions wrote into this request, if anything (v3.98 patch33)
+            _scene = None                    # what Scene Reactions or On Their Mind wrote into this request, if anything (v3.98 patch33, v3.99 patch3)
             _fl37 = None                     # Fresh Lines' version line, taken out of it (v3.98 patch37)
             if is_chat and body:
                 try:
@@ -78323,9 +80633,9 @@ def _mk_handler(mgr, listen_port):
                     # exception): the request is then what Fresh Lines 1.0.5 rendered
                     _fl37 = fl_strip(d)
                     fl_seen(d, _fl37, speaker)
-                    # Scene Reactions, while it is on: the speaker's waiting line, at the place the user chose
-                    # (v3.98 patch33). It answers None for every request it has nothing to do with, and never raises
-                    _sre33 = sre_request(d, rt, speaker)
+                    # Scene Reactions and On Their Mind, while they are on: the speaker's waiting line, at the place the user
+                    # chose (v3.98 patch33). None for every request they have nothing to do with; it never raises
+                    _scene = scene_request(d, rt, speaker)
                     player_order_read(d)              # the order the player's lines were said in (v3.98 patch50, item 3)
                     # WHAT IT ACTUALLY CHANGED, read by comparing the request
                     # before and after rather than by consulting the settings it
@@ -78380,8 +80690,8 @@ def _mk_handler(mgr, listen_port):
             # what the proxy has at this server now, this request among them - a reply's report reads it (v3.98 patch29)
             _wtok29, _winf29 = watch_enter(rt["server"], rt["title"]) if is_chat else (None, [])
             _fin29 = {"finish": "", "tools": False, "limit": _lim29, "infl": _winf29} if is_chat else None
-            if _fin29 is not None and _sre33:
-                _fin29["sre"] = _sre33       # the report spends the line and marks the row (v3.98 patch33)
+            if _fin29 is not None and _scene:
+                _fin29["scene"] = _scene     # the report spends the line and marks the row (v3.98 patch33)
             if _fin29 is not None and _fl37:
                 _fin29["fl"] = _fl37         # the record says the line was removed, and where it stood (v3.98 patch37)
             try:
@@ -78390,7 +80700,7 @@ def _mk_handler(mgr, listen_port):
                 except _ClientGone:
                     _s = time.monotonic() - t0
                     panel_log("[proxy] %s on :%d - SkyrimNet cancelled the request after %.1f s, before the first "
-                              "token; llama.cpp's work on it was stopped" % (rt["title"], listen_port, _s))
+                              "token; %s's work on it was stopped" % (rt["title"], listen_port, _s, engine_named(rt.get("slotId"))))
                     mgr.report_later(rt, "", None, None, round(_s * 1000), wait_ms, speaker=speaker, actor=actor,
                                      drill=drill, req_body=body, streaming=wants_stream,
                                      cancel={"stage": "before the first token", "s": round(_s, 1)}, fin=_fin29)
@@ -78484,8 +80794,8 @@ def _mk_handler(mgr, listen_port):
                                 # the ledger kept a half-fed ghost of the reply; the owner's
                                 # duplicated requests left one per exchange (p181)
                                 panel_log("[proxy] %s on :%d - SkyrimNet dropped the connection mid-reply "
-                                          "after %d chars (a cancel, or a duplicate request); llama.cpp's work on "
-                                          "it was stopped" % (rt["title"], listen_port, len("".join(said))))
+                                          "after %d chars (a cancel, or a duplicate request); %s's work on "
+                                          "it was stopped" % (rt["title"], listen_port, len("".join(said)), engine_named(rt.get("slotId"))))
                                 broke = True
                                 resp.close()        # at once: llama-server cancels on the closed connection (v3.98)
                                 break
@@ -79265,6 +81575,7 @@ REMOTE_READ_OK = {
     # in a browser on the game PC and the click plays THERE, on those speakers,
     # which is exactly where the TTS audio normally lands.
     "/api/tts-audio",
+    "/api/voice-lines", "/api/voice-line",      # the Voice Viewer: the same saved lines, played there, nothing changed (v3.99 patch3)
     # THE TTS AUDIO QUEUE'S LIST (v3.98 patch1): the lines the TTS terminal already shows a viewer, in order, with
     # what plays now - the reader on the game PC is the one who hears them
     "/api/tts-queue",
@@ -79340,7 +81651,7 @@ RELAY_AUDIO_READ = frozenset(("/api/tts-status", "/api/tts-models", "/api/tts-me
                               "/api/tts-audio-cache", "/api/tts-audio-takes", "/api/tts-audition",
                               "/api/song-status", "/api/song-tool-list", "/api/a2f-status", "/api/tail"))
 RELAY_TAIL_KINDS = REMOTE_TAIL_KINDS | {"ttscal"}           # the feeds those pages show
-RELAY_AUDIO_GET = frozenset(("/api/tts-audio", "/api/song-audio"))   # a sound played where it was clicked
+RELAY_AUDIO_GET = frozenset(("/api/tts-audio", "/api/song-audio", "/api/voice-lines", "/api/voice-line"))   # a sound played where it was clicked
 RELAY_AUDIO_POST = {"tts": frozenset(("/api/tts-server", "/api/tts-sampler", "/api/tts-param", "/api/asr-select", "/api/asr-family",
                                          "/api/tts-dict")),   # the Dictionary's suggestions, read where the transcripts are (v3.98 patch26)   # + the recogniser, by name (v3.98 patch17), its branch (patch18)
                     "sg": frozenset(("/api/song-server",)),
@@ -79361,7 +81672,8 @@ RELAY_AUDIO_KEYS = {
         "ttsThoughtDelayS", "ttsAuditionTarget", "ttsMoodEval", "ttsMoodHistory", "ttsMoodCount", "ttsMoodEvery",
         "ttsMoodPostpone", "ttsPtiTimeout", "ttsPmeTimeout", "ttsPtiBudget", "ttsPmeBudget", "ttsAsrMode",
         "ttsAsrLang", "ttsAsrItn", "ttsAsrHotwords", "ttsDict", "ttsDictIgnore", "ttsClean", "ttsAutoCal", "ttsAutoCalEvery", "ttsCalibThink", "ttsCalibThinkBudget",
-        "ttsFixedTokPerChar", "ttsSamplers", "ttsAudioSpeed", "ttsSpeechRate", "ttsCalTermOpen")),
+        "ttsFixedTokPerChar", "ttsSamplers", "ttsAudioSpeed", "ttsPauseSpeed", "ttsPauseSkip", "ttsLineCleaner", "ttsLineCleanFile", "ttsLineClean", "lineCleanGpuId",
+        "ttsVoiceCheck", "ttsVoiceCheckFam", "ttsVoiceCheckMin", "ttsSpeechRate", "ttsCalTermOpen")),
     "sg": frozenset(("songFamily", "songModel", "songMix", "songPort", "songGpuId", "songBridgeOn", "songBridgePort",
                      "songBridgeMime", "songBridgeVoice", "songMemSaver")),
     "lips": frozenset(("a2fPort", "a2fGpuId", "a2fCpu", "a2fAuto", "a2fHeld")),
@@ -80075,6 +82387,18 @@ class Handler(BaseHTTPRequestHandler):
             return
         elif u.path == "/api/tts-queue":
             self._send(200, "application/json", json.dumps(api_tts_queue(getattr(self, "_scope", "host"))))
+        elif u.path == "/api/voice-lines":              # the Voice Viewer's menu and one line of it (v3.99 patch3, item 18)
+            self._send(200, "application/json", json.dumps(voice_lines(parse_qs(u.query).get("ver", [""])[0])))
+        elif u.path == "/api/voice-line":
+            self._send(200, "application/json", json.dumps(voice_line(parse_qs(u.query))))
+        elif u.path == "/api/sample-track":             # a split sample's track, or its recording (item 11): the host's
+            _n3 = parse_qs(u.query).get("n", [""])[0]
+            _p3 = os.path.join(split_dir(), {"0": "source.wav", "1": "speaker_1.wav", "2": "speaker_2.wav"}.get(_n3, ""))
+            if os.path.isfile(_p3):
+                with open(_p3, "rb") as f:
+                    self._send(200, "audio/wav", f.read())
+            else:
+                self._send(404, "text/plain", "no such track")
         elif u.path == "/api/tts-audio":
             # replay a spoken line: the wav say_line named is still in the worker's
             # own out-dir until prune() rotates it - the click window IS the keep
@@ -80273,6 +82597,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/acpp-update": api_acpp_update,
             "/api/song-server": api_song_server, "/api/song-status": api_song_status, "/api/song-convert": api_song_convert, "/api/song-tool-list": api_song_tool_list, "/api/song-separate": api_song_separate,   # v3.80 patch2
             "/api/song-install": api_song_install,                                       # v3.80 patch3
+            "/api/sample-split": api_sample_split,                                       # two voices in a sample (v3.99 patch3)
             "/api/asr-install": api_asr_install,                                         # v3.98 patch17
             "/api/asr-select": api_asr_select,                                           # v3.98 patch17
             "/api/asr-family": api_asr_family,                                           # v3.98 patch18
@@ -80340,6 +82665,7 @@ class Handler(BaseHTTPRequestHandler):
             "/api/pwsh": api_pwsh, "/api/python": api_python,                    # the runtimes: check, install, update (v3.98 patch29)
             "/api/term-mark": api_term_mark,                                     # a terminal's Separator or Clear (v3.98 patch28)
             "/api/logs-save": api_logs_save,                                     # Save this session (v3.98 patch28)
+            "/api/logs-viewer": api_logs_viewer,                                 # its viewer's parts (v3.99 patch3)
             "/api/session-new": api_session_new,                                 # Begin a new session (v3.98 patch42)
             "/api/basalt-status": api_basalt_status, "/api/basalt-install": api_basalt_install,   # Basalt's page (v3.98 patch43)
             "/api/uninstall": api_uninstall,                                     # every engine's, runtime's and Python's (v3.98 patch59, item 18)
@@ -80817,7 +83143,18 @@ PAGE = """<!doctype html>
   .srxroll { margin-top:10px; background:#101317; border-radius:8px; padding:9px 12px; font-size:13px; line-height:1.8; }
   .srxbar { display:inline-block; height:7px; border-radius:4px; background:var(--acc); vertical-align:middle; margin-right:6px; }
   .srxbar.g { background:#4a505b; }
-  @media (max-width:700px) { .srxwho { grid-template-columns:1fr; gap:2px; } }
+  .srlabs { display:flex; flex-wrap:wrap; gap:6px; margin:9px 0 8px; }
+  .srlabs .tsl { margin:0; white-space:normal; height:auto; }
+  .srheld { margin-top:8px; }
+  .srord { padding:2px 16px 14px; font-size:13px; }
+  .srxoff { opacity:.45; pointer-events:none; }
+  .otask { align-items:center; }
+  .otasks .otask:first-child { border-top:0; }
+  .otst { display:flex; align-items:center; gap:8px; justify-content:flex-end; }
+  .otadd { gap:10px; flex-wrap:wrap; justify-content:flex-start; margin-top:10px; }
+  .otadd #otm-an { width:150px; }
+  .otadd #otm-at { flex:1 1 240px; min-width:0; }
+  @media (max-width:700px) { .srxwho { grid-template-columns:1fr; gap:2px; } .otst { justify-content:space-between; } }
   .pill.unknown { background:#242833; color:var(--dim); }
   .spd { color:var(--ok); font-size:12px; font-weight:600; font-family:Consolas,monospace; }
   .path { font-family:"Cascadia Mono",Consolas,monospace; font-size:12px; color:var(--acc);
@@ -82583,6 +84920,9 @@ PAGE = """<!doctype html>
   .tslno { color:var(--warn); text-shadow:0 0 6px rgba(234,179,8,.45); }
   /* the realtime figure, in the terminals' own ink for it - PAINT.quote (v3.97 patch8 hotfix2) */
   .tslrt { color:#f0c674; text-shadow:0 0 6px rgba(240,198,116,.45); }
+  /* the drafter inside a model's speed label (v3.99 patch3) */
+  .tsldr { display:inline-flex; align-items:center; height:11px; margin-left:5px; padding:0 4px; border-radius:4px; font-size:8px; line-height:1; letter-spacing:.03em;
+           background:rgba(224,95,216,.16); color:#f08be9; text-shadow:0 0 5px rgba(224,95,216,.6); }
   /* before the name, so it needs the margin on the other side */
   .tslarch { margin:0 7px 0 0; color:#c8a2ff;
              text-shadow:0 0 6px rgba(200,162,255,.45); }
@@ -82742,8 +85082,8 @@ PAGE = """<!doctype html>
   .hubbases.hubdec > .hubbase:not(.hubmode) { opacity:.45; }
   .hubbase-sub { font-size:11.5px; color:var(--dim); }
   .hubbase-repo { font-size:11.5px; color:var(--dim); font-family:Consolas, ui-monospace, monospace; overflow-wrap:anywhere; }
-  .wmarks { margin-left:10px; white-space:nowrap; }
-  .wmark { color:var(--dim); cursor:help; }
+  .wmarks { margin-left:3px; white-space:nowrap; }
+  .tend { vertical-align:1px; margin-left:9px; white-space:nowrap; cursor:help; }     /* a label at a row's end (v3.99 patch3) */
   /* "SRE" in a mark is a link: the pointer and a glow, as the panel's other links (v3.98 patch49, item 14; the owner:
      "instead of hoover glow effect, the mouse cursor gains a ?") - the mark's own hover text stays on the rest of it */
   .wmsre { cursor:pointer; transition:text-shadow .14s; }
@@ -83713,14 +86053,31 @@ body.tmaxidle #navfly { display: none; }
   tr.logsess { cursor:pointer; }
   tr.logsess:hover td { background:rgba(255,255,255,.035); }
   tr.logsess.on td { background:rgba(181,243,32,.07); }
-  .logvwtree { margin:10px 0; padding:10px 12px; background:#0d0f13; border-radius:8px; font-size:12.5px; line-height:1.6; white-space:pre; overflow:auto; }
-  .logvwbar { display:inline-block; width:120px; height:6px; border-radius:3px; background:var(--edge); overflow:hidden; flex-shrink:0; }
-  .logvwbar > span { display:block; height:100%; background:#4da3ff; }
+  /* the viewer's window: the archive as the model tree's rows (v3.99 patch3) */
+  .logvwtree { margin:10px 0 12px; padding:10px 14px; background:#0b0c0e; border-radius:10px; box-shadow:0 0 12px 2px #000; }
+  .logvwtree .hft-row > .hft-lead + * { background:#0b0c0e; font-variant-numeric:tabular-nums; min-width:64px; }
+  .logvwtree .hft-k { display:inline-flex; align-items:center; gap:6px; }
+  .logvwtree label { display:inline-flex; align-items:center; gap:8px; cursor:pointer; }
+  .logvwtree input { width:15px; height:15px; margin:0; accent-color:#4da3ff; }
+  .logvwfold { flex:0 0 auto; width:18px; height:28px; padding:0; margin-left:-4px; background:none; border:0; color:var(--acc); font-size:13px; line-height:28px;
+               text-shadow:0 0 6px var(--acc); }
+  button.logvwfold { cursor:pointer; }
+  .logvwcnt { color:var(--dim); font-size:12px; font-weight:400; }
+  .logvwkid .hft-k { font-weight:600; color:#c9d1dc; }
+  .logvwoff .hft-k, .logvwoff .hft-v { opacity:.45; }
+  .logvwbig { color:var(--warn); }
+  .logvwfmt { background:none; border:0; padding:5px 8px; font-size:13px; color:var(--dim); cursor:pointer; }
+  .logvwfmt.on { color:var(--acc); text-shadow:0 0 10px var(--acc); }
+  .logvwgo { color:var(--acc); font-size:15px; text-shadow:0 0 8px var(--acc), 0 0 18px var(--acc); }
+  .logvwgo:disabled { color:var(--dim); text-shadow:none; }
+  .logvwbar { height:6px; margin-top:12px; border-radius:3px; background:var(--edge); overflow:hidden; }
+  .logvwbar > span { display:block; height:100%; background:var(--acc); box-shadow:0 0 8px var(--acc); }
+  .logvwsaid { margin-top:8px; color:var(--dim); }
   /* THE SESSION VIEWER (v3.98 patch38): the page as a copy to look at - its own bar, four pages in the nav, and nothing
      of the panel's chrome that starts, stops or goes anywhere else */
   html.viewer header, html.viewer #navfly, html.viewer #stacklog, html.viewer #bootpane { display:none !important; }
   html.viewer nav > button:not(.vwp) { display:none !important; }
-  html.viewer main > div > .subtabs, html.viewer #pane-host > .subtabs, html.viewer #srepane > .subtabs { display:none !important; }
+  html.viewer main > div > .subtabs, html.viewer #pane-host > .subtabs, html.viewer #srepane > .subtabs, html.viewer #otmpane > .subtabs { display:none !important; }
   html.viewer #tsub-tts, html.viewer #tsub-ptipme, html.viewer #tsub-split { display:none !important; }   /* the Vision terminal is in a session's file (v3.98 patch45) */
   html.viewer .ddg-top, html.viewer [data-act="ddgCompile"], html.viewer [data-act="rpwCompile"] { display:none !important; }
   html.viewer.vwnone main > div:not(#vwempty), html.viewer:not(.vwnone) #vwempty { display:none !important; }
@@ -83825,11 +86182,31 @@ body.tmaxidle #navfly { display: none; }
   .logfmtmenu { position:absolute; top:calc(100% + 5px); right:0; z-index:450; min-width:146px;
                 background:#11151d; border:1px solid rgba(255,255,255,.16); border-radius:8px;
                 padding:5px; box-shadow:0 10px 28px rgba(0,0,0,.78); display:flex; flex-direction:column; gap:3px; }
-  .logfmtmenu.up { top:auto; bottom:calc(100% + 5px); left:0; right:auto; }
   .logfmtmenu button { width:100%; text-align:left; padding:6px 10px; font-size:12.5px; border-radius:6px;
                        background:transparent; border:0; color:var(--txt); cursor:pointer; white-space:nowrap; }
   .logfmtmenu button:hover { background:rgba(181,243,32,.14); color:var(--acc); }
-  #dpane-tts .calrow.ttsspdrow { gap:28px; }
+  /* Speech Speed one under another, the Voice Viewer (v3.99 patch3) */
+  .spcell { min-width:0; margin-bottom:16px; }
+  .sprow { display:flex; flex-wrap:wrap; align-items:center; gap:10px 22px; }
+  #tts-speed-ctl .tanimval { min-width:5.5ch; }
+  .sprow .swlab, .vcheckrow .swlab { margin:0; color:#eef2f7; }
+  .sprow .swlab .sw, .vcheckrow .swlab .sw { margin-right:12px; }
+  #dpane-tts .spcell > .selwrap { max-width:322px; }
+  .tanimrow.spoff { opacity:.45; }
+  .vvfield { padding:4px 16px 14px; }
+  .vvline { display:flex; align-items:center; gap:6px 14px; flex-wrap:wrap; margin-top:12px; font-size:13px; }
+  .vvline button[data-act] { background:none; border:0; box-shadow:none; color:var(--dim); cursor:pointer; padding:5px 8px; font-weight:600; font-size:13px; }
+  .vvline button.on { color:var(--acc); text-shadow:0 0 10px var(--acc); }
+  .vvline button:disabled { opacity:.5; cursor:default; }
+  .vvline .selwrap { width:330px; max-width:100%; }
+  .vvbtns { display:inline-flex; gap:4px; }
+  .vvline .vvbtns button[data-act] { padding:7px; line-height:0; color:var(--acc); filter:drop-shadow(0 0 5px var(--acc)); }
+  .vvline .vvbtns button[data-act]:disabled { color:var(--dim); filter:none; }
+  #vv-wave { display:block; width:100%; height:64px; margin-top:12px; cursor:pointer; }
+  #vv-say { color:var(--dim); font-size:13px; margin-top:8px; min-height:1.5em; font-variant-numeric:tabular-nums; }
+  .splitrow { display:flex; align-items:center; flex-wrap:wrap; gap:8px 12px; margin:10px 0; padding:8px 12px; border-radius:10px; background:#101318; }
+  .splitrow b { min-width:110px; } .splitrow audio { flex:1 1 220px; height:32px; min-width:0; }
+  .splitrow.best { box-shadow:0 0 11px -2px var(--ok); }
   /* a character's takes (v3.98 patch42): the columns apart, the page's rows, the chosen one marked */
   .actk2 { width:100%; border-collapse:collapse; font-size:13px; }
   .actk2 th { padding:6px 18px 8px 12px; text-align:left; font-weight:600; color:var(--dim); font-size:11.5px; letter-spacing:.06em;
@@ -83900,6 +86277,7 @@ body.tmaxidle #navfly { display: none; }
       <button id="ssub-dec" data-hostonly onclick="showSsub('dec')">JEV Diagnostics</button>
       <button id="ssub-rep" data-hostonly onclick="showSsub('rep')">Repeat Watch</button>
       <button id="ssub-sre" data-hostonly onclick="showSsub('sre')">Scene Reactions</button>
+      <button id="ssub-otm" data-hostonly onclick="showSsub('otm')">On Their Mind</button>
       <button id="ssub-ptm" data-hostonly onclick="showSsub('ptm')">Player Tags &amp; Mood</button>
     </div>
     <div class="row" id="srv-row" style="margin:-4px 0 10px">
@@ -83923,6 +86301,7 @@ body.tmaxidle #navfly { display: none; }
     <div id="pane-dec" style="display:none"><div id="decpane-diag"></div></div>
     <div id="pane-rep" style="display:none"><div id="reppane"></div></div>
     <div id="pane-sre" style="display:none"><div id="srepane"></div></div>
+    <div id="pane-otm" style="display:none"><div id="otmpane"></div></div>
     <div id="pane-ptm" style="display:none"><div id="ptmpane"></div></div>
     </div>
     <div id="pane-client" style="display:none"></div>
@@ -84159,7 +86538,8 @@ const VIEWER = !!window.__PLS_VIEWER;
 const VW = { sessions: [], cur: -1, page: "term", at: { dashboard: 0, thinking: 0, vision: 0 }, settings: {}, note: "", asked: {}, faults: [] };
 // a page: its id (the panel's VIEWER_PARTS), its name, the panel's own tab, its mark and its name on a narrow screen
 const VW_PAGES = [["term", "Proxy Terminal", "dashboard", "&#9636;", "Terminal"], ["jev", "JEV Diagnostics", "dec", "&#129517;", "JEV"],
-                  ["rep", "Repeat Watch", "rep", "&#128257;", "Repeat"], ["sre", "Scene Reactions", "sre", "&#128562;", "Scene"]];
+                  ["rep", "Repeat Watch", "rep", "&#128257;", "Repeat"], ["sre", "Scene Reactions", "sre", "&#128562;", "Scene"],
+                  ["otm", "On Their Mind", "otm", "&#128587;", "Mind"]];
 const VW_REFUSED = "This is a copy to look at: it reaches no panel, and nothing in it can be changed.";
 const VW_HOLDS = "A session file holds that session's prompts and replies in full. Folders, the Windows user name and LAN addresses were removed when it was made.";
 const VW_PIC_TYPES = { png: "image/png", jpg: "image/jpeg", webp: "image/webp", gif: "image/gif" };
@@ -84204,7 +86584,8 @@ async function vwAnswer(path, b) {
   if (S && path === "/api/repeats") return vwRepeats(S, b);
   if (S && path === "/api/scene-react") {
     const ses = [{ id: S.head.session, label: vwLabel(S), current: false }];
-    if (b.act === "overview") return (await vwValue(S, "sre")) || { error: vwNotPacked("Scene Reactions") };
+    const T = SRX_TOOLS[b.tool] || SRX_TOOLS.sre;
+    if (b.act === "overview") return (await vwValue(S, T.id)) || { error: vwNotPacked(T.name) };
     if (b.act === "state" || b.act === "poll") return { ok: true, session: S.head.session, sessions: ses, list: [], cfg: {}, status: {}, test: {} };
   }
   if (path === "/api/jev-tokens") return { error: "token counts are asked of the server that ran the model - a copy has none to ask" };
@@ -84456,7 +86837,8 @@ async function vwPick(i) {
   VW.at = { dashboard: Math.max(0, vwFeed(S, "dashboard").length - 1), thinking: Math.max(0, vwFeed(S, "thinking").length - 1),
             vision: Math.max(0, vwFeed(S, "vision").length - 1) };
   closeModal();
-  DDG.data = null; DDG.stale = true; RPW.data = null; RPW.stale = true; RPW.open = ""; SROV.data = null; SROV.session = S.head.session; SRX.data = null;
+  DDG.data = null; DDG.stale = true; RPW.data = null; RPW.stale = true; RPW.open = "";
+  Object.keys(SRX_TOOLS).forEach(function (k) { const T = SRX_TOOLS[k]; T.O.data = null; T.O.session = S.head.session; T.X.data = null; });
   vwPaint();
   await load();
   vwShow(S.head.parts.indexOf(VW.page) >= 0 ? VW.page : (S.head.parts[0] || "term"));
@@ -84464,7 +86846,7 @@ async function vwPick(i) {
 function vwShow(p) {
   VW.page = p;
   if (p === "term") { curDsub = "term"; if (curTsub !== "think") curTsub = "proxy"; showTab("dashboard"); }
-  else { curSsub = p === "jev" ? "dec" : p; SRX.page = "overview"; showTab("servers"); }
+  else { curSsub = p === "jev" ? "dec" : p; if (SRX_TOOLS[p]) SRX_TOOLS[p].X.page = "overview"; showTab("servers"); }
   vwPaint();
 }
 // a URL the page puts in an element - a player's src - goes the way its fetches go (v3.97 patch7)
@@ -84647,11 +87029,12 @@ const PERM_TREE = {
       "With a Remote IP set, each server's own port opens on the other PC too - passed through by the proxy to the same addresses the provider ports accept",
       "Restore default servers keeps the servers as it found them in servers-before-restore.json in the panel's folder first, for Revert the restore - no copy, no restore; every option that puts back defaults asks for Accept held five seconds",
       "A server card remembers its settings for each model it runs, per card and GPU, in the fleet's config",
-      "Scene Reactions keeps one file per SRE session - a player's - in its Scene Reactions folder in the panel's folder; a session is deleted only from its menu, the live one never",
+      "Scene Reactions and On Their Mind, each only while it is on and wired to a server: they read SkyrimNet's dialogue prompts as those pass, ask that server about them, and write one short block into the speaker's next prompt - and one hint into its own who-speaks-next question. Both keep one file per play session - a player's - in the Scene Reactions folder in the panel's folder; a session is deleted only from its menu, the live one never",
       "Performance Test: starts servers of its own on a card nothing else runs on - each on its own port, stopped by its pid, the next only once the card's memory is back - and keeps the newest 50 results in its Performance Test folder in the panel's folder; its engine bench runs llama-bench and basalt-bench as they ship, Basalt's row written in that folder, never in Basalt's own"]],
     ["AUDIO", [
       "TTS setup, writing its launcher, starting and stopping its server",
-      "Model installs - TTS, Song Generator, Audio Transcription and the Voice Sample Cleaner - from the internet, one download per page, pages side by side",
+      "Model installs - TTS, Song Generator, Audio Transcription, the audio cleaners, the two-voice splitter and the voice check - from the internet, one download per page, pages side by side",
+      "The cleaner of the spoken lines and the voice check, each only while it is on: run by audio.cpp beside the TTS on the card chosen, or on the CPU server below; a sample's first take is kept in Sample Vault beside it, so that a cleaning or a split can be undone",
       "Song Generator: its server, the song vault and the voice extractor",
       "Lip Sync: its server for the BFA Remote Bridge, and the import of your own BFA download into Models\\\\LipSync - an archive, a folder or files chosen on this PC or dropped on the page, read, never changed; nothing downloaded; with a Remote IP set its port takes the gaming PC's calls",
       "Clear TTS calibration data; revert TTS settings to defaults",
@@ -84668,7 +87051,7 @@ const PERM_TREE = {
       "Hub › Models › Basalt: reads huggingface.co only when you press Search - the lists, and a few KiB of a pack's header for its row; Download fetches a .basalt pack, checked against the sha256 Hugging Face publishes, into the Models Folder. Hub › Converter › Basalt: Install / Update fetches Basalt's own converter for your Basalt's version - tools/convert, the tools/ files it imports and data/draft-vocab - from Basalt's repository on github.com, each file checked against its git id, into basalt-convert in the panel's folder; it runs with Basalt's Python as it ships, writing the pack into the Models Folder; Get fetches a base's checkpoint and drafter into the Converter Work Folder, each file checked; Math check writes basalt-math-check.py in the panel's folder and runs it with Basalt's Python; the Converter keeps its page (bconv-state.json) and its Build History (bconv-history.json) in the Converter Work Folder; Quality check runs Basalt's own basalt-bench on the pack, against a reference you choose, on one card, held as a Build's - it reads Hugging Face's listing of Basalt's published references and a few KiB of each one's header while it is open, Get now downloads one, checked against its sha256, into quality-refs in the Converter Work Folder, and a reference you add is copied there; a checkpoint's tensors on the Build's map: their headers and config.json read, nothing written; Basalt's Python's Install and Update from its card too, as on Runtimes; a checkpoint selected on the Build page, and again at Build: its files' headers read by Basalt's own converter code in Basalt's Python - nothing written in the checkpoint; where convert.py needs it, a view of the checkpoint - basalt-view beside its folder, its files hard-linked, nothing copied, renamed or deleted, removed after the Build or the check; a file the index names beside the shards linked there under a shard's name; File: Explorer on the pack's folder, the pack selected - nothing moved or changed",
       "Hub's Untagged RP models: each maker on the Makers list asked for its own models too, on Search, each answer kept a while"]],
     ["ENGINES AND RUNTIMES", [
-      "TTS Samplers & Sampler Guide: reads model_specs/<family>.json inside your installed audio.cpp folder (read-only, no network); Audio Speed time-stretches finished WAV files locally in memory with Python's standard library",
+      "TTS Samplers & Sampler Guide: reads model_specs/<family>.json inside your installed audio.cpp folder (read-only, no network); Audio Speed and Pause Speed change finished lines locally in memory with Python's standard library",
       "Installing or updating llama.cpp and audio.cpp on Settings > Backend Engines: each build from github.com - its CUDA, Vulkan, ROCm, SYCL or CPU one - only while no server runs it; Uninstall deletes a build's folder, and llama.cpp's Python, a Basalt build or its Python and the CUDA 13 runtime in Basalt's folder theirs, each after a window that names what goes and its size, only while nothing runs on it - your models, launchers and settings stay",
       "Basalt on Settings > Backend Engines, each on its own button and only while no Basalt server runs: its release from github.com; its own Python inside its folder - python-build-standalone's CPython from github.com, checked against its release's SHA256SUMS - and the environment made from it (Basalt's Python, on Runtimes), with the packages Basalt's uv.lock pins, from PyPI's file host, each checked against the lock's sha256; the CUDA 13 runtime from llama.cpp's release on github.com when none is here; with Update the Converter with Basalt on, its converter - tools/convert, the tools/ files it imports and data/draft-vocab - for the same version in the same go. Each through a window that names what it fetches, its size and GitHub's sha256, and only that is installed. A Basalt server keeps a cache of its own under your user folder (.cache\\\\basalt) - Basalt's, not the panel's",
       "PowerShell 7 installed or updated as the panel's own copy, from github.com, beside any other on this PC - nothing of Windows' is changed",
@@ -85214,7 +87597,7 @@ function cacheGuideTabs() {
     + hgStep(2, "Checkpoints - on by default",
       table(["Setting", "Reference", "Basalt's default", "What it does"], [
         [Bd("Checkpoints a conversation keeps"), R("Basalt: checkpoint pool", "prompt-cache"), "6", "0 reads every prompt from the start"],
-        [Bd("Checkpoint pool (MiB)"), R("Basalt: checkpoint pool", "checkpoint-pool-mib"), "4096", "page-locked RAM all slots' checkpoints share; the oldest leaves first"],
+        [Bd("Checkpoint pool"), R("Basalt: checkpoint pool", "checkpoint-pool-mib"), "4096 MiB", "page-locked RAM all slots' checkpoints share; the oldest leaves first. The card's menu counts it in checkpoints"],
         [Bd("System prompt checkpoint (tokens)"), R("Basalt: checkpoint pool", "prompt-cache-root"), "2048", "a checkpoint at the end of a system prompt at least this long"]])
       + ugList(["A prompt that differs before its end goes back to the nearest checkpoint, not to the start."]))
     + hgStep(3, "Parked conversations in RAM " + P,
@@ -85871,16 +88254,17 @@ function renderPtGuide() {
     + hgStep(7, "History", "The newest 50 results are kept in the panel's Performance Test folder. Each mode's " + B("Result") + " menu lists its own, newest first, each opening as it was run; " + B("Compare with") + " lays an earlier one beside it.");
 }
 function showSsub(s) {
-  if (s === "host" || (FRAMED && (s === "client" || s === "launcher" || s === "dec" || s === "rep" || s === "sre" || s === "ptm"))) s = curHsub;
-  const host = s === "slots" || s === "inspect" || s === "stats" || s === "ptest" || s === "dec" || s === "rep" || s === "sre" || s === "ptm";
+  const own = ["slots", "inspect", "stats", "ptest", "dec", "rep", "sre", "otm", "ptm"], reads = own.slice(4);    // reads: the pages of the host's logs and scenes
+  if (s === "host" || (FRAMED && (s === "client" || s === "launcher" || reads.indexOf(s) >= 0))) s = curHsub;
+  const host = own.indexOf(s) >= 0;
   if (host) curHsub = s;
   curSsub = s;
   $("pane-host").style.display = host ? "" : "none";
   $("pane-client").style.display = s === "client" ? "" : "none";
   $("pane-launcher").style.display = s === "launcher" ? "" : "none";
-  $("srv-row").style.display = s === "dec" || s === "rep" || s === "sre" || s === "ptm" || s === "ptest" ? "none" : "";   // the server count is the servers' pages'
+  $("srv-row").style.display = reads.indexOf(s) >= 0 || s === "ptest" ? "none" : "";   // the server count is the servers' pages'
   $("srvterm-btnw").style.display = s === "slots" ? "" : "none";         // the Server Terminal's button, where it is (v3.98 patch25)
-  ["slots", "inspect", "stats", "ptest", "dec", "rep", "sre", "ptm"].forEach(function (x) {
+  own.forEach(function (x) {
     $("pane-" + x).style.display = s === x ? "" : "none";
     $("ssub-" + x).classList.toggle("on", s === x);
   });
@@ -85893,7 +88277,7 @@ function showSsub(s) {
   else if (s === "ptest") renderPerfTest(true);                   // Performance Test, read again on every visit (v3.98 patch45)
   else if (s === "dec") { DDG.stale = true; renderDecDiag(); }   // read the logs again on every visit (v3.91 patch1)
   else if (s === "rep") { RPW.stale = true; renderRepWatch(); }   // and the repeat watch's records (v3.98 patch4)
-  else if (s === "sre") renderSceneReact(true);                   // Scene Reactions reads its log again on every visit (v3.98 patch33)
+  else if (SRX_TOOLS[s]) renderSceneReact(true);                  // Scene Reactions and On Their Mind read their log again on every visit (v3.98 patch33)
   else if (s === "ptm") renderPlayerTags(true);                   // Player Tags & Mood (v3.98 patch34)
   else if (s === "inspect") renderSrvInspector();
   else if (s === "client") cliShow("srv");
@@ -86855,19 +89239,63 @@ const RPW_FORMS = [["thought", "thoughts"], ["to", "said to someone"], ["said", 
 // another field for the prompt itself"; 29 Nov: the intensity slider). The host's page: the remote view and a framed
 // page have none. Its settings are laid out as Player Mood Evaluation's are; its request is read as the Server Editor
 // shows a launcher. Everything it knows comes through one door, /api/scene-react.
-const SRX = { data: null, view: null, check: null, session: "", pid: null, sel: "", line: { notable: "", reaction: "" },
-              lineAuto: true, test: null, read: null, tried: null, running: "", err: "", busy: false, timer: null,
-              statusAt: 0, page: "overview" };
+// ON THEIR MIND'S PAGE IS LAID OUT AS THIS ONE (v3.99 patch3, item 20; the owner, 22 Dec 01:36: "similar to SRE layout and appearance"):
+// every function here serves both. SRT is the tool whose page is open, SRX and SROV what that page holds; SRX_TOOLS holds what
+// differs. An answer that comes after the page was changed is let go (srxCall).
+function srxNew() {
+  return { data: null, view: null, check: null, session: "", pid: null, sel: "", line: {}, lineAuto: true, test: null, read: null, tried: null,
+           running: "", now: "", err: "", busy: false, timer: null, statusAt: 0, page: "overview" };
+}
 // THE OVERVIEW (v3.98 patch37): a session's readings as cards, asked through the page's one door
-const SROV = { data: null, session: "", person: "", busy: false, at: 0, err: "", sre: "" };    // sre: the SRE session shown (v3.98 patch47)
+function srovNew() { return { data: null, session: "", person: "", busy: false, at: 0, err: "", sre: "", ask: {} }; }    // sre: the SRE session shown (v3.98 patch47)
+const SRX_TOOLS = {
+  sre: { id: "sre", name: "Scene Reactions", pane: "srepane", on: "sceneReact", read: "Read scene", X: srxNew(), O: srovNew(), session: "SRE session",
+         settings: function () { return srxSettingsHtml() + srxRollCardHtml(); }, card: srxOvCard, counts: srxOvCounts, asks: function () { return ""; }, answer: srxAnswerHtml,
+         status: srxReadBits, quiet: function (c) { return c.ordinary && !c.error; },
+         quietSay: function (n) { return srxNum(n) + " ordinary moment" + (n === 1 ? "" : "s"); }, quietEnd: "nothing given",
+         none: "No scene has been read in this session yet. Scene Reactions reads one when a Dialogue request passes while it is on.",
+         told: "people named", edits: {
+           srePrompt: ["Scene Reaction Evaluation prompt", "prompt", "<code>{intensity}</code> is the step&#39;s sentence to the reader. The answer is held to its JSON shape by the server "
+             + "whatever the wording asks for: the subject, how special it is, what stands out, and one sentence about the person named. An answer without a verdict counts as worth a remark."],
+           sreBlock: ["Reaction Block", "block", "<code>{notable}</code> is what stands out in the scene, <code>{reaction}</code> the character&#39;s own line - it must be "
+             + "there - and <code>{intensity}</code> the step&#39;s sentence to the speaker. A line with nothing to say is left out."],
+           sreHint: ["Roll-out hint", "hint", "<code>{notable}</code> is what stands out in the scene and <code>{names}</code> the people it stirs - it must be there. "
+             + "It is added to the end of the instructions of SkyrimNet&#39;s own speaker question."] },
+         fields: [["notable", "What Stands Out", "The {notable} of the line Try reply writes into the block. Read scene fills it in; you can write your own.", "one sentence, or empty", "1 1 320px"],
+                  ["reaction", "{who}'s Line", "The {reaction} of the line Try reply writes into the block: one sentence about this character. Read scene fills it in with the reader's answer for "
+                    + "them; you can write your own to try the block by hand.", "one sentence about {who}", "2 1 520px"]] },
+  otm: { id: "otm", name: "On Their Mind", pane: "otmpane", on: "otmOn", read: "Read mind", X: srxNew(), O: srovNew(), session: "Session",
+         settings: function () { return otmSettingsHtml() + otmFirstCardHtml(); }, card: otmCard, counts: otmCounts, asks: otmAsksHtml, answer: otmAnswerHtml,
+         status: otmReadBits, quiet: function (c) { return c.k === "same" || c.fate === "nothing"; },
+         quietSay: function (n) { return srxNum(n) + " turn" + (n === 1 ? "" : "s"); }, quietEnd: "nothing about them to speak of",
+         none: "Nobody has been read in this session yet. On Their Mind reads a character after their first reply while it is on, then when something about them changes.",
+         told: "", edits: {
+           otmPrompt: ["Reader Prompt", "prompt", "The answer is held to its JSON shape by the server whatever the wording asks for: the matter, its kind, its state, which request it answers, "
+             + "what this person would do, and one sentence about them."],
+           otmBlock: ["Mind Block", "block", "<code>{matter}</code> is what is on their mind, <code>{mind}</code> the sentence about them - it must be there - and <code>{asked}</code> "
+             + "what they were asked to tell. A line with nothing to say is left out."],
+           otmHint: ["The Hint", "hint", "<code>{matter}</code> is what is on their mind and <code>{name}</code> the character - it must be there. It is added to the end of the "
+             + "instructions of SkyrimNet&#39;s own speaker question."] },
+         fields: [["matter", "Matter", "The {matter} Try reply writes into the block. Read mind fills it in; you can write your own.", "one to three words", "0 1 220px"],
+                  ["mind", "On {who}'s Mind", "The {mind} Try reply writes into the block. Read mind fills it in; you can write your own.", "one sentence about {who}", "1 1 300px"]] } };
+let SRT = SRX_TOOLS.sre, SRX = SRT.X, SROV = SRT.O;
+// the page of one of the two opened: the other's box emptied - they share their fields' ids - and its test no longer asked after
+function srxUse(id) {
+  if (SRT.id === id) return;
+  if (SRX.timer) { clearInterval(SRX.timer); SRX.timer = null; }
+  const old = $(SRT.pane);
+  if (old) old.innerHTML = "";
+  SRT = SRX_TOOLS[id]; SRX = SRT.X; SROV = SRT.O;
+  if (SRX.running) SRX.timer = setInterval(srxPoll, 1000);
+}
 // THE RUNNING SESSION (v3.98 patch40): each answer names it. When it is not the one the page last saw - the panel was
 // restarted under an open page, as the owner's 6 Dec update did - Overview and Request go to it and the session list
 // is read again; a session picked by hand holds until then. True when the page moved.
 function srxRunning(r) {
   const now = String((r && r.running) || "");
   if (!now) return false;
-  const was = SRX.running || "";
-  SRX.running = now;
+  const was = SRX.now || "";
+  SRX.now = now;                             // not SRX.running, the test's: it greyed Read scene and Try reply (v3.99 patch3)
   if (!was || was === now) return false;
   SRX.gen = (SRX.gen || 0) + 1;              // an answer asked for before this is of the old session
   SROV.session = now; SROV.data = null;
@@ -86934,8 +89362,15 @@ function reqGoto(uid, line, wrap) {
 }
 function srxWrap() { return document.querySelector('[data-vsc-uid="srx"]'); }      // the request's editor box
 function srxLabel(t) { return '<span class="label" style="text-shadow:0 0 8px var(--acc);width:96px">' + esc(t) + '</span>'; }
-function srxVisible() { return curTab === "servers" && curSsub === "sre"; }
-function srxCall(body) { return post("/api/scene-react", body); }
+function srxVisible() { return curTab === "servers" && !!SRX_TOOLS[curSsub]; }
+function srxCall(body) {
+  const T = SRT;
+  return post("/api/scene-react", Object.assign({ tool: T.id }, body)).then(function (r) {
+    if (T === SRT) return r;
+    T.X.busy = T.O.busy = false;             // asked for the other page, which reads again when it is opened
+    return new Promise(function () {});
+  });
+}
 function srxNum(n) { return n == null ? "?" : Number(n).toLocaleString("en-US"); }
 function srxLoad() {
   if (SRX.busy) return;
@@ -86955,9 +89390,9 @@ function srxLoad() {
 }
 function srxView(extra) {
   const body = Object.assign({ act: "view", session: SRX.session, pid: SRX.pid,
-                               line: SRX.line.reaction ? SRX.line : null }, extra || {});
+                               line: SRX.line[SRT.fields[1][0]] ? SRX.line : null }, extra || {});
   return srxCall(body).then(function (r) {
-    if (!r || r.error) { uiAlert((r && r.error) || "the panel did not answer", "Scene Reactions"); return r; }
+    if (!r || r.error) { uiAlert((r && r.error) || "the panel did not answer", SRT.name); return r; }
     SRX.view = r.view; SRX.check = r.check; SRX.sel = "";
     srxPaint();
     return r;
@@ -86965,48 +89400,60 @@ function srxView(extra) {
 }
 function srxSave(key, value, then) {
   srxCall({ act: "save", key: key, value: value, session: SRX.session }).then(function (r) {
-    if (!r || r.error) { uiAlert((r && r.error) || "the panel did not answer", "Scene Reactions"); srxPaint(); return; }
+    if (!r || r.error) { uiAlert((r && r.error) || "the panel did not answer", SRT.name); srxPaint(); return; }
     SRX.data = r;
     if (then === "view" && SRX.pid != null) srxView(); else srxPaint();
   });
 }
-// a slider or the switch: the element's id is tts-<key>, as the sliders' builder names it
+// a menu or a slider: its key is the element's id behind "tts-", or the slider's own. What changes the request shown reads it again
 function srxSet(el) {
-  const key = String(el.id || "").replace("tts-", "");
+  const key = el.dataset.k || String(el.id || "").replace("tts-", "");
   if (key === "sreWay") return;                               // one way in so far: B is drawn, not chosen
-  srxSave(key, el.value, key === "sreIntensity" || key === "sreHistory" || key === "sreWording" ? "view" : "");
+  srxSave(key, el.value, ["sreIntensity", "sreHistory", "sreWording", "otmHistory"].indexOf(key) >= 0 ? "view" : "");
 }
+// a slider as the Audio page draws them (v3.99 patch3, item 20) - the value beside it follows the hand, a change is saved
+const SRX_RNG = {};
+function srxMin(n) { n = Number(n); return n < 60 ? n + " min" : (n % 60 ? Math.floor(n / 60) + " h " + n % 60 + " min" : n / 60 + " h"); }
+function srxSlider(key, label, lo, hi, step, val, tip, fmt) {
+  SRX_RNG[key] = { lo: lo, hi: hi, def: lo, fmt: fmt || String, save: "srxSet(this)" };
+  return ttsTitle(label, tip) + '<div class="row tanimrow" style="gap:10px">' + pctSliderRngHtml(key, Number(val), step, "srxSlide(this)", "", false, SRX_RNG[key]) + '</div>';
+}
+function srxSlide(el) { pctSliderSync("#" + SRT.pane, el.dataset.k, Number(el.value), Number(el.value), false, false, SRX_RNG[el.dataset.k]); }
 function srxPick(el) {
   if (el.id === "srx-session") { SRX.session = el.value; SRX.pid = null; SRX.view = null; SRX.test = null; srxLoad(); return; }
   SRX.pid = el.value; SRX.view = null; SRX.test = null; SRX.sel = "";
-  if (SRX.lineAuto) SRX.line = { notable: "", reaction: "" };
+  if (SRX.lineAuto) SRX.line = {};
   srxView();
 }
 function srxStatusHtml(st) {
   const p = st.place || {};
   if (!st.on) return '<span style="color:var(--dim)">Off: every request passes as SkyrimNet wrote it</span>';
   if (!st.wired)
-    return '<span style="color:var(--warn)">SRE is not wired to a server yet</span>'
-         + '<span style="color:var(--dim)">drag its box onto one in Live Network - until then no scene is read</span>';
+    return '<span style="color:var(--warn)">' + SRT.id.toUpperCase() + ' is not wired to a server yet</span>'
+         + '<span style="color:var(--dim)">drag its box onto one in Live Network - until then nothing is read</span>';
   if (p.n != null && p.n !== 1)
     return '<span style="color:var(--err)">&#10006; The insertion point is ' + (p.n ? "found " + p.n + " times" : "not") + ' in the Dialogue requests</span>'
          + '<span style="color:var(--dim)">in the last ' + srxNum(p.bad) + ' &middot; nothing is added until it is set again below</span>';
   let h = "";
-  if (st.busy) h += '<span style="color:var(--acc)">&#9679; Reading the scene</span>';
+  if (st.busy) h += '<span style="color:var(--acc)">&#9679; Reading</span>';
   else if (st.read) h += '<span style="color:var(--ok)">&#9679; Read ' + srxNum(st.read.ago) + ' s ago</span>';
-  else h += '<span style="color:var(--dim)">&#9675; No scene read yet - the first Dialogue request starts it</span>';
+  else h += '<span style="color:var(--dim)">&#9675; Nothing read yet - the first reply starts it</span>';
   const bits = [];
   if (st.read) {
     if (st.read.where) bits.push(esc(st.read.where));
     bits.push(esc(String(st.read.secs)) + " s on " + esc(String(st.read.server)));
-    bits.push(st.read.notable ? esc(st.read.notable) : "nothing stood out");
+    bits.push(SRT.status(st.read));
   }
   const w = st.waiting || [];
   bits.push(w.length ? w.length + " line" + (w.length === 1 ? "" : "s") + " waiting: " + esc(w.join(", ")) : "no line waiting");
-  if (st.spoken) bits.push(srxNum(st.spoken) + " spoken in this scene");
+  if (st.spoken) bits.push(srxNum(st.spoken) + " given in this play session");
   h += '<span style="color:var(--dim)">' + bits.join(" &middot; ") + '</span>';
   if (st.note) h += '<span style="color:var(--warn)">' + esc(st.note) + '</span>';
   return h;
+}
+function srxReadBits(r) {
+  const s = r.subject ? esc(r.subject) + ", " + esc(r.special) : "";
+  return r.notable ? esc(r.notable) : r.held ? s + " - held back" : s || "nothing stood out";
 }
 function srxOvLoad() {
   if (SROV.busy) return;
@@ -87020,7 +89467,7 @@ function srxOvLoad() {
     else { SROV.err = ""; SROV.data = r; SROV.session = r.session || ""; SROV.sre = (r.sre && r.sre.pick) || "";
            if (SRX.data && r.status) SRX.data.status = r.status; }
     // the live line and the menus drawn again when the sessions moved (v3.98 patch47), else the cards alone
-    const hdr = JSON.stringify([(r && r.sre) || null, SROV.session]);
+    const hdr = JSON.stringify([(r && r.sre) || null, SROV.session, (r && r.asks) || null]);
     if (SRX.page === "overview") { if ($("srxov-cards") && hdr === SROV.hdr) srxOvPaintCards(); else srxPaint(); }
     SROV.hdr = hdr;
   });
@@ -87043,6 +89490,7 @@ function srxFate(ln) {
     return srxDim("dropped") + (why ? " - the conversation ended at " + at + why : " - a new scene at " + at);
   }
   if (ln.fate === "left") return srxDim("not kept") + " - its conversation had ended when it was read";
+  if (ln.fate === "held") return srxDim("not given");
   return '<span style="color:var(--warn)">waiting</span> - has not spoken since';
 }
 // a reading's roll-out, in words: not its turn, waiting for a decision, or the hint and what the decision answered
@@ -87055,20 +89503,26 @@ function srxRollHtml(c) {
     return '<div class="srxroll">' + head + srxDim(open ? "- the hint waits for a speaker decision of SkyrimNet's that lists one of them."
       : "- no hint was written: no speaker decision listed one of them while their lines waited.") + '</div>';
   }
-  let s = '<div class="srxroll">' + head + srxDim("a hint in SkyrimNet's own &quot;who speaks next&quot; decision &middot; the "
-    + srxOrd(r.n) + " reading of every " + r.of) + "<br>" + srxDim(srxTime(h.at) + " - the hint named") + " " + esc((h.names || []).join(", ")) + " ";
-  if (h.failed) return s + srxDim("&middot;") + ' <span style="color:var(--warn)">the decision gave no answer</span> ' + srxJump(h.pid, "", "Request") + '</div>';
+  return '<div class="srxroll">' + head + srxDim("a hint in SkyrimNet's own &quot;who speaks next&quot; decision &middot; the "
+    + srxOrd(r.n) + " reading of every " + r.of) + "<br>" + srxHintHtml(h) + '</div>';
+}
+// what a hint named and what the decision answered - the roll-out's and Speaks First's
+function srxHintHtml(h) {
+  let s = srxDim(srxTime(h.at) + " - the hint named") + " " + esc((h.names || []).join(", ")) + " ";
+  if (h.failed) return s + srxDim("&middot;") + ' <span style="color:var(--warn)">the decision gave no answer</span> ' + srxJump(h.pid, "", "Request");
   s += srxDim("&middot; SkyrimNet's model then answered:") + " " + srxJump(h.pid, "jev", "JEV") + "<br>";
   (h.probs || []).forEach(function (p, i) {
     const w = Math.max(3, Math.round(120 * Number(p[1])));
     s += '<span class="srxbar' + (i ? " g" : "") + '" style="width:' + w + 'px"></span>'
        + (i ? srxDim(esc(String(p[0])) + " " + Number(p[1]).toFixed(2)) : esc(String(p[0])) + " " + srxDim(Number(p[1]).toFixed(2))) + "<br>";
   });
-  if (h.spoke) s += '<span style="color:var(--ok)">Taken up</span> - ' + esc(h.spoke) + " spoke at " + srxTime(h.spokeAt) + ", with their line.";
+  if (h.spoke) s += '<span style="color:var(--ok)">Taken up</span> - ' + esc(h.spoke) + " spoke at " + srxTime(h.spokeAt) + (SRT.id === "otm" ? ", with it on their mind." : ", with their line.");
   else if (h.taken) s += '<span style="color:var(--ok)">Chosen</span> - ' + srxDim("the speaker the model chose is one the hint named; their line has not been spoken yet.");
   else s += srxDim("Not taken up - the model chose otherwise.");
-  return s + '</div>';
+  return s;
 }
+function srxLab(kind, text, tip) { return '<span class="tsl tsl' + kind + '" title="' + esc(tip) + '">' + esc(text) + '</span>'; }
+function srxHeld(why) { return '<div class="srheld">' + srxDim("held back") + " - " + esc(why) + '</div>'; }
 function srxOvCard(c) {
   const lines = c.lines || [];
   if (c.carried)                                 // lines read in an earlier log session, carried into this one (v3.98 patch47)
@@ -87080,37 +89534,55 @@ function srxOvCard(c) {
     + (c.step ? '<span class="pill loading">' + esc(c.step) + '</span>' : "")
     + srxDim("read in " + esc(String(c.secs == null ? "?" : c.secs)) + " s" + (c.after ? " after " + esc(c.after) + "&#39;s " + (c.turn ? srxOrd(c.turn) + " reply" : "line") : ""))
     + srxJump(c.pid, "", "Request") + '</div>';
+  // the subject and the verdict (v3.99 patch3, item 19); a session read before them has neither
+  if (c.special && !c.error)
+    h += '<div class="srlabs">' + (c.subject ? srxLab("arch", c.subject, "the subject") : "") + (c.special === "outstanding"
+      ? srxLab("rt", c.special, "always given; the same subject again only when something about it changed")
+      : srxLab("size", c.special, "a subject once in the time set, and one such line in ten of a character's turns"))
+      + (c.changed ? srxLab("no", "changed: " + c.changed, "what is new about a subject they were told") : "") + '</div>';
+  if (c.held) return h + srxHeld(c.held) + '</div>';
   if (c.error) h += '<div class="srxsubj" style="color:var(--warn);font-weight:500">' + esc(c.error) + '</div>';
-  else if (!c.notable && !lines.length)
-    h += '<div class="srxsubj" style="color:var(--dim);font-weight:500">An ordinary moment - nothing those present could hardly overlook. No one named.</div>';
   else h += '<div class="srxsubj">' + esc(c.notable || "(no subject named)") + '</div>';
   lines.forEach(function (ln) {
     h += '<div class="srxwho"><div style="font-weight:600">' + esc(ln.who || "") + '</div><div>' + esc(ln.reaction || "") + '</div><div>' + srxFate(ln) + '</div></div>';
   });
   return h + srxRollHtml(c) + '</div>';
 }
+function srxOvCounts(n) {
+  return srxNum(n.readings) + " reading" + (n.readings === 1 ? "" : "s") + " in this session &middot; " + srxNum(n.ordinary) + " ordinary &middot; " + srxNum(n.held) + " held back &middot; "
+    + srxNum(n.lines) + " line" + (n.lines === 1 ? "" : "s") + ": " + srxNum(n.given) + " given to a reply, " + srxNum(n.replaced) + " replaced, "
+    + srxNum(n.dropped) + " dropped, " + srxNum(n.waiting) + " waiting &middot; roll-out: " + srxNum(n.hints) + " hint"
+    + (n.hints === 1 ? "" : "s") + " written, " + srxNum(n.taken) + " taken up";
+}
 function srxOvCountsHtml() {
   const n = (SROV.data || {}).counts;
-  if (!n) return "";
-  return srxNum(n.readings) + " reading" + (n.readings === 1 ? "" : "s") + " in this session &middot; " + srxNum(n.found) + " found something &middot; "
-    + srxNum(n.lines) + " line" + (n.lines === 1 ? "" : "s") + ": " + srxNum(n.given) + " given to a reply, " + srxNum(n.replaced) + " replaced, "
-    + srxNum(n.dropped) + " dropped when the conversation ended, " + srxNum(n.waiting) + " waiting &middot; roll-out: " + srxNum(n.hints) + " hint"
-    + (n.hints === 1 ? "" : "s") + " written, " + srxNum(n.taken) + " taken up";
+  return n ? SRT.counts(n) : "";
 }
 function srxOvCardsHtml() {
   if (SROV.err) return '<div class="hint" style="padding:10px;color:var(--err);width:auto">' + esc(SROV.err) + '</div>';
   if (!SROV.data) return '<div class="hint" style="padding:10px;width:auto">Reading the session&#39;s readings&#8230;</div>';
   const want = SROV.person.trim().toLowerCase();
   const cards = (SROV.data.cards || []).filter(function (c) {
-    return !want || (c.lines || []).some(function (l) { return String(l.who || "").toLowerCase().indexOf(want) >= 0; });
+    return !want || [c.who, c.after].concat((c.lines || []).map(function (l) { return l.who; })).some(function (n) { return String(n || "").toLowerCase().indexOf(want) >= 0; });
   });
   if (!cards.length) {
     const cur = ((SRX.data || {}).sessions || []).some(function (s) { return s.id === SROV.session && s.current; }) || !((SRX.data || {}).sessions || []).length;
     return '<div class="hint" style="padding:10px;width:auto">' + ((SROV.data.cards || []).length ? "No reading of this session names that person."
-      : cur ? "No scene has been read in this session yet. Scene Reactions reads one when a Dialogue request passes while it is on."
+      : cur ? SRT.none
             : "This session holds no record of its readings: none was read in it, or it was played before the readings were kept (v3.98 Beta patch37).") + '</div>';
   }
-  return cards.map(srxOvCard).join("");
+  // a stretch of readings with nothing to give is one quiet row (v3.99 patch3, item 19)
+  const out = [];
+  let run = [];
+  const flush = function () {
+    if (!run.length) return;
+    const n = run.reduce(function (k, c) { return k + (c.n || 1); }, 0), a = srxTime(run[run.length - 1].at).slice(0, 5), b = srxTime(run[0].to || run[0].at).slice(0, 5);
+    out.push('<div class="srord">' + srxDim(SRT.quietSay(n) + ", " + a + (a === b ? "" : " to " + b) + " - " + SRT.quietEnd) + '</div>');
+    run = [];
+  };
+  cards.forEach(function (c) { if (SRT.quiet(c)) run.push(c); else { flush(); out.push(SRT.card(c)); } });
+  flush();
+  return out.join("");
 }
 function srxOvPaintCards() {
   const a = $("srxov-cards"), b = $("srxov-counts");
@@ -87134,9 +89606,10 @@ function srxDay(at) {
 }
 function srxLiveHtml(ss, st, c) {
   const L = (ss.sessions || []).filter(function (s) { return s.id === ss.live; })[0];
-  const pills = VIEWER ? "" : '<span style="margin-left:auto"></span><span class="pill ' + (st.on && st.wired ? "serving" : "down") + '">' + (st.on ? (st.wired ? "SRE on" : "SRE not wired to a server") : "SRE off") + '</span>'
-    + '<span class="pill ' + (c.roll ? "serving" : "down") + '">' + (c.roll ? "Roll-out: " + srxEvery(c.rollEvery) : "Roll-out off") + '</span>';
-  if (!L) return '<div class="srelive">' + srxDim(ss.kept === false ? "SRE sessions are kept by the running panel." : "No SRE session yet - one begins when a dialogue prompt names the player while Scene Reactions is on.") + pills + '</div>';
+  const pills = VIEWER ? "" : '<span style="margin-left:auto"></span><span class="pill ' + (st.on && st.wired ? "serving" : "down") + '">' + SRT.id.toUpperCase() + (st.on ? (st.wired ? " on" : " not wired to a server") : " off") + '</span>'
+    + (SRT.id === "otm" ? '<span class="pill ' + (c.first ? "serving" : "down") + '">Speaks First ' + (c.first ? "on" : "off") + '</span>'
+      : '<span class="pill ' + (c.roll ? "serving" : "down") + '">' + (c.roll ? "Roll-out: " + srxEvery(c.rollEvery) : "Roll-out off") + '</span>');
+  if (!L) return '<div class="srelive">' + srxDim(ss.kept === false ? "Play sessions are kept by the running panel." : "No play session yet - one begins when a dialogue prompt names the player while " + SRT.name + " is on.") + pills + '</div>';
   const sw = ss.switched, t = sw ? srxTime(sw.at).slice(0, 5) : "";
   const note = !sw ? "" : sw.how === "named" ? "named " + t + " by the prompts" : sw.how === "new" ? (sw.player ? "new " + t + " - the prompts named " + esc(sw.player) : "new " + t)
     : sw.how === "chosen" ? "chosen " + t : "switched " + t + " - the prompts named " + esc(sw.player);
@@ -87159,11 +89632,11 @@ function srxOverviewHtml() {
     return '<option value="' + esc(s) + '"' + (s === SROV.session ? " selected" : "") + '>' + esc(srxStamp(s)) + '</option>';
   }).join("");
   return '<div class="card">' + srxLiveHtml(ss, st, c) + '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-start">'
-    + (sres ? srxDim("SRE session") + '<select class="txt srxsre" id="srxov-sre" data-delfn="srxSessDelete" onchange="srxOvSre(this)"' + (VIEWER ? " disabled" : "") + '>' + sres + '</select>' : "")
+    + (sres ? srxDim(SRT.session) + '<select class="txt srxsre" id="srxov-sre" data-delfn="srxSessDelete" onchange="srxOvSre(this)"' + (VIEWER ? " disabled" : "") + '>' + sres + '</select>' : "")
     + srxDim("Log session") + '<select class="txt" id="srxov-session" onchange="srxOvPick(this)">' + logs + '</select>'
     + srxDim("Person") + '<input class="txt" id="srxov-person" style="width:150px" placeholder="a name" value="'
     + esc(SROV.person) + '" oninput="srxOvPerson(this)"></div>'
-    + '<div id="srxov-counts" style="margin-top:8px;font-size:13px;color:var(--dim)">' + srxOvCountsHtml() + '</div></div>'
+    + '<div id="srxov-counts" style="margin-top:8px;font-size:13px;color:var(--dim)">' + srxOvCountsHtml() + '</div></div>' + SRT.asks()
     + '<div id="srxov-cards">' + srxOvCardsHtml() + '</div>';
 }
 // the menu's choice makes that session live (the owner, 5a: "whatever each session includes gets changed")
@@ -87180,9 +89653,9 @@ function srxSessDelete(id) {
   const ink = function (c, t, w) { return '<span style="color:' + c + (w ? ';font-weight:700' : '') + '">' + t + '</span>'; };
   const body = (s.player ? ink(SPK_MAG, esc(s.player), true) : ink("var(--warn)", "awaiting the name", true)) + " &middot; " + ink(PAINT.num, srxNum(s.readings))
     + " readings &middot; last played " + ink(PAINT.stamp, esc(srxDay(s.last))) + String.fromCharCode(10) + String.fromCharCode(10)
-    + ink("var(--err)", "Its file goes", true) + ": each NPC's given lines, its counts and any line still waiting. " + ink("var(--warn)", "It cannot be brought back.", true)
+    + ink("var(--err)", "Its file goes", true) + ": each NPC's given lines, what they were asked to tell, its counts and any line still waiting. " + ink("var(--warn)", "It cannot be brought back.", true)
     + String.fromCharCode(10) + String.fromCharCode(10) + "Its readings " + ink("var(--ok)", "stay", true) + " in the journals of the log sessions it was played in, packed with their logs.";
-  uiDialog({ titleHtml: "Delete SRE session " + '<span style="color:var(--acc);font-family:ui-monospace,Consolas,monospace;font-weight:700">' + esc(id) + "</span>?",
+  uiDialog({ titleHtml: "Delete " + (SRT.id === "sre" ? "SRE session " : "session ") + '<span style="color:var(--acc);font-family:ui-monospace,Consolas,monospace;font-weight:700">' + esc(id) + "</span>?",
              body: body, noEnter: true, buttons: [{ label: "Delete", value: true, danger: true }, { label: "Cancel", value: false, kind: "secondary" }] })
     .then(function (r) {
       if (!r || r.value !== true) return;
@@ -87197,23 +89670,18 @@ function srxOvPerson(el) { SROV.person = el.value; srxOvPaintCards(); }
 // SETTINGS' ROLL-OUT CARD (v3.98 patch37): the switch, how often, the way in, the hint's text, the block's wording
 function srxRollCardHtml() {
   const c = SRX.data.cfg, st = SRX.data.status;
-  const sel = function (id, opts, cur) {
-    return '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="tts-' + id + '" onchange="srxSet(this)">' + opts.map(function (o) {
-      return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? " selected" : "") + (o[2] ? " disabled" : "") + '>' + esc(o[1]) + '</option>';
-    }).join("") + '</select></div>';
-  };
   const every = [];
   for (let i = 1; i <= (c.rollMax || 10); i++) every.push([String(i), srxEvery(i)]);
   const roll = ttsTitle("Roll A Reaction Out", "After a reading that stirred someone, the next 'who speaks next' decision "
       + "SkyrimNet sends is told of it: the subject, the people it stirs, and that a person it stirs has a reason to speak now. "
       + "A hint is written only into a decision that lists one of those people as a speaker, and once a reading. The answer is the "
       + "decision model's own, passed on as it comes - nothing is held back or delayed. Off: every decision passes as SkyrimNet wrote it.")
-    + sel("sreRoll", [["off", "Off"], ["on", "On"]], c.roll ? "on" : "off");
+    + srxMenu("sreRoll", [["off", "Off"], ["on", "On"]], c.roll ? "on" : "off", 230);
   const often = ttsTitle("How Often", "Which readings get a hint: every reading that stirred someone, or only every 2nd to 10th of them.")
-    + sel("sreRollEvery", every, String(c.rollEvery));
+    + srxMenu("sreRollEvery", every, String(c.rollEvery), 185);
   const way = ttsTitle("The Way In", "A: the hint in SkyrimNet's own speaker decision - no mod, and it happens at SkyrimNet's next "
       + "ask. B: asking the game to have the character speak at once - not built yet.")
-    + sel("sreWay", [["a", "A - a hint in SkyrimNet's speaker decision"], ["b", "B - ask the game at once (not built yet)", true]], "a");
+    + srxMenu("sreWay", [["a", "A - a hint in SkyrimNet's speaker decision"], ["b", "B - ask the game at once (not built yet)", true]], "a", 325);
   const hint = ttsTitle("The Hint", "What the decision is told, added to its own instructions. {notable} is the subject and "
       + "{names} the people it stirs. Leave it empty for the built-in wording.")
     + '<div class="row" style="flex-wrap:nowrap"><button class="stop" data-act="srxEdit" data-key="sreHint">' + (c.ownHint ? "Edit (changed)" : "Edit") + '</button></div>';
@@ -87221,60 +89689,73 @@ function srxRollCardHtml() {
   const word = ttsTitle("Wording", "The last line of the block a character is given - the step's sentence to the speaker. "
       + "Stronger says what the reply opens with; As before only says how it shows. At " + (c.steps[c.intensity - 1] || "") + ": stronger - '"
       + lines[1] + "'; as before - '" + lines[0] + "'. Your own Reaction Block, if you wrote one, replaces both.")
-    + sel("sreWording", [["strong", "Stronger"], ["today", "As before"]], c.wording);
+    + srxMenu("sreWording", [["strong", "Stronger"], ["today", "As before"]], c.wording);
   return '<div class="card"><div class="row" style="gap:14px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-start">'
     + srxCell(roll, "0 1 240px") + srxCell(often, "0 0 190px") + srxCell(way, "0 1 330px") + srxCell(hint, "0 0 130px") + srxCell(word, "0 1 220px") + '</div>'
     + '<div class="hint" style="margin-top:14px;width:auto"><span style="color:' + (c.roll ? "var(--ok)" : "var(--dim)") + '">'
     + (c.roll ? "Roll-out on" : "Roll-out off") + '</span> &middot; ' + srxNum(st.hints || 0) + " hint" + (st.hints === 1 ? "" : "s") + " written, "
-    + srxNum(st.taken || 0) + " taken up since the panel started</div></div>";
+    + srxNum(st.taken || 0) + " taken up in this play session</div></div>";
 }
 function srxCell(h, flex) { return '<div style="flex:' + (flex || "0 1 240px") + ';min-width:150px">' + h + '</div>'; }
+function srxStatusRow(st) {
+  return '<div class="hint" id="srx-status" style="margin-top:16px;width:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap">' + srxStatusHtml(st) + '</div>';
+}
+function srxSecs(v) { return Number(v) ? v + " s" : "auto"; }
+function srxInto(c, tip) {
+  return ttsTitle("Given To", tip) + '<div class="row" style="flex-wrap:nowrap;gap:8px">' + (c.titles || []).map(function (t) {
+    const on = c.into.indexOf(t) >= 0;
+    return '<button class="chip" data-act="srxInto" data-title="' + esc(t) + '" aria-pressed="' + on + '" style="cursor:pointer;background:none;color:'
+      + (on ? "var(--ok)" : "var(--dim)") + ';border:1px solid ' + (on ? "var(--ok)" : "var(--edge)") + '">' + esc(t) + '</button>';
+  }).join("") + '</div>';
+}
+function srxEditBtn(title, key, own, tip) {
+  return ttsTitle(title, tip) + '<div class="row" style="flex-wrap:nowrap"><button class="stop" data-act="srxEdit" data-key="' + key + '">' + (own ? "Edit (changed)" : "Edit") + '</button></div>';
+}
+function srxMenu(id, opts, cur, w) {
+  return '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="tts-' + id + '" style="width:' + (w || 200) + 'px;min-width:0" onchange="srxSet(this)">' + opts.map(function (o) {
+    return '<option value="' + esc(o[0]) + '"' + (String(o[0]) === String(cur) ? " selected" : "") + (o[2] ? " disabled" : "") + '>' + esc(o[1]) + '</option>';
+  }).join("") + '</select></div>';
+}
 function srxSettingsHtml() {
   const c = SRX.data.cfg, st = SRX.data.status;
   const sw = ttsTitle("Scene Reactions", "After an NPC's reply, a model reads the scene in the background and names what they could "
       + "hardly overlook. Their next line is given it, as a block in their Dialogue prompt. "
       + "Off: every request passes as SkyrimNet wrote it. This is also SRE's power button in Live Network.")
-    + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="tts-sceneReact" onchange="srxSet(this)">'
-    + '<option value="off"' + (c.on ? "" : " selected") + '>Off</option><option value="on"' + (c.on ? " selected" : "") + '>On</option></select></div>';
-  const edit = function (title, key, own, tip) {
-    return ttsTitle(title, tip) + '<div class="row" style="flex-wrap:nowrap"><button class="stop" data-act="srxEdit" data-key="'
-      + key + '">' + (own ? "Edit (changed)" : "Edit") + '</button></div>';
-  };
-  const into = ttsTitle("Given To", "Which providers' dialogue prompts carry a character's line. A prompt is told apart by "
-      + "its own ## Task line, as Repeat Watch tells them: a thought or a summary on the same provider gets nothing.")
-    + '<div class="row" style="flex-wrap:nowrap;gap:8px">' + (c.titles || []).map(function (t) {
-        const on = c.into.indexOf(t) >= 0;
-        return '<button class="chip" data-act="srxInto" data-title="' + esc(t) + '" style="cursor:pointer;background:none;color:'
-          + (on ? "var(--ok)" : "var(--dim)") + ';border:1px solid ' + (on ? "var(--ok)" : "var(--edge)") + '">' + esc(t) + '</button>';
-      }).join("") + '</div>';
+    + srxMenu("sceneReact", [["off", "Off"], ["on", "On"]], c.on ? "on" : "off", 260);
+  const into = srxInto(c, "Which providers' dialogue prompts carry a character's line. A prompt is told apart by "
+      + "its own ## Task line, as Repeat Watch tells them: a thought or a summary on the same provider gets nothing.");
   let h = '<div class="card"><div class="row" style="gap:14px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-start">'
     + srxCell(sw, "0 1 300px")
-    + srxCell(edit("Reader Prompt", "srePrompt", c.ownPrompt, "What the reader is asked. Leave it empty for the built-in wording."), "0 0 150px")
-    + srxCell(edit("Reaction Block", "sreBlock", c.ownBlock, "The block a character's line is written into before it goes into "
+    + srxCell(srxEditBtn("Reader Prompt", "srePrompt", c.ownPrompt, "What the reader is asked. Leave it empty for the built-in wording."), "0 0 150px")
+    + srxCell(srxEditBtn("Reaction Block", "sreBlock", c.ownBlock, "The block a character's line is written into before it goes into "
         + "the prompt. {notable}, {reaction} and {intensity} are filled in."), "0 0 150px")
     + srxCell(into, "0 0 190px") + srxCell(ttsWiredBox("sre"), "1 1 260px") + '</div>'
     + '<div class="row" style="gap:14px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-start;margin-top:14px">'
-    + srxCell(moodSlider("sreEvery", "SRE Frequency", 1, 20, String(c.every), "An NPC's turns between readings, in a conversation: a "
+    + srxCell(srxSlider("sreEvery", "SRE Frequency", 1, 20, 1, c.every, "An NPC's turns between readings, in a conversation: a "
         + "reading for them after their first reply, then after every so many replies of theirs - at 3, after their 1st, 4th and 7th, so "
-        + "their 2nd, 5th and 8th lines carry one. A conversation ends after 3 minutes with no dialogue, or at another place.", "", { save: "srxSet(this)" }), "0 1 300px")
-    + srxCell(moodSlider("sreHistory", "Chat History", 0, 100, String(c.history), "How many of the latest turns the reader is "
-        + "given beside the scene's parts. What happened is sometimes only in what people said.", "", { save: "srxSet(this)" }), "0 1 300px")
-    + srxCell(moodSlider("sreTimeout", "Timeout", 0, 600, String(c.timeout || "0"), "Seconds SRE waits for its server before the "
-        + "scene goes unread this time. 0 is automatic: 60 s, or 300 s while it thinks.", "auto", { save: "srxSet(this)" }), "0 1 300px")
-    + srxCell(moodSlider("sreIntensity", "Reaction Intensity", 1, c.steps.length, String(c.intensity), "How strongly a reaction "
+        + "their 2nd, 5th and 8th lines carry one. A conversation ends after 3 minutes with no dialogue. Nothing new since "
+        + "their last reading: nobody is asked."), "0 1 300px")
+    + srxCell(ttsTitle("How Special", "What a moment must be to give a character a line. Ordinary moments never do.")
+        + srxMenu("sreSpecial", [["remark", "Also worth a remark"], ["out", "Outstanding only"]], c.special, 230), "0 1 300px")
+    + srxCell('<div' + (c.special === "out" ? ' class="srxoff"' : "") + '>' + srxSlider("sreAgain", "Same Subject Again After", 15, 240, 15, c.again, "How long a subject worth a remark, such as "
+        + "hunger, stays told for a character. An outstanding one returns only when something about it changed.", srxMin) + '</div>', "0 1 300px")
+    + srxCell(srxSlider("sreHistory", "Chat History", 0, 100, 1, c.history, "How many of the latest turns the reader is "
+        + "given beside the scene's parts. What happened is sometimes only in what people said."), "0 1 300px")
+    + srxCell(srxSlider("sreTimeout", "Timeout", 0, 600, 10, c.timeout || 0, "Seconds SRE waits for its server before the "
+        + "scene goes unread this time. Auto is 60 s, or 300 s while it thinks.", srxSecs), "0 1 300px")
+    + srxCell(srxSlider("sreIntensity", "Reaction Intensity", 1, c.steps.length, 1, c.intensity, "How strongly a reaction "
         + "is asked for, in " + c.steps.length + " steps: " + c.steps.join(", ") + ". " + c.steps[0] + " is as this character would "
         + "take it by their own nature; each step above asks for more, and the last sets character aside. It changes how strong a "
-        + "reaction is, not how often there is one. The model is given a sentence, never a number.", "", { save: "srxSet(this)", names: c.steps }), "0 1 300px")
+        + "reaction is, not how often there is one. The model is given a sentence, never a number.", function (v) { return c.steps[v - 1] || String(v); }), "0 1 300px")
     + (panelProvThinking("sre")
-        ? srxCell(moodSlider("sreBudget", "Thinking Budget", 100, 10000, String(c.budget || "3000"), "Tokens SRE may spend "
-            + "thinking before its answer, while Thinking is on at its provider card.", "", { save: "srxSet(this)" }), "0 1 300px") : "")
+        ? srxCell(srxSlider("sreBudget", "Thinking Budget", 100, 10000, 100, c.budget || 3000, "Tokens SRE may spend "
+            + "thinking before its answer, while Thinking is on at its provider card.", srxNum), "0 1 300px") : "")
     + '</div>';
   if (c.ownPrompt && !c.promptStep || c.ownBlock && !c.blockStep)
     h += '<div class="hint" style="margin-top:10px;width:auto;color:var(--warn)">Reaction Intensity does not reach your own '
        + (c.ownPrompt && !c.promptStep ? "Reader Prompt" : "") + (c.ownPrompt && !c.promptStep && c.ownBlock && !c.blockStep ? " and " : "")
        + (c.ownBlock && !c.blockStep ? "Reaction Block" : "") + ': there is no {intensity} in it</div>';
-  h += '<div class="hint" id="srx-status" style="margin-top:14px;width:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap">'
-     + srxStatusHtml(st) + '</div></div>';
+  h += srxStatusRow(st) + '</div>';
   return h;
 }
 // the request's text, painted: its bars dim, its headings as the Server Editor's comments, the insertion point amber,
@@ -87291,7 +89772,7 @@ function srxOutlineHtml() {
     + ttsTitle("Read By The Reader", "The request's own headings. A ticked part is what the reader is given of every dialogue "
         + "prompt - every part under that heading, from it to the next of its level. A heading that holds the speaker's or the "
         + "player's name is kept with a placeholder, so it fits every character. Click a heading's name to go to it.")
-    + '<div class="hint" style="width:auto;margin-top:2px">&asymp; ' + srxNum(v.reader.tokens) + ' tokens &middot; ' + srxNum(v.reader.names) + ' people named</div></div>';
+    + '<div class="hint" style="width:auto;margin-top:2px">&asymp; ' + srxNum(v.reader.tokens) + ' tokens &middot; ' + (SRT.told ? srxNum(v.reader.names) + " " + SRT.told : esc(v.who || "this character") + "&#39;s own parts") + '</div></div>';
   let was = "";
   v.heads.forEach(function (x) {
     if (x.msg !== was) {
@@ -87345,7 +89826,7 @@ function srxRefHtml() {
      + '<button class="' + (d.cfg.side === "after" ? "on" : "") + '" data-act="srxSide" data-side="after" '
      + 'title="the block goes on lines of its own after the line the piece ends in">After it</button></div>'
      + '<button class="stop" data-act="srxCheck" title="look for the insertion point in every dialogue prompt of this session - no model is run">Check</button>'
-     + '<button class="stop" data-act="srxRead"' + (SRX.running ? " disabled" : "") + ' title="ask the reader about this request&#39;s scene, now - nothing is kept or added to the game">Read scene</button>'
+     + '<button class="stop" data-act="srxRead"' + (SRX.running ? " disabled" : "") + ' title="ask the reader about this request, now - nothing is kept or added to the game">' + SRT.read + '</button>'
      + '<button class="stop" data-act="srxTry"' + (SRX.running ? " disabled" : "") + ' title="send this request to its own server twice - as SkyrimNet wrote it, and with the block - and show both replies. Nothing is sent to SkyrimNet or spoken">Try reply</button>'
      + '</div>';
   if (!v) return h + '<div class="hint" style="margin-top:12px;width:auto">Reading the request…</div></div>';
@@ -87360,13 +89841,23 @@ function srxRefHtml() {
      + (srxCheckText(SRX.check) ? " &middot; " + esc(srxCheckText(SRX.check)) : "") + '</span>'
      + (own ? '<button class="stop" data-act="srxAnchorBuiltin" title="back to SkyrimNet&#39;s own ## Task heading">Use the built-in</button>' : "")
      + '</div><div class="hint" id="srx-selnote" style="margin-top:6px;width:auto;color:var(--dim)">'
-     + (v.n === 1 ? "a dialogue prompt from the proxy&#39;s payload log - the green lines are what Scene Reactions would add. Select any piece of it to move the insertion point."
+     + (v.n === 1 ? "a dialogue prompt from the proxy&#39;s payload log - the green lines are what " + SRT.name + " would add. Select any piece of it to move the insertion point."
         : "select the piece of this request the block should stand beside - a heading, a sentence, a few characters - then Set insertion point") + '</div>'
      + '<div style="display:flex;gap:14px;margin-top:10px;align-items:stretch">'
      + '<div id="srx-outline" style="flex:0 0 330px;min-width:260px;background:rgba(255,255,255,.02);border-radius:10px;padding:10px 6px 10px 12px;height:560px;overflow:auto;box-sizing:border-box">'
      + srxOutlineHtml() + '</div><div style="flex:1 1 auto;min-width:0">'
      + vscEditor("srx", v.text, true, { ro: true, hi: srxHi, style: "height:560px;max-height:none;margin:0" }) + '</div></div></div>';
   return h;
+}
+// the reader's answer, each field in the order it was decided in; what the panel would hold back is said by the game's own readings
+function srxFact(k, v) { return '<div style="display:flex;gap:12px;padding:3px 0;font-size:13px"><span style="color:var(--dim);flex:0 0 70px">' + k + '</span><span>' + (v ? esc(v) : srxDim("-")) + '</span></div>'; }
+function srxAnswerHtml(rd, v) {
+  return srxFact("subject", rd.subject) + srxFact("special", rd.special) + srxFact("changed", rd.changed) + srxFact("about", rd.about) + srxFact("notable", rd.notable)
+    + (rd.reactions || []).map(function (x) {
+      const me = x.who && v.who && x.who.toLowerCase().indexOf(v.who.toLowerCase()) === 0;
+      return '<div style="font-size:12.5px;line-height:1.55;padding:6px 8px;margin-top:4px;border-radius:8px;' + (me ? "background:rgba(88,214,141,.10);box-shadow:inset 3px 0 0 var(--ok)" : "") + '"><b>'
+        + esc(x.who) + '</b> &nbsp;' + esc(x.reaction) + (me ? ' <span class="chip" style="color:var(--ok)">this request&#39;s speaker</span>' : "") + '</div>';
+    }).join("");
 }
 function srxTestHtml() {
   const v = SRX.view, t = SRX.test;
@@ -87383,30 +89874,20 @@ function srxTestHtml() {
     + '<span class="hint" style="width:auto">' + esc(String(v.at).slice(11)) + ' &middot; ' + esc(v.who || "?")
     + ' &middot; run by the buttons above - nothing here is sent to SkyrimNet, kept for the game, or spoken</span></div>'
     + '<div class="row" style="gap:14px;margin-top:10px;align-items:flex-start;flex-wrap:wrap">'
-    + srxCell(ttsTitle("What Stands Out", "The {notable} of the line Try reply writes into the block. Read scene fills it in; you can write your own.")
-        + '<input class="txt" id="srx-notable" style="width:100%" value="' + esc(SRX.line.notable) + '" oninput="srxLine()" placeholder="one sentence, or empty">', "1 1 320px")
-    + srxCell(ttsTitle((v.who || "This Character") + "'s Line", "The {reaction} of the line Try reply writes into the block: one sentence about this "
-        + "character. Read scene fills it in with the reader's answer for them; you can write your own to try the block by hand.")
-        + '<input class="txt" id="srx-reaction" style="width:100%" value="' + esc(SRX.line.reaction) + '" oninput="srxLine()" placeholder="one sentence about ' + esc(v.who || "this character") + '">', "2 1 520px")
-    + '</div>';
+    + SRT.fields.map(function (f) {
+        const who = function (s) { return s.replace("{who}", v.who || "this character"); };
+        return srxCell(ttsTitle(who(f[1]), f[2]) + '<input class="txt" id="srx-' + f[0] + '" style="width:100%" value="' + esc(SRX.line[f[0]] || "") + '" oninput="srxLine()" placeholder="' + esc(who(f[3])) + '">', f[4]);
+      }).join("") + '</div>';
   if (SRX.running)
-    h += '<div class="hint" style="margin-top:12px;width:auto;color:var(--acc)">' + (SRX.running === "read" ? "The reader is reading the scene…" : "Asking the server twice - without the block, then with it…") + '</div>';
-  if (t && t.error && !t.reactions && !t.plain)
+    h += '<div class="hint" style="margin-top:12px;width:auto;color:var(--acc)">' + (SRX.running === "read" ? "The reader is reading…" : "Asking the server twice - without the block, then with it…") + '</div>';
+  if (t && t.error && !SRX.read && !t.plain)
     h += '<div class="hint" style="margin-top:12px;width:auto;color:var(--err)">' + esc(t.error) + '</div>';
   const rd = SRX.read, tr = SRX.tried;
   if ((rd && String(rd.pid) === String(SRX.pid)) || (tr && String(tr.pid) === String(SRX.pid))) {
     h += '<div style="display:flex;gap:14px;margin-top:12px;align-items:stretch;flex-wrap:wrap">';
     if (rd && String(rd.pid) === String(SRX.pid)) {
-      let b = '<div style="font-size:13px;line-height:1.6;margin-bottom:8px"><span style="color:var(--dim)">Notable</span><br>'
-        + (rd.notable ? esc(rd.notable) : '<span style="color:var(--dim)">nothing stood out - an ordinary moment</span>') + '</div>';
-      (rd.reactions || []).forEach(function (x) {
-        const me = x.who && v.who && x.who.toLowerCase().indexOf(v.who.toLowerCase()) === 0;
-        b += '<div style="font-size:12.5px;line-height:1.55;padding:6px 8px;margin-top:4px;border-radius:8px;' + (me ? "background:rgba(88,214,141,.10);box-shadow:inset 3px 0 0 var(--ok)" : "") + '"><b>'
-           + esc(x.who) + '</b> &nbsp;' + esc(x.reaction) + (me ? ' <span class="chip" style="color:var(--ok)">this request&#39;s speaker</span>' : "") + '</div>';
-      });
-      if (rd.error) b += '<div class="hint" style="width:auto;color:var(--err);margin-top:6px">' + esc(rd.error) + '</div>';
-      b += '<div class="hint" style="width:auto;margin-top:8px">' + srxNum(Math.max(0, (rd.names || 0) - (rd.reactions || []).length)) + ' more were named to the reader and left out by it</div>';
-      h += box("The reader's answer", "SRE &middot; " + stat(rd), b);
+      const b = SRT.answer(rd, v) + (rd.error ? '<div class="hint" style="width:auto;color:var(--err);margin-top:6px">' + esc(rd.error) + '</div>' : "");
+      h += box("The reader's answer", SRT.id.toUpperCase() + " &middot; " + stat(rd), b);
     }
     if (tr && String(tr.pid) === String(SRX.pid)) {
       h += '<div style="flex:1 1 0;min-width:300px;display:flex;flex-direction:column;gap:14px">'
@@ -87419,7 +89900,7 @@ function srxTestHtml() {
   return h + '</div>';
 }
 function srxPaint() {
-  const pane = $("srepane");
+  const pane = $(SRT.pane);
   if (!pane) return;
   if (!SRX.data) {
     pane.innerHTML = '<div class="hint" style="padding:10px' + (SRX.err ? ";color:var(--err)" : "") + '">' + esc(SRX.err || "Reading the payload log…") + '</div>';
@@ -87428,18 +89909,18 @@ function srxPaint() {
   const wrap = srxWrap(), ol = $("srx-outline");
   const keep = wrap ? wrap.scrollTop : null, keepOl = ol ? ol.scrollTop : 0, keepPid = pane.getAttribute("data-pid");
   // TWO PAGES (v3.98 patch37): Overview, and Settings - the page as it was
+  const at = document.activeElement, typed = at && pane.contains(at) && at.tagName === "INPUT" && at.type !== "range" && SRX.page === "overview" ? [at.id, at.selectionStart, at.selectionEnd] : null;
   const tabs = '<div class="subtabs">' + [["overview", "Overview"], ["settings", "Settings"]].map(function (t) {
     return '<button data-act="srxPage" data-page="' + t[0] + '"' + (SRX.page === t[0] ? ' class="on"' : "") + '>' + t[1] + '</button>';
   }).join("") + '</div>';
   if (SRX.page === "overview") {
-    const typing = document.activeElement && document.activeElement.id === "srxov-person";
     pane.innerHTML = tabs + srxOverviewHtml();
     pane.setAttribute("data-pid", "");
     enhanceSelects(pane);
-    if (typing && $("srxov-person")) { const p = $("srxov-person"); p.focus(); p.setSelectionRange(p.value.length, p.value.length); }
+    if (typed && $(typed[0])) { $(typed[0]).focus(); $(typed[0]).setSelectionRange(typed[1], typed[2]); }        // a field under the hand keeps it
     return;
   }
-  pane.innerHTML = tabs + srxSettingsHtml() + srxRollCardHtml() + srxRefHtml() + srxTestHtml();
+  pane.innerHTML = tabs + SRT.settings() + srxRefHtml() + srxTestHtml();
   pane.setAttribute("data-pid", String(SRX.pid));
   enhanceSelects(pane);
   const w2 = srxWrap(), ta = $("vscta-srx");
@@ -87472,7 +89953,7 @@ function srxSelected() {
   if (note && say) { note.textContent = say; note.style.color = good ? "var(--acc)" : "var(--warn)"; }
 }
 function srxLine() {
-  SRX.line = { notable: ($("srx-notable") || {}).value || "", reaction: ($("srx-reaction") || {}).value || "" };
+  SRT.fields.forEach(function (f) { SRX.line[f[0]] = ($("srx-" + f[0]) || {}).value || ""; });
   SRX.lineAuto = false;
 }
 function srxPoll() {
@@ -87486,7 +89967,9 @@ function srxPoll() {
     if (kind === "read") {
       SRX.read = res;
       const mine = (res.reactions || []).filter(function (x) { return x.who && res.who && x.who.toLowerCase().indexOf(res.who.toLowerCase()) === 0; })[0];
-      if (mine && (SRX.lineAuto || !SRX.line.reaction)) { SRX.line = { notable: res.notable || "", reaction: mine.reaction }; SRX.lineAuto = true; srxView(); return; }
+      const got = SRT.id === "otm" ? (res.mind ? { matter: res.matter, mind: res.mind, what: res.what, tell: res.tell } : null)
+        : mine ? { notable: res.notable || "", reaction: mine.reaction } : null;
+      if (got && (SRX.lineAuto || !SRX.line[SRT.fields[1][0]])) { SRX.line = got; SRX.lineAuto = true; srxView(); return; }
     }
     if (kind === "try" && res.plain) SRX.tried = res;
     srxPaint();
@@ -87495,7 +89978,7 @@ function srxPoll() {
 function srxStatus() { const e = $("srx-status"); if (e && SRX.data) e.innerHTML = srxStatusHtml(SRX.data.status); }
 function srxStart(body, kind) {
   srxCall(Object.assign({ session: SRX.session, pid: SRX.pid }, body)).then(function (r) {
-    if (!r || r.error) { uiAlert((r && r.error) || "the panel did not answer", "Scene Reactions"); return; }
+    if (!r || r.error) { uiAlert((r && r.error) || "the panel did not answer", SRT.name); return; }
     SRX.running = kind; SRX.test = null;
     if (SRX.timer) clearInterval(SRX.timer);
     SRX.timer = setInterval(srxPoll, 1000);
@@ -87503,20 +89986,13 @@ function srxStart(body, kind) {
   });
 }
 function srxEdit(key) {
-  const c = SRX.data.cfg, block = key === "sreBlock", hint = key === "sreHint";
-  showModal('<h2 style="margin:2px 0 10px">' + (hint ? "Roll-out hint" : block ? "Reaction Block" : "Scene Reaction Evaluation prompt") + '</h2>'
-    + '<p class="hint" style="line-height:1.7;margin:0 0 10px">Empty uses the built-in wording below. '
-    + (hint ? "<code>{notable}</code> is what stands out in the scene and <code>{names}</code> the people it stirs - it must be there. "
-        + "It is added to the end of the instructions of SkyrimNet&#39;s own speaker question."
-      : block ? "<code>{notable}</code> is what stands out in the scene, <code>{reaction}</code> the character&#39;s own line - it must be "
-        + "there - and <code>{intensity}</code> the step&#39;s sentence to the speaker. A line with nothing to say is left out."
-      : "<code>{intensity}</code> is the step&#39;s sentence to the reader. The answer is held to its JSON shape by the server "
-        + "whatever the wording asks for: what stands out, and one sentence for each person named.") + '</p>'
+  const c = SRX.data.cfg, x = SRT.edits[key];
+  showModal('<h2 style="margin:2px 0 10px">' + x[0] + '</h2><p class="hint" style="line-height:1.7;margin:0 0 10px">Empty uses the built-in wording below. ' + x[2] + '</p>'
     + '<textarea id="srx-textbox" class="txt" style="width:100%;height:230px;font-family:Consolas,monospace;font-size:12.5px;line-height:1.55">'
-    + esc(hint ? c.hint : block ? c.block : c.prompt) + '</textarea>'
+    + esc(c[x[1]]) + '</textarea>'
     + '<p class="hint" style="line-height:1.6;margin:10px 0 4px">Built in:</p>'
     + '<div class="copybox"><button class="copybtn" data-act="copyBuiltIn" data-from="srx-builtin" title="copy the built-in wording">⧉</button>'
-    + '<pre id="srx-builtin" class="copypre">' + esc(hint ? c.hintBuiltin : block ? c.blockBuiltin : c.promptBuiltin) + '</pre></div>'
+    + '<pre id="srx-builtin" class="copypre">' + esc(c[x[1] + "Builtin"]) + '</pre></div>'
     + '<div class="row" style="justify-content:flex-end;gap:8px"><button class="stop" onclick="closeModal()">Cancel</button>'
     + '<button class="stop" data-act="srxTextSave" data-key="' + key + '" data-clear="1">Use the built-in</button>'
     + '<button data-act="srxTextSave" data-key="' + key + '">Save</button></div>', true);
@@ -87538,40 +90014,133 @@ function srxAct(d, el) {
   if (d.act === "srxInto") {
     const set = c.into.filter(function (t) { return t !== d.title; });
     if (set.length === c.into.length) set.push(d.title);
-    srxSave("sreInto", set); return true;
+    srxSave(SRT.id + "Into", set); return true;
   }
-  if (d.act === "srxSide") { srxSave("sreSide", d.side, "view"); return true; }
+  if (d.act === "srxSide") { srxSave(SRT.id + "Side", d.side, "view"); return true; }
   if (d.act === "srxHead") {
     const parts = c.parts.filter(function (k) { return k !== d.key; });
     if (parts.length === c.parts.length) parts.push(d.key);
-    srxSave("sreParts", parts, "view"); return true;
+    srxSave(SRT.id + "Parts", parts, "view"); return true;
   }
   if (d.act === "srxGoto") { reqGoto("srx", d.line); return true; }
   if (d.act === "srxSetAnchor") { if (SRX.sel) srxView({ act: "anchor", text: SRX.sel, side: c.side }).then(function () { srxLoad(); }); return true; }
-  if (d.act === "srxAnchorBuiltin") { srxSave("sreAnchor", "", "view"); return true; }
+  if (d.act === "srxAnchorBuiltin") { srxSave(SRT.id + "Anchor", "", "view"); return true; }
   if (d.act === "srxCheck") {
     srxCall({ act: "check", session: SRX.session }).then(function (r) {
-      if (!r || r.error) { uiAlert((r && r.error) || "the panel did not answer", "Scene Reactions"); return; }
+      if (!r || r.error) { uiAlert((r && r.error) || "the panel did not answer", SRT.name); return; }
       SRX.check = r.check; srxPaint();
       const k = r.check;
       uiAlert(k.total ? "The insertion point is found exactly once in " + srxNum(k.once) + " of this session's " + srxNum(k.total) + " dialogue prompts"
         + (k.none ? "; not at all in " + srxNum(k.none) : "") + (k.many ? "; more than once in " + srxNum(k.many) : "")
         + (k.once === k.total ? ". Each of them would take a block." : ". Where it is not found once, nothing is added.")
-        : "This session holds no dialogue prompt to look in.", "Scene Reactions - Check");
+        : "This session holds no dialogue prompt to look in.", SRT.name + " - Check");
     });
     return true;
   }
+  if (d.act === "srxAskAdd" || d.act === "srxAskDel") { otmAsk(d); return true; }
   if (d.act === "srxRead") { srxStart({ act: "read" }, "read"); return true; }
-  if (d.act === "srxTry") { srxLine(); srxStart({ act: "try", notable: SRX.line.notable, reaction: SRX.line.reaction }, "try"); return true; }
+  if (d.act === "srxTry") { srxLine(); srxStart(Object.assign({}, SRX.line, { act: "try" }), "try"); return true; }
   return false;
 }
 function renderSceneReact(force) {
   if (!srxVisible() || !state) return;
+  srxUse(curSsub);
   if (SRX.page === "overview" && (force || !SROV.data || Date.now() - SROV.at > 4000)) srxOvLoad();    // the cards follow the game
   if (!SRX.data || force) { srxLoad(); return; }
   if (SRX.page === "overview") return;
   // the status line alone follows the game: the request under the reader's eyes is never redrawn by it
   if (Date.now() - SRX.statusAt > 4000 && !SRX.running) { SRX.statusAt = Date.now(); srxPoll(); }
+}
+// ---- Server > Host > On Their Mind (v3.99 patch3, item 20): what its page has of its own - its settings, its cards, Asked to Tell
+function otmReadBits(r) { return r.matter ? esc(r.who) + ": " + esc(r.matter) + ", " + esc(r.state) + (r.held ? " - held back" : "") : esc(r.who || "") + ": nothing to speak of"; }
+function otmCounts(n) {
+  return srxNum(n.readings) + " reading" + (n.readings === 1 ? "" : "s") + " in this session &middot; " + srxNum(n.given) + " given to a reply, " + srxNum(n.said) + " said &middot; "
+    + srxNum(n.held) + " held back &middot; " + srxNum(n.nothing) + " with nothing to speak of &middot; " + srxNum(n.waiting) + " waiting &middot; Speaks First: " + srxNum(n.hints) + " hint"
+    + (n.hints === 1 ? "" : "s") + " written, " + srxNum(n.taken) + " taken up";
+}
+function otmFate(c) {
+  if (c.fate === "given") return '<span style="color:var(--ok)">given</span> to reply ' + srxJump(c.to, "", "&#10214;" + esc(String(c.to)) + "&#10215;") + " at " + srxTime(c.when) + " &middot; "
+    + (c.said ? '<span style="color:var(--ok)">said</span>' : srxDim(c.stay ? "not said yet - it stays for their next turn" : "not said"));
+  if (c.fate === "replaced") return srxDim("replaced") + " by the reading of " + srxTime(c.by);
+  if (c.fate === "dropped") return srxDim("dropped") + (c.why === "over" ? " - it was over at " : " - the conversation ended at ") + srxTime(c.when).slice(0, 5) + (c.why === "quiet" ? ": 3 minutes quiet" : "");
+  if (c.fate === "left") return srxDim("not kept") + " - its conversation had ended when it was read";
+  return '<span style="color:var(--warn)">waiting</span> - has not spoken since';
+}
+function otmCard(c) {
+  const head = '<div class="card"><div class="srxhead"><b>' + srxTime(c.at) + '</b>' + (c.where ? srxDim(esc(c.where)) : "")
+    + (c.carried ? srxDim("read in an earlier log session") : c.k === "ask" && c.by !== "line" ? "" : srxDim("read in " + esc(String(c.secs == null ? "?" : c.secs)) + " s after "
+      + (c.k === "ask" ? "your line" : esc(c.who) + "&#39;s " + (c.turn ? srxOrd(c.turn) + " reply" : "line")))) + srxJump(c.pid, "", "Request") + '</div>';
+  if (c.k === "ask")
+    return head + '<div class="srlabs">' + srxLab("no", "asked to tell", "kept with the character until it is removed") + '</div><div class="srxsubj">' + esc(c.who) + ": " + esc(c.what) + '</div>'
+      + srxDim("Kept with them, and listed under Asked to Tell.") + '</div>';
+  if (c.error) return head + '<div class="srxsubj" style="color:var(--warn);font-weight:500">' + esc(c.error) + '</div></div>';
+  const labs = '<div class="srlabs">' + srxLab("arch", c.matter, "the matter") + (c.kind ? srxLab("role", c.kind, "what kind of matter it is") : "")
+    + (c.state ? srxLab(c.state === "worse" ? "no" : "rt", c.state, "against the last time it was told") : "") + (c.tell ? srxLab("feat", c.tell, "what this character would do by their own nature") : "")
+    + (c.what ? srxLab("no", "asked to tell", "you asked for this: " + c.what) : "") + '</div>';
+  if (c.fate === "held") return head + labs + srxHeld(c.held) + '</div>';
+  return head + labs + '<div class="srxwho"><div style="font-weight:600">' + esc(c.who) + '</div><div>' + esc(c.mind) + '</div><div>' + otmFate(c) + '</div></div>'
+    + (c.hint ? '<div class="srxroll"><b style="color:var(--acc)">Speaks First</b> ' + srxDim("a hint in SkyrimNet's own &quot;who speaks next&quot; decision") + "<br>" + srxHintHtml(c.hint) + '</div>' : "") + '</div>';
+}
+function otmAsksHtml() {
+  const d = SROV.data || {}, L = d.asks, live = d.live && !VIEWER;
+  if (!L) return "";
+  return '<div class="card">' + ttsTitle("Asked to Tell", "What you asked a character to tell, warn or remind you of. It is taken from your own lines, or written here, and stays with the character "
+      + "until you remove it. It is given at its first sign, until they have said it.")
+    + '<div class="otasks">' + L.map(function (a) {
+        return '<div class="srxwho otask"><div style="font-weight:600">' + esc(a.who) + '</div><div>' + esc(a.what) + '</div><div class="otst">'
+          + srxDim((a.by === "page" ? "written here " : "asked ") + esc(srxDay(a.at)) + " &middot; " + (a.told ? "last told " + esc(srxDay(a.told)) : "has not come up yet"))
+          + (live ? '<button class="x" data-act="srxAskDel" data-id="' + a.id + '" title="remove it" aria-label="Remove what ' + esc(a.who) + ' was asked to tell">&#10005;</button>' : "") + '</div></div>';
+      }).join("") + (L.length ? "" : '<div class="srheld">' + srxDim("Nothing asked yet.") + '</div>') + '</div>'
+    + (live ? '<div class="row otadd"><input class="txt" id="otm-an" placeholder="a name" aria-label="Character" value="' + esc(SROV.ask.who || "") + '" oninput="SROV.ask.who = this.value">'
+        + '<input class="txt" id="otm-at" placeholder="what they should tell you, or when" aria-label="What they should tell you" value="' + esc(SROV.ask.what || "") + '" oninput="SROV.ask.what = this.value">'
+        + '<button class="stop" data-act="srxAskAdd">Add</button></div>' : "") + '</div>';
+}
+function otmAsk(d) {
+  const add = d.act === "srxAskAdd";
+  if (add && !(SROV.ask.who || "").trim()) { $("otm-an").focus(); return; }
+  if (add && !(SROV.ask.what || "").trim()) { $("otm-at").focus(); return; }
+  srxCall(Object.assign({ act: "ask", session: SROV.session, sre: SROV.sre }, add ? SROV.ask : { id: Number(d.id) })).then(function (r) {
+    if (!r || r.error) { uiAlert((r && r.error) || "the panel did not answer", SRT.name); return; }
+    if (add) SROV.ask = {};
+    SROV.data = r; srxPaint();
+  });
+}
+function otmSettingsHtml() {
+  const c = SRX.data.cfg, cell = function (h) { return srxCell(h, "0 1 300px"); };
+  return '<div class="card"><div class="row" style="gap:16px 22px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-start">'
+    + srxCell(ttsTitle("On Their Mind", "A model reads what is going on with a character themselves - body, needs, feelings, goals - whenever one of these changes, and decides whether they would "
+        + "speak of it. Their next line is given it, as a block in their Dialogue prompt. Off: every request passes as SkyrimNet wrote it. This is also OTM's power button in Live Network.")
+        + srxMenu("otmOn", [["off", "Off"], ["on", "On"]], c.on ? "on" : "off"), "0 0 210px")
+    + srxCell(srxEditBtn("Reader Prompt", "otmPrompt", c.ownPrompt, "What the reader is asked. Leave it empty for the built-in wording."), "0 0 150px")
+    + srxCell(srxEditBtn("Mind Block", "otmBlock", c.ownBlock, "The block a character's matter is written into before it goes into the prompt. {matter}, {mind} and {asked} are filled in."), "0 0 150px")
+    + srxCell(srxInto(c, "Which providers' dialogue prompts carry a character's matter. In Combat only what endangers someone is given, or what they were asked to tell."), "0 0 190px")
+    + srxCell(ttsWiredBox("otm"), "1 1 260px") + '</div>'
+    + '<div class="row" style="gap:16px 22px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-start;margin-top:16px">'
+    + cell(srxSlider("otmOpen", "Openness", 1, c.opens.length, 1, c.open, "How much of themselves a character shares. Reserved: needs, and what you asked them to tell. Natural: also what they would "
+        + "say aloud by their own nature. Open: also what they would only let show.", function (v) { return c.opens[v - 1] || String(v); }))
+    + cell(srxSlider("otmAgain", "Same Matter Again After", 15, 240, 15, c.again, "How long a matter stays told when nothing about it has changed. One that gets worse comes back at once.", srxMin))
+    + cell(srxSlider("otmFeel", "Feelings At Most Every", 15, 240, 15, c.feel, "Feelings, worries and wishes, for one character. Needs and what you asked for do not wait.", srxMin))
+    + cell(srxSlider("otmQuiet", "Quiet Reading", 0, 60, 5, c.quiet, "In a quiet stretch a character is read again after this long, though nothing has changed. Off: only a change starts a reading.",
+        function (v) { return Number(v) ? srxMin(v) : "off"; }))
+    + cell(srxSlider("otmHistory", "Chat History", 0, 100, 1, c.history, "How many of the latest turns the reader is given beside the character's own parts."))
+    + cell(srxSlider("otmTimeout", "Timeout", 0, 600, 10, c.timeout || 0, "Seconds OTM waits for its server before a character goes unread this time. Auto is 60 s, or 300 s while it thinks.", srxSecs))
+    + (panelProvThinking("otm") ? cell(srxSlider("otmBudget", "Thinking Budget", 100, 10000, 100, c.budget || 3000, "Tokens OTM may spend thinking before its answer, while Thinking is on at its "
+        + "provider card.", srxNum)) : "")
+    + '</div>' + srxStatusRow(SRX.data.status) + '</div>';
+}
+function otmFirstCardHtml() {
+  const c = SRX.data.cfg, st = SRX.data.status;
+  return '<div class="card"><div class="row" style="gap:16px 22px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-start">'
+    + srxCell(ttsTitle("Speaks First", "When a matter is given, SkyrimNet's next 'who speaks next' decision is told that this character has something to say, so they can begin by themselves. "
+        + "The decision model still chooses. Off: they say it when it is their turn.") + srxMenu("otmFirst", [["on", "On"], ["off", "Off"]], c.first ? "on" : "off"), "0 0 210px")
+    + srxCell(ttsTitle("For", "Asked For: what you asked them to tell. Worsening Needs: also a need that has become worse since they last spoke of it.")
+        + srxMenu("otmFirstFor", [["both", "Asked For, Worsening Needs"], ["asked", "Asked For"]], c.firstFor, 250), "0 0 260px")
+    + srxCell(srxEditBtn("The Hint", "otmHint", c.ownHint, "What the decision is told, added to its own instructions. {matter} and {name} are filled in. Leave it empty for the built-in wording."), "0 0 130px")
+    + '</div><div class="hint" style="margin-top:14px;width:auto"><span style="color:' + (c.first ? "var(--ok)" : "var(--dim)") + '">Speaks First ' + (c.first ? "on" : "off") + '</span> &middot; '
+    + srxNum(st.hints || 0) + " hint" + (st.hints === 1 ? "" : "s") + " written, " + srxNum(st.taken || 0) + " taken up in this play session</div></div>";
+}
+function otmAnswerHtml(rd) {
+  return srxFact("matter", rd.matter) + srxFact("kind", rd.kind) + srxFact("state", rd.state) + srxFact("asked", rd.what) + srxFact("tell", rd.tell) + srxFact("mind", rd.mind);
 }
 function rpwVisible() { return curTab === "servers" && curSsub === "rep"; }
 function rpwLoad() {
@@ -87888,8 +90457,9 @@ function rpwBackfill() {
 // words it shares with that turn. Nothing on it is a field: the page writes nothing.
 const RPW_TURN_INK = "#ffb36b", RPW_BLOCK_INK = "#7fd1ff";
 const RPW_HIT_CSS = "background:rgba(255,179,107,.30);border-radius:2px";
-// Scene Reactions' block wears its provider's colour, from the list
-function rpwReactInk() { return (panelOwn("sre") || {}).color || RPW_BLOCK_INK; }
+// Scene Reactions' or On Their Mind's block wears its provider's colour, from the list
+function rpwReactInk(v) { return (panelOwn((v.react || {}).tool || "sre") || {}).color || RPW_BLOCK_INK; }
+function rpwReactName(v) { return SRX_TOOLS[v.react.tool || "sre"].name; }
 function rpwViewOpen(key) {
   RPW.view = { key: key, data: null, err: "" };
   rpwPaint();
@@ -87913,7 +90483,7 @@ function rpwViewHi(s) {
                 inner: (v.block.items || []).filter(function (i) { return lines.indexOf(i.to) >= 0; })
                   .map(function (i) { return { a: i.at[0] + 2, b: i.at[1], css: RPW_HIT_CSS }; }) });
   }
-  if (v.react) cuts.push({ a: v.react.at[0], b: v.react.at[1], css: reqBandCss(rpwReactInk()), band: true });
+  if (v.react) cuts.push({ a: v.react.at[0], b: v.react.at[1], css: reqBandCss(rpwReactInk(v)), band: true });
   // Fresh Lines' version line, shown where it stood: the model did not receive it (v3.98 patch37)
   ((v.flLine || {}).spans || []).forEach(function (x) { cuts.push({ a: x[0], b: x[1], css: RPW_FLLINE_CSS }); });
   return reqHi(s, cuts);
@@ -87945,7 +90515,7 @@ function rpwViewOutline(v) {
           h += row("", "its " + (n + 1) + (n === 0 ? "st" : n === 1 ? "nd" : n === 2 ? "rd" : "th") + " line", i.to ? "said at line " + srxNum(i.to) : "not found in the history", i.to || i.line, true);
         });
       }
-      if (v.react) h += row(rpwReactInk(), "Scene Reactions’ block", "line " + srxNum(v.react.line), v.react.line);
+      if (v.react) h += row(rpwReactInk(v), rpwReactName(v) + (rpwReactName(v).slice(-1) === "s" ? "’" : "’s") + " block", "line " + srxNum(v.react.line), v.react.line);
       if (v.task) h += row("", "Task", "line " + srxNum(v.task), v.task);
     }
   });
@@ -87971,7 +90541,7 @@ function rpwViewHtml() {
     + '<div class="row" style="gap:28px;align-items:flex-start;flex-wrap:wrap;justify-content:flex-start;margin-top:14px">'
     + fact("Session", v.session) + fact("Record", v.pid + " · " + v.when) + fact("Provider", v.provider, entInk(v.provider))
     + fact("Server", v.server || "?") + fact("Model", v.model || "?") + fact("DRY as sent", v.dry || "")
-    + fact("Block in the request", [v.block ? "Fresh Lines" : "", v.react ? "Scene Reactions" : ""].filter(Boolean).join(" · ") || "none", v.block ? RPW_BLOCK_INK : "")
+    + fact("Block in the request", [v.block ? "Fresh Lines" : "", v.react ? rpwReactName(v) : ""].filter(Boolean).join(" · ") || "none", v.block ? RPW_BLOCK_INK : "")
     + (v.flLine ? fact("Fresh Lines", v.flLine.version + " · its version line removed before the model"
         + (v.flLine.n > 1 ? " (" + v.flLine.n + " of them)" : "") + (v.flLine.line ? "" : " · where it stood is not shown")) : "")
     + '</div></div>';
@@ -96563,7 +99133,7 @@ function renderSetup() {
           + '<input class="txt" id="set-logKeepSessions" style="width:90px" value="' + esc(st.logKeepSessions || "") + '"'
           + ' onchange="post(&quot;/api/settings&quot;, { logKeepSessions: this.value })"></div>'
           + '<div class="row" style="gap:8px;margin-top:10px;align-items:center">'
-          + swToggle(!!st.ttsLogFull, 'data-act="ttsLogFull" title="Off, the TTS server&#39;s log is written without audio.cpp&#39;s tensor dumps of every line and its two lines for each health check - three quarters of that log and more, read by nothing. On, the log is written whole: for a fault being chased. Takes effect at the TTS server&#39;s next start."', "Full TTS server log")
+          + swToggle(!!st.ttsLogFull, 'data-act="ttsLogFull" title="Off, the TTS server&#39;s log is written without audio.cpp&#39;s tensor dumps and step timings of every line and its two lines for each health check - three quarters of that log and more, read by nothing. On, the log is written whole: for a fault being chased. Takes effect at the TTS server&#39;s next start."', "Full TTS server log")
           + '</div>'
           + '<div class="hint" id="logsize-now" style="width:auto;margin-top:8px"></div>'
           + picSettingsHtml(st);
@@ -96781,7 +99351,7 @@ const LOG_BTN_TIPS = {
   "lognew-btn": "A new session from now: fresh log files begin, named by this moment, with no restart. The session before it stays in the list, to view and to save. A server that is running keeps writing its own log under the session it was started in until it is next started",
   "logsave-btn": "The logs of the ticked sessions and every file kept across sessions, as they are now, in one archive (.7z or .zip) - paths and names of yours cleaned out - saved where your browser saves downloads. Their pictures are the next button's",
   "logpics-btn": "The kept pictures of the ticked sessions - what SkyrimNet sent with its Vision requests - in one archive (.7z or .zip) of their own, saved where your browser saves downloads",
-  "logviewer-btn": "One page that opens in any browser, on a PC or a phone, and a file for each ticked session: the Proxy terminal with its rows and Payload viewer, the Thinking terminal, JEV Diagnostics, Repeat Watch and Scene Reactions, drawn as here. It asks no panel anything. It holds the sessions' prompts and replies in full."
+  "logviewer-btn": "One page that opens in any browser, on a PC or a phone, and a file for each ticked session: the Proxy terminal with its rows and Payload viewer, the Thinking terminal, JEV Diagnostics, Repeat Watch, Scene Reactions and On Their Mind, drawn as here. It asks no panel anything. It holds the sessions' prompts and replies in full."
 };
 function logBtnHtml(id, act, cls, label, why) {
   return '<span class="logbtn"><button class="stop' + cls + '" data-hostonly data-act="' + act + '" id="' + id + '"' + (why ? ' disabled title="' + esc(why) + '"' : "")
@@ -96801,14 +99371,14 @@ function logPicsWhy(r) {           // why the pictures' button is greyed, or ""
 }
 function logViewerName(n) { return n ? "Viewer for " + n + " session" + (n === 1 ? "" : "s") : "Viewer for sessions"; }
 function logFmtMenuClose() { document.querySelectorAll(".logfmtmenu").forEach(function (m) { m.remove(); }); }
-function logFmtMenuOpen(btn, kind, up) {
+function logFmtMenuOpen(btn, kind) {
   const host = btn && btn.parentNode;
   if (!host) return;
   const was = host.querySelector('.logfmtmenu[data-kind="' + kind + '"]');
   logFmtMenuClose();
   if (was) return;
   const m = document.createElement("div");
-  m.className = "logfmtmenu" + (up ? " up" : "");
+  m.className = "logfmtmenu";
   m.dataset.kind = kind;
   m.innerHTML = '<button type="button" data-act="logFmtPick" data-kind="' + esc(kind) + '" data-fmt="7z">Save as .7z</button>'
     + '<button type="button" data-act="logFmtPick" data-kind="' + esc(kind) + '" data-fmt="zip">Save as .zip</button>';
@@ -96818,7 +99388,7 @@ function logSessWhen(x) {
   const a = vwWhen(x.label), z = x.current ? "" : vwWhen(x.until);
   return a ? a + (z && z !== a ? " - " + z : "") : String(x.label);
 }
-function logMb(b) { const m = Number(b || 0) / 1048576; return (m < 10 ? m.toFixed(1) : String(Math.round(m))) + " MB"; }
+function logMb(b) { const m = Number(b || 0) / 1048576; return (m < 10 ? m.toFixed(1) : String(Math.round(m))) + " MiB"; }
 function logSessHtml(r) {
   const n = logTicked(r).length, none = "tick a session first";
   const rows = (r.sessions || []).map(function (x) {
@@ -96854,39 +99424,82 @@ function logSessTick(name, on) {
   logBtnSet("logpics-btn", logPicsName(n) + " ▾", logPicsWhy() || (busy ? "an archive is being made" : ""));
   logBtnSet("logviewer-btn", logViewerName(n), n ? "" : none);
 }
-// THE VIEWER'S WINDOW (v3.98 patch38): what the archive will hold - its listing, the pages, the pictures, about its size,
-// and in plain words what is in it - then Make the file, with the pack's own progress
-const LOGVW = { parts: { term: true, jev: true, rep: true, sre: true }, pics: true, made: "" };
+// THE VIEWER'S WINDOW (v3.98 patch38; v3.99 patch3, item 8, the owner 21 Dec 23:09: "expandable tree symbols and more details
+// what gets added (size of each)"): the archive as the model tree's rows - the viewer's page, each session's file, under it
+// each part with its count and its size and its tick - about, "~", before it is made, as it is after. A tick is the archive's:
+// it takes that part of every session in it
+const LOGVW = { parts: { term: true, jev: true, rep: true, sre: true, otm: true }, pics: true, fmt: "7z", open: {}, of: {}, sizes: null, made: "" };
+const LOGVW_ROWS = [["req", "Requests and replies", ""], ["term", "Proxy Terminal", "feed"], ["jev", "JEV Diagnostics", "decision"], ["rep", "Repeat Watch", "repeat"],
+  ["sre", "Scene Reactions", "reading"], ["otm", "On Their Mind", "reading"], ["pic", "Pictures", ""]];
+function logSz(b) { b = Number(b || 0); return b >= 1048576 ? logMb(b) : b >= 1024 ? Math.round(b / 1024) + " KiB" : Math.round(b) + " B"; }
+function logViewerOn(id) { return id === "req" || (id === "pic" ? LOGVW.pics : !!LOGVW.parts[id]); }
 function logViewerHtml() {
-  const sel = logTicked(), n = sel.length, busy = !!(logSaveSt && logSaveSt.busy), s = logSaveSt || {};
-  const arc = "PandorumLLM-viewer-" + (n === 1 ? sel[0].key : n + "-sessions") + ".7z / .zip";
-  const about = Number((window.__logData || {}).viewerPage || 0) + sel.reduce(function (a, x) { return a + x.viewer + (LOGVW.pics ? x.pics : 0); }, 0);
-  const logs = sel.reduce(function (a, x) { return a + x.bytes; }, 0);
-  const tree = ["PandorumLLM-viewer.html"].concat(sel.map(function (x) { return "session-" + x.key + ".pls"; }));
-  const BR = String.fromCharCode(0x251C, 0x2500) + " ", END = String.fromCharCode(0x2514, 0x2500) + " ";
-  const lab = function (t) { return '<span class="hint" style="width:92px;flex-shrink:0">' + t + '</span>'; };
-  const parts = VW_PAGES.map(function (p) {
-    return '<label style="margin-right:14px;white-space:nowrap"><input type="checkbox" data-act="logViewerPart" data-p="' + p[0] + '"'
-      + (LOGVW.parts[p[0]] ? " checked" : "") + (busy ? " disabled" : "") + '> ' + p[1] + '</label>';
-  }).join("");
-  const pct = busy && s.total ? Math.max(2, Math.min(100, Math.round(100 * s.done / s.total))) : 0;
-  return '<div style="font-weight:600;font-size:15px">' + esc(logViewerName(n).replace(" (.7z)", "")) + '</div>'
-    + '<pre class="logvwtree">' + esc(arc) + String.fromCharCode(10)
-    + tree.map(function (t, i) { return (i === tree.length - 1 ? END : BR) + esc(t); }).join(String.fromCharCode(10)) + '</pre>'
-    + '<div class="row" style="flex-wrap:nowrap;align-items:baseline">' + lab("Pages") + '<span>' + parts + '</span></div>'
-    + '<div class="row" style="flex-wrap:nowrap;align-items:center">' + lab("Pictures")
-    + '<select class="txt" id="logvw-pics" onchange="logViewerPics(this.value)"' + (busy ? " disabled" : "") + '><option value="1"' + (LOGVW.pics ? " selected" : "")
-    + '>the kept ones</option><option value="0"' + (LOGVW.pics ? "" : " selected") + '>none</option></select></div>'
-    + '<div class="row" style="flex-wrap:nowrap;align-items:baseline">' + lab("Size") + '<span>about ' + logMb(about)
-    + ' <span style="color:var(--dim)">(' + (n === 1 ? "the session&#39;s logs are " : "the " + n + " sessions&#39; logs are ") + logMb(logs) + ')</span></span></div>'
-    + '<div style="margin-top:10px;color:var(--warn)">It holds ' + (n === 1 ? "this session&#39;s" : "these sessions&#39;") + ' prompts and replies in full.</div>'
-    + '<div style="color:var(--dim)">Folders, your Windows user name and LAN addresses are removed.</div>'
+  const sel = logTicked(), n = sel.length, busy = !!(logSaveSt && logSaveSt.busy), s = logSaveSt || {}, done = LOGVW.sizes, ab = done ? "" : "~ ";
+  const isOpen = function (k, def) { return LOGVW.open[k] === undefined ? def : LOGVW.open[k]; };
+  const fold = function (k, def) {
+    return k ? '<button class="logvwfold" data-act="logViewerFold" data-k="' + esc(k) + '" data-open="' + (isOpen(k, def) ? "1" : "") + '" aria-expanded="' + isOpen(k, def) + '" aria-label="'
+      + (isOpen(k, def) ? "Fold" : "Unfold") + '">' + (isOpen(k, def) ? "\u25BE" : "\u25B8") + '</button>' : '<span class="logvwfold"></span>';
+  };
+  const cnt = function (t) { return t ? ' <span class="logvwcnt">' + esc(t) + '</span>' : ""; };
+  const val = function (t, big) { return '<span class="hft-v' + (big ? " logvwbig" : "") + '">' + t + '</span>'; };
+  const files = sel.map(function (x) {
+    const ps = LOGVW.of[x.name] || null, made = (done || {})[x.name] || {};
+    const rows = LOGVW_ROWS.map(function (r) {
+      const p = (ps || []).find(function (y) { return y.id === r[0]; }) || {};
+      return { id: r[0], name: r[1], unit: r[2], n: Number(p.n || 0), kids: p.kids || [], on: logViewerOn(r[0]), b: done ? Number(made[r[0]] || 0) : Number(p.b || 0), made: made };
+    });
+    return { x: x, wait: !done && !ps, rows: rows, b: rows.reduce(function (a, r) { return a + (r.on ? r.b : 0); }, 0) };
+  });
+  const page = done ? Number(done.html || 0) : Number((window.__logData || {}).viewerPage || 0), wait = files.some(function (f) { return f.wait; });
+  const all = page + files.reduce(function (a, f) { return a + f.b; }, 0), R = [];
+  R.push([0, fold("arc", true) + "PandorumLLM-viewer-" + esc(n === 1 ? sel[0].key : n + "-sessions") + "." + LOGVW.fmt, val(wait ? "counting\u2026" : ab + logSz(all))]);
+  if (isOpen("arc", true)) {
+    R.push([1, fold("") + "PandorumLLM-viewer.html" + cnt("the viewer"), val(ab + logSz(page))]);
+    files.forEach(function (f) {
+      const k = "s|" + f.x.name;
+      R.push([1, fold(k, n === 1) + "session-" + esc(f.x.key) + ".pls", val(f.wait ? "counting\u2026" : ab + logSz(f.b))]);
+      if (!isOpen(k, n === 1)) return;
+      f.rows.forEach(function (r) {
+        const fixed = r.id === "req", kk = k + "|" + r.id, off = r.on ? "" : " logvwoff";
+        R.push([2, fold(r.kids.length ? kk : "", false) + '<label' + (fixed ? ' title="always in the file: every page opens them"' : n > 1 ? ' title="in every session of the archive"' : "") + '><input type="checkbox" data-act="logViewerPart" data-p="' + r.id + '"'
+          + (r.on ? " checked" : "") + (fixed || busy ? " disabled" : "") + '>' + r.name + '</label>' + cnt(f.wait || !r.n && (done || r.id === "pic") ? "" : vwNum(r.n) + (r.unit ? " " + r.unit + (r.n === 1 ? "" : "s") : "")),
+          val(!r.on ? "left out" : f.wait ? "" : r.id === "pic" && !r.n ? "none" : ab + logSz(r.b), r.id === "pic" && r.on && r.b >= 10485760), off.trim()]);
+        if (r.kids.length && isOpen(kk, false)) r.kids.forEach(function (c) {
+          const own = done ? r.made[r.id + "|" + c[0]] : null;
+          R.push([3, fold("") + esc(c[0]) + cnt(c[1] ? vwNum(c[1]) : ""), val(!r.on ? "" : own != null ? logSz(own) : done && r.id === "term" ? "in the main feed" : (r.id === "pic" && done ? "" : "~ ") + logSz(c[2])), "logvwkid" + off]);
+        });
+      });
+    });
+  }
+  const none = !VW_PAGES.some(function (p) { return LOGVW.parts[p[0]]; }), pct = busy && s.total ? Math.max(2, Math.min(100, Math.round(100 * s.done / s.total))) : 0;
+  const said = logSaveWords() || LOGVW.made;
+  return '<div style="font-weight:600;font-size:15px">' + esc(logViewerName(n)) + '</div>'
+    + '<div class="logvwtree">' + hftHtml(R) + '</div>'
+    + '<div class="row" style="align-items:center"><span class="hint" style="width:auto;margin-right:6px">Archive</span>'
+    + ["7z", "zip"].map(function (f) {
+        return '<button class="logvwfmt' + (LOGVW.fmt === f ? " on" : "") + '" data-act="logViewerFmt" data-fmt="' + f + '" aria-pressed="' + (LOGVW.fmt === f) + '"' + (busy ? " disabled" : "") + '>.' + f + '</button>';
+      }).join("") + '</div>'
+    + '<div><span style="color:var(--warn);cursor:help" title="Folders, your Windows user name and LAN addresses are removed.">It holds ' + (n === 1 ? "this session&#39;s" : "these sessions&#39;") + ' prompts and replies in full.</span></div>'
     + '<div class="row" style="margin-top:14px;align-items:center;flex-wrap:nowrap">'
-    + '<span class="logfmtwrap"><button class="stop bluebtn" id="logvw-make-btn" data-act="logViewerMenu"' + (busy || !n || !VW_PAGES.some(function (p) { return LOGVW.parts[p[0]]; }) ? " disabled" : "") + '>Make the file ▾</button></span>'
-    + '<span class="logvwbar"' + (pct ? "" : ' style="visibility:hidden"') + '><span style="width:' + pct + '%"></span></span>'
-    + '<span class="hint" style="width:auto;flex:1;min-width:0">' + esc(logSaveWords() || LOGVW.made) + '</span>'
-    + '<button class="stop" data-act="logViewerClose">Close</button></div>';
+    + '<button class="stop logvwgo" id="logvw-make-btn" data-act="logViewerMake"' + (busy || !n || none ? ' disabled title="' + (busy ? "an archive is being made" : none ? "tick a page first" : "") + '"' : "") + '>Compile Session' + (n === 1 ? "" : "s") + '</button>'
+    + '<button class="stop" style="margin-left:auto" data-act="logViewerClose">Close</button></div>'
+    + (busy ? '<div class="logvwbar"><span style="width:' + pct + '%"></span></div>' : "")
+    + (said ? '<div class="logvwsaid" role="status">' + esc(said) + '</div>' : "");
 }
+// what each ticked session's file will hold, counted by the panel: asked again while it counts
+async function logViewerCount() {
+  for (let k = 0; k < 120 && $("logvwwin"); k++) {
+    let r = null;
+    try { r = await post("/api/logs-viewer", { sessions: logTicked().map(function (x) { return x.name; }) }); } catch (err) { r = null; }
+    const p = (r && r.parts) || {};
+    let left = !r;
+    logTicked().forEach(function (x) { if (p[x.name]) LOGVW.of[x.name] = p[x.name]; else left = true; });
+    logViewerPaint();
+    if (!left) return;
+    await new Promise(function (ok) { setTimeout(ok, 700); });
+  }
+}
+function logViewerChanged() { LOGVW.sizes = null; LOGVW.made = ""; logViewerPaint(); }        // what was made is no longer what is shown
 function logViewerPaint() {
   const box = $("logvwwin-box");
   if (!box) return;
@@ -96896,19 +99509,19 @@ function logViewerPaint() {
 function logViewerWin() {
   if (!logTicked().length) return;
   if (!$("logvwwin")) {
-    LOGVW.made = "";
+    Object.assign(LOGVW, { made: "", sizes: null, open: {} });
     document.body.insertAdjacentHTML("beforeend",
         '<div id="logvwwin" style="position:fixed;inset:0;z-index:400;background:rgba(0,0,0,.62);display:flex;align-items:center;justify-content:center">'
-      + '<div id="logvwwin-box" style="max-width:640px;width:92%;max-height:86vh;overflow:auto;background:var(--bg);border:none;border-radius:10px;'
+      + '<div id="logvwwin-box" style="max-width:680px;width:92%;max-height:86vh;overflow:auto;background:var(--bg);border:none;border-radius:10px;'
       + 'padding:18px 20px;line-height:1.7;box-shadow:0 0 16px 5px #000, 0 10px 30px rgba(0,0,0,.75)"></div></div>');
   }
   logViewerPaint();
+  logViewerCount();
 }
 function logViewerClose() { const w = $("logvwwin"); if (w) w.remove(); }
-function logViewerPics(v) { LOGVW.pics = v === "1"; logViewerPaint(); }
-function logViewerMake(fmt) {
-  LOGVW.made = "";
-  logSave({ parts: VW_PAGES.map(function (p) { return p[0]; }).filter(function (k) { return LOGVW.parts[k]; }), pics: LOGVW.pics }, false, fmt);
+function logViewerMake() {
+  logViewerChanged();
+  logSave({ parts: VW_PAGES.map(function (p) { return p[0]; }).filter(function (k) { return LOGVW.parts[k]; }), pics: LOGVW.pics }, false, LOGVW.fmt);
 }
 // Save's start: the ticked sessions' logs - or, with view, the viewer and a file a session (v3.98 patch38)
 async function logSave(view, pics, fmt) {
@@ -96926,7 +99539,10 @@ async function logSave(view, pics, fmt) {
   }
   if (logSaveSt && logSaveSt.ready) {
     saveFile("/api/logs-save-file", logSaveSt.name || "");       // (v3.98 patch56, item 10)
-    LOGVW.made = "made: " + (logSaveSt.name || "") + (logSaveSt.size ? ", " + logMb(logSaveSt.size) : "") + " - in your browser" + String.fromCharCode(0x2019) + "s downloads";
+    if (view) {
+      LOGVW.made = "Compiled - " + (logSaveSt.name || "") + (logSaveSt.size ? ", " + logSz(logSaveSt.size) : "") + ", in your browser" + String.fromCharCode(0x2019) + "s downloads";
+      LOGVW.sizes = logSaveSt.parts || null;
+    }
     logSaveSt = null;
     logViewerPaint();
     setTimeout(logSavePaint, 1500);
@@ -97788,8 +100404,8 @@ function refTake(line, term, marks) {
   }
   // A REPLY'S MARKS (v3.98 patch31, the owner: "add them as (<symbol> <value>)"), for the painter that asks: what
   // the proxy saw of a reply stands at the end of the row already there, one after another, before its reference.
-  // Taken off the row and handed back as one quiet unit each, its sentence on hover. The symbols and what they say
-  // are the server's table (state.watchMarks): a bracket whose symbol it does not hold is the row's own text
+  // Taken off the row and handed back as a label each (v3.99 patch3, item 10), its sentence on hover. The symbols and what
+  // they say are the server's table (state.watchMarks): a bracket whose symbol it does not hold is the row's own text
   out.marks = "";
   if (!marks) {                                     // a painter that draws no marks: the late ones back as text
     if (late.length) out.line = String(out.line) + "  " + late.map(function (w) { return w[0].trim(); }).join("  ");
@@ -97800,24 +100416,37 @@ function refTake(line, term, marks) {
   while ((w = wmarkOf(rest))) { found.unshift(w); rest = rest.slice(0, w.index); }
   const got = found.concat(late).map(function (w) {
     const t = T.filter(function (x) { return x[0] === w[1]; })[0];
-    return '<span class="wmark" title="' + esc(t[1]) + '">(' + esc(w[1]) + (w[2] ? " " + wmarkVal(w[2]) : "") + ')</span>';
+    const own = t[2] === "react" || t[2] === "mind" ? markTool(t[2] === "mind" ? "OTM" : "SRE")[1] : "";
+    return endLabel("no", (w[2] ? wmarkVal(w[2]) + " " : "") + esc(w[1]), t[1], own);
   });
-  if (got.length) { out.line = rest; out.marks = '<span class="wmarks">' + got.join(" ") + '</span>'; }
+  if (got.length) { out.line = rest; out.marks = '<span class="wmarks">' + got.join("") + '</span>'; }
   return out;
+}
+// WHAT STANDS AT A ROW'S END, AS THE MENUS' LABEL (v3.99 patch3, item 10; the owner, 21 Dec 23:42: "turn them into labels like I showed
+// in the picture"): its value first, then its symbol, the tip on hover; the logs keep their text, so an older session and the
+// session viewer show the same. ink: a colour of its own in place of the label's
+function endLabel(kind, html, say, ink) {
+  return '<span class="tsl tsl' + kind + ' tend"' + (ink ? ' style="color:' + ink + '"' : "") + ' title="' + esc(say) + '">' + html + '</span>';
 }
 // A MARK'S WORDS, with what they name made live (v3.98 patch48, item 11; the owner 13 Dec 16:24: "(😲 SRE reaction) and
 // make the SRE part color coded correctly and clickable, so when the user clicks on it, the related SRE payload gets
 // shown"): "SRE" carries the reading's record id as an inline reference - it wears Scene Reactions' colour and opens
 // that reading's request and reply in the Payload viewer. A mark of an older run, with no reference, keeps its words.
+// OTM's mark is the same (v3.99 patch3, item 20). markTool: a mark's tool by its first three letters - [its page's name, its colour]
+function markTool(s) {
+  const id = String(s).slice(0, 3).toLowerCase(), T = String(s).slice(0, 3) === id.toUpperCase() ? SRX_TOOLS[id] : null;
+  return T ? [T.name, (panelOwn(id) || {}).color || "var(--lc-ls)"] : null;
+}
 function wmarkVal(v) {
   const s = String(v), a = s.indexOf(REF_L + "sre:"), b = a < 0 ? -1 : s.indexOf(REF_R, a);
-  const ink = (panelOwn("sre") || {}).color || "var(--lc-ls)";
-  if (s.indexOf("SRE") !== 0) return esc(s);
-  if (a < 0 || b < 0) return '<span style="color:' + ink + '">SRE</span>' + esc(s.slice(3));
+  const T = markTool(s), who = s.slice(0, 3), ink = T && T[1];
+  if (!T) return esc(s.replace(/^([0-9.]+) s$/, "+$1s").replace(/ tok\\/s$/, " t/s"));     // a delay with its plus
+  const rest = function (x) { return esc(x).replace(/^ /, "&nbsp;"); };          // a label is a flex row: it drops a plain space at a part's start
+  if (a < 0 || b < 0) return '<span style="color:' + ink + '">' + who + '</span>' + rest(s.slice(3));
   const id = s.slice(a + REF_L.length + 4, b).replace(/[^0-9]/g, "");
   return '<span class="wmsre clickable" data-act="proxyPayload" data-pid="' + esc(id) + '" data-view="req" style="color:' + ink
-    + '" title="open the Scene Reactions reading that wrote this line - its request and its reply">SRE</span>'
-    + esc(s.slice(b + REF_R.length));
+    + '" title="open the ' + T[0] + ' reading that wrote this line - its request and its reply">' + who + '</span>'
+    + rest(s.slice(b + REF_R.length));
 }
 function wordsOf(s) {            // "first-after", as the server writes it (words_mark)
   const p = String(s).split("-");
@@ -98596,7 +101225,7 @@ function ttsBursts() {
 // it onto the dashboard's line, matched by speaker and opening words. (p148)
 // a stretch line's signed Audio Speed - "(+10% audio speed)", or a patch52/53 line's "(110% audio speed)" - 0 for none
 function ttsSpdDelta(line) {
-  const m = String(line || "").match(/stretch:.*\\(([+-]?[0-9]+)% audio speed\\)/);
+  const m = String(line || "").match(/stretch:.*[(]([+-]?[0-9]+)% audio speed[,)]/);
   if (!m) return 0;
   return (m[1][0] === "+" || m[1][0] === "-") ? parseInt(m[1], 10) : parseInt(m[1], 10) - 100;
 }
@@ -99760,6 +102389,12 @@ function paintTtsMeta(line, pane) {
       + "|(" + ELEM.file.src + ")", "g");
   let last = 0, m;
   while ((m = tokRx.exec(rest)) !== null) {
+    const bolt = m[1] !== undefined && m[2] === "x" && rest.slice(last, m.index).slice(-2) === "\u26A1 " && inkOf(pane, "rt");
+    if (bolt) {                       // "\u26A1 3.20x realtime": the figure a label, as on a spoken line (v3.99 patch3, item 10)
+      segs.push(esc(rest.slice(last, m.index - 2)) + endLabel("rt", "\u26A1 " + esc(m[1] + m[2]), RT_SAY, bolt));
+      last = m.index + m[0].length;
+      continue;
+    }
     segs.push(esc(rest.slice(last, m.index)));
     if (m[1] !== undefined) {
       segs.push(tI("num", m[1], true));
@@ -99781,6 +102416,8 @@ function paintTtsMeta(line, pane) {
    reading, whichever terminal shows it. Falls back to plain text when the tail
    is anything else, because a tail that is not a realtime reading must not be
    coloured as though it were. (v3.76 patch23) */
+const RT_SAY = "spoken this many times faster than it plays", RT_SPEED_SAY = "the Audio Speed this line was sent at";
+const RT_LABEL_RX = /^\\s*\\((\\S+ [0-9]+[.][0-9]+x)(?:, (\\S+ [+-][0-9]+%))?\\)(.*)$/;
 function rtTint(tail, pane) {
   const m = String(tail).match(RT_TAIL_RX);
   if (!m) return esc(tail);
@@ -99790,12 +102427,11 @@ function rtTint(tail, pane) {
          + unsetWrap(m[2], paintFault("warn", pane, "rt", "undeclared", m[2]))
          + esc(m[3]);
   if (c === null) return esc(tail);
-  // the Audio Speed after it - "⏩ +25%" - its figure in the same ink (v3.99; the owner 20 Dec 23:28: "make the text color
-  // highlight color like TTS realtime indicator")
-  const sp = String(m[3]).match(/^(.*?⏩ )([+-][0-9]+%)(.*)$/);
-  return esc(m[1])
-       + '<span style="color:' + c + '">' + esc(m[2]) + '</span>'
-       + (sp ? esc(sp[1]) + '<span style="color:' + c + '">' + esc(sp[2]) + '</span>' + esc(sp[3]) : esc(m[3]));
+  // the figure and the Audio Speed after it, a label each in the realtime's ink (v3.99 patch3, item 10; before, the owner 20 Dec
+  // 23:28: "make the text color highlight color like TTS realtime indicator")
+  const L = String(tail).match(RT_LABEL_RX);
+  if (L) return '<span class="wmarks">' + endLabel("rt", esc(L[1]), RT_SAY, c) + (L[2] ? endLabel("rt", esc(L[2]), RT_SPEED_SAY, c) : "") + '</span>' + esc(L[3]);
+  return esc(m[1]) + '<span style="color:' + c + '">' + esc(m[2]) + '</span>' + esc(m[3]);
 }
 
 // The branch a row hangs off, DRAWN rather than typed: a stretched glyph
@@ -101155,20 +103791,24 @@ const TANIM_FEED = [
 const TANIM = { t: 0, n: 0, at: 0, recs: [], feed: 0 };
 const TANIM_DEF = 100;                              // the speed as it was before the setting: the default
 // Shared 50-200% slider component: fill, grey sphere trace marker, and % readout (v3.98 patch52, item 34)
-function pctSliderFmt(v, signed) {
+// rng: a range of its own - {lo, hi, def, fmt, save: the call a change makes} (v3.99 patch3: Pause Speed's, the voice check's, Scene Reactions' and On Their Mind's)
+const PCT_RNG = { lo: 50, hi: 200, def: TANIM_DEF };
+function pctSliderFmt(v, signed, rng) {
+  if (rng && rng.fmt) return rng.fmt(v);
   if (!signed) return v + "%";
-  const d = v - TANIM_DEF;
+  const d = v - (rng || PCT_RNG).def;
   return (d > 0 ? "+" : "") + d + "%";
 }
-function pctSliderRngHtml(key, val, step, onInput, tip, signed) {
-  return '<span class="tanimrng"><input type="range" min="50" max="200" step="' + step + '" value="' + val
-    + '" data-k="' + esc(key) + '" oninput="' + onInput + '" title="' + esc(tip || '')
+function pctSliderRngHtml(key, val, step, onInput, tip, signed, rng) {
+  const R = rng || PCT_RNG;
+  return '<span class="tanimrng"><input type="range" min="' + R.lo + '" max="' + R.hi + '" step="' + step + '" value="' + val
+    + '" data-k="' + esc(key) + '" oninput="' + onInput + '"' + (rng && rng.save ? ' onchange="' + rng.save + '"' : "") + ' title="' + esc(tip || '') + '" style="--f:calc(8px + (100% - 16px) * ' + (val - R.lo) / (R.hi - R.lo) + ')'
     + '"><span class="tanimghost" data-k="' + esc(key) + '" hidden></span></span>'
-    + '<b class="tanimval" data-k="' + esc(key) + '">' + pctSliderFmt(val, signed) + '</b>';
+    + '<b class="tanimval" data-k="' + esc(key) + '">' + esc(pctSliderFmt(val, signed, rng)) + '</b>';
 }
-function pctSliderSync(rootSel, key, v, set, inst, signed) {
-  const at = function (x) { return String((x - 50) / 150); };
-  document.querySelectorAll(rootSel + ' .tanimval[data-k="' + key + '"]').forEach(function (s) { s.textContent = pctSliderFmt(v, signed); });
+function pctSliderSync(rootSel, key, v, set, inst, signed, rng) {
+  const R = rng || PCT_RNG, at = function (x) { return String((x - R.lo) / (R.hi - R.lo)); };
+  document.querySelectorAll(rootSel + ' .tanimval[data-k="' + key + '"]').forEach(function (s) { s.textContent = pctSliderFmt(v, signed, rng); });
   const r = document.querySelector(rootSel + ' input[data-k="' + key + '"]'), g = document.querySelector(rootSel + ' .tanimghost[data-k="' + key + '"]');
   if (r) r.style.setProperty("--f", "calc(8px + (100% - 16px) * " + at(v) + ")");
   if (r) r.disabled = !!inst;
@@ -101625,6 +104265,12 @@ function srvErrCheck() {
     + '<br><span style="opacity:.6">The Server Terminal and Log > Errors have every line. Click to dismiss.</span>',
     "a server's error - its line is in the Server Terminal", function () { srvErrOk(ids); });
 }
+// a spoken line the Voice Cleaner did not clean (v3.99 patch3, item 17), until one is cleaned again or it is dismissed
+let vcFaultSeen = 0;
+function vcFaultCheck() {
+  const f = ((cleanState().line || {}).fault) || {};
+  cornerNote("vcfault", f.say && f.at !== vcFaultSeen ? "<b>Voice Cleaner.</b> " + esc(f.say) : "", "Log > Errors has it too", function () { vcFaultSeen = f.at; });
+}
 function srvErrOk(ids) {
   const list = String(ids || "").split(",").filter(Boolean);
   list.forEach(function (i) { SRVT.acked[i] = true; });
@@ -101739,6 +104385,7 @@ function fleetWatch() {
   if (window.__stackOpen && state.fleetN !== undefined && state.fleetN !== window.__fleetN) stackFetch();
   if (state.serversN !== undefined && state.serversN !== SRVT.n && $("srvterm")) srvTermFetch();   // the Server Terminal's (v3.98 patch18)
   srvErrCheck();
+  vcFaultCheck();
   if (serving.length === targets.length && targets.length) window.__launching = false;   // every server up: launched
 }
 let autoRefT = null;
@@ -103312,6 +105959,19 @@ function asrFamRow() {
   return '<div class="row" style="flex-wrap:nowrap;margin:-6px 0 12px">' + songSelHead("Audio Transcription")
     + '<select class="txt ttsengsel" id="tts-asrFamily" data-act="asrFamSel" data-hostonly>' + off + opts + '</select></div>';
 }
+// THE VOICE CLEANER'S MENU (v3.99 patch3, item 17): under Audio Transcription's, as it is - each cleaner with the size of its files and
+// whether one is here; Disabled loads none for the spoken lines
+function vcFamRow() {
+  const c = cleanState(), cur = (c.line || {}).fam || "off";
+  const opts = (c.tools || []).map(function (t) {
+    const sz = (t.files || []).reduce(function (a, f) { return a + Number(f.bytes || 0); }, 0);
+    return '<option value="' + esc(t.fam) + '"' + (t.fam === cur ? " selected" : "") + (t.held ? ' title="' + esc(t.held) + '" style="color:var(--dim)"' : "") + ' data-tags="'
+      + esc(ttsLabels("audio.cpp", sz ? hubGb(sz) : "", (t.files || []).some(f => f.here))) + '">' + esc(t.label) + '</option>';
+  }).join("");
+  return '<div class="row" style="flex-wrap:nowrap;margin:-6px 0 12px">' + songSelHead("Voice Cleaner")
+    + '<select class="txt ttsengsel" id="tts-ttsLineCleaner" data-act="ttsSet" data-k="ttsLineCleaner" data-hostonly><option value="off"' + (cur === "off" ? " selected" : "")
+    + '>Disabled</option>' + opts + '</select></div>';
+}
 function asrChosenTool() {
   const a = asrState(), ch = a.chosen || null;
   return ch ? (a.tools || []).filter(t => t.fam === ch.fam)[0] || null : null;
@@ -103342,28 +106002,22 @@ function asrInstallAsk() {
   const t = asrBranch(), ch = asrState().chosen || null, mine = !!(t && ch && ch.fam === t.fam);
   toolInstallAsk(t, mine ? ch.fam + "|" + ch.name : "", mine ? ch.name : "not downloaded");
 }
-// THE VOICE SAMPLE CLEANER'S DOWNLOAD (v3.98 patch25): Audio Transcription's own - one of its files at a time, each its own
-// publisher's (c.tools, v3.98 patch30)
-function cleanInstallAsk() {
-  const c = cleanState(), here = (c.files || []).filter(f => f.here);
-  toolInstallAsk(c.fam ? c : null, "", here.length ? here.map(cleanFileName).join(", ") : "not downloaded");
-}
+// A TOOL OF THE SAMPLE CLEANER FOLDER: ITS DOWNLOAD (v3.98 patch25; each its own field since v3.99 patch3) - Audio Transcription's own
+// dialog, one of the tool's files at a time
 function toolInstallAsk(t, installed, version) {
   if (!t) return;
   const go = function (files) {
     const assets = {}, lines = [];
     (files || []).forEach(f => {
       if (!f || !f.name) return;
-      const o = (t.tools || {})[f.fam] || t;          // the file's own tool, where a field has more than one (v3.98 patch30)
-      const id = o.fam + "|" + f.name;
-      // of several publishers, each file says where it comes from (the review)
-      assets[id] = { file: (t.tools ? o.repo + "/" + (o.listdir ? o.listdir + "/" : "") : "") + f.name, bytes: f.bytes || 0, sha: f.sha || "", tag: f.name };
-      lines.push({ id: id, label: t.label + " " + cleanFileName(f), who: o.note + " Licence: " + o.licence, short: o.licence });
+      const id = t.fam + "|" + f.name;
+      assets[id] = { file: f.name, bytes: f.bytes || 0, sha: f.sha || "", tag: f.name };
+      lines.push({ id: id, label: t.label + " " + toolFileName(f), who: t.note + " Licence: " + t.licence, short: t.licence });
     });
     cudaLinePick({ name: t.label, installed: installed, version: version,
-                   latest: (files || []).map(cleanFileName).join("  /  "),
+                   latest: (files || []).map(toolFileName).join("  /  "),
                    href: "https://huggingface.co/" + t.repo + (t.listdir ? "/tree/main/" + t.listdir : ""),
-                   assets: assets, lines: lines, otherLabel: id => "Download " + toolQuant(id.split("|")[1]) + " instead" })
+                   assets: assets, lines: lines, otherLabel: id => "Download " + toolFileName({ name: id.split("|")[1] }) + " instead" })
       .then(id => {
         if (!id) return;
         const i = id.indexOf("|");
@@ -103371,50 +106025,110 @@ function toolInstallAsk(t, installed, version) {
           .then(r => { if (r && r.error) uiAlert(r.error); }).then(load).then(() => renderTts(true));
       });
   };
-  // a list already read: one publisher's any file with its sha256; of several publishers, every file's (v3.98 patch30)
-  if (t.tools ? (t.files || []).length && t.files.every(f => f.sha) : (t.files || []).some(f => f.sha)) { go(t.files); return; }
+  if ((t.files || []).some(f => f.sha)) { go(t.files); return; }          // a list already read, with its sha256
   const ld = uiLoading("Download " + t.label, "reading its publisher's file list from huggingface.co");
   if (!ld) return;
   post("/api/song-tool-list", { fam: t.fam }).then(r => { ld.close(); load(); go((r && r.files) || []); })
     .catch(() => { ld.close(); go([]); });
 }
-// THE VOICE SAMPLE CLEANER (v3.98 patch25, the owner's choice of 2026-11-16): its two files, each Present or Not
-// present, and the choice - Off; Remove noise (SE); Restore high frequencies (SR), for a narrowband sample; Both - a
-// choice whose file is not here greyed. Each voice sample the Sample Vault takes in is cleaned once, before its first
-// line, and the vault keeps the cleaned copy. The host's field.
+function folderToolAsk(fam) {
+  const c = cleanState(), t = (c.tools || []).concat([c.split || {}], (c.check || {}).tools || []).filter(function (x) { return x.fam === fam; })[0];
+  const here = ((t || {}).files || []).filter(f => f.here);
+  toolInstallAsk(t || null, "", here.length ? here.map(toolFileName).join(", ") : "not downloaded");
+}
+// THE CLEANERS (v3.98 patch25, the owner's choice of 2026-11-16; v3.99 patch3, item 17): the one chosen at the top, its files each
+// Present or Not present - and under them the voice samples' Cleaning, of whatever is downloaded, chosen or not: each voice sample the
+// Sample Vault takes in is cleaned once, before its first line, and the vault keeps the cleaned copy. The host's field.
 function cleanState() { return (state && state.clean) || {}; }
-const CLEAN_STEP_SAY = { iso: "Voice Isolator" };          // a step's own name where its letters are not one (v3.98 patch30)
-function cleanFileName(f) { return (f.step ? (CLEAN_STEP_SAY[f.step] || String(f.step).toUpperCase()) + " " : "") + toolQuant(f.name); }
-const CLEAN_OPTS = [{ v: "off", say: "Off", need: [] }, { v: "se", say: "Remove noise (SE)", need: ["se"] },
-                    { v: "sr", say: "Restore high frequencies (SR)", need: ["sr"] }, { v: "both", say: "Both - SE, then SR", need: ["se", "sr"] },
+function cleanTool() { const c = cleanState(); return (c.tools || []).filter(function (t) { return t.fam === (c.line || {}).fam; })[0] || null; }
+const CLEAN_STEP_SAY = { iso: "Offline" };          // a step's own name where its letters are not one (v3.98 patch30)
+function toolFileName(f) {
+  const kind = /laughter/i.test(f.name) ? "Laughter " : /nemotronlabs/i.test(f.name) ? "NemotronLabs " : "";
+  return (f.step ? (CLEAN_STEP_SAY[f.step] || String(f.step).toUpperCase()) + " " : kind) + toolQuant(f.name);
+}
+const CLEAN_OPTS = [{ v: "off", say: "Off", need: [] }, { v: "se", say: "Remove noise (MossFormer2 SE)", need: ["se"] },
+                    { v: "sr", say: "Restore high frequencies (MossFormer2 SR)", need: ["sr"] }, { v: "both", say: "Both - SE, then SR", need: ["se", "sr"] },
                     { v: "iso", say: "Isolate the voice (Voice Isolator)", need: ["iso"] }];     // (v3.98 patch30)
+// one tool's rows: its files here or not, its licence, why the installed audio.cpp does not run it
+function folderToolRows(t, sel) {
+  const rows = (t.files || []).map(f => instPill(t.label + " " + toolFileName(f), INST.dim) + " "
+    + (f.here ? instPill("Present", INST.ok) : instPill("Not present" + (f.bytes ? " - ~" + hubGb(f.bytes) : ""), INST.warn))
+    + (f.here && sel === f.name ? " " + instPill("Currently selected", INST.ok) : ""));
+  if (!rows.length) rows.push(instPill(t.listError ? "the file list could not be read from the publisher" : "Not present - its Download reads the publisher's list", INST.warn));
+  if (t.held) rows.push(instPill(t.held, INST.warn));
+  return rows.concat(modelLabelRows("", t.licence, " - ", []));
+}
+function folderToolBtn(fam, why) {
+  const busy = !!installFor("tts").running;
+  return ' <button class="mandybtn" data-act="toolInstall" data-fam="' + esc(fam) + '" data-hostonly' + (busy ? ' disabled title="' + esc(installBusyTitle("tts")) + '"'
+    : why ? ' disabled title="' + esc(why) + '"' : '') + '>Download</button>';
+}
 function cleanField() {
-  const c = cleanState(), busy = !!installFor("tts").running, F = c.files || [], st = (state && state.settings) || {};
-  const has = s => F.some(f => f.step === s && f.here);
-  const rows = [instHead("Voice Sample Cleaner", "MossFormer2's speech enhancement and super-resolution, and Inworld's Voice Isolator, at 48 kHz: "
-    + "each voice sample the Sample Vault takes in is cleaned once, before its first line, and the vault keeps the cleaned copy - every clone, "
-    + "transcript and prepared voice uses it. Its models are in the Sample Cleaner folder, loaded beside the TTS model while a cleaning is chosen.")
-    + ' <button class="mandybtn" data-act="cleanInstall" data-hostonly' + (busy ? ' disabled title="' + esc(installBusyTitle("tts")) + '"' : '')
-    + '>Download</button>'];
-  F.forEach(f => rows.push(instPill(cleanFileName(f), INST.dim) + " "
-    + (f.here ? instPill("Present", INST.ok) : instPill("Not present" + (f.bytes ? " - ~" + hubGb(f.bytes) : ""), INST.warn))));
-  if (!F.length) rows.push(instPill(c.listError ? "the file list could not be read from the publisher" : "Not present - its Download reads the publisher's list", INST.warn));
+  const c = cleanState(), st = (state && state.settings) || {}, t = cleanTool(), L = c.line || {};
+  const F = (c.tools || []).reduce(function (a, x) { return a.concat(x.files || []); }, []), has = s => F.some(f => f.step === s && f.here);
+  const head = instHead("Voice Cleaner", "A model that restores speech. It cleans each spoken line after its speed was changed, while the Voice Cleaner switch under "
+    + "Speech Speed is on, and each voice sample by the Cleaning below. Its files are in the Sample Cleaner folder.");
+  const rows = t ? [head + folderToolBtn(t.fam)].concat(folderToolRows(t, L.file))
+    : [head + folderToolBtn("", "Voice Cleaner is Disabled - choose one above to download it"), instPill("Disabled - no cleaner is loaded for the lines from the TTS server's next start", INST.dim)];
   const ch = CLEAN_OPTS.filter(o => o.v === String(st.ttsClean || "off"))[0] || CLEAN_OPTS[0], loaded = c.loaded || [];
   const same = ch.need.length === loaded.length && ch.need.every(s => loaded.indexOf(s) >= 0);
-  const sel = '<select class="txt" id="tts-ttsClean" data-act="cleanSel" data-hostonly>' + CLEAN_OPTS.map(o => {
+  const sel = '<select class="txt" id="tts-ttsClean" data-act="ttsSet" data-k="ttsClean" data-hostonly>' + CLEAN_OPTS.map(o => {
     const ok = o.need.every(has);
     return '<option value="' + o.v + '"' + (o === ch ? " selected" : "") + (ok ? "" : " disabled") + '>' + esc(o.say) + (ok ? "" : " - not downloaded") + '</option>';
   }).join("") + '</select>';
-  return instField(rows.concat(modelLabelRows("", c.licence, " - ", [])))
-    + '<div class="row" style="margin-top:8px;flex-wrap:nowrap">' + songSelHead("Cleaning", "Remove noise (SE) for a sample recorded with noise; Restore "
+  return instField(rows)
+    + '<div class="row" style="margin-top:8px;flex-wrap:nowrap">' + songSelHead("Sample cleaning", "Each voice sample the Sample Vault takes in is cleaned once, before its first "
+      + "line, and the vault keeps the cleaned copy - every clone, transcript and prepared voice uses it. Remove noise (SE) for a sample recorded with noise; Restore "
       + "high frequencies (SR) for a narrowband one; Both runs SE, then SR; Isolate the voice keeps the foreground voice and removes "
-      + "background sound, by another model. Another choice makes each sample again at its next use, and Off "
-      + "goes back to the plain copy. A cleaning that fails leaves the plain copy, said once in the TTS terminal.") + sel + '</div>'
+      + "background sound. Another choice makes each sample again at its next use, and Off goes back to the plain copy. A cleaning that "
+      + "fails leaves the plain copy, said once in the TTS terminal.") + sel + '</div>'
     + (ch.need.length && c.why ? '<div class="hint chkmsg" style="color:var(--warn)">' + esc(c.why) + ' - samples are not cleaned</div>'
       : ch.need.length && c.running && !same ? '<div class="hint chkmsg" style="color:var(--warn)">the TTS server runs without this cleaning - Stop and '
         + 'Start it to load it</div>'
       : !ch.need.length && c.running && loaded.length ? '<div class="hint chkmsg">the TTS server keeps the cleaner loaded until its next start; '
         + 'nothing is cleaned while it is Off</div>' : "");
+}
+// TWO VOICES IN A SAMPLE (v3.99 patch3, item 11; approved 19 Dec): DialogueSidon2's own field; the ✂ beside each Sample Vault clip runs it
+function splitField() {
+  const t = cleanState().split;
+  if (!t) return "";
+  return instField([instHead("Two voices", "DialogueSidon2 splits a sample that holds two voices - another NPC, a player's line - into two restored 24 kHz tracks, and "
+    + "the vault keeps the one that is the character's: the ✂ beside a clip in the Sample Vault. It runs once, on the TTS's card, and stays loaded nowhere.")
+    + folderToolBtn(t.fam)].concat(folderToolRows(t, "")));
+}
+// THE VOICE CHECK (item 11): each take measured against its sample by a speaker encoder, marked below the encoder's own threshold
+function checkField() {
+  const k = cleanState().check;
+  if (!k) return "";
+  const t = (k.tools || []).filter(function (x) { return x.fam === k.fam; })[0] || {}, min = Number((k.min || {})[k.fam] || 0.65);
+  return instField([instHead("Voice check", "Each take is measured against its voice sample by a speaker encoder, after the line has gone out: a number for how alike the two "
+      + "voices are, in the Audio terminal, marked below the threshold. No line is made again for it.") + folderToolBtn(t.fam || "")].concat(folderToolRows(t, "")))
+    + '<div class="row vcheckrow" style="margin-top:8px;flex-wrap:wrap;gap:10px 18px;align-items:center">' + songSelHead("Encoder", "Another encoder gives other numbers, so each keeps its own threshold.")
+    + '<select class="txt" id="tts-ttsVoiceCheckFam" data-act="ttsSet" data-k="ttsVoiceCheckFam" data-hostonly>' + (k.tools || []).map(function (x) {
+        return '<option value="' + esc(x.fam) + '"' + (x.fam === k.fam ? " selected" : "") + '>' + esc(x.label) + '</option>'; }).join("") + '</select>'
+    + swToggle(k.on, 'data-act="ttsSet" data-k="ttsVoiceCheck" data-hostonly' + (k.why && !k.on ? ' disabled title="' + esc(k.why) + '"' : ' title="Loaded with the TTS server; the first take of a voice measures its sample too"'),
+               'Check each take<span class="qm">?</span>') + '</div>'
+    + '<div class="row tanimrow" id="tts-vcheck" style="margin-top:8px;flex-wrap:wrap;gap:10px">' + songSelHead("Mark below", "A take under this is marked in the Audio terminal.")
+    + pctSliderRngHtml("ttsVoiceCheckMin", Math.round(min * 100), 1, "vcheckSlide()", "0.30 to 0.95", false, VCHECK_RNG)
+    + '<button class="stop" id="tts-vcheck-ok" data-act="vcheckOk" data-hostonly disabled title="keep this threshold for this encoder">OK</button></div>'
+    + (k.on && k.why ? '<div class="hint chkmsg" style="color:var(--warn)">' + esc(k.why) + '</div>'
+      : k.on && cleanState().running && !k.loaded ? '<div class="hint chkmsg" style="color:var(--warn)">the TTS server runs without it - Stop and Start it to load it</div>' : "");
+}
+const VCHECK_RNG = { lo: 30, hi: 95, def: 65, fmt: function (v) { return (v / 100).toFixed(2); } };
+function vcheckSlide() {
+  const r = document.querySelector('#tts-vcheck input'), k = cleanState().check || {};
+  if (!r) return;
+  const v = parseInt(r.value, 10), set = Math.round(Number((k.min || {})[k.fam] || 0.65) * 100), ok = $("tts-vcheck-ok");
+  pctSliderSync("#tts-vcheck", "ttsVoiceCheckMin", v, set, false, false, VCHECK_RNG);
+  if (ok) { ok.disabled = v === set; ok.classList.toggle("tanimdue", v !== set); }
+}
+function vcheckOk() {
+  const r = document.querySelector('#tts-vcheck input'), k = cleanState().check || {}, body = {};
+  if (!r) return;
+  body[k.fam] = parseInt(r.value, 10) / 100;
+  if (k.min) k.min[k.fam] = body[k.fam];
+  post("/api/settings", { ttsVoiceCheckMin: body }).then(vcheckSlide);
+  vcheckSlide();
 }
 // the selector: the branch's files, as the TTS Server's Model select lists the chosen TTS's (v3.98 patch18); one not
 // downloaded is shown, greyed
@@ -103465,7 +106179,8 @@ function ttsStatBody(e, m) {
   // its languages and licence, and audio.cpp's notices, inside the field (v3.98 patch30)
   return acppStatusLine(e, audioUse("tts")) + instField(modelRows.concat(modelLabelRows(P.langs, P.licence, " (", P.notes)))
        + asrInstallField()          // Audio Transcription, a model of its own (v3.98 patch17)
-       + cleanField()               // the Voice Sample Cleaner, under it (v3.98 patch25)
+       + cleanField()               // the Voice Cleaner, under it (v3.98 patch25; v3.99 patch3)
+       + splitField() + checkField()       // two voices in a sample, and a take's voice (v3.99 patch3, item 11)
        + '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">'
        // Adoption used to be a button here - files on disk that the settings
        // were not pointing at. Nothing needs pointing any more: the folders are
@@ -104193,11 +106908,11 @@ function gpuMenuOpts(cur) {
                   g.length ? { value: g[0].id, by: "automatic" } : { label: "Automatic - the first card the driver reports" });
 }
 // AUDIO TRANSCRIPTION'S CARD (v3.98 patch56, item 20): the TTS's card first, marked, then the others, then the CPU
-function asrGpuOpts(st) {
+function asrGpuOpts(st, cur) {
   const g = ((state && state.gpus) || []).filter(x => x.enabled !== false), tid = (st || {}).ttsGpuId || (g[0] || {}).id || "";
   const t = g.filter(x => x.id === tid);
   return menuOpts(t.concat(g.filter(x => x.id !== tid)).map(x => [x.id, gpuText(x)]).concat([["cpu", "CPU - its own small audio.cpp server"]]),
-                  (st || {}).asrGpuId || "", tid ? { value: tid, by: "same as the TTS" } : { label: "Same as the TTS" });
+                  cur || "", tid ? { value: tid, by: "same as the TTS" } : { label: "Same as the TTS" });
 }
 function gpuAutoBtn(k, cur) {
   return cur ? '<span class="punset" data-act="gpuAuto" data-k="' + k + '" title="back to automatic: the first card the driver reports">↺</span>' : "";
@@ -104603,6 +107318,20 @@ function asrModelRow(st) {
         + esc(tool ? tool.label : ch.name) + ', so the TTS server runs without it and learns no transcripts - update '
         + 'audio.cpp, or choose another transcription model</div>' : "");
 }
+// THE LINES' CLEANER: its file and its card (v3.99 patch3, item 17) - greyed, with why, while it is Disabled or not downloaded
+function lineCleanRows(st, cpuOff) {
+  const c = cleanState(), L = c.line || {}, t = cleanTool(), why = L.why || "", off = why ? ' disabled title="' + esc(why) + '"' : "";
+  return ttsTitle("Voice Cleaner model", "The file of the cleaner chosen at the top that the lines go through. Loaded with the TTS server while the Voice Cleaner switch under Speech Speed is on.")
+    + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="tts-lineCleanFile" data-act="ttsSet" data-k="ttsLineCleanFile" data-hostonly' + off + '>'
+    + (!t || !L.file ? '<option value="" selected>(' + esc(t ? t.label + " is not downloaded" : "Voice Cleaner is Disabled") + ')</option>'
+       : (t.files || []).map(f => '<option value="' + esc(f.name) + '"' + (f.here ? "" : " disabled") + (f.name === L.file ? " selected" : "") + '>'
+           + esc(t.label + " \u00b7 " + toolFileName(f)) + (f.here ? "" : " - not downloaded") + '</option>').join("")) + '</select></div>'
+    + ttsTitle("GPU for Voice Cleaner", "The card the cleaner runs on. Same as the TTS keeps it in the TTS server. Another card: the same server, the model on that card. "
+        + "CPU: a small audio.cpp server of its own - every line waits for it.")
+    + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="tts-lineCleanGpuId" data-act="lineCleanGpu" data-hostonly' + (cpuOff || off) + '>'
+    + asrGpuOpts(st, st.lineCleanGpuId) + '</select>' + (st.lineCleanGpuId ? '<span class="punset" data-act="gpuAuto" data-k="clean" title="back to the TTS\u2019s card">\u21ba</span>' : "") + '</div>'
+    + (L.on && c.running && !L.loaded ? '<div class="hint chkmsg" style="color:var(--warn)">the TTS server runs without this cleaner - Stop and Start it to load it</div>' : "");
+}
 // THE TTS SERVER FIELD'S MENUS ONE WIDTH (v3.98 patch58, item 1, the owner: "make the reference width the one that current "GPU"
 // selector menu has"): GPU for TTS's as drawn - its options carry each card's UUID - taken by TTS model, Audio Transcription model
 // and GPU for Audio Transcription. Run with the stand-ins, after every draw; a width only written when it differs
@@ -104610,7 +107339,7 @@ function ttsServerWidths() {
   const ref = $("tts-ttsGpuId"), rw = ref && ref.parentNode;
   const w = rw && rw.classList && rw.classList.contains("selwrap") ? rw.offsetWidth : 0;
   if (!w) return;
-  ["tts-ttsAcppModel", "tts-asrSel", "tts-asrGpuId"].forEach(function (id) {
+  ["tts-ttsAcppModel", "tts-asrSel", "tts-asrGpuId", "tts-lineCleanFile", "tts-lineCleanGpuId"].forEach(function (id) {
     const s = $(id), wr = s && s.parentNode;
     if (!wr || !wr.classList || !wr.classList.contains("selwrap") || wr.style.width === w + "px") return;
     wr.style.width = w + "px";
@@ -105493,9 +108222,15 @@ function songStatHtml() {
          + (s.modelId ? " " + instPill("Model ID: " + s.modelId, INST.dim) : "") : ""));   // (patch42)
   });
   if (!(s.variants || []).length) modelRows.push(instPill(pkg[1], pkg[0]));
-  if (s.memSaver)                 // ACE Music's Memory saver, sent when the SG server starts (v3.98 patch55, item 4)
-    modelRows.push(swToggle(String(((state && state.settings) || {}).songMemSaver || "") === "on", 'data-act="songMemSaver" data-hostonly title="audio.cpp: '
-      + 'Shortcut for CPU text encoding and waveform decoder tiles capped at 64 latent frames. Applied when the SG server starts."', "Memory saver"));
+  // ACE Music's Memory saver, sent when the SG server starts (v3.98 patch55, item 4) - by level where the build takes one, else on or
+  // off (v3.99 patch3, item 13)
+  if (s.memSaver === "level")
+    modelRows.push(qmTip("Memory saver", "1: text encoding on the CPU and smaller decoder tiles. 2: also frees the language model before the song is rendered - "
+      + "the least VRAM, a later start of the audio. Applied when the SG server starts.") + ' <select class="txt" id="song-memsaver" data-hostonly data-act="songMemLevel" aria-label="Memory saver">'
+      + [["off", "Off"], ["1", "1"], ["2", "2"]].map(function (o, i) { return '<option value="' + o[0] + '"' + (Number(s.memLevel) === i ? " selected" : "") + '>' + o[1] + '</option>'; }).join("") + '</select>');
+  else if (s.memSaver)
+    modelRows.push(swToggle(Number(s.memLevel) > 0, 'data-act="songMemSaver" data-hostonly title="Text encoding on the CPU and smaller decoder tiles. '
+      + 'Applied when the SG server starts. audio.cpp v0.9.9 brings a second level."', "Memory saver"));
   return acppStatusLine(ttsStat.at ? e : null, audioUse("song"))
     + instField(modelRows.concat(modelLabelRows(s.langs === "auto" ? "auto-detected from the lyrics" : (s.langs || ""), s.licence, " (", s.notes)))
     + songToolInstallFields();      // the tools', drawn the same way (patch39)
@@ -105718,7 +108453,9 @@ function songPlayerHtml(rows, prefix, kind) {
             // a viewer saves it to its own PC: the browser's Downloads folder, or where it asks (v3.97 patch5)
             + (ro ? '<a class="stop vaultdl" data-act="vaultDl" href="/api/song-audio?name=' + encodeURIComponent(r.name) + '&dl=1" download="'
                   + esc(String(r.name).split("/").pop()) + '" title="save it in this PC&#39;s Downloads folder">\\u2913</a>' : '')
-            + (smp ? '' : '<button class="stop" data-act="songDelete" data-name="' + esc(r.name) + '" data-hostonly '
+            + (smp ? (ro || !((cleanState().split || {}).files || []).some(function (f) { return f.here; }) ? '' : '<button class="stop" data-act="splitOpen" data-hostonly data-name="' + esc(r.name)
+                + '" title="Two voices in this sample: split them (DialogueSidon2)" style="min-width:0;padding:2px 8px">\\u2702</button>')
+              : '<button class="stop" data-act="songDelete" data-name="' + esc(r.name) + '" data-hostonly '
             + 'title="delete this song">\\u2715</button>') + '</div>').join("")
           + '</div>'
         : '<div class="hint" style="color:var(--dim);line-height:1.6">' + (smp ? "No clips yet. The voice samples in the Sample Vault folder show here."
@@ -105736,10 +108473,10 @@ function sampleVaultSect() {
 function renderSamples() {
   const pane = $("dpane-samples");
   if (!pane || !state) return;
-  const h = '<div class="card set" style="max-width:860px">' + sampleVaultSect() + '</div>';
+  const h = '<div class="card set" style="max-width:860px">' + sampleVaultSect() + '</div>';       // the Voice Viewer under it, its lines its own (v3.99 patch3)
   if (pane.__last === h && pane.firstChild) return;
   const kept = songPlayersKeep(pane);
-  pane.innerHTML = h; pane.__last = h;
+  pane.innerHTML = h.replace(/<[/]div>$/, vvSection() + '</div>'); pane.__last = h;
   songPlayersRestore(kept);
 }
 // THE SONG BRIDGE, as SkyrimNet needs it (patch42): Bard Singing, provider AceStep Local - the
@@ -106686,6 +109423,7 @@ function renderTts(force) {
     + 'title="Revert to default TTS settings">\u21BA</button></div>'
     + '<div class="hint" style="margin:-4px 0 14px;line-height:1.6">' + ttsRunsHint(st, sv) + '</div>'
     + asrFamRow()                        // Audio Transcription's branches (v3.98 patch18)
+    + vcFamRow()                         // the Voice Cleaner's, for the spoken lines and the voice samples (v3.99 patch3)
     + higgsInstallRow()
     + '<div class="tsect">TTS Server</div>'
     + '<label>TTS model</label><div class="row" style="flex-wrap:nowrap">'
@@ -106707,7 +109445,8 @@ function renderTts(force) {
         + "the model on that card. CPU: its own small audio.cpp server on the CPU - a sample is transcribed once, so its speed costs little. "
         + "Drama 3 always needs it, for a voice's first line.")
     + '<div class="row" style="flex-wrap:nowrap"><select class="txt" id="tts-asrGpuId" onchange="saveTts()"' + cpuOff + '>'
-    + asrGpuOpts(st) + '</select>' + (st.asrGpuId ? '<span class="punset" data-act="gpuAuto" data-k="asr" title="back to the TTS’s card">↺</span>' : "") + '</div>'
+    + asrGpuOpts(st, st.asrGpuId) + '</select>' + (st.asrGpuId ? '<span class="punset" data-act="gpuAuto" data-k="asr" title="back to the TTS’s card">↺</span>' : "") + '</div>'
+    + lineCleanRows(st, cpuOff)                    // the Voice Cleaner's file and card (v3.99 patch3)
     + ttsTitle("GPU Clock Hold",
         "Between lines the card drops to an idle power state, and the first tokens of "
         + "the next line are spent climbing back out - which reads as a slow start on "
@@ -106936,32 +109675,39 @@ function ttsPackShort(fam) {
   const p = ((state && state.ttsPacks) || []).find(function (x) { return x.fam === fam; });
   return p ? p.label : fam;
 }
-function ttsAudioSpeedPct() {
-  const v = parseInt(((state && state.settings) || {}).ttsAudioSpeed, 10);
-  if (isNaN(v)) return TANIM_DEF;
-  return Math.max(50, Math.min(200, Math.round(v / 5) * 5));
+// SPEECH SPEED'S TWO SLIDERS (v3.98 patch52, item 34; Pause Speed since v3.99 patch3, item 16): each its range, its step, its OK and Reset
+const SPD = { ttsAudioSpeed: { lo: 50, hi: 200, def: TANIM_DEF, step: 5 }, ttsPauseSpeed: { lo: -100, hi: 500, def: 0, step: 10 } };
+function spdSet(k) {                     // what is saved
+  const R = SPD[k], v = parseInt(((state && state.settings) || {})[k], 10);
+  return isNaN(v) ? R.def : Math.max(R.lo, Math.min(R.hi, Math.round(v / R.step) * R.step));
 }
-function ttsAudioSpeedVal() {
-  const r = document.querySelector('#tts-speed-ctl input[data-k="ttsAudioSpeed"]');
-  return r ? parseInt(r.value, 10) : ttsAudioSpeedPct();
+function spdVal(k) {                     // what the slider says
+  const r = document.querySelector('#tts-speed-ctl input[data-k="' + k + '"]');
+  return r ? parseInt(r.value, 10) : spdSet(k);
 }
+function spdSkip() { return String(((state && state.settings) || {}).ttsPauseSkip || "off") === "on"; }
 function ttsSpeedSlide() {
   if (!$("tts-speed-ctl")) return;
-  const v = ttsAudioSpeedVal(), set = ttsAudioSpeedPct(), diff = v !== set;
-  pctSliderSync("#tts-speed-ctl", "ttsAudioSpeed", v, set, false, true);
-  const ok = $("tts-speed-ok"), rs = $("tts-speed-reset");
-  if (ok) { ok.disabled = !diff; ok.classList.toggle("tanimdue", diff); }
-  if (rs) rs.disabled = v === TANIM_DEF;
+  Object.keys(SPD).forEach(function (k) {
+    const v = spdVal(k), set = spdSet(k), off = k === "ttsPauseSpeed" && spdSkip(), row = document.querySelector('#tts-speed-ctl .tanimrow[data-k="' + k + '"]');
+    pctSliderSync("#tts-speed-ctl", k, v, set, off, true, SPD[k]);
+    const ok = document.querySelector('#tts-speed-ctl [data-act="ttsSpeedOk"][data-k="' + k + '"]'), rs = document.querySelector('#tts-speed-ctl [data-act="ttsSpeedReset"][data-k="' + k + '"]');
+    if (ok) { ok.disabled = off || v === set; ok.classList.toggle("tanimdue", !off && v !== set); }
+    if (rs) rs.disabled = off || v === SPD[k].def;
+    if (row) row.classList.toggle("spoff", off);
+  });
+  vvSoon();                                        // the Voice Viewer's line at the sliders as they stand
 }
-function ttsSpeedReset() {
-  const r = document.querySelector('#tts-speed-ctl input[data-k="ttsAudioSpeed"]');
-  if (r) r.value = String(TANIM_DEF);
+function ttsSpeedReset(k) {
+  const r = document.querySelector('#tts-speed-ctl input[data-k="' + k + '"]');
+  if (r) r.value = String(SPD[k].def);
   ttsSpeedSlide();
 }
-function ttsSpeedOk() {
-  const v = ttsAudioSpeedVal();
-  if (state && state.settings) state.settings.ttsAudioSpeed = v;
-  post("/api/settings", { ttsAudioSpeed: v }).then(function () { ttsSpeedSlide(); });
+function ttsSpeedOk(k) {
+  const v = spdVal(k), body = {};
+  body[k] = v;
+  if (state && state.settings) state.settings[k] = v;
+  post("/api/settings", body).then(ttsSpeedSlide);
   ttsSpeedSlide();
 }
 function ttsSpeedSection(st) {
@@ -106984,15 +109730,219 @@ function ttsSpeedSection(st) {
     + '<select class="txt" id="tts-speech-rate" data-act="ttsSpeechRateSel"'
     + (hasSr ? '' : ' disabled title="' + esc(srTip) + '"')
     + ' style="width:100%;max-width:240px">' + srOptsHtml + '</select>';
-  const spdCell = ttsTitle("Audio Speed",
-        "Pitch-kept time-stretch (WSOLA) applied to every finished line before SkyrimNet, lip sync and kept takes. 0% is off (audio untouched). Calibration and runaway checks read each take before stretching. -50% is half speed, +100% is twice speed.")
-    + '<div class="row tanimrow" id="tts-speed-ctl" style="flex-wrap:wrap;gap:10px">'
-    + pctSliderRngHtml("ttsAudioSpeed", ttsAudioSpeedPct(), 5, "ttsSpeedSlide()", "-50% is half speed, 0% is off (unchanged), +100% is twice speed", true)
-    + '<span class="row" style="gap:6px">'
-    + '<button class="stop" id="tts-speed-ok" data-act="ttsSpeedOk" disabled title="apply this playback speed">OK</button>'
-    + '<button class="stop" id="tts-speed-reset" data-act="ttsSpeedReset" title="back to 0%, the default (off) - OK sets it">Reset</button>'
-    + '</span></div>';
-  return '<div class="tsect">Speech Speed</div>' + ttsCalRow(srCell, spdCell).replace('class="calrow"', 'class="calrow ttsspdrow"');
+  const L = cleanState().line || {};
+  const slider = function (k, name, tip, rt, more) {
+    return '<div class="spcell">' + ttsTitle(name, tip) + '<div class="sprow"><div class="row tanimrow" data-k="' + k + '" style="flex-wrap:wrap;gap:10px">'
+      + pctSliderRngHtml(k, spdSet(k), SPD[k].step, "ttsSpeedSlide()", rt, true, SPD[k])
+      + '<span class="row" style="gap:6px"><button class="stop" data-act="ttsSpeedOk" data-k="' + k + '" disabled title="apply this speed">OK</button>'
+      + '<button class="stop" data-act="ttsSpeedReset" data-k="' + k + '" title="back to 0%, the default (off) - OK sets it">Reset</button></span></div>' + more + '</div></div>';
+  };
+  return '<div class="tsect">Speech Speed</div><div class="spcell">' + srCell + '</div><div id="tts-speed-ctl">'
+    + slider("ttsAudioSpeed", "Audio Speed", "Speeds up or slows down each finished line at its own pitch, before SkyrimNet, lip sync and the saved line. 0% is off. The line is copied as it is but for short "
+        + "cuts, planned over the whole line at the places where they are heard least. Calibration and the runaway check read the take before.",
+        "-50% is half speed, 0% is off (unchanged), +100% is twice speed",
+        swToggle(String((st || {}).ttsLineClean || "off") === "on" && !L.why, 'data-act="ttsSet" data-k="ttsLineClean" data-hostonly' + (L.why ? ' disabled title="' + esc(L.why) + '"'
+          : ' title="Each spoken line goes through the cleaner after its speed was changed. Every line waits for it."'), 'Voice Cleaner<span class="qm">?</span>'))
+    + slider("ttsPauseSpeed", "Pause Speed", "Finds the pauses in a finished line and speeds up or slows down only those. The words are not touched. Works together with Audio Speed. 0% is off.",
+        "-100% makes pauses twice as long, 0% is off, +100% makes them half as long, +500% a sixth",
+        swToggle(spdSkip(), 'data-act="ttsSet" data-k="ttsPauseSkip" title="Cuts every pause out of the line. Only 0.06 s stays between the words, so that their soft ends are kept. '
+          + 'Pause Speed is not used while this is on."', 'Skip pauses<span class="qm">?</span>')) + '</div>'
+    + vvSection();
+}
+// THE VOICE VIEWER (v3.99 patch3, item 18; the showcase approved 22 Dec 01:07): a saved line's shape, its pauses marked, played with the
+// sliders as they stand or as the engine made it. The panel makes the sound; the page plays it and changes nothing
+const VV = { ver: "", lines: [], folder: true, sel: "", got: null, key: "", orig: false, au: null, busy: false, err: "", tm: 0, peaks: null, on: false, held: false, list: "" };
+const VV_BTNS = [["Play", "Play", "M4 2.5v11l9-5.5z"], ["Pause", "Pause", "M4 2.5h3v11H4zM9 2.5h3v11H9z"], ["Stop", "Stop", "M3.5 3.5h9v9h-9z"],
+  ["Again", "Play again from the start", "M8 2.5a5.5 5.5 0 1 1-5.2 3.7l1.7.6A3.7 3.7 0 1 0 8 4.3v2.2L4.4 3.4 8 .3z"]];
+function vvSection() {
+  return '<div class="tsect">Voice Viewer</div><div class="instfield vvfield"><div class="vvline"><select class="txt" id="vv-line" data-act="vvPick" aria-label="Saved line">' + vvOpts() + '</select>'
+    + '<span class="vvbtns">' + VV_BTNS.map(function (b) {
+        return '<button data-act="vv' + b[0] + '" title="' + b[1] + '" aria-label="' + b[1] + '"><svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="' + b[2] + '"/></svg></button>';
+      }).join("") + '</span></div><div class="vvline"><button data-act="vvOrig" data-o="0">With the sliders</button><button data-act="vvOrig" data-o="1">Original</button></div>'
+    + '<canvas id="vv-wave" role="img" aria-label="The line, its pauses marked. Press to move there."></canvas><div id="vv-say" role="status"></div></div>';
+}
+function vvWhen(x) {
+  const d = new Date(x.ts * 1000), t = d.toTimeString().slice(0, 8);
+  return (x.now ? "" : d.getDate() + " " + d.toLocaleString("en-GB", { month: "short" }) + " ") + t;
+}
+function vvSay(x) { return vvWhen(x) + "  " + x.who + (x.secs ? ", " + Number(x.secs).toFixed(1) + " s" : ""); }
+function vvOpts() {
+  const L = VV.lines, one = function (x) { return '<option value="' + esc(x.f) + '"' + (x.f === VV.sel ? " selected" : "") + '>' + esc(vvSay(x)) + '</option>'; };
+  const now = L.filter(function (x) { return x.now; }), old = L.filter(function (x) { return !x.now; });
+  return '<option value=""' + (VV.sel ? "" : " selected") + '>' + esc(L.length ? "Latest: " + vvSay(L[0]) : "Latest") + '</option>'
+    + (now.length ? '<optgroup label="This session">' + now.map(one).join("") + '</optgroup>' : "") + (old.length ? '<optgroup label="Earlier sessions">' + old.map(one).join("") + '</optgroup>' : "");
+}
+function vvLine() { return VV.sel ? VV.lines.filter(function (x) { return x.f === VV.sel; })[0] || null : VV.lines[0] || null; }
+function vvShown() { const c = $("vv-wave"); return !!(c && c.offsetParent) && !document.hidden; }
+// the list, every 3 s while the section is in view; a new line while Latest is chosen is taken up unless one is being played
+async function vvPoll() {
+  if (VV.polling || !vvShown()) return;
+  VV.polling = true;
+  try {
+    const r = await (await fetch(apiUrl("/api/voice-lines?ver=" + encodeURIComponent(VV.ver)))).json();
+    if (r && !r.same && r.lines) {
+      Object.assign(VV, { ver: r.ver, lines: r.lines, folder: r.folder });
+      if (VV.sel && !vvLine()) VV.sel = "";
+      vvPaint();
+    }
+    if (!VV.on && !VV.held) vvLoad();
+  } catch (err) { /* the panel is away: asked again */ }
+  VV.polling = false;
+}
+setInterval(vvPoll, 3000);
+function vvSoon() { clearTimeout(VV.tm); VV.tm = setTimeout(function () { if (vvShown()) vvLoad(); }, 250); }
+// the chosen line, asked of the panel with the sliders and the switch as they stand; what was playing goes on at the same place
+async function vvLoad() {
+  const x = vvLine(), st = (state && state.settings) || {}, ctl = $("tts-speed-ctl");
+  if (!x) { VV.got = null; VV.peaks = null; VV.key = ""; vvPaint(); return; }
+  const q = "f=" + encodeURIComponent(x.f) + (VV.orig || !x.raw ? "&orig=1" : ctl ? "&a=" + spdVal("ttsAudioSpeed") + "&p=" + spdVal("ttsPauseSpeed") + "&skip=" + (spdSkip() ? 1 : 0) : "") + "&c=" + (st.ttsLineClean || "off");
+  if (q === VV.key || VV.busy) { if (VV.busy) VV.again = true; return; }
+  VV.busy = true; VV.key = q; vvPaint();
+  let r = null;
+  try { r = await (await fetch(apiUrl("/api/voice-line?" + q))).json(); } catch (err) { r = { error: "the panel did not answer" }; }
+  VV.busy = false;
+  if (VV.again) { VV.again = false; vvLoad(); return; }
+  VV.err = r && r.error ? r.error : "";
+  const was = VV.au, at = was && was.duration && VV.got && VV.got.f === x.f ? was.currentTime / was.duration : 0, on = VV.on;
+  if (was) { was.onended = null; was.pause(); }
+  VV.on = false;
+  VV.got = VV.err ? null : r;
+  VV.peaks = VV.got ? vvPeaks(r.wav) : null;
+  VV.au = null;
+  if (VV.got) {
+    VV.au = new Audio("data:audio/wav;base64," + r.wav);
+    VV.au.onended = function () { VV.on = VV.held = false; VV.au.currentTime = 0; vvPaint(); };
+    VV.au.onloadedmetadata = function () { if (at) VV.au.currentTime = at * VV.au.duration; if (on) vvPlay(); vvPaint(); };
+  }
+  vvPaint();
+}
+function vvPeaks(b64) {                  // the line's highest value in each of 600 stretches, 0 to 1 - 16-bit, one or two channels
+  const s = atob(b64), n = s.length, b = function (i) { return s.charCodeAt(i); };
+  let o = 12, ch = 1;
+  while (o + 8 <= n) {
+    const id = s.slice(o, o + 4), len = b(o + 4) + b(o + 5) * 256 + b(o + 6) * 65536 + b(o + 7) * 16777216;
+    if (id === "fmt ") ch = b(o + 10) || 1;
+    if (id === "data") {
+      const m = Math.floor(Math.min(len, n - o - 8) / 2 / ch), out = [];
+      for (let k = 0; k < 600; k++) {
+        let hi = 0;
+        for (let i = Math.floor(k * m / 600), z = Math.floor((k + 1) * m / 600); i < z; i += 3) {
+          const p = o + 8 + i * 2 * ch, v = b(p) + b(p + 1) * 256;
+          hi = Math.max(hi, v > 32767 ? 65536 - v : v);
+        }
+        out.push(hi / 32768);
+      }
+      return out;
+    }
+    o += 8 + len + (len & 1);
+  }
+  return [];
+}
+function vvPlay() { if (!VV.au) return; VV.au.play().then(function () { VV.on = true; VV.held = false; vvTick(); }).catch(function () { VV.on = false; vvPaint(); }); }
+function vvTick() { vvPaint(); if (VV.on) requestAnimationFrame(vvTick); }
+function vvAct(d) {
+  if (d.act === "vvPick") return true;               // its change is the select's own
+  if (d.act === "vvOrig") { VV.orig = d.o === "1"; vvLoad(); vvPaint(); return true; }
+  const a = VV.au;
+  if (d.act === "vvPlay") vvPlay();
+  else if (d.act === "vvPause" && a) { a.pause(); VV.on = false; VV.held = true; }
+  else if (d.act === "vvStop" && a) { a.pause(); a.currentTime = 0; VV.on = VV.held = false; }
+  else if (d.act === "vvAgain" && a) { a.currentTime = 0; vvPlay(); }
+  vvPaint();
+  return true;
+}
+function vvPaint() {
+  const c = $("vv-wave"), sel = $("vv-line");
+  if (!c || !sel) return;
+  const h = vvOpts(), wrap = sel.parentNode;
+  if (VV.list !== h || sel.__h !== h) {              // the menu's rows, never under an open menu
+    if (!(wrap && wrap.classList && wrap.classList.contains("on"))) { sel.innerHTML = h; sel.__h = VV.list = h; if (wrap && wrap.classList && wrap.classList.contains("selwrap")) selSync(wrap); }
+  }
+  const x = vvLine(), a = VV.au, set = function (act, off) { const b = document.querySelector('.vvbtns [data-act="' + act + '"]'); if (b && b.disabled !== off) b.disabled = off; };
+  set("vvPlay", !a || VV.on); set("vvPause", !a || !VV.on); set("vvStop", !a || (!VV.on && !VV.held)); set("vvAgain", !a);
+  document.querySelectorAll('.vvfield [data-act="vvOrig"]').forEach(function (b) {
+    const on = (b.dataset.o === "1") === (VV.orig || !(x && x.raw)), off = !x || !x.raw;
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); b.disabled = off;
+    b.title = off && x ? "this line's own take is not kept - it plays as it was saved" : "";
+  });
+  const say = $("vv-say"), G = VV.got, words = VV.err ? VV.err : !VV.folder ? "No Saved Audio Folder is set, so no line is kept to look at." : !x ? "No saved line yet." : !G ? "Loading"
+    : G.pauses.length + (G.pauses.length === 1 ? " pause, " : " pauses, ") + G.pauses.reduce(function (s, p) { return s + p[1] - p[0]; }, 0).toFixed(1) + " s of " + G.secs.toFixed(1) + " s"
+      + (Math.abs(G.secs - G.was) >= 0.05 ? ". As the TTS made it: " + G.was.toFixed(1) + " s" : "");
+  if (say && say.textContent !== words) say.textContent = words;
+  const w = c.clientWidth, ht = c.clientHeight, q = window.devicePixelRatio || 1;
+  if (!w) return;
+  if (c.width !== Math.round(w * q) || c.height !== Math.round(ht * q)) { c.width = Math.round(w * q); c.height = Math.round(ht * q); }
+  const g = c.getContext("2d");
+  if (!g) return;
+  g.setTransform(q, 0, 0, q, 0, 0);
+  g.clearRect(0, 0, w, ht);
+  if (!G || !VV.peaks) return;
+  const full = Math.max(G.secs, G.was), X = function (t) { return t / full * w; }, at = a && a.duration ? X(a.currentTime / a.duration * G.secs) : 0;
+  const css = getComputedStyle(document.documentElement), acc = css.getPropertyValue("--acc").trim() || "#b5f320";
+  g.fillStyle = acc; g.globalAlpha = 0.16;
+  G.pauses.forEach(function (p) { g.fillRect(X(p[0]), 0, Math.max(1, X(p[1]) - X(p[0])), ht); });
+  g.globalAlpha = 1;
+  for (let i = 0; i < X(G.secs); i += 3) {
+    const y = Math.max(1, (VV.peaks[Math.min(599, Math.floor(i / X(G.secs) * 600))] || 0) * ht * 0.95);
+    g.fillStyle = (VV.on || VV.held) && i <= at ? acc : "#565c66";
+    g.fillRect(i, (ht - y) / 2, 2, y);
+  }
+}
+document.addEventListener("change", function (ev) {
+  if (ev.target && ev.target.id === "vv-line") { VV.sel = String(ev.target.value || ""); VV.on = VV.held = false; if (VV.au) VV.au.pause(); vvLoad(); }
+});
+document.addEventListener("click", function (ev) {
+  const c = ev.target && ev.target.id === "vv-wave" ? ev.target : null;
+  if (!c || !VV.au || !VV.au.duration || !VV.got) return;
+  const t = ev.offsetX / c.clientWidth * Math.max(VV.got.secs, VV.got.was) / VV.got.secs;
+  VV.au.currentTime = Math.max(0, Math.min(0.999, t)) * VV.au.duration;
+  if (!VV.on) VV.held = true;
+  vvPaint();
+});
+window.addEventListener("resize", function () { vvPaint(); });
+// TWO VOICES IN A CLIP (item 11): the recording and its two tracks, to hear and to choose; the voice check, where it runs, says which is nearer
+const SPLITW = { name: "", tm: 0 };
+function splitAct(d) {
+  if (d.act === "splitOpen") { splitStart(d.name); return true; }
+  if (d.act === "splitKeep") {
+    post("/api/sample-split", { keep: Number(d.n) }).then(function (r) { if (r && r.error) { uiAlert(r.error, "Two voices"); return; } SPLITW.name = ""; closeModal(); load(); });
+    return true;
+  }
+  if (d.act === "splitClose") { SPLITW.name = ""; closeModal(); post("/api/sample-split", { close: true }); return true; }
+  return false;
+}
+function splitStart(name) {
+  post("/api/sample-split", { name: name }).then(function (r) {
+    if (!r || r.error) { uiAlert((r && r.error) || "The panel did not answer.", "Two voices"); return; }
+    SPLITW.name = name;
+    showModal('<div id="splitbox"></div>', true, false, "min(94vw, 620px)");
+    splitPaint(r.job);
+  });
+}
+function splitPaint(j) {
+  const box = $("splitbox");
+  if (!box || !SPLITW.name) return;
+  const nm = SPLITW.name.replace(/^samples[/]/, ""), best = (j.tracks || []).reduce(function (a, t) { return t.alike != null && (!a || t.alike > a.alike) ? t : a; }, null);
+  const row = function (n, name, secs, t) {
+    return '<div class="splitrow' + (t && t === best ? " best" : "") + '"><b>' + esc(name) + '</b><span class="hint" style="width:auto">' + Number(secs || 0).toFixed(1) + ' s</span>'
+      + '<audio controls preload="none" src="' + esc(apiUrl("/api/sample-track?n=" + n + "&at=" + j.at)) + '"></audio>'
+      + '<span class="splitsim">' + (t && t.alike != null ? t.alike.toFixed(2) + (t === best ? ' <span class="tsl tslsize">its voice</span>' : "") : "") + '</span></div>';
+  };
+  const done = !j.running && !j.err && (j.tracks || []).length === 2;
+  const h = '<h2 style="margin:2px 0 10px;font-size:17px">Two voices in ' + esc(nm) + '</h2>'
+    + (j.err ? '<div style="color:var(--err);line-height:1.6">Not split: ' + esc(j.err) + '</div>'
+      : j.running ? '<div style="line-height:1.6">DialogueSidon2 is splitting the recording. It loads its model first.</div>'
+      : '<div style="margin-bottom:10px">' + qmTip("Which track is the character's", "DialogueSidon2 returns two tracks in no particular order. Where the voice check is loaded, each is measured "
+          + "against the whole recording: the character speaks most of a sample, so the nearer one is marked. Listen before you keep one.") + '</div>'
+        + row(0, "The recording", j.secs, null) + (j.tracks || []).map(function (t) { return row(t.n, "Track " + t.n, t.secs, t); }).join(""))
+    + '<div class="row" style="gap:10px;margin-top:16px;flex-wrap:wrap">' + (done ? [1, 2].map(function (n) {
+        return '<button class="stop' + (best && best.n === n ? " bigbtn" : "") + '" data-act="splitKeep" data-n="' + n + '">Keep track ' + n + '</button>'; }).join("")
+      + '<button class="stop" data-act="splitKeep" data-n="0">Keep the recording</button>' : "") + '<button class="stop" style="margin-left:auto" data-act="splitClose">Close</button></div>';
+  if (box.__h !== h) { box.innerHTML = h; box.__h = h; }
+  if (j.running) {
+    clearTimeout(SPLITW.tm);
+    SPLITW.tm = setTimeout(function () { if (SPLITW.name && $("splitbox")) post("/api/sample-split", {}).then(function (r) { if (r && r.job) splitPaint(r.job); }); }, 700);
+  }
 }
 async function loadTtsSpecs(force) {
   if (window.__ttsSpecsBusy) { if (force) window.__ttsSpecsAgain = true; return; }    // a save during a read: read again after it (item 2)
@@ -110267,10 +113217,26 @@ const BASALT_NUM = {
   "max-context": [512, 256, 262144], "max-running": [1, 1, 64], "spec": [1, 0, 16],
   "resident-budget-gib": [1, 0, 256], "idle-unload": [1, 60, 7200], "reasoning-budget-tokens": [1, 0, 32768],
   "conversation-idle-seconds": [5, 0, 3600], "conversation-cache-mib": [256, 0, 65536], "conversation-cache-disk-mib": [1024, 0, 262144],   // (v3.98 patch55)
-  "vram-reserve-mib": [256, 0, 8192], "ram-reserve-mib": [256, 0, 16384], "checkpoint-pool-mib": [256, 0, 16384] };
+  "vram-reserve-mib": [256, 0, 8192], "ram-reserve-mib": [256, 0, 16384] };
+// CHECKPOINT POOL IN CHECKPOINTS (v3.99 patch3, item 6; the showcase approved 21 Dec 23:20): each row a number of checkpoints and the
+// RAM it takes in this pack's own size - Basalt's default and the best on this PC marked on their own rows; before the pack's first
+// start here its size is not known, and the menu holds Basalt's default and the card's number alone
+function basaltCkptCtl(s, v, at) {
+  const K = s.basaltCkpt || {}, mib = function (n) { return Number(n).toLocaleString("en-US") + " MiB"; };
+  if (!K.rows) return '<select class="selwide"' + at + ' title="this pack has not started on this PC yet: its checkpoint size is not known">'
+    + '<option value=""' + (v === "" ? " selected" : "") + '>' + mib(4096) + ' (Basalt)</option>'
+    + (v !== "" ? '<option value="' + esc(v) + '" selected>' + mib(v) + '</option>' : "") + '</select>';
+  return '<select class="selwide"' + at + '>' + K.rows.map(function (r) {
+    const tags = ["size:" + mib(r[1])].concat(r[0] === K.best ? ["rt:best here"] : []);
+    return '<option value="' + r[1] + '"' + (r[0] === K.now ? " selected" : "") + ' data-tags="' + esc(tags.join(String.fromCharCode(1))) + '"'
+      + (r[0] === K.best ? ' title="' + esc("the most this pack ever held on this PC: " + K.held + ", over " + Number(K.n).toLocaleString("en-US") + " prompts") + '"' : "")
+      + '>' + r[0] + " checkpoint" + (r[0] === 1 ? "" : "s") + (r[0] === K.dflt ? " (Basalt)" : "") + '</option>';
+  }).join("") + '</select>';
+}
 function basaltCtlHtml(s, d, v, off, pk) {
   const at = ' data-act="slotBasalt" data-id="' + esc(s.id) + '" data-key="' + esc(d.key) + '"' + (off ? " disabled" : "");
   const bOff = (s.basaltOff || {})[d.key], oOff = (s.basaltOptOff || {})[d.key] || {};     // this card's build's (v3.98 patch58)
+  if (d.key === "checkpoint-pool-mib") return basaltCkptCtl(s, v, at);
   const nm = BASALT_NUM[d.key];
   if (nm && (d.kind === "int" || d.kind === "num") && d.lim && d.lim.length === 2) {
     const ctx = d.key === "max-context", top = ctx && pk && pk.ctx ? Math.min(d.lim[1], pk.ctx) : nm[2];
@@ -110297,7 +113263,8 @@ function basaltCtlHtml(s, d, v, off, pk) {
     // vision, drafter and plu selector menus"): these three have no unset option beside the one it means - a card with
     // nothing set shows the option Basalt runs as chosen, and nothing is written until one is picked
     // ...and every other menu whose default is one of its values (v3.98 patch56, item 12), marked whose it is
-    const twin = BASALT_TWIN[d.key] ? BASALT_TWIN[d.key](pk, s) : (d.opts || []).indexOf(d.def) >= 0 ? d.def : null;
+    // ...or the panel's own default where it has one (d.own; v3.99 patch3, item 1)
+    const twin = d.own ? d.own : BASALT_TWIN[d.key] ? BASALT_TWIN[d.key](pk, s) : (d.opts || []).indexOf(d.def) >= 0 ? d.def : null;
     const shown = v !== "" ? v : (twin !== null ? twin : "");
     const lab = basaltOptTags(s, d.key, pk);
     return '<select class="selwide"' + at + '>' + (twin !== null ? "" : '<option value=""' + (v === "" ? " selected" : "") + '>' + esc(unset) + '</option>')
@@ -110305,7 +113272,7 @@ function basaltCtlHtml(s, d, v, off, pk) {
           const t = lab[o] || null, no = oOff[o];         // a choice the card's build does not take: greyed, with why
           return '<option value="' + esc(o) + '"' + (o === shown ? " selected" : "") + (no && o !== shown ? " disabled" : "") + (t && t[0] && !no ? ' data-tags="' + esc(t[0]) + '"' : "")
             + (no ? ' title="' + esc(no) + '" style="color:var(--dim)"' : t && t[1] ? ' title="' + esc(t[1]) + '"' : "") + '>' + esc(o === "true" ? "on" : o)
-            + (v === "" && o === twin ? " (Basalt)" : "") + '</option>';
+            + (v === "" && o === twin ? (d.own ? " (the panel’s default)" : " (Basalt)") : "") + '</option>';
         }).join("") + gone + '</select>';
   }
   return '<input class="edit pnum" type="' + (d.kind === "text" ? "text" : "number") + '"' + (d.kind === "num" ? ' step="any"' : "")
@@ -110382,7 +113349,7 @@ function basaltEditor(s) {
   // a pack this card's build cannot load - by its version or its architecture - red, with why (v3.98 patch58)
   const pw = s.basaltPackWhy || {};
   let mopts = '<option value="">— pick a pack —</option>' + packs.map(function (x) {
-    const tg = packTagsOf(x), no = x.ok ? pw[x.path] || "" : x.why;
+    const tg = packTagsOf(x, s.speedGpu), no = x.ok ? pw[x.path] || "" : x.why;
     return '<option value="' + esc(x.path) + '"' + (x.path === cur ? " selected" : "")
       + (!no ? ' style="color:var(--ok)" data-tags="' + esc(tg.join("\u0001")) + '"' : ' style="color:var(--err)" title="' + esc(no) + '"')
       + '>' + esc(x.name) + (x.ok && no ? " - not supported by " + esc(bcvBuildSay(s)) : "") + '</option>';
@@ -110635,9 +113602,22 @@ function basaltInstallHtml(g, items) {
 // from server card model selector menu to those menu where the user selects a model from PC"): the server card's own,
 // one function the Hub's menus call too - kind:value pairs, drawn by selPaint. mlist: the models a part's family is
 // guessed among
-// a pack's labels - the Basalt card's: its family, LLM, MoE or dense, its drafters and vision (v3.98 patch51, item 4)
-function packTagsOf(x) {
-  return x && x.ok ? [x.family ? "arch:" + x.family : "", "role:LLM", x.moe ? "moe:MoE" : "dense:dense"]
+// A MODEL'S SPEEDS AS A LABEL (v3.99 patch3, item 9): prompt reading, then reply speed, the drafter a small badge inside - right after
+// the name. gpu: the card's; a menu that is no card's shows the model's newest row, and its tip names the GPU. The figures travel as
+// values, \u0002 between them; selPaint draws them
+const SPEED_DRAFTERS = { mtp: "MTP", dmtp: "DMTP", dflash: "DFlash", dflash2: "DFlash2", dspark: "DSpark", lilicorr: "LiliCorr", eagle3: "Eagle3", draft: "Draft", lookup: "Lookup" };
+function modelSpeedTag(path, gpu) {
+  const rows = ((state && state.modelSpeeds) || {})[String(path || "").split("/").pop().split(String.fromCharCode(92)).pop()] || [];
+  const r = gpu ? rows.filter(function (x) { return x[0] === gpu; })[0] : rows[0];
+  if (!r) return "";
+  const n = function (v) { return Number(v).toLocaleString("en-US"); }, d = SPEED_DRAFTERS[r[1]] || "";
+  return "spd:" + [[r[2], r[4]].filter(function (v) { return v; }).map(function (v) { return n(v) + " t/s"; }).join(", "), d,
+    "On the " + r[0] + (d ? ", drafting with " + d : ", no drafter") + ": " + [r[2] ? "prompts read at " + n(r[2]) + " tokens/s (the last " + r[3] + " whole ones of 2,000 tokens or more)" : "",
+      r[4] ? "replies written at " + n(r[4]) + " tokens/s (the last " + r[5] + ")" : ""].filter(Boolean).join(", ") + " - each alone at the server"].join("\u0002");
+}
+// a pack's labels - the Basalt card's: its speeds, LLM, MoE or dense, its drafters and vision after its family (v3.98 patch51, item 4)
+function packTagsOf(x, gpu) {
+  return x && x.ok ? [x.family ? "arch:" + x.family : "", modelSpeedTag(x.path, gpu), "role:LLM", x.moe ? "moe:MoE" : "dense:dense"]
     .concat((x.drafters || []).map(function (d) { return "feat:" + d; }), [x.vision ? "feat:vision" : ""]).filter(Boolean) : [];
 }
 // A FILE ON THIS PC AS A HUB MENU'S OPTION WEARS IT (v3.98 patch51, item 4): the server card's labels and its colour - green
@@ -110652,7 +113632,7 @@ function packOptAttrs(path, fits, why) {
   const x = ((state && state.basalt && state.basalt.packs) || []).filter(function (p) { return p.path === path; })[0], t = packTagsOf(x);
   return ' style="color:' + (fits ? "var(--ok)" : "var(--err)") + '"' + (t.length ? ' data-tags="' + esc(t.join("\u0001")) + '"' : "") + (why ? ' title="' + esc(why) + '"' : "");
 }
-function modelTagsOf(m, mlist) {
+function modelTagsOf(m, mlist, gpu) {
   // the same labels the TTS chooser wears, drawn by the same stand-in: what
   // the file IS before its name, what it is FOR after it. Values, never
   // markup - the option carries kind:value pairs and selPaint builds the
@@ -110696,6 +113676,8 @@ function modelTagsOf(m, mlist) {
     // thing available. (p124)
     else if (m && m.archLabel) tg.push("guess:" + m.archLabel);
   }
+  const _spd = mk === "main" || !mk ? modelSpeedTag(m && (m.path || m), gpu) : "";
+  if (_spd) tg.push(_spd);
   if (mk === "vision") tg.push("role:vision");
   // A drafting head IS the mechanism it implements, so it wears ONE word:
   // "draft" and "MTP" beside each other said the same thing twice. A plain
@@ -110786,7 +113768,7 @@ function paramEditor(s) {
     // way. (v3.76 patch1)
     const host = mlist.filter(function(x) { return (x.path || x) === cur; })[0];
     const bad = (wantKey !== "model") ? modelFit(host, m) : "";
-    const tg = modelTagsOf(m, mlist);
+    const tg = modelTagsOf(m, mlist, s.speedGpu);
     // NO warning tag. The option's own text already ends with the emoji, and
     // patch118 added a second one beside it - two marks for one fault, in a
     // menu whose width was the complaint that started this. The reason is the
@@ -112498,7 +115480,7 @@ function selPaint(el, opt, bare) {
     // be compared while choosing, and the field has one row to say which is
     // chosen - repeating them there is what made it too wide to read. (p118)
   // the closed field keeps ONE label: DECISION, so a decision model on a server says so (patch58)
-  const tags = bare ? String(opt.dataset.tags || "").split("\u0001").filter(function (b) { return ["dec:", "enc:", "emb:", "rr:", "ed:", "dif:"].some(function (p) { return b.indexOf(p) === 0; }) || b.indexOf("gfree:") === 0 || b.indexOf("gbusy:") === 0; }).join("\u0001")
+  const tags = bare ? String(opt.dataset.tags || "").split("\u0001").filter(function (b) { return ["dec:", "enc:", "emb:", "rr:", "ed:", "dif:", "spd:"].some(function (p) { return b.indexOf(p) === 0; }) || b.indexOf("gfree:") === 0 || b.indexOf("gbusy:") === 0; }).join("\u0001")
                     : String(opt.dataset.tags || "");
   // a label whose kind is "arch" goes BEFORE the name - what a file IS reads
   // ahead of what it is called, the way a type does. Everything else follows
@@ -112531,6 +115513,15 @@ function selPaint(el, opt, bare) {
     const kind = bit.slice(0, cut), text = bit.slice(cut + 1);
     if (!text) return;
     const s = document.createElement("span");
+    if (kind === "spd") {                              // a model's speeds: the figures, the drafter's badge, the tip (v3.99 patch3)
+      const f = text.split("\u0002");
+      s.className = "tsl tslrt";
+      s.textContent = String.fromCodePoint(0x1F680) + "\u00a0" + f[0];
+      if (f[1]) { const b = document.createElement("span"); b.className = "tsldr"; b.textContent = f[1]; s.appendChild(b); }
+      s.title = f[2] || "";
+      el.appendChild(s);
+      return;
+    }
     // vision earns its own colour without a second label kind (p124)
     s.className = "tsl tsl" + kind
                 + (text === "vision" ? " isvision" : "")
@@ -112835,7 +115826,7 @@ document.addEventListener("pointerdown", function(e) {
     return;
   }
   if (!(e.target.closest && e.target.closest(".selwrap"))) selClose(null);
-  if (!(e.target.closest && (e.target.closest(".logfmtmenu") || e.target.closest('[data-act="logSaveMenu"],[data-act="logPicsMenu"],[data-act="logViewerMenu"]')))) logFmtMenuClose();
+  if (!(e.target.closest && (e.target.closest(".logfmtmenu") || e.target.closest('[data-act="logSaveMenu"],[data-act="logPicsMenu"]')))) logFmtMenuClose();
 });
 function mselDragEnd(e) {
   const d = window.__mselDrag;
@@ -112894,7 +115885,7 @@ function tipHarvest() {
 let harvestQ = 0;
 new MutationObserver(function() {
   if (harvestQ) return;
-  harvestQ = requestAnimationFrame(function() { harvestQ = 0; tipHarvest(); enhanceSelects(); selSyncAll(); instDropFit(); ttsServerWidths(); });
+  harvestQ = requestAnimationFrame(function() { harvestQ = 0; tipHarvest(); enhanceSelects(); selSyncAll(); instDropFit(); ttsServerWidths(); vvPaint(); });
 }).observe(document.documentElement, { childList: true, subtree: true });
 tipHarvest();
 enhanceSelects();
@@ -113133,7 +116124,7 @@ function renderCurrent(force) {
     else if (curSsub === "inspect") { if (force) renderSrvInspector(); }   // never redraw the editor under a live event
     else if (curSsub === "dec") renderDecDiag();
     else if (curSsub === "rep") renderRepWatch();
-    else if (curSsub === "sre") renderSceneReact();
+    else if (SRX_TOOLS[curSsub]) renderSceneReact();
     else if (curSsub === "ptm") renderPlayerTags();
     else if (curSsub === "client") cliShow("srv");
     else renderSlots(force);
@@ -113301,10 +116292,10 @@ document.addEventListener("pointerout", function(e) {
 // card has no batch setting; its Max context steps as context size. THE FIELDS BESIDE THEM, BOTH CARDS (the owner 17:14:
 // "same for increment steeping on relevant menus, I want to ahve it for both basalt and llama.cpp" - every one offered):
 // llama.cpp's KV limit per slot and Checkpoint spacing in 1,024s, its MoE cache, Generation cap and Reasoning budget in
-// 512s; Basalt's VRAM and RAM reserve, Checkpoint pool and Reasoning budget in 512s. Under 0 - the engines' own -1 and -2
+// 512s; Basalt's VRAM and RAM reserve and Reasoning budget in 512s. Under 0 - the engines' own -1 and -2
 // - a tap steps 1 (tapNext).
 const NUM_TAP = { batch: 512, ubatch: 512, kvperslot: 1024, ckstep: 1024, moecache: 512, npredict: 512, reasonbudget: 512,
-                  "vram-reserve-mib": 512, "ram-reserve-mib": 512, "checkpoint-pool-mib": 512, "reasoning-budget-tokens": 512 };
+                  "vram-reserve-mib": 512, "ram-reserve-mib": 512, "reasoning-budget-tokens": 512 };
 function rngTap(rng) {
   const d = rng.dataset || {};
   return d.tap ? (parseInt(d.tap, 10) || 0) : (d.key === "ctx" || d.ctx === "1") ? CTX_TAP : 0;
@@ -113708,7 +116699,8 @@ document.addEventListener("change", ev => {
     post("/api/settings", { llamaConvFollow: ev.target.checked ? "on" : "off" }).then(load).then(() => renderEngine());
     return;
   }
-  if (d.act === "songMemSaver") { post("/api/settings", { songMemSaver: ev.target.checked ? "on" : "off" }).then(load).then(() => renderSong(true)); return; }
+  if (d.act === "songMemSaver") { post("/api/settings", { songMemSaver: ev.target.checked ? "1" : "off" }).then(load).then(() => renderSong(true)); return; }
+  if (d.act === "songMemLevel") { if (ev.type === "change") post("/api/settings", { songMemSaver: ev.target.value }).then(load).then(() => renderSong(true)); return; }
   if (d.act === "songBridgeMime") {
     post("/api/settings", { songBridgeMime: ev.target.checked ? "mp3" : "wav" }).then(load).then(() => renderSong(true));
     return;
@@ -113718,9 +116710,12 @@ document.addEventListener("change", ev => {
       .then(r => { if (r && r.error) uiAlert(r.error); }).then(load).then(() => renderTts(true));
     return;
   }
-  if (d.act === "cleanSel") {                                                    // the Voice Sample Cleaner (v3.98 patch25)
-    post("/api/settings", { ttsClean: String(ev.target.value || "off") })
-      .then(r => { if (r && r.error) uiAlert(r.error); }).then(load).then(() => renderTts(true));
+  if (d.act === "ttsSet" || d.act === "lineCleanGpu") {                          // one of the TTS page's own settings, saved as it is changed (v3.99 patch3)
+    if (ev.type !== "change") return;
+    const body = {};
+    if (d.act === "lineCleanGpu") body.lineCleanGpuId = menuVal(ev.target);
+    else body[d.k] = ev.target.type === "checkbox" ? (ev.target.checked ? "on" : "off") : String(ev.target.value || "");
+    post("/api/settings", body).then(r => { if (r && r.error) uiAlert(r.error); }).then(load).then(() => renderTts(true));
     return;
   }
   if (d.act === "asrSel") {                                                      // (v3.98 patch17)
@@ -113916,14 +116911,12 @@ document.addEventListener("click", ev => {
   if (d.act === "slotBatchSet") { saveSlotParams(d.id, { ubatch: d.n, batch: d.n }); return; }   // (v3.96)
   if (d.act === "logSave") { logSave(); return; }                  // (v3.98 patch28)
   if (d.act === "logSavePics") { logSave(null, true); return; }    // (v3.98 patch42)
-  if (d.act === "logSaveMenu") { logFmtMenuOpen(el, "logs", false); return; }
-  if (d.act === "logPicsMenu") { logFmtMenuOpen(el, "pics", false); return; }
-  if (d.act === "logViewerMenu") { logFmtMenuOpen(el, "viewer", true); return; }
+  if (d.act === "logSaveMenu") { logFmtMenuOpen(el, "logs"); return; }
+  if (d.act === "logPicsMenu") { logFmtMenuOpen(el, "pics"); return; }
   if (d.act === "logFmtPick") {
     logFmtMenuClose();
     const fmt = d.fmt === "zip" ? "zip" : "7z";
     if (d.kind === "pics") logSave(null, true, fmt);
-    else if (d.kind === "viewer") logViewerMake(fmt);
     else logSave(null, false, fmt);
     return;
   }
@@ -113992,7 +116985,7 @@ document.addEventListener("click", ev => {
   // a row back to empty, and a pinned card back to automatic (v3.98 patch56, item 12)
   if (d.act === "ttsParamClear") { if (d.over) { delete OPT.test[d.key]; ttsOptTestChanged(); } else ttsParamSave(d.id, d.key, "", true); return; }
   if (d.act === "gpuAuto") {
-    const body = {}; body[d.k === "song" ? "songGpuId" : d.k === "asr" ? "asrGpuId" : "ttsGpuId"] = "";
+    const body = {}; body[d.k === "song" ? "songGpuId" : d.k === "asr" ? "asrGpuId" : d.k === "clean" ? "lineCleanGpuId" : "ttsGpuId"] = "";
     post("/api/settings", body).then(async function () { await load(); if (d.k === "song") renderSong(true); else renderTts(true); });
     return;
   }
@@ -114003,8 +116996,8 @@ document.addEventListener("click", ev => {
       .then(async () => { await load(); await loadTtsSpecs(true); renderTts(true); });
     return;
   }
-  if (d.act === "ttsSpeedOk") { ttsSpeedOk(); return; }
-  if (d.act === "ttsSpeedReset") { ttsSpeedReset(); return; }
+  if (d.act === "ttsSpeedOk") { ttsSpeedOk(d.k); return; }
+  if (d.act === "ttsSpeedReset") { ttsSpeedReset(d.k); return; }
   if (d.act === "ghTokSave") {
     const inp = $("gh-tok-inp"), tok = inp ? inp.value.trim() : "";
     if (!tok) return;
@@ -114287,7 +117280,9 @@ document.addEventListener("click", ev => {
   if (d.act === "logViewerWin") { logViewerWin(); return; }
   if (d.act === "logViewerClose") { logViewerClose(); return; }
   if (d.act === "logViewerMake") { logViewerMake(); return; }
-  if (d.act === "logViewerPart") { LOGVW.parts[d.p] = !!ev.target.checked; logViewerPaint(); return; }
+  if (d.act === "logViewerPart") { if (d.p === "pic") LOGVW.pics = !!ev.target.checked; else LOGVW.parts[d.p] = !!ev.target.checked; logViewerChanged(); return; }
+  if (d.act === "logViewerFold") { LOGVW.open[d.k] = !d.open; logViewerPaint(); const b = document.querySelector('[data-act="logViewerFold"][data-k="' + d.k + '"]'); if (b) b.focus(); return; }
+  if (d.act === "logViewerFmt") { LOGVW.fmt = d.fmt === "zip" ? "zip" : "7z"; logViewerChanged(); return; }
   if (d.act === "vwAdd") { $("vwfile").click(); return; }          // the session viewer's own acts (v3.98 patch38)
   if (d.act === "vwPage") { vwShow(d.p); return; }
   if (d.act === "vwStep") { vwStep(d.d); return; }
@@ -114390,7 +117385,10 @@ document.addEventListener("click", ev => {
   if (d.act === "lipsStart" || d.act === "lipsStop") { lipsServer(d.act === "lipsStart" ? "start" : "stop"); return; }   // (v3.97 patch1)
   if (d.act === "lipsTest") { lipsSelfTest(); return; }
   if (d.act === "asrInstall") { asrInstallAsk(); return; }                       // (v3.98 patch17)
-  if (d.act === "cleanInstall") { cleanInstallAsk(); return; }                   // (v3.98 patch25)
+  if (d.act === "toolInstall") { folderToolAsk(d.fam); return; }                 // a tool of the Sample Cleaner folder (v3.99 patch3)
+  if (d.act === "vcheckOk") { vcheckOk(); return; }
+  if (d.act.indexOf("split") === 0 && splitAct(d)) return;                       // two voices in a sample
+  if (d.act.indexOf("vv") === 0 && vvAct(d)) return;                             // the Voice Viewer (item 18)
   if (d.act === "dupApply" || d.act === "dupLater") { dupSend(d.act === "dupApply"); return; }
   if (d.act === "songPromptEdit") { songPromptEdit(d.which); return; }
   if (d.act === "songPromptUndo" || d.act === "songPromptBuiltin") {
@@ -115524,9 +118522,9 @@ function respPretty(text) {
   if (d.act === "playThought") {
     const el2 = el;                       // the [data-act] element IS the thought span
     const who = d.who || "";
-    const said = el2 ? el2.textContent.split(String.fromCharCode(0x3030)).join(" ")
-                          .split(String.fromCharCode(0xFE0F)).join("")
-                          .replace(/\\s*\\(\\s*\\u26A1[^)]*\\)\\s*$/, "").trim() : "";
+    const words = el2 ? el2.cloneNode(true) : null;
+    if (words) words.querySelectorAll(".wmarks").forEach(function (x) { x.remove(); });     // its labels are no words of it (v3.99 patch3)
+    const said = words ? words.textContent.split(String.fromCharCode(0x3030)).join(" ").split(String.fromCharCode(0xFE0F)).join("").trim() : "";
     if (!who || !said) return;
     // A CLICK PLAYS WHERE IT WAS CLICKED (v3.97 patch5, the owner's choice): this page, host or Remote Access - in its
     // turn in the TTS audio queue (v3.98 patch1); made from its words when it has no audio yet
@@ -116167,7 +119165,7 @@ function pgrpShut(sid, g) {
 // pages' columns keep each section whole. A band the owner opened or folded stays so (the setting `key`, by its
 // name); one he has not touched is open when `open` names it. A folded section that holds a warning or an error says its
 // first on the band - a status stays in sight.
-const TTS_FOLD_OPEN = new Set(["TTS", "Installation", "Audio Tags", "TTS Audio Queue", "TTS Server", "Speech Speed"]);
+const TTS_FOLD_OPEN = new Set(["TTS", "Installation", "Audio Tags", "TTS Audio Queue", "TTS Server", "Speech Speed", "Voice Viewer"]);
 function tsectFolds(card, key, open) {
   if (!card) return;
   let fold = {};
@@ -116518,9 +119516,9 @@ const PG_BA = [
     { name:"Basalt: more samplers", flag:"more-samplers", keys:["more-samplers"], range:"on | off (off)",
       how:"<p>Lets a request switch on koboldcpp's samplers: tail-free (tfs), typical, top-a, XTC, dynamic temperature and smoothing. Each needs top-k 1 to 64. Basalt's chain is fixed: repetition penalty, top-k, top-a, tail-free, typical, top-p, temperature.</p>",
       fleet:"Off, Basalt refuses a request that switches one on: the proxy leaves those fields out for this server and says so once, and a provider's typ_p and XTC dials go out only while this is on. Basalt's typical sampling is the field typical, not llama.cpp's typical_p." },
-    { name:"Basalt: fit max tokens", flag:"fit-max-tokens", keys:["fit-max-tokens"], range:"on | off (off)",
+    { name:"Basalt: fit max tokens", flag:"fit-max-tokens", keys:["fit-max-tokens"], range:"on | off (on - the panel's default; Basalt's is off)",
       how:"<p>Clamps a request's <b>max_tokens</b> to the context left instead of refusing it with HTTP 400 when prompt and <b>max_tokens</b> together pass the context.</p>",
-      fleet:"SkyrimNet's Dialogue asks 4,096 tokens; llama.cpp lets such a request run and stops the reply at the context's end. Leave off if you want the 400 to tell you the context is tight." },
+      fleet:"On by default since v3.99 patch3: a reply can run to the context's end, as with llama.cpp. Off, a request whose <b>max_tokens</b> does not fit is refused - SkyrimNet's Dialogue asks 4,096 tokens - which tells you the context is tight." },
     { name:"Basalt: GBNF grammar", flag:"gbnf-grammar", keys:["gbnf-grammar"], range:"on | off (off)",
       how:"<p>Lets a request hold its reply to a GBNF grammar of its own - the Target rail's. Off, or beside tools, Basalt refuses such a request.</p>",
       fleet:"The proxy leaves the grammar out for a server with this off, and says so once." },
@@ -116535,14 +119533,16 @@ const PG_BA = [
       how:"<p><b>spec</b>: verify windows of at most this many drafted tokens - 0 or 1 turns drafting off. <b>drafter</b>: which drafter a pack that holds more than one uses - dmtp (Basalt 0.8.0 on: the MTP drafts the first token, a DFlash 2 block the rest), dflash2 or mtp; one card runs dmtp when the pack holds it, else dflash2.</p><p>The drafter is in the pack: a section of its own (dflash2, mtp, dspark, dfly) or tensors inside another, as an assistant drafter's are.</p>",
       fleet:"The card's Drafter menu says each drafter's decode speed on that card, for replies and for JSON answers - measured on the card's own replies, or projected (≈) from a measured one by Basalt's own figures for the model, where its docs give them." },
     { name:"Basalt: VRAM reserve", flag:"vram-reserve-mib", keys:["vram-reserve-mib"], range:"MiB · the model's own by default",
-      how:"<p>VRAM kept free on the card for graphs, scratch and the head. Raise it on a card that also drives the desktop.</p>" },
+      how:"<p>VRAM kept free on the card for graphs, scratch and the head, with up to 1 GiB more while a prompt is read. Raise it on a card that also drives the desktop.</p>",
+      fleet:"Basalt-Ampere 0.10.0 keeps a set number exactly, and only 128 MiB where none is set. The panel writes it the number that leaves the same room as every other Basalt, when the card's last start held every expert and had that much free; the start's line says so. The card's own number is never changed." },
     { name:"Basalt: RAM reserve", flag:"ram-reserve-mib", keys:["ram-reserve-mib"], range:"MiB · 2,048 by default (Basalt's own)",
       how:"<p>Basalt's RAM guard. Under this much free RAM a new request waits up to 30 s for RAM to come back; with free RAM under 1 GiB or half of this - on Windows, under it for 10 s straight - a running request is stopped with an error.</p><p>Basalt never page-locks into the reserve as it loads: its expert cache and its file-read staging leave it free for the rest of the fleet. 0 turns the guard off - on a PC whose RAM the fleet fills, Basalt's page-locked RAM then takes what the TTS, the song server and the other servers need.</p>" },
     { name:"Basalt: experts in memory", flag:"expert-cache / resident-experts / resident-budget-gib", keys:["expert-cache", "resident-experts", "resident-budget-gib"],
       range:"auto by default",
-      how:"<p><b>expert-cache</b>: expert blobs kept in VRAM - auto takes what fits after the weights, the session and the reserve; or a count. <b>resident-experts</b>: keep the experts the card does not hold in page-locked RAM. <b>resident-budget-gib</b>: at most this many GiB of experts in RAM, the hottest first.</p><p>With auto, the panel writes one at each start for the fleet: the RAM available, less what the servers not running yet held when they last ran here and this start's own parts, and no more than Windows leaves the cards to page-lock - half the RAM by default, across the cards. Until each of those servers has run here once, Basalt sizes its copy from the RAM free at its start. A number here is used as it is.</p>" },
-    { name:"Basalt: checkpoint pool", flag:"checkpoint-pool-mib", keys:["checkpoint-pool-mib"], range:"MiB · default 4,096",
-      how:"<p>Page-locked RAM the conversation checkpoints of every slot share, held from the start.</p><p>Basalt's prompt cache, given no row: <b>prompt-cache</b> (6 by default) and <b>prompt-cache-root</b> (2048 by default), Basalt's own.</p>" },
+      how:"<p><b>expert-cache</b>: expert blobs kept in VRAM - auto takes what fits after the weights, the session and the reserve; or a count. <b>resident-experts</b>: keep the experts the card does not hold in page-locked RAM. <b>resident-budget-gib</b>: at most this many GiB of experts in RAM, the hottest first.</p><p>With auto, the panel writes one at each start for the fleet: the RAM available, less what the servers not running yet need (a TTS at its model file's size while it loads), 2 GiB or more for the fleet's growth in play and this start's own parts, and no more than Windows leaves the cards to page-lock - half the RAM by default, across the cards. Where the pack's whole copy fits, none is written. Until each of those servers has run here once, Basalt sizes its copy from the RAM free at its start. A number here is used as it is.</p>" },
+    { name:"Basalt: checkpoint pool", flag:"checkpoint-pool-mib", keys:["checkpoint-pool-mib"], range:"a number of checkpoints · default 4,096 MiB",
+      fleet:"The card's menu lists the pools this pack can use, from its own checkpoint size: a Gemma 4 31B pack's is 800 MiB, the Qwen4 35B-A3B pack's 63. <b>best here</b> is the most the pack ever held on this PC. More than are used only take RAM.",
+      how:"<p>Page-locked RAM the conversation checkpoints of every slot share, held from the start; one block more is kept for the save in progress. With fewer than two checkpoints (one on Basalt-Ada and Basalt-Ampere) Basalt turns the pool off, and each save makes the prompt wait.</p><p>Basalt's prompt cache, given no row: <b>prompt-cache</b> (6 by default) and <b>prompt-cache-root</b> (2048 by default), Basalt's own.</p>" },
     { name:"Basalt: conversation cache", flag:"conversation-cache-mib", keys:["conversation-cache-mib"], range:"MiB · 0 = off (default)",
       how:"<p>Basalt's words: RAM budget for parked conversations, including the idle slots' own, held page-locked while they stay parked. A returning conversation does not read its prompt again.</p><p>Given no row, with Basalt's defaults: <b>conversation-cache-slots</b> (4), <b>conversation-cache-min-free-mib</b> (2560 MiB kept free) and <b>conversation-cache-eviction</b> (lru, or value).</p>" },
     { name:"Basalt: conversation disk cache", flag:"conversation-cache-disk-mib", keys:["conversation-cache-disk-mib"], range:"MiB · 0 = off (default)",
@@ -116568,7 +119568,7 @@ function pgBasaltName(key) {
   return hit ? hit.name : "";
 }
 
-// TTS Sampler Guide (v3.98 patch52, item 36): 26 cards in 3 families. Links stay inside PG_TTS via PG_TTS_REFS.
+// TTS Sampler Guide (v3.98 patch52, item 36): 28 cards in 3 families. Links stay inside PG_TTS via PG_TTS_REFS.
 const PG_TTS = [
   // Sampling (10)
   { tts: true, name: "TTS: Temperature", flag: "temperature / subtalker_temperature / text_temperature / depth_temperature", range: "float · > 0", fields: ["temperature", "subtalker_temperature", "text_temperature", "depth_temperature"],
@@ -116591,13 +119591,19 @@ const PG_TTS = [
     how: "<p>Turns stochastic sampling on or off. When off, the decoder picks the single highest-probability token at every step (greedy decoding), making repeated takes deterministic but potentially flatter or more prone to loops.</p>" },
   { tts: true, name: "TTS: Seed", flag: "seed", range: "int · >= 0", fields: ["seed"],
     how: "<p>Fixes the random number generator for a take so the same line produces a repeatable reading. When a seed is set and the panel retries a failed line, it automatically increments the seed by 1 per attempt so retries are not identical.</p>" },
-  // Speech (8)
+  // Speech (10)
   { tts: true, name: "TTS: Speech Rate", flag: "Speech Speed \u203A Speech Rate", range: "Auto / Very slow .. Very fast", fields: [],
     how: "<p>Asks the TTS engine itself to speak slower or faster using its native speed tags or instructions (Higgs TTS 3, DramaBox, BreezeTTS 2, VoxCPM2), saved per TTS. <b>Auto - handled by TTS</b> leaves the line&#39;s own speed tags to Audio Tags. <b>Normal</b> strips speed tags and adds none. Any forced step replaces existing speed tags regardless of Audio Tags.</p><p>Unlike Audio Speed, this changes pacing and prosody inside the model rather than stretching the finished waveform.</p>",
     fleet: "Supported on Higgs TTS 3, DramaBox, BreezeTTS 2 and VoxCPM2. Engines with their own numeric speed control point to TTS Samplers instead." },
   { tts: true, name: "TTS: Audio Speed", flag: "Speech Speed \u203A Audio Speed", range: "-50% to +100% (0% = off)", fields: [],
-    how: "<p>Applies pitch-kept WSOLA time-stretching to every finished WAV file before handing it to SkyrimNet, lip sync and kept takes. Works identically on every TTS engine, even those without native speed controls.</p><p>0% turns it off completely (zero alteration, zero delay); -50% is half speed, +100% twice. Calibration and runaway checks always measure the raw take before stretching. The terminals' Options › Audio Speed (on by default) adds the signed setting to each line's realtime bracket, e.g. (⚡ 5.18x, ⏩ +10%).</p>",
+    how: "<p>Speeds up or slows down every finished line at its own pitch, before SkyrimNet, lip sync and the saved line. The line is copied as it is but for short cuts, planned over the whole line at the places where they are heard least - in pauses and steady sounds, never in the start of a consonant. Works identically on every TTS engine, even those without native speed controls.</p><p>0% turns it off completely (zero alteration, zero delay); -50% is half speed, +100% twice. Calibration and runaway checks always measure the raw take before stretching. The terminals' Options › Audio Speed (on by default) adds the signed setting to each line's realtime bracket, e.g. (⚡ 5.18x, ⏩ +10%).</p>",
     fleet: "One global setting across all TTS engines. For native phrasing changes on supported models, prefer Speech Rate or the engine&#39;s own speed chip." },
+  { tts: true, name: "TTS: Pause Speed", flag: "Speech Speed \u203A Pause Speed", range: "-100% to +500% (0% = off)", fields: [],
+    how: "<p>Finds the pauses in a finished line and speeds up or slows down only those: -100% makes them twice as long, +100% half as long. The words are not touched. Works together with Audio Speed.</p><p><b>Skip pauses</b> cuts every pause out but for 0.06 s, so that the words&#39; soft ends are kept; Pause Speed is not used while it is on. The <b>Voice Viewer</b> below shows a saved line with its pauses marked, before and after.</p>",
+    fleet: "One global setting across all TTS engines." },
+  { tts: true, name: "TTS: Voice Cleaner", flag: "Speech Speed \u203A Voice Cleaner", range: "on / off", fields: [],
+    how: "<p>Each spoken line goes through the audio cleaner chosen under Audio Tools after its speed was changed: DeepFilterNet3, RNNoise, DialogueSidon2 or RE-USE, run by audio.cpp on the card chosen there. Every line waits for it. A line it cannot clean is spoken as it was, and that is said once.</p>",
+    fleet: "Off by default. Try it with a line in the Voice Viewer first: a cleaner made for noise can also take breath and room out of a voice." },
   { tts: true, name: "TTS: Speed", flag: "speed", range: "float · 1.0 = normal", fields: ["speed"],
     how: "<p>Native playback-rate multiplier understood directly by the TTS model (OmniVoice, CosyVoice3, Reverb). Values above 1.0 speak faster; values below 1.0 speak slower, while preserving natural pitch.</p>" },
   { tts: true, name: "TTS: Duration scale", flag: "duration_scale", range: "float · 1.0 = normal", fields: ["duration_scale"],
@@ -116674,8 +119680,8 @@ const PG_TTS_RT = [
     { tts: true, rt: true, name: "TTS: Reference prefill", flag: "reuse_reference_prefill / reference_prefill_mode", range: "by TTS",
       how: "<p><b>Reuse voice prefill</b> (Drama 3): prefills a voice's sample once and reuses that state for the next line in the same "
         + "voice - with the experts in VRAM. audio.cpp: it \\"changes sampled output relative to monolithic prefill\\".</p><p><b>Reference "
-        + "prefill mode</b> (Higgs TTS 3): auto keeps the existing behaviour; audio.cpp advises exact \\"if repeated voice-cloning requests "
-        + "produce excessive repetition or unexpectedly long, mostly silent output\\", at some cost in prefill time. Applied when the TTS "
+        + "prefill mode</b> (Higgs TTS 3): auto keeps the existing behaviour. audio.cpp's advice, in order: exact when a cloned voice repeats "
+        + "itself or runs long and mostly silent; full, from v0.9.9, if exact does not stop it - it reads the voice again for every chunk, at more prefill time for each. Applied when the TTS "
         + "server starts.</p>" },
     { tts: true, rt: true, name: "TTS: Codec and encoder", flag: "codec_backend / codec_window_frames / codec_overlap / codec_encoder_chunk_samples / encoder_backend", range: "by TTS",
       how: "<p><b>Codec runs on</b> (Drama 3): the selected backend (same) or the CPU. <b>Codec window</b> (Fish Audio S2, Drama 3): "
@@ -116705,6 +119711,8 @@ const PG_TTS_RT = [
 const PG_TTS_REFS = [
   ["speech rate", "TTS: Speech Rate"],
   ["audio speed", "TTS: Audio Speed"],
+  ["pause speed", "TTS: Pause Speed"],
+  ["voice cleaner", "TTS: Voice Cleaner"],
   ["duration scale", "TTS: Duration scale"],
   ["speaking rate", "TTS: Speaking rate"],
   ["emotion strength", "TTS: Emotion strength"],
@@ -116946,7 +119954,7 @@ const PG_FAMS = {
   tts: [["Sampling", ["TTS: Temperature", "TTS: Top-k", "TTS: Top-p", "TTS: Min-p", "TTS: Repetition penalty",
                       "TTS: Presence and frequency penalty", "TTS: Length penalty", "TTS: Beam search",
                       "TTS: Sampling switch", "TTS: Seed"]],
-        ["Speech", ["TTS: Speech Rate", "TTS: Audio Speed", "TTS: Speed", "TTS: Duration scale",
+        ["Speech", ["TTS: Speech Rate", "TTS: Audio Speed", "TTS: Pause Speed", "TTS: Voice Cleaner", "TTS: Speed", "TTS: Duration scale",
                     "TTS: Speaking rate", "TTS: Pace", "TTS: Expression", "TTS: Emotion strength"]],
         ["Diffusion & guidance", ["TTS: Inference steps", "TTS: Guidance scale (CFG)", "TTS: Shift and sigma",
                                   "TTS: ODE solver", "TTS: Position and class temperature",
@@ -118472,13 +121480,13 @@ function paint(el, h) {
 // part switched on, a field another part or the client owns, and every install, download, folder, file, prompt,
 // import, the song tools, the cache, the calibration record and the defaults. The relay and the client decide again.
 const FA_PANES = { "apane-tts": "tts", "apane-song": "sg", "apane-lips": "lips" };
-const FA_VIEW = new Set(["songPlay", "songPick", "playSpoken", "playThought", "aqPlay", "ttsAudioCache", "ttsMeterSeg",
+const FA_VIEW = new Set(["songPlay", "songPick", "playSpoken", "playThought", "aqPlay", "vvPlay", "vvPause", "vvStop", "vvAgain", "vvOrig", "ttsAudioCache", "ttsMeterSeg",
                          "ttsInfoCopy", "ttsCalCopy", "ttsAutoInfo", "acppCopy"]);
 const FA_NEVER = new Set(["acppInstall", "acppPortable", "acppPortableNo", "acppReport", "higgsInstall", "higgsCancel",
   "higgsDismiss", "lipsPick", "lipsAddMod", "lipsImpCancel", "lipsImpDismiss", "lipsRemove", "songDefaults",
   "songDelete", "songGen", "songGenCancel", "songGenDismiss", "songInstallCancel", "songLyricPrompt", "songLyrics",
   "songOpenDir", "songTag", "songToolInstall", "songToolSel", "songUpload", "ttsAsrClear", "ttsAudioCacheClear",
-  "asrInstall", "cleanInstall", "songPromptEdit", "songPromptUndo", "songPromptBuiltin", "songPromptTag", "songVoiceMethod",
+  "asrInstall", "toolInstall", "splitOpen", "splitKeep", "songPromptEdit", "songPromptUndo", "songPromptBuiltin", "songPromptTag", "songVoiceMethod",
   "songPanelControl", "songInstr",
   "ttsCalClear", "ttsDefaults", "ttsDiagnose", "ttsPromptEdit", "ttsPromptSave", "ttsPromptClear", "ttsVaultRepair",
   "ttsVaultScan", "vaultDl", "dirLock"]);
@@ -120930,7 +123938,7 @@ load().then(syncFieldInk).then(function() {
 # measurements taken inside a single call moved. (v3.76 patch18)
 _PH = threading.local()
 def _ph_reset():
-    _PH.t = {}
+    _PH.t, _PH.pool = {}, {}
 def _ph_add(name, dt):
     d = getattr(_PH, "t", None)
     if d is not None:
@@ -120946,6 +123954,9 @@ def _timed(name, fn):
 slot_status = _timed("port-probes", slot_status)
 prime_slot_status = _timed("port-probes", prime_slot_status)
 list_launchers = _timed("launcher-folder-scan", list_launchers)
+# a card's own parts, in the read's pool (v3.99 patch3, item 5)
+slot_refusal_said = _timed("refusal", slot_refusal_said)
+slot_projection, slot_engine_state = _timed("projection", slot_projection), _timed("engine-state", slot_engine_state)
 _MODELS_LOCK = threading.Lock()
 _list_models_once = list_models
 def list_models(cfg, quiet=False):
@@ -121220,6 +124231,9 @@ def api_state(*a, **k):
     dt = (time.monotonic() - t0) * 1000
     if dt > PERF_SLOW_MS:
         parts = ", ".join("%s=%dms" % (k2, v * 1000) for k2, v in _ph_parts(dt))
+        inner = sorted((getattr(_PH, "pool", None) or {}).items(), key=lambda x: -x[1])       # its threads' phases, added up
+        if inner:
+            parts += "; in the cards' threads: " + ", ".join("%s=%dms" % (k2, v * 1000) for k2, v in inner[:4])
         # an observation, not a failure: the read still returned the right answer. ITS OWN CPU beside it (v3.98
         # patch32): a read whose own work is a small part of its time spent the rest waiting - on a lock, or on
         # Python's one interpreter while other threads ran
@@ -121825,6 +124839,9 @@ def main():
         import threading as _th
         os.environ[SESSION_ENV] = SESSION_STAMP     # the fleet launcher names its servers' logs by it (v3.98 patch28)
         SRES_ON[0] = True                           # Scene Reactions' sessions kept by the running panel (v3.98 patch47)
+        # a thread that works hands Python's one interpreter over every 1 ms, not 5: a state read asks for it at each file it
+        # looks at, and waited that long each time beside a busy thread (v3.99 patch3, item 5; 820 -> 52 ms measured)
+        sys.setswitchinterval(0.001)
         clear_download_mark()          # so SmartScreen only ever has to be answered once
         # a speech server this panel started before it was restarted is still
         # ours: take it back so Terminate reaches it. Declines unless the pid,
@@ -121895,7 +124912,8 @@ def main():
                     for _p34 in PANEL_PROVIDERS:
                         panel_prov_ready(_p34["id"], cfg0, start=True)   # on and wired to nothing (v3.98 patch34)
                     launchers_migrate()    # a card's hand-edited launcher, kept as a launcher of the user's (v3.98 patch32)
-                    launchers_rebuild()    # each card's own launcher from the card, at a new version's first start (v3.99, rebuilt)
+                    settings_carry()       # what an older version's settings have to be changed for, once (v3.99 patch3, item 23)
+                    launchers_rebuild()    # each card's own launcher from the card, at a new build's first start (v3.99, rebuilt)
                 try:
                     rocm_find_start(cfg0)  # an AMD card here and no ROCm Folder: look for AMD's ROCm (v3.98 patch32)
                 except Exception:
