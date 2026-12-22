@@ -80,7 +80,11 @@ html='''<title>v3.99 patch3 showcase</title>
 <style>'''+hft+tag+css+'''</style>
 <main>
 <h1>v3.99 patch3 showcase</h1>
-<p class="lead">Drawn with the panel's own styles. New: the Voice Cleaner, Speech Speed and the Voice Viewer. Everything below it is approved.</p>
+<p class="lead">Drawn with the panel's own styles. New: Scene Reactions. Everything below it is approved.</p>
+
+<h2>Scene Reactions</h2>
+<p class="lead">Every reading now names its subject and says how special the moment is. The two settings are new; try them, the readings below follow. The moments are invented.</p>
+<div id="sre"></div>
 
 <h2>Voice Cleaner, Speech Speed and the Voice Viewer</h2>
 <p class="lead">The TTS page with only the parts that change. Choose a Voice Cleaner at the top, press Download, and its model, GPU and switch come to life. The cleaners cannot be heard here: they need your GPU. The sliders and the viewer work on two demo voices or a WAV you load.</p>
@@ -175,6 +179,6 @@ J=lambda x:json.dumps(x).replace("</","<\\/")
 for k,v in (("PC",pc),("TB",TB),("TN",TN),("AB",AB),("AN",AN)): SH=SH.replace("__%s__"%k,J(v))
 html=html.replace("</script>\n",SH+"</script>\n").replace("__NM__",json.dumps(NM))
 HERE=os.path.dirname(os.path.abspath(__file__))
-html=html.replace("__SPEED__","".join(open(os.path.join(HERE,f),encoding="utf-8").read().replace("\\\\u","\\u") for f in ("speedjs.js","fitjs.js","spdpage.js")))
+html=html.replace("__SPEED__","".join(open(os.path.join(HERE,f),encoding="utf-8").read().replace("\\\\u","\\u") for f in ("speedjs.js","fitjs.js","spdpage.js","srepage.js")))
 open("index.html","w",encoding="utf-8").write(html)
 print(len(html))

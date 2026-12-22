@@ -10,3 +10,4 @@ Speech Speed and the Voice Viewer added 22 Dec (items 15-18): `audio-speed/fit.p
 of the pauses (and of the first method), `measure_fair.py` and `measure.py` the measures; `speedjs.js` and `fitjs.js` are the same methods for
 the page (sample for sample) and `spdpage.js` the page's part, read by build.py from beside itself. The two voices (audio.cpp's demo
 samples) are the artifact's own files under `snd/` and are not kept here.
+`srepage.js` (22 Dec, item 19) draws Scene Reactions' two settings and Overview cards, read by build.py from beside itself.
