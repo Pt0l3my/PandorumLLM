@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 19:25 UTC.
+Updated 2026-12-22 19:26 UTC.
 
 ## Versions
 
@@ -24,7 +24,7 @@ Updated 2026-12-22 19:25 UTC.
 - **Built before it:** v3.99 Beta patch4 (`v3.99-p4 Beta`, 22 Dec 06:48-08:08; [plans/v3.99-patch4.md](plans/v3.99-patch4.md), Build at its end) - all eleven items but
   item 9's three start scripts; `fleet-panel.py` alone, as `PandorumLLM-v3_99-Beta-patch4-update.zip`. sha256
   `6a00d1cce662024b1cfd7080ad3f2f01b9ac596980ad7cbf52e8a1f6e6af5963`. Gated. Not on main, no tag, no public release.
-  Waits for his word: the start scripts for a folder with "[ ]" or "!" in its name (stopped by the session's permission rules; a full pack with them). Waits for his test: a model on a second
+  The start scripts for a folder with "[ ]" or "!" in its name: patch6 item 9. Waits for his test: a model on a second
   card, the CPU server, a real EXL3 conversion, the processor's ID.
 - **Built before it:** v3.99 Beta patch3 (`v3.99-p3 Beta`, 22 Dec 02:03-04:10; [plans/v3.99-patch3.md](plans/v3.99-patch3.md)) - all 23 items, patch2's fixes in it. sha256
   `4f761258c699ad68351e573b0bc096315c92e367db77b20b9abafbb3e1894d4f`. Still waits for his test: On Their Mind and the special moments on his reader model, the Voice Cleaner's wait per line,
@@ -33,7 +33,7 @@ Updated 2026-12-22 19:25 UTC.
   pack (`agents/pack-need.py`; WORKFLOW, section 3); full packs for those and for public releases. The last full pack is v3.99 Beta (`main`); patch3 differs from it
   in the panel and texts alone, so the .py was enough. The .py goes out as a zip with a name of its own (04:42; `agents/pack-py.py`):
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
-- **Open plan:** [plans/v3.99-patch6.md](plans/v3.99-patch6.md) - eight items, all approved (22 Dec 19:23). Not to be built before the owner says so; item 2's button gets a drawing first.
+- **Open plan:** [plans/v3.99-patch6.md](plans/v3.99-patch6.md) - nine items, all approved (22 Dec 19:26); the ninth is the three start scripts, so a full pack. Not to be built before the owner says so; item 2's button gets a drawing first.
 - **Gemma 4 26B A4B on Basalt-Ampere, RTX 3090: runs right** (his logs of 22 Dec 15:24). Three small faults of patch5 found in them - the speed read sent to a decision model, Verify's false "differs" for the panel's Python, a kept setting's
   words: [plans/v3.99-patch5.md](plans/v3.99-patch5.md), at its end. Four more from his other PC's logs (18:06): Verify across two drives, the Quality check's figures not in the logs and only for the pack just built, Draft window's default. All are items of patch6 now.
 - **Offered, open:** a hotfix of the public v3.99 Beta for two of patch4's faults: no voice in SkyrimNet from a folder with a space in its path (item 9), the GGUF -> Basalt tab's stop (item 11). ExLlamaV3
