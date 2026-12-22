@@ -86,7 +86,7 @@ html='''<title>v3.99 patch3 showcase</title>
 <p class="lead">Drawn with the panel's own styles. New: Audio Speed, to listen to. Everything below it is approved.</p>
 
 <h2>Audio Speed</h2>
-<p class="lead">The same line through today's method and the proposed one. Switch while it plays: the place in the line is kept. Headphones show the difference best, on s, sh and f sounds. The voices are audio.cpp's demo samples.</p>
+<p class="lead">The same line through today's method, the proposed one, and simply played faster or slower, which moves the pitch. Switch while it plays: the place in the line is kept. Headphones show the difference best, on s, sh and f sounds. The voices are audio.cpp's demo samples.</p>
 <div class="ab" id="ab"></div>
 
 <h2>Speed labels</h2>
@@ -162,16 +162,17 @@ function cards(){document.getElementById("cards").innerHTML=C.map(function(c,i){
  +c.ns.map(n=>'<button class="opt'+(n===c.on?" on":"")+'" data-card="'+i+'" data-n="'+n+'"><span>'+n+' checkpoints</span>'+(n===c.best?'<span class="mk">best here</span>':"")+(n===c.def?'<span class="df">Basalt</span>':"")+'<span class="r">'+Math.round((n+1)*c.one).toLocaleString("en-GB")+' MiB</span></button>').join("")+'</div></div>';}).join("");}
 draw();cards();
 const SPK={v:"v1",p:125,m:"today",buf:{},ctx:null,src:null,t0:0,off:0,on:false,busy:false};
-const ABM=[["orig","Original"],["today","Today"],["new","Proposed"]];
-function abFile(m){return "snd/"+SPK.v+(m==="orig"?"-0":"-"+SPK.p+"-"+m)+".wav";}
+const ABM=[["orig","Original"],["today","Today"],["new","Proposed"],["raw","Played at speed"]];
+function abFile(m){return "snd/"+SPK.v+(m==="orig"||m==="raw"?"-0":"-"+SPK.p+"-"+m)+".wav";}
+function abLen(m,b){return b.duration*(m==="raw"?1:abRate(m));}
 function abRate(m){return m==="orig"?1:SPK.p/100;}
 async function abBuf(f){if(!SPK.buf[f]){const r=await fetch(f);if(!r.ok)throw new Error(f);SPK.buf[f]=await SPK.ctx.decodeAudioData(await r.arrayBuffer());}return SPK.buf[f];}
 function abPos(){return SPK.on?SPK.off+(SPK.ctx.currentTime-SPK.t0)*abRate(SPK.m):SPK.off;}
 function abStop(){if(SPK.src){SPK.src.onended=null;try{SPK.src.stop();}catch(e){}SPK.src=null;}SPK.on=false;}
 async function abPlay(at){const m=SPK.m;try{SPK.ctx=SPK.ctx||new (window.AudioContext||window.webkitAudioContext)();await SPK.ctx.resume();const b=await abBuf(abFile(m));if(m!==SPK.m)return;abStop();
-  const o=Math.max(0,at/abRate(m));SPK.src=SPK.ctx.createBufferSource();SPK.src.buffer=b;SPK.src.connect(SPK.ctx.destination);SPK.off=at>=b.duration*abRate(m)-.05?0:at;SPK.src.start(0,SPK.off?o:0);SPK.t0=SPK.ctx.currentTime;SPK.on=true;SPK.err="";
+  const o=Math.max(0,m==="raw"?at:at/abRate(m));SPK.src=SPK.ctx.createBufferSource();SPK.src.buffer=b;SPK.src.playbackRate.value=m==="raw"?abRate(m):1;SPK.src.connect(SPK.ctx.destination);SPK.off=at>=abLen(m,b)-.05?0:at;SPK.src.start(0,SPK.off?o:0);SPK.t0=SPK.ctx.currentTime;SPK.on=true;SPK.err="";
   SPK.src.onended=function(){abStop();SPK.off=0;abDraw();};}catch(e){abStop();SPK.err="The sample did not load - reload the page.";}abDraw();abTick();}
-function abTick(){const p=document.querySelector("#ab .prog>span");if(p){const b=SPK.buf[abFile(SPK.m)];p.style.width=(b?Math.min(100,100*abPos()/(b.duration*abRate(SPK.m))):0)+"%";}if(SPK.on)requestAnimationFrame(abTick);}
+function abTick(){const p=document.querySelector("#ab .prog>span");if(p){const b=SPK.buf[abFile(SPK.m)];p.style.width=(b?Math.min(100,100*abPos()/abLen(SPK.m,b)):0)+"%";}if(SPK.on)requestAnimationFrame(abTick);}
 function abSeg(k,list,cur){return '<span class="seg">'+list.map(x=>'<button data-ab="'+k+'" data-n="'+x[0]+'" class="'+(String(x[0])===String(cur)?"on":"")+'" aria-pressed="'+(String(x[0])===String(cur))+'">'+x[1]+'</button>').join("")+'</span>';}
 function abDraw(){document.getElementById("ab").innerHTML='<div class="row"><span class="l">Voice</span>'+abSeg("v",[["v1","Man"],["v2","Woman"]],SPK.v)+'</div><div class="row"><span class="l">Speed</span>'+abSeg("p",[[90,"-10%"],[110,"+10%"],[125,"+25%"]],SPK.p)+'</div><div class="row"><span class="l">Method</span>'+abSeg("m",ABM,SPK.m)+'</div><div class="row"><button class="go" data-ab="play">'+(SPK.on?"Stop":"Play")+'</button></div><div class="prog"><span></span></div>'+(SPK.err?'<div class="note" role="status">'+SPK.err+'</div>':"");}
 document.getElementById("ab").addEventListener("click",function(e){const b=e.target.closest("button");if(!b)return;const k=b.dataset.ab,was=SPK.on,at=abPos();
