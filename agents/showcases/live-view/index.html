@@ -69,6 +69,7 @@ select{appearance:none;background:var(--in) url("data:image/svg+xml,%3Csvg xmlns
 .sg .r{background:color-mix(in srgb,var(--c) 42%,#0d0e10)}.sg .o{background:var(--c)}.sg.say i{background:linear-gradient(90deg,#8a6a1c,var(--said))}
 .tlf{display:flex;gap:4px 18px;flex-wrap:wrap;font-size:12.5px;color:var(--dim);padding:5px 0 0 96px}
 .tlf span::before{content:"";display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:6px;background:var(--k)}
+.tlf span::after{content:attr(data-e);margin-left:6px}.noem .tlf span::after{content:none}
 .tlf .kw::before{background:repeating-linear-gradient(115deg,rgba(234,179,8,.8) 0 3px,#17191d 3px 6px)}
 .tl.shut{display:none}
 .work{flex:1;display:flex;gap:12px;min-height:0}
@@ -76,7 +77,7 @@ select{appearance:none;background:var(--in) url("data:image/svg+xml,%3Csvg xmlns
 .colh{display:none;padding:0 0 7px}.split .colh{display:block}.col+.col{display:none}.split .col+.col{display:flex}
 .feed{flex:1;overflow-y:auto;overflow-x:hidden;container-type:inline-size;padding:0 10px 12px;margin:0 -10px;scrollbar-width:thin;scrollbar-color:#33373f transparent}
 .more{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:#22262d;border-radius:20px;padding:8px 18px;font-weight:600;color:var(--acc);box-shadow:0 0 22px 4px #000,0 0 12px -2px var(--acc);display:none;z-index:5}.more.on{display:block}
-.g{display:grid;grid-template-columns:minmax(118px,150px) 62px 62px minmax(0,1fr) repeat(2,60px) repeat(2,56px) 62px;gap:0 12px;align-items:baseline}
+.g{display:grid;grid-template-columns:minmax(118px,150px) 62px 62px minmax(0,1fr) 82px 104px 82px 72px 54px;gap:0 12px;align-items:baseline}
 .gh{position:sticky;top:0;z-index:4;background:var(--bg);padding:5px 15px 6px;font-size:.88em;color:var(--dim)}
 .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rec{--c:#7a8699;scroll-margin-top:34px;background:color-mix(in srgb,var(--c) 7%,var(--card));border-radius:11px;box-shadow:var(--dark);padding:9px 15px;margin:0 0 9px;cursor:pointer;transition:box-shadow .16s}
@@ -88,8 +89,9 @@ select{appearance:none;background:var(--in) url("data:image/svg+xml,%3Csvg xmlns
 .pv{font-weight:600;color:var(--c);text-shadow:0 0 10px color-mix(in srgb,var(--c) 55%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pv em{font-style:normal;margin-right:7px;text-shadow:none}
 .sv{color:var(--dim);font-size:.9em;white-space:nowrap}
 .mid{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c3c9d2}
-.rec .n{color:var(--txt)}.n small{color:var(--think);font-size:.86em;margin-left:4px}.rec .n.z{color:var(--faint)}
+.rec .n{color:var(--txt)}.n small{color:var(--think);font-size:.86em;margin-left:6px}.n u{text-decoration:none;color:var(--dim);font-size:.82em;margin-left:3px}.rec .n.z{color:var(--faint)}
 .n.live{color:var(--c)}
+.em{display:inline-block;margin-right:.42em;font-style:normal;text-shadow:none;color:initial;font-weight:400}
 .who{color:var(--name);font-weight:600;text-shadow:0 0 9px rgba(255,95,215,.35)}
 .act{color:var(--acc);font-weight:600;text-shadow:0 0 9px rgba(181,243,32,.45)}
 .kv{color:var(--dim)}.kv b{color:var(--txt)}
@@ -114,7 +116,7 @@ mark{background:rgba(181,243,32,.24);color:inherit;border-radius:3px}
 .empty{color:var(--dim);padding:40px 15px;text-align:center}
 .raw{font:400 .92em/1.6 var(--mono);white-space:pre-wrap;color:#c3c9d2;padding:4px 15px;margin:0;overflow-wrap:anywhere}
 .nostamp .stmp{visibility:hidden}.gh .stmp,.gh .sv{color:var(--dim);font-size:1em}.stmp{color:var(--faint);font-size:.9em;font-variant-numeric:tabular-nums}
-@container (max-width:760px){.g{grid-template-columns:minmax(104px,130px) minmax(0,1fr) 50px 58px;gap:0 10px}.g .hd,.g .sv,.g .stmp{display:none}.mid{white-space:normal}.pic{grid-template-columns:1fr}}
+@container (max-width:760px){.g{grid-template-columns:minmax(104px,130px) minmax(0,1fr) auto 54px;gap:0 10px}.g .hd,.g .sv,.g .stmp{display:none}.mid{white-space:normal}.pic{grid-template-columns:1fr}}
 @container (max-width:520px){.ch{grid-template-columns:1fr}.g{grid-template-columns:minmax(0,1fr) auto auto}.g .mid{grid-column:1/-1;grid-row:2}}
 @media(max-height:640px){#app{min-height:440px}}
 @media(max-width:700px){#app,.top{padding-left:12px;padding-right:12px}.tl .ln{grid-template-columns:62px 1fr}.tlf{padding-left:0}.split .col+.col{display:none}#lenses{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#lenses .lk{flex:none}.top .hintl{order:9}}
@@ -134,7 +136,7 @@ mark{background:rgba(181,243,32,.24);color:inherit;border-radius:3px}
 .bx{background:var(--in);border-radius:9px;padding:10px 13px;box-shadow:0 0 11px -2px #000;white-space:pre-wrap;overflow-wrap:anywhere}
 .bx.sys{color:#b9c0ca}.bx.th{color:#c9b3e6;font-style:italic}
 .fct{display:grid;grid-template-columns:auto 1fr;gap:5px 18px}.fct span{color:var(--dim)}.fct b{text-align:right;overflow-wrap:anywhere}.fct b.ch2{color:var(--acc)}
-.tb{display:grid;gap:7px}.tb div{display:grid;grid-template-columns:74px 1fr 60px;gap:10px;align-items:center;font-size:.94em;color:var(--dim)}.tb i{display:block;height:9px;border-radius:4px;background:var(--k)}.tb b{text-align:right;color:var(--txt);font-variant-numeric:tabular-nums}
+.tb{display:grid;gap:7px}.tb div{display:grid;grid-template-columns:96px 1fr 60px;gap:10px;align-items:center;font-size:.94em;color:var(--dim)}.tb i{display:block;height:9px;border-radius:4px;background:var(--k)}.tb b{text-align:right;color:var(--txt);font-variant-numeric:tabular-nums}
 @media(max-width:900px){.det{position:fixed;inset:12vh 0 0;z-index:50;border-radius:16px 16px 0 0;box-shadow:0 0 60px 20px #000}}
 </style>
 <aside class="det" id="det" aria-label="Details"></aside></div></main>
@@ -219,7 +221,8 @@ function put(at,x){
 }
 function feedTo(t){while(true){if(next>=ROUND.length||round<0){if(round>=0&&t<(round+1)*LEN)return;round++;next=0;}const at=round*LEN+ROUND[next][0];if(at>t)return;put(at,ROUND[next][1]);next++;}}
 // ---- settings
-const OPT={Timestamps:1,"Dialogue Text":1,"Audio Speed":1,"PTI Output":1,"PME Output":1,Thoughts:1,Actions:1,Targets:1,Decisions:1};
+const OPT={Timestamps:1,"Dialogue Text":1,"Audio Speed":1,"PTI Output":1,"PME Output":1,Thoughts:1,Actions:1,Targets:1,Decisions:1,Emojis:1};
+const em=x=>OPT.Emojis?`<span class="em">${x}</span>`:"";
 const off=new Set(),soff=new Set();let q="",sel=null,tab="Overview",split=false,rawAll=false,cleared=-1;
 const LENS=[["all","Everything"],["proxy","Proxy"],["think","Thinking Content"],["vision","Vision"],["audio","Audio"],["pand","PandorumLLM"],["srv","Server"]];
 const lens=["all","audio"];
@@ -229,13 +232,15 @@ const hi=s=>{s=esc(s);if(!q)return s;const i=s.toLowerCase().indexOf(q);return i
 const tags=s=>hi(s).replace(/\[[^\]]+\]/g,m=>"<i>"+m+"</i>");
 const lab=(t,k,tip)=>`<span class="lab" style="--k:${k}" title="${esc(tip||"")}">${t}</span>`;
 const pars=o=>Object.entries(o).map(([k,v])=>`<span class="kv"> ${k} <b>${hi(v)}</b></span>`).join("");
+const DEC={mood:"🎭",gossip:"🐦",heard:"👂",far:"📏",memory:"🧠"};
+const moodOf=t=>/\[whisper/.test(t)?"🤫":/\[shout/.test(t)?"📢":"🗣️";
 const PIC='<svg viewBox="0 0 176 99" role="img" aria-label="Sample picture: a lantern by a ferry at night"><rect width="176" height="99" fill="#0f1a2b"/><circle cx="140" cy="20" r="8" fill="#dfe6f2"/><path d="M0 62l18-34 16 30 14-40 18 42 12-26 16 30z" fill="#0a1420"/><path d="M110 62l14-30 12 24 14-34 26 40z" fill="#0a1420"/><rect y="60" width="176" height="39" fill="#16263c"/><path d="M60 99l22-39h14l34 39z" fill="#2b2a26"/><path d="M100 72h52l-7 11h-38z" fill="#4a3826"/><path d="M122 72V48" stroke="#4a3826" stroke-width="3"/><circle cx="98" cy="66" r="20" fill="#ffb347" opacity=".18"/><circle cx="98" cy="66" r="4" fill="#ffd27a"/><path d="M20 80h36M130 90h36" stroke="#27405f"/></svg>';
 // ---- a record's box
 function line(x,e,full){
-  const a=x.dead?'<span class="a">not voiced</span>':T<x.st?'<span class="a mk">waits for the voice</span>':T<x.ready?'<span class="a mk">making the voice</span>'
-    :`<span class="a">${T<x.pl?"ready":T<x.pl+x.dur?"playing":"played"} · ${x.dur.toFixed(1)} s · <b>${x.rt.toFixed(2)}x realtime</b>${OPT["Audio Speed"]?" · speed +25%":""}</span>`;
+  const a=x.dead?`<span class="a">${em("🔇")}not voiced</span>`:T<x.st?`<span class="a mk">${em("⏳")}waits for the voice</span>`:T<x.ready?`<span class="a mk">${em("🎙️")}making the voice</span>`
+    :`<span class="a">${T<x.pl?em("⏸️")+"ready":T<x.pl+x.dur?em("🔊")+"playing":em("✔️")+"played"} · ${x.dur.toFixed(1)} s · <b>${em("⚡")}${x.rt.toFixed(2)}x realtime</b>${OPT["Audio Speed"]?" · "+em("⏩")+"speed +25%":""}</span>`;
   const play=!x.dead&&T>=x.pl&&T<x.pl+x.dur+.4?`<span class="fil go" style="animation-duration:${x.dur}s;animation-delay:${(x.pl-T).toFixed(2)}s"></span>`:"";
-  return{k:x.dead?"d":T<x.st?"q":T<x.ready?"m":T<x.pl?"r":T<x.pl+x.dur?"p":"e",h:`<div class="ch${x.dead?" u":""}">${play}<span class="s"><span class="who">${hi(x.who)}</span>&ensp;${tags(x.text)}</span>${a}${full&&!x.dead&&T>=x.ready?report(x):""}</div>`};
+  return{k:x.dead?"d":T<x.st?"q":T<x.ready?"m":T<x.pl?"r":T<x.pl+x.dur?"p":"e",h:`<div class="ch${x.dead?" u":""}">${play}<span class="s">${em(moodOf(x.text))}<span class="who">${hi(x.who)}</span>&ensp;${tags(x.text)}</span>${a}${full&&!x.dead&&T>=x.ready?report(x):""}</div>`};
 }
 function report(x){const pre=.05,over=.04,gen=x.syn*.82,cod=x.syn-gen,wait=Math.max(0,x.st-x.ask),hold=Math.max(0,x.pl-x.ready),all=wait+pre+x.syn+over;
   const ms=v=>v<1?Math.round(v*1000)+" ms":v.toFixed(2)+" s",seg=(v,c)=>v>.005?`<i style="flex:${v};background:${c}"></i>`:"";
@@ -243,39 +248,39 @@ function report(x){const pre=.05,over=.04,gen=x.syn*.82,cod=x.syn-gen,wait=Math.
   <div class="rep"><span>Waited<b>${ms(wait)}</b></span><span>Prepared<b>${ms(pre)}</b></span><span>Generated<b>${ms(gen)}</b></span><span>Codec<b>${ms(cod)}</b></span><span>Overhead<b>${ms(over)}</b></span><span>Held for the line before<b>${ms(hold)}</b></span><span>Audio<b>${num(Math.round(x.dur*24000))} at 24 kHz</b></span><span>Voice sample<b>${esc(x.who.toLowerCase().replace(/ /g,"_"))}.wav</b></span></div></div>`}
 function box(e,l){
   if(e.sep!==undefined)return{k:"s",h:`<div class="sepl">${wall(e.t)}${e.sep?" · "+esc(e.sep):""}</div>`};
-  if(e.audio)return{k:"a",h:`<div class="note"><span class="stmp">${wall(e.t)}</span><span><b>Audio</b>&ensp;${hi(e.audio)}</span></div>`};
-  if(e.srv)return{k:"v",cls:"rec srvm",h:`<div style="display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline"><span class="pv">${e.srv}</span><span class="stmp">${wall(e.t)}</span><span>${hi(e.t2||"")}${e.ed?` <b>${esc(e.ed[0])}</b> <span class="old">${esc(e.ed[1])}</span> → <span class="nw">${esc(e.ed[2])}</span>`:""}</span>${e.k>1?lab("×"+e.k,"var(--warn)","how many times"):""}${e.hint?`<span class="kv">change: <b>${esc(e.hint)}</b></span>`:""}</div>`};
+  if(e.audio)return{k:"a",h:`<div class="note"><span class="stmp">${wall(e.t)}</span><span>${em("🔒")}<b>Audio</b>&ensp;${hi(e.audio)}</span></div>`};
+  if(e.srv)return{k:"v",cls:"rec srvm",h:`<div style="display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline"><span class="pv">${e.srv}</span><span class="stmp">${wall(e.t)}</span><span>${em(e.kind==="fix"?"🔧":"⚠️")}${hi(e.t2||"")}${e.ed?` <b>${esc(e.ed[0])}</b> <span class="old">${esc(e.ed[1])}</span> → <span class="nw">${esc(e.ed[2])}</span>`:""}</span>${e.k>1?lab("×"+e.k,"var(--warn)","how many times"):""}${e.hint?`<span class="kv">change: <b>${esc(e.hint)}</b></span>`:""}</div>`};
   const st=T<e.from?"wait":T<e.from+e.rd?"read":T<e.from+e.rd+e.tt?"think":T<e.end?"write":"done",dn=st==="done",big=l==="think",au=l==="audio",vis=l==="vision";
-  const z=v=>v==null||!dn?'<span class="n z hd">–</span>':`<span class="n hd">${v}</span>`,sec=dn?(e.end-e.from).toFixed(1):Math.max(0,T-e.t).toFixed(1);
+  const z=v=>v==null||!dn?'<span class="n z hd">–</span>':`<span class="n hd">${v}<u>t/s</u></span>`,sec=dn?(e.end-e.from).toFixed(1):Math.max(0,T-e.t).toFixed(1);
   let mid="",bod="",k=st;
-  if(!dn)mid=`<span class="mk">${{wait:"waits for "+S[e.s][0],read:"reads the prompt",think:"thinks",write:"writes the reply"}[st]}</span>`;
+  if(!dn)mid=`<span class="mk">${{wait:em("⏳")+"waits for "+S[e.s][0],read:em("📖")+"reads the prompt",think:em("💭")+"thinks",write:em("✏️")+"writes the reply"}[st]}</span>`;
   else{
-    if(e.w>.8)mid+=lab(e.w.toFixed(1)+" s wait","var(--warn)","waited this long at its server, not counted in Time");
-    if(e.cut)mid+=lab("cut at "+e.cut,"var(--warn)","ended at its limit, in tokens");
-    if(e.sre)mid+=lab("SRE reaction","#ff9f43","this request carried the character's reaction line");
-    if(e.cancel)mid+=lab("cancelled by SkyrimNet","var(--err)");
-    if(e.out)mid+=lab("timed out after "+e.out+" s","var(--err)","no reply; the scene kept its last mood");
-    if(e.fault)mid+=lab("not drawn","var(--err)")+esc(e.fault);
-    if(e.to&&OPT.Targets)mid+=`<span class="who">${hi(e.from_||ROUND[2][1].from)}</span> → <span class="who">${hi(e.to)}</span>`;
-    if(e.actor&&OPT.Actions)mid+=`<span class="who">${hi(e.actor)}</span>&ensp;<span class="act">${e.act[0]}</span>${pars(e.act[1])}`;
-    if(e.mood&&OPT["PME Output"])mid+=`mood <b style="color:var(--tag)">${hi(e.mood)}</b>`;
-    if(e.pk){if(OPT.Targets)mid+=`<span class="who">${hi(e.pk.speaker)}</span> → <span class="who">${hi(e.pk.to)}</span>`;if(OPT.Decisions)mid+=pars(Object.fromEntries(Object.entries(e.pk).slice(2)))}
-    if(e.verd)mid+=`${hi(e.sub)}&ensp;<b style="color:var(--acc)">${e.verd}</b>`;
-    if(e.matter)mid+=`<span class="who">${hi(e.who)}</span>&ensp;${hi(e.matter)}`;
+    if(e.w>.8)mid+=lab(em("⏳")+e.w.toFixed(1)+" s wait","var(--warn)","waited this long at its server, not counted in Time");
+    if(e.cut)mid+=lab(em("✂️")+"cut at "+e.cut,"var(--warn)","ended at its limit, in tokens");
+    if(e.sre)mid+=lab(em("😲")+"SRE reaction","#ff9f43","this request carried the character's reaction line");
+    if(e.cancel)mid+=lab(em("🚫")+"cancelled by SkyrimNet","var(--err)");
+    if(e.out)mid+=lab(em("⚠️")+"timed out after "+e.out+" s","var(--err)","no reply; the scene kept its last mood");
+    if(e.fault)mid+=lab(em("⚠️")+"not drawn","var(--err)")+esc(e.fault);
+    if(e.to&&OPT.Targets)mid+=em("🎯")+`<span class="who">${hi(e.from_||ROUND[2][1].from)}</span> → <span class="who">${hi(e.to)}</span>`;
+    if(e.actor&&OPT.Actions)mid+=`<span class="who">${hi(e.actor)}</span>&ensp;${em("⚡")}<span class="act">${e.act[0]}</span>${pars(e.act[1])}`;
+    if(e.mood&&OPT["PME Output"])mid+=em("🎭")+`mood <b style="color:var(--tag)">${hi(e.mood)}</b>`;
+    if(e.pk){if(OPT.Targets)mid+=em("🎯")+`<span class="who">${hi(e.pk.speaker)}</span> → <span class="who">${hi(e.pk.to)}</span>`;if(OPT.Decisions)mid+="&ensp;"+Object.entries(e.pk).slice(2).map(([k,v])=>`<span class="kv" style="margin-right:12px">${em(DEC[k])}${k} <b>${hi(v)}</b></span>`).join("")}
+    if(e.verd)mid+=em("👀")+`${hi(e.sub)}&ensp;${em(e.verd==="outstanding"?"❗":"")}<b style="color:var(--acc)">${e.verd}</b>`;
+    if(e.matter)mid+=em("💬")+`<span class="who">${hi(e.who)}</span>&ensp;${hi(e.matter)}`;
     else if(e.who&&e.r)mid+=`<span class="who">${hi(e.who)}</span>&ensp;${hi(e.r)}`;
-    else if(e.pic)mid+=`<span style="color:var(--dim)">${hi(e.ask)}</span>`;
+    else if(e.pic)mid+=em("🖼️")+`<span style="color:var(--dim)">${hi(e.ask)}</span>`;
     else if(e.r)mid+=hi(e.r);
   }
-  if(e.before&&dn&&OPT["PTI Output"])bod+=`<div class="ch u"><span class="s">${hi(e.before)}</span><span class="a">you said</span></div><div class="ch"><span class="s">${tags(e.after)}</span><span class="a">sent</span></div>`;
-  if(e.rx&&dn)bod+=e.rx.map(x=>`<div class="ch u"><span class="s"><span class="who">${hi(x[0])}</span>&ensp;${hi(x[1])}</span><span class="a">goes with the next line</span></div>`).join("");
+  if(e.before&&dn&&OPT["PTI Output"])bod+=`<div class="ch u"><span class="s">${hi(e.before)}</span><span class="a">${em("🎤")}you said</span></div><div class="ch"><span class="s">${tags(e.after)}</span><span class="a">${em("🏷️")}sent</span></div>`;
+  if(e.rx&&dn)bod+=e.rx.map(x=>`<div class="ch u"><span class="s"><span class="who">${hi(x[0])}</span>&ensp;${hi(x[1])}</span><span class="a">${em("➡️")}goes with the next line</span></div>`).join("");
   if(big)bod+=`<div class="ch"><span class="s big">${T<e.from+e.rd?"":hi(e.think)}</span></div>`;
-  if(e.thought&&!au&&!big&&OPT.Thoughts&&T>=e.from+e.rd+e.tt+.2){bod+=`<div class="ch t"><span class="s">${esc(e.lines[0].who)}&ensp;${hi(e.thought)}</span><span class="a">thought</span></div>`;k+="t"}
+  if(e.thought&&!au&&!big&&OPT.Thoughts&&T>=e.from+e.rd+e.tt+.2){bod+=`<div class="ch t"><span class="s">${em("💭")}${esc(e.lines[0].who)}&ensp;${hi(e.thought)}</span><span class="a">thought</span></div>`;k+="t"}
   if(e.lines&&e.lines.length&&!big&&OPT["Dialogue Text"])for(const x of e.lines){if(T<x.known)continue;const r=line(x,e,au);bod+=r.h;k+=r.k}
-  if(e.un&&dn&&!big)bod+=e.un.map(x=>`<div class="ch u"><span class="s">${hi(x)}</span><span class="a">never asked for by SkyrimNet</span></div>`).join("");
-  if(e.lines&&e.lines.length&&e.act&&dn&&OPT.Actions&&!au&&!big)bod+=`<div class="ch"><span class="s" style="color:inherit"><span class="act">${e.act[0]}</span>${pars(e.act[1])}</span><span class="a">action in the reply</span></div>`;
-  if(e.rep&&dn&&!au)bod+=`<div class="ch"><span class="s" style="color:var(--warn)">Joric repeated ${esc(e.rep)}</span><span class="a">Repeat Watch</span></div>`;
+  if(e.un&&dn&&!big)bod+=e.un.map(x=>`<div class="ch u"><span class="s">${hi(x)}</span><span class="a">${em("🔇")}never asked for by SkyrimNet</span></div>`).join("");
+  if(e.lines&&e.lines.length&&e.act&&dn&&OPT.Actions&&!au&&!big)bod+=`<div class="ch"><span class="s" style="color:inherit">${em("⚡")}<span class="act">${e.act[0]}</span>${pars(e.act[1])}</span><span class="a">action in the reply</span></div>`;
+  if(e.rep&&dn&&!au)bod+=`<div class="ch"><span class="s" style="color:var(--warn)">${em("🔁")}Joric repeated ${esc(e.rep)}</span><span class="a">Repeat Watch</span></div>`;
   if(e.pic)bod+=`<div class="pic">${PIC}<span>${dn?hi(e.r):""}</span></div>`;
-  const h=`<div class="g"><span class="pv"><em>${P[e.p][0]}</em>${e.p}</span><span class="sv">${S[e.s][0]}</span><span class="stmp">${wall(e.t)}</span><span class="mid">${mid}</span><span class="n hd">${num(e.i)}</span><span class="n${dn&&e.o!=null?"":" z"}">${dn&&e.o!=null?num(e.o)+(e.tn?`<small title="of these, thinking">${e.tn}</small>`:""):"–"}</span>${z(e.out?null:num(e.rs))}${z(e.o==null||!e.ws?null:e.ws)}<span class="n${dn?"":" live"}">${sec} s</span></div>${bod?`<div class="bod">${bod}</div>`:""}`;
+  const h=`<div class="g"><span class="pv"><em>${P[e.p][0]}</em>${e.p}</span><span class="sv">${S[e.s][0]}</span><span class="stmp">${wall(e.t)}</span><span class="mid">${mid}</span><span class="n hd">${num(e.i)}<u>tok</u></span><span class="n${dn&&e.o!=null?"":" z"}">${dn&&e.o!=null?num(e.o)+"<u>tok</u>"+(e.tn?`<small title="of these, thinking">${em("💭")}${e.tn}</small>`:""):"–"}</span>${z(e.out?null:num(e.rs))}${z(e.o==null||!e.ws?null:e.ws)}<span class="n${dn?"":" live"}">${sec} s</span></div>${bod?`<div class="bod">${bod}</div>`:""}`;
   return{k:k+(dn?"":sec),cls:"rec"+(e.thought&&!e.lines.length?" th":""),c:e.fault||e.out||e.cancel?"var(--err)":e.c,h};
 }
 function rawOf(e){const p=(s,n)=>String(s??"-").padStart(n);if(e.sep!==undefined)return `====== ${wall(e.t)} ${e.sep} ======`;if(e.audio)return `[${wall(e.t)}] ${e.audio}`;if(e.srv)return `[${wall(e.t)}] ${e.srv} - ${e.t2||""}${e.ed?" "+e.ed.join(" "):""}${e.k>1?" x"+e.k:""}`;
@@ -286,7 +291,7 @@ function rawOf(e){const p=(s,n)=>String(s??"-").padStart(n);if(e.sep!==undefined
 const feeds=[0,1].map(i=>({el:$("#f"+i),m:new Map(),more:$(`[data-m="${i}"]`),stick:true,un:0,sig:""}));
 function draw(i){const f=feeds[i],l=lens[i],vs=recs.filter(e=>shown(e,l)&&T>=e.t);
   const sig=[l,q,rawAll,JSON.stringify(OPT)].join();if(f.sig!==sig){f.el.innerHTML="";f.m.clear();f.sig=sig;f.el.className="feed"+(l==="vision"?" lv":"");f.un=0;
-    if(!rawAll&&l!=="srv")f.el.insertAdjacentHTML("beforeend",'<div class="g gh"><span>Provider</span><span class="sv">Server</span><span class="stmp">At</span><span class="mid"></span><span class="n hd">Prompt</span><span class="n">Reply</span><span class="n hd" title="prompt speed, tokens a second">Read/s</span><span class="n hd" title="reply speed, tokens a second">Write/s</span><span class="n">Time</span></div>');
+    if(!rawAll&&l!=="srv")f.el.insertAdjacentHTML("beforeend",'<div class="g gh"><span>Provider</span><span class="sv">Server</span><span class="stmp">At</span><span class="mid"></span><span class="n hd" title="tokens the model was sent">Prompt</span><span class="n" title="tokens the model wrote back; the purple number is how many of them were thinking">Reply</span><span class="n hd" title="how fast the prompt was read">Prefill</span><span class="n hd" title="how fast the reply was written">Decode</span><span class="n">Time</span></div>');
     f.first=true}
   const ids=new Set(vs.map(e=>e.id));for(const[id,o]of f.m)if(!ids.has(id)){o.n.remove();f.m.delete(id)}
   let grew=0;
@@ -301,7 +306,7 @@ function draw(i){const f=feeds[i],l=lens[i],vs=recs.filter(e=>shown(e,l)&&T>=e.t
 feeds.forEach(f=>{f.el.addEventListener("scroll",()=>{f.stick=f.el.scrollTop+f.el.clientHeight>=f.el.scrollHeight-30;if(f.stick)f.un=0});f.more.onclick=()=>{f.stick=true;f.un=0;f.el.scrollTop=f.el.scrollHeight}});
 // ---- the timeline
 const SPAN=40,tl=$("#tl");let shut=innerHeight<700;
-tl.innerHTML=["1236","1237","1238"].map(s=>`<div class="ln"><span>${S[s][0]}</span><div class="trk" data-s="${s}"></div></div>`).join("")+'<div class="ln"><span>Voices</span><div class="trk" data-s="say"></div></div><div class="tlf"><span class="kw">waits</span><span style="--k:#3b6d57">reads</span><span style="--k:#2fcf8a">writes</span><span style="--k:var(--said)">speaks</span></div>';
+tl.innerHTML=["1236","1237","1238"].map(s=>`<div class="ln"><span>${S[s][0]}</span><div class="trk" data-s="${s}"></div></div>`).join("")+'<div class="ln"><span>Voices</span><div class="trk" data-s="say"></div></div><div class="tlf"><span class="kw" data-e="⏳">waits</span><span style="--k:#3b6d57" data-e="📖">prefill</span><span style="--k:#2fcf8a" data-e="✏️">decode</span><span style="--k:var(--said)" data-e="🔊">speaks</span></div>';
 const trk=Object.fromEntries($$(".trk",tl).map(t=>[t.dataset.s,t]));
 function bar(host,id,a,b,cls,c,parts,tip){let n=host.querySelector(`[data-b="${id}"]`);if(b<T-SPAN){n&&n.remove();return}if(!n){n=document.createElement("div");n.className="sg "+cls;n.dataset.b=id;n.dataset.id=String(id).split(".")[0];n.title=tip;n.style.setProperty("--c",c);n.innerHTML=parts.map(p=>`<i class="${p[0]}"></i>`).join("");host.append(n)}
   const x0=(a-(T-SPAN))/SPAN*100,x1=(Math.min(b,T)-(T-SPAN))/SPAN*100;n.style.left=x0+"%";n.style.width=Math.max(.25,x1-x0)+"%";const all=Math.min(b,T)-a;let at=0;parts.forEach((p,i)=>{const v=Math.max(0,Math.min(p[1],all-at));at+=p[1];n.children[i].style.width=(all>0?v/all*100:0)+"%"})}
@@ -311,10 +316,10 @@ function time(){tl.classList.toggle("shut",shut);$("#tls").classList.toggle("on"
 // ---- the details
 function det(){const d=$("#det"),e=recs.find(x=>x.id===sel);d.classList.toggle("on",!!(e&&e.p));if(!e||!e.p){d.dataset.k="";return}
   const dn=T>=e.end,tabs=["Overview","Request","Reply",...(e.think?["Thinking"]:[]),...(e.lines.length?["Audio"]:[]),...(e.jev?["Decision"]:[]),"Raw text"];if(!tabs.includes(tab))tab="Overview";
-  const ls=e.lines.map(x=>T>=x.ready).join(),k=[e.id,tab,dn,tab==="Audio"?ls:""].join();if(d.dataset.k===k)return;d.dataset.k=k;d.style.setProperty("--c",e.c);
+  const ls=e.lines.map(x=>T>=x.ready).join(),k=[e.id,tab,dn,OPT.Emojis,tab==="Audio"?ls:""].join();if(d.dataset.k===k)return;d.dataset.k=k;d.style.setProperty("--c",e.c);
   const top=Math.max(e.w,e.rd,e.tt,e.wr,.01),tb=(n,v,c)=>`<div><span>${n}</span><i style="--k:${c};width:${Math.max(1,v/top*100)}%"></i><b>${v.toFixed(2)} s</b></div>`,s=S[e.s];
   const reply=(e.thought?`*${e.thought}*\n`:"")+(e.l?e.l.map(x=>x[1]).join(" "):e.r||e.after||(e.to?e.to:e.mood||(e.act?"ACTION: "+e.act[0]:"")))+(e.un?" "+e.un.join(" "):"");
-  const B={Overview:`${e.out?`<div class="bx" style="color:var(--err);white-space:normal"><b>No reply in ${e.out} s</b><div class="fct" style="margin-top:6px"><span>Timeout</span><b style="color:var(--txt)">${e.out} s, set on PME's page</b><span>Then open on that server</span><b style="color:var(--txt)">1 other request</b></div></div>`:""}<h3>Where the time went</h3><div class="tb">${tb("Waited",e.w,"var(--warn)")}${tb("Read",e.rd,"color-mix(in srgb,var(--c) 45%,#0d0e10)")}${e.tt?tb("Thought",e.tt,"var(--think)"):""}${tb("Wrote",e.wr,"var(--c)")}</div>
+  const B={Overview:`${e.out?`<div class="bx" style="color:var(--err);white-space:normal"><b>No reply in ${e.out} s</b><div class="fct" style="margin-top:6px"><span>Timeout</span><b style="color:var(--txt)">${e.out} s, set on PME's page</b><span>Then open on that server</span><b style="color:var(--txt)">1 other request</b></div></div>`:""}<h3>Where the time went</h3><div class="tb">${tb(em("⏳")+"Waited",e.w,"var(--warn)")}${tb(em("📖")+"Prefill",e.rd,"color-mix(in srgb,var(--c) 45%,#0d0e10)")}${e.tt?tb(em("💭")+"Thought",e.tt,"var(--think)"):""}${tb(em("✏️")+"Decode",e.wr,"var(--c)")}</div>
     <div class="fct bx" style="white-space:normal"><span>Model</span><b>${s[1]}</b><span>Server</span><b>${s[0]}, ${s[2]}, port ${e.s}</b><span>Context used</span><b>${num(e.i+(e.o||0))} of ${num(s[3])}</b><span>Started</span><b>${wall(e.t)}</b></div>
     <h3>Samplers of this reply</h3><div class="fct bx" style="white-space:normal"><span>temperature</span><b class="ch2" title="changed by the panel">0.8 → 0.9</b><span>top_p</span><b>0.95</b><span>min_p</span><b>0.05</b><span>max_tokens</span><b>${e.cut?512:1024}</b></div>`,
    Request:`<h3>System</h3><div class="bx sys">You write the next line for ${e.lines[0]?esc(e.lines[0].who):"the character named below"}. Stay in the scene, answer in one or two sentences.\n\n## Scene\nNight, the north road by the river. Aldric and Mira Vell wait for the ferry.</div><h3>User</h3><div class="bx">Aldric: "I won't say it twice. Keep your voice down."</div>`,
@@ -339,7 +344,7 @@ function pops(){const p=$("#pop");p.classList.toggle("on",!!pop);$$("[data-pop]"
     <h3>Background</h3><div class="chips">${ch(!black,"Midnight","","data-bk=0")}${ch(black,"Black","","data-bk=1")}</div><h3>The plain log</h3><div class="chips">${ch(rawAll,"Raw text","","data-raw=1")}<button class="chip on" style="--c:var(--txt)" data-cp>Copy raw text</button></div><p style="color:var(--dim);font-size:13px;margin:0">From this session's dashboard.log, last read a moment ago</p>`,
    sep:`<h3>A line across the view with the date and time, kept in the log</h3><input type="text" id="ref" placeholder="Reference, if you want one"><div class="chips"><button class="chip on" data-sep>Add the separator</button><button class="chip" data-unsep>Remove Manual Separators</button></div>`,
    clr:`<h3>The view shows nothing from before now. The log files keep every line.</h3><div class="chips"><button class="chip on" data-clr>Clear</button><button class="chip${cleared>=0?" on":""}" data-rev ${cleared<0?"disabled":""}>Revert Clear</button></div>`}[pop]}
-function look(){const f=auto?Math.max(12,Math.min(20,innerWidth/110)):fs;document.documentElement.style.setProperty("--fs",f+"px");$("#app").style.fontFamily='"'+font+'","Plus Jakarta Sans",sans-serif';$("#app").classList.toggle("compact",dens);$("#app").classList.toggle("nostamp",!OPT.Timestamps);document.body.classList.toggle("black",black)}
+function look(){const f=auto?Math.max(12,Math.min(20,innerWidth/110)):fs;document.documentElement.style.setProperty("--fs",f+"px");$("#app").style.fontFamily='"'+font+'","Plus Jakarta Sans",sans-serif';$("#app").classList.toggle("compact",dens);$("#app").classList.toggle("nostamp",!OPT.Timestamps);$("#app").classList.toggle("noem",!OPT.Emojis);document.body.classList.toggle("black",black)}
 $("#tools").addEventListener("click",v=>{const b=v.target.closest("button");if(!b)return;const d=b.dataset;
   if(b.id==="tls"){shut=!shut}else if(d.pop){pop=pop===d.pop?"":d.pop}else if(d.pv){off.has(d.pv)?off.delete(d.pv):off.add(d.pv)}else if(d.sv){soff.has(d.sv)?soff.delete(d.sv):soff.add(d.sv)}else if(d.o)OPT[d.o]=OPT[d.o]?0:1;
   else if(d.au)auto=d.au==="1";else if("fs" in d){fs=14;auto=false}else if(d.dn)dens=d.dn==="1";else if(d.bk)black=d.bk==="1";else if(d.raw)rawAll=!rawAll;
@@ -361,7 +366,7 @@ $("#pause").onclick=()=>{run=!run;$("#pause").textContent=run?"Pause the sample"
 // ---- the other two pages
 const pgs=h=>{const k=["page","where","how"].includes(h)?h:"page";$$(".pg").forEach(p=>p.classList.toggle("on",p.dataset.p===k));$$("[data-pg]").forEach(b=>b.classList.toggle("on",b.dataset.pg===k))};
 $("#pgs").onclick=v=>{const b=v.target.closest("[data-pg]");if(b){location.hash=b.dataset.pg;pgs(b.dataset.pg)}};addEventListener("hashchange",()=>pgs(location.hash.slice(1)));
-const W=[["Proxy Terminal","#2fcf8a",[["A row per request: tokens, speeds, time, server","b","Real columns under one heading. They line up in any font and size, and the reply's first words use the space that was empty."],["A reply opens as it starts","b","The box says what is happening: waits, reads, thinks, writes. That needs a reply that streams; one that comes in one piece shows how long it has run, and its split when it is done."],["Spoken lines under their reply, with speed and Audio Speed","b","Each line is a box of its own and fills as it plays, worked out from the length of its audio."],["Thoughts, actions, targets, decisions, PTI and PME output","s","Same switches, under Options."],["Marks: wait, cut, thinking only, empty, template token, slow, checkpoint, SRE, OTM","b","In words, on the row itself: \"2.1 s wait\", \"cut at 512 of 512\"."],["Cancelled, timed out, repaired rows","s","Red box, with the reason."],["Direct requests to a server","s","Chosen under Servers."],["A loop in a reply, cut and said","s","In the line itself, in the panel's words."],["Click for the payload","b","Opens beside the feed, so the feed stays in view. Its own window stays too (not in this drawing)."]]],
+const W=[["Proxy Terminal","#2fcf8a",[["A row per request: tokens, speeds, time, server","b","Real columns under one heading: Prompt, Reply, Prefill, Decode, Time, each value with its unit. They line up in any font and size, and the reply's first words use the space that was empty."],["A reply opens as it starts","b","The box says what is happening: waits, reads, thinks, writes. That needs a reply that streams; one that comes in one piece shows how long it has run, and its split when it is done."],["Spoken lines under their reply, with speed and Audio Speed","b","Each line is a box of its own and fills as it plays, worked out from the length of its audio."],["Thoughts, actions, targets, decisions, PTI and PME output","s","Same switches, under Options."],["The emojis of lines, actions and marks","b","All there, and a switch of their own under Options. A provider's own emoji at the start of its box always stays."],["Marks: wait, cut, thinking only, empty, template token, slow, checkpoint, SRE, OTM","b","In words, on the row itself: \"2.1 s wait\", \"cut at 512 of 512\"."],["Cancelled, timed out, repaired rows","s","Red box, with the reason."],["Direct requests to a server","s","Chosen under Servers."],["A loop in a reply, cut and said","s","In the line itself, in the panel's words."],["Click for the payload","b","Opens beside the feed, so the feed stays in view. Its own window stays too (not in this drawing)."]]],
 ["Thinking Content and Vision","#c07ffb",[["The whole thought, its tokens and speed","s","The Thinking Content tab, and in the details of its reply."],["Links between a request, its thought and its voice","b","No jump needed: they are one box."],["A decision's JEV view, a call's timeout report, Repeat Watch's record","s","Tabs of the details, and the link to their own page."],["Pictures with what was asked and the reply","b","Beside each other. The picture shows in Everything too."]]],
 ["Audio Terminal","#3ee6ff",[["Every step of a line: wait, prepare, generate, codec, overhead, hold","b","A bar that shows where the time went, with the figures under it."],["Voice sample, saved file, banned tags, tag limits, take cap","s","In the line's report."],["Retries, short takes, runaway takes, voice check","s","On the line they belong to."],["Start, warm-up, clock hold, listener addresses","s","A quiet line between the boxes; an address still copies on a click."]]],
 ["PandorumLLM Terminal","#ff9f43",[["PTI, PME, Scene Reactions and On Their Mind: asked and answered","s","Your line before and after its tags, the mood, the reaction, the matter."],["Repeat Watch lines","s","Under the reply that repeated, and in this tab."]]],
