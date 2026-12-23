@@ -12,7 +12,7 @@ The owner: "done another short session, look for issues and check how panel sour
 | Outstanding | - | 5 (19 %) |
 | Reached a reply | 88 | 1 |
 
-- **The verdicts are sound.** The five are a wound, an execution, a surrender, a companion's death and a gift. Talk, looks and moods were called
+- **The verdicts are sound.** The five are a wound, a fallen enemy, a surrender, a death and a gift. Talk, looks and moods were called
   ordinary. The reaction that reached a reply came by Roll A Reaction Out: SkyrimNet chose that speaker, and the reply is about the matter.
 - **Three lines fell with a new place.** All three are about people, but the reader wrote `about: place`, as in 19 of the 26. The prompt says
   only "place, person or event", with no word on what each means, and place is the first of the list. Since patch3 a line about a person goes
@@ -33,7 +33,7 @@ The owner: "done another short session, look for issues and check how panel sour
 | Would only let it show: given at Openness Open | 2 |
 
 - **It is no drama machine, and so far no help either.** At Openness Natural only "say it" passes, and the reader chose that once in 31.
-- **The vampire's thirst had no reason to come up:** wherever the prompt had the hunger part (9 times) it said satiated.
+- **The vampire's thirst had no reason to come up:** wherever a dialogue prompt had the hunger part (6 times) it said satiated.
 - **The one "say it" was held against its own words.** In a fight the reader is told that only what endangers someone counts, and it answered with a
   fear of death. The rule after it lets only the kind `need` through; this was a `worry`. `worry` is its word for 15 of the 18.
 - **What is new about the character drowns in the talk.** Up to 97 lines stand under `Since Last Time`, 86 of them turns and events; what changed
@@ -45,12 +45,12 @@ The owner: "done another short session, look for issues and check how panel sour
 
 ## Issues
 
-1. **A companion's thoughts in another woman's voice (heard in the game).** The fault of patch10 item 9, one step further. At 22:58:45 a commoner's line
+1. **A companion's thoughts in another woman's voice (one was played, 23:02:20).** The fault of patch10 item 9, one step further. At 22:58:45 a commoner's line
    came without a name, since her name had gone to a third voice; by time alone it was given to the companion whose reply was waiting. From
    then on the companion's own voice was refused her name: 11 lines as "Narration (<her voice>)". Her sample on record was overwritten with
-   the commoner's, and her five thoughts were voiced with it. With the commoner's own 10 that is 21 of 163 lines under a wrong name.
+   the commoner's, and her five thoughts were made with it; four were skipped as the talk went on. With the commoner's own 10 that is 21 of 163 lines under a wrong name.
    Until patch10: a restart of the panel. The names are kept in memory alone, and her first line then takes hers back and puts her sample right.
-2. **Server 3 has too much to do.** One slot, 15 kinds of request. 113 of its requests waited; ActionEval 3 s in the middle and 37 s at the worst, Memory up to 41 s,
+2. **Server 3 has too much to do.** One slot, 15 kinds of request. 110 of its 229 requests waited; ActionEval 3 s in the middle and 37 s at the worst, Memory up to 41 s,
    13 of 40 readings of SRE and OTM took over 10 s. 65 % of the tokens it writes are thinking (30,900 of 47,200), all of five providers:
    Sever-Assessments 15,300, NE-Director 6,700, Sever-Banter 4,900, AE-Resolve 2,000, Sever-Decisions 2,000. It took 233 of its 623 s of work.
    A limit of 512 tokens would have freed about 168 s (27 %), one of 1,024 about 109 s. The panel has a limit for a whole server and for its own readers, not for one provider.
