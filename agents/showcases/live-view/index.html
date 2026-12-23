@@ -258,8 +258,8 @@ const inLens=(e,l)=>e.sep?true:l==="all"?true:l==="proxy"?!!e.p:l==="think"?!!e.
 const shown=(e,l)=>e.t>cleared&&inLens(e,l)&&!(e.p&&off.has(e.p))&&!(e.direct&&soff.has(e.s))&&(!q||JSON.stringify([e.p,e.l,e.r,e.think,e.thought,e.t2,e.after,e.before,e.mood,e.pk,e.act,e.from&&e.to,e.srv,e.audio,e.matter,e.rx,e.sep]).toLowerCase().includes(q));
 const hi=s=>{s=esc(s);if(!q)return s;const i=s.toLowerCase().indexOf(q);return i<0?s:s.slice(0,i)+"<mark>"+s.slice(i,i+q.length)+"</mark>"+hi2(s.slice(i+q.length))},hi2=s=>s;
 const tags=s=>hi(s).replace(/\[[^\]]+\]/g,m=>"<i>"+m+"</i>");
-// a label is for a text: an emoji alone stands without one, in front of what follows
-const lab=(t,k,tip)=>/class="ev"/.test(t)&&!/class="tx"/.test(t)?t+`<b class="eg"></b>`:`<span class="lab" style="--k:${k}" title="${esc(tip||"")}">${/class="(ev|tx)"/.test(t)?t:`<span class="tx">${t}</span>`}</span>`;
+// a label is for a text: an emoji alone stands without one, in front of what follows, and so does a number alone, in its colour
+const lab=(t,k,tip)=>/class="ev"/.test(t)&&!/class="tx"/.test(t)?t+`<b class="eg"></b>`:/^[×x]?[\d.,]+$/.test(t)?`<b style="color:${k}" title="${esc(tip||"")}">${t}</b>`:`<span class="lab" style="--k:${k}" title="${esc(tip||"")}">${/class="(ev|tx)"/.test(t)?t:`<span class="tx">${t}</span>`}</span>`;
 const PAR={target:"🎯",distance:"📏"},pars=o=>Object.entries(o).map(([k,v])=>`<span class="kv">&ensp;${PAR[k]?say(PAR[k],"<b>"+hi(v)+"</b>",k+" <b>"+hi(v)+"</b>",k):k+" <b>"+hi(v)+"</b>"}</span>`).join("");
 const DEC={mood:"🎭",gossip:"🐦",heard:"👂",far:"📏",memory:"🧠"};
 const moodOf=t=>/\[whisper/.test(t)?"🤫":/\[shout/.test(t)?"📢":"🗣️";
