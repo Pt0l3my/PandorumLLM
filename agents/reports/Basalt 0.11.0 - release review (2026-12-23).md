@@ -74,10 +74,13 @@ panel looks for. The panel compared against is v3.99 Beta patch7.
   against 0.0493), at about half the speed.
 - **Proposed:** both marked "runs from Basalt 0.11.0"; the Build takes the BF16 checkpoint, with a field for the NVFP4 release.
 
-## Offered, not needed
+## Offered
 
-- **Conversation cache page lock** (`conversation-cache-page-lock off`): parked conversations stay in RAM that Windows may page out, so they no longer count against
-  the half of the RAM the cards may page-lock. For a card that uses the Conversation cache.
+Points 1-4 above were approved on 23 Dec 05:07, and Basalt's own plan is wanted: `plans/v3.99-patch8.md`.
+
+- **Conversation cache page lock** (`conversation-cache-page-lock off`): with the Conversation cache on, Basalt holds the conversations it parks in RAM so that Windows
+  cannot move them to the page file. Off leaves that to Windows. Basalt's own reason for the switch is "for Windows PCs where the lock is slow". *Corrected 23 Dec: this first said the lock counts against the RAM the cards may page-lock. It does not - it is
+  Windows' `VirtualLock`, held against the process's working set.* Not recommended: it changes nothing without the Conversation cache, and with it a returning conversation could have to come back from the SSD.
 - **Basalt's own plan** (`--gpu-plan`, there since 0.10.0, now for Mistral 5 Nano too): it answers in one go whether a pack fits, how many experts stay on the card and the
   largest context for each KV type, without reading the weights. The panel works these out itself from earlier starts; for a pack that has never started here it has little to go on.
 
