@@ -27,7 +27,7 @@ visual limitations?" - with "a comprehensive solution that covers all the featur
 - **The owner, 23 Dec 07:34:** new things appear gradually and values go over into each other, nothing grows ("it's enough if they gradually appear and cycle smoothly"); the units are in colours (tok blue, t/s green, s orange), their titles too; the drawing's font becomes the default; and
   the labels that were still off the middle: at a scaling like Windows' 125% a box and its text were each rounded their own way. Each emoji is now set by its measured picture, each label on a whole pixel of the screen. Measured with real scaling at 100, 125, 150 and 175%: text within 0.25 px of
   the middle, emojis within 0.55 px, every label the same height. Windows' own emoji font is not here to test with; emoji fonts with their pictures moved up, down and aside gave the same result.
-- **The owner, 23 Dec 08:04:** an emoji alone gets no label; it stands in front of its text.
+- **The owner, 23 Dec 08:04:** an emoji alone gets no label; it stands in front of its text. 08:12: he saw no fades, most likely because they followed Windows' "Animation effects"; now a switch under Options (**Animations**, on to begin with) decides alone.
 - The columns are Prompt, Reply, **Prefill**, **Decode**, Time, and each value has its unit: tok, t/s, s. Reply is the tokens the model wrote, the purple number how many of them were thinking.
 - Every feature found in the code has its place in the list on the drawing's second page (same, better or new). None is dropped.
 

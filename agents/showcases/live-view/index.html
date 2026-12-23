@@ -19,7 +19,8 @@ b{font-weight:600}
 .lk.on{color:var(--acc);text-shadow:0 0 10px var(--acc),0 0 22px var(--acc)}
 .lk.dimk{color:var(--dim)}.lk[disabled]{opacity:.4;pointer-events:none}
 .sp{flex:1}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* the view's own switch (Options, Animations), not Windows' setting: that one is often off for speed, and nothing would say why it stands still */
+.calm *,.calm *::before,.calm *::after{animation:none!important;transition:none!important}
 </style></head><body>
 
 <style>
@@ -230,7 +231,7 @@ function put(at,x){
 }
 function feedTo(t){while(true){if(next>=ROUND.length||round<0){if(round>=0&&t<(round+1)*LEN)return;round++;next=0;}const at=round*LEN+ROUND[next][0];if(at>t)return;put(at,ROUND[next][1]);next++;}}
 // ---- settings
-const OPT={Timestamps:1,"Dialogue Text":1,"Audio Speed":1,"PTI Output":1,"PME Output":1,Thoughts:1,Actions:1,Targets:1,Decisions:1,Emojis:1};
+const OPT={Timestamps:1,"Dialogue Text":1,"Audio Speed":1,"PTI Output":1,"PME Output":1,Thoughts:1,Actions:1,Targets:1,Decisions:1,Emojis:1,Animations:1};
 // CENTRED BY WHAT IS DRAWN: every emoji font puts its picture elsewhere in its box. Each emoji is drawn once out of sight and its picture measured (its width,
 // and where its middle lies from the baseline), then set by that. An svg text stands on its exact baseline; a line of the page rounds its own to a whole pixel
 let up=.1;const INK={},cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});cv.width=cv.height=160;
@@ -316,9 +317,9 @@ function rawOf(e){const p=(s,n)=>String(s??"-").padStart(n);if(e.sep!==undefined
   const u=[];if(e.thought)u.push("💭 "+e.lines[0].who+": 〰 "+e.thought+" 〰");(e.lines||[]).forEach(x=>u.push("🗣 "+x.who+": 〰 "+x.text+" 〰"));if(e.act)u.push("⚡ "+(e.actor?e.actor+" > ":"Embedded action: ")+e.act[0]+" ("+Object.entries(e.act[1]).map(a=>a.join(": ")).join(", ")+")");if(e.to)u.push("Aldric > "+e.to);if(e.mood)u.push("🎭 "+e.mood);if(e.after)u.push("🏷 "+e.after);
   return s+u.map((x,i)=>`\n   ${i<u.length-1?"├─":"└─"} ${x}`).join("")}
 // ---- WHAT CHANGED, AND NOTHING ELSE: a box keeps its parts. A new part appears gradually, one that changes goes over into the other; nothing grows
-const FADE=480,quiet=matchMedia("(prefers-reduced-motion:reduce)").matches,show=(n,from,to)=>quiet?null:n.animate([{opacity:from},{opacity:to}],{duration:FADE,easing:"ease-in-out"});
+const FADE=480,show=(n,from,to)=>!OPT.Animations?null:n.animate([{opacity:from},{opacity:to}],{duration:FADE,easing:"ease-in-out"});
 const words=n=>[...n.childNodes].some(x=>x.nodeType===3&&x.data.trim()),nameOf=(n,i)=>n.dataset.k||n.className.split(" ")[0]+i;
-function over(a,b){const was=a.innerHTML;$$(":scope>.gone",a).forEach(o=>o.remove());a.innerHTML=b.innerHTML;if(quiet)return;
+function over(a,b){const was=a.innerHTML;$$(":scope>.gone",a).forEach(o=>o.remove());a.innerHTML=b.innerHTML;if(!OPT.Animations)return;
   const o=document.createElement("span");o.className="gone";o.setAttribute("aria-hidden","true");o.innerHTML=was;[...a.childNodes].forEach(n=>n.nodeType===1&&show(n,0,1));a.append(o);const m=show(o,1,0);m.onfinish=()=>o.remove()}
 function part(a,b){const h=b.outerHTML;if(a.__h===h||a.__h===undefined&&a.outerHTML===h){a.__h=h;return}a.__h=h;if(a.className==="fw")return;
   for(const n of["class","style","title"])b.hasAttribute(n)?a.setAttribute(n,b.getAttribute(n)):a.removeAttribute(n);
@@ -328,7 +329,7 @@ function kids(a,b){const A=new Map([...a.children].filter(n=>n.className!=="gone
   [...b.children].forEach((n,i)=>{const k=nameOf(n,i);let o=A.get(k);if(o){A.delete(k);part(o,n)}else{o=n;show(o,0,1)}if(at?at.nextSibling!==o:a.firstChild!==o)a.insertBefore(o,at?at.nextSibling:a.firstChild);at=o});A.forEach(o=>o.remove())}
 function fill(n,h){if(!n.firstChild){n.innerHTML=h;return}const t=document.createElement("div");t.innerHTML=h;kids(n,t)}
 // the feed glides to its end instead of jumping there
-function glide(f){if(quiet||f.first){f.el.scrollTop=grid(f.el.scrollHeight-f.el.clientHeight);return}if(f.gl)return;let y=f.el.scrollTop,was=performance.now();if(grid(f.el.scrollHeight-f.el.clientHeight)-y<1)return;f.gl=1;
+function glide(f){if(!OPT.Animations||f.first){f.el.scrollTop=grid(f.el.scrollHeight-f.el.clientHeight);return}if(f.gl)return;let y=f.el.scrollTop,was=performance.now();if(grid(f.el.scrollHeight-f.el.clientHeight)-y<1)return;f.gl=1;
   const go=n=>{if(!f.gl||!f.stick){f.gl=0;return}const to=grid(f.el.scrollHeight-f.el.clientHeight);y+=(to-y)*(1-Math.exp(-Math.min(60,n-was)/130));was=n;if(to-y<.7){f.el.scrollTop=to;f.gl=0;return}f.el.scrollTop=y;requestAnimationFrame(go)};requestAnimationFrame(go)}
 // ---- a feed: its boxes kept, and drawn again only when they change
 const feeds=[0,1].map(i=>({el:$("#f"+i),m:new Map(),more:$(`[data-m="${i}"]`),stick:true,un:0,sig:""}));
@@ -387,7 +388,7 @@ function pops(){const p=$("#pop");p.classList.toggle("on",!!pop);$$("[data-pop]"
     <h3>Background</h3><div class="chips">${ch(!black,"Midnight","","data-bk=0")}${ch(black,"Black","","data-bk=1")}</div><h3>The plain log</h3><div class="chips">${ch(rawAll,"Raw text","","data-raw=1")}<button class="chip on" style="--c:var(--txt)" data-cp>Copy raw text</button></div><p style="color:var(--dim);font-size:13px;margin:0">From this session's dashboard.log, last read a moment ago</p>`,
    sep:`<h3>A line across the view with the date and time, kept in the log</h3><input type="text" id="ref" placeholder="Reference, if you want one"><div class="chips"><button class="chip on" data-sep>Add the separator</button><button class="chip" data-unsep>Remove Manual Separators</button></div>`,
    clr:`<h3>The view shows nothing from before now. The log files keep every line.</h3><div class="chips"><button class="chip on" data-clr>Clear</button><button class="chip${cleared>=0?" on":""}" data-rev ${cleared<0?"disabled":""}>Revert Clear</button></div>`}[pop]}
-function look(){const f=auto?Math.max(12,Math.min(20,Math.round(innerWidth/110))):fs;document.documentElement.style.setProperty("--fs",f+"px");$("#app").style.fontFamily='"'+font+'","Plus Jakarta Sans","EmojiMatched",sans-serif';sizes();$("#app").classList.toggle("compact",dens);$("#app").classList.toggle("nostamp",!OPT.Timestamps);$("#tlk").innerHTML=[["⏳","waits","","kw"],["📖","prefill","#3b6d57"],["✏️","decode","#2fcf8a"],["🔊","speaks","var(--said)"]].map(a=>`<span class="${a[3]||""}" style="--k:${a[2]}">${say(a[0],"",a[1])}</span>`).join("");document.body.classList.toggle("black",black)}
+function look(){const f=auto?Math.max(12,Math.min(20,Math.round(innerWidth/110))):fs;document.documentElement.style.setProperty("--fs",f+"px");$("#app").style.fontFamily='"'+font+'","Plus Jakarta Sans","EmojiMatched",sans-serif';sizes();$("#app").classList.toggle("compact",dens);document.body.classList.toggle("calm",!OPT.Animations);$("#app").classList.toggle("nostamp",!OPT.Timestamps);$("#tlk").innerHTML=[["⏳","waits","","kw"],["📖","prefill","#3b6d57"],["✏️","decode","#2fcf8a"],["🔊","speaks","var(--said)"]].map(a=>`<span class="${a[3]||""}" style="--k:${a[2]}">${say(a[0],"",a[1])}</span>`).join("");document.body.classList.toggle("black",black)}
 $("#tools").addEventListener("click",v=>{const b=v.target.closest("button");if(!b)return;const d=b.dataset;
   if(b.id==="tls"){shut=!shut}else if(d.pop){pop=pop===d.pop?"":d.pop}else if(d.pv){off.has(d.pv)?off.delete(d.pv):off.add(d.pv)}else if(d.sv){soff.has(d.sv)?soff.delete(d.sv):soff.add(d.sv)}else if(d.o)OPT[d.o]=OPT[d.o]?0:1;
   else if(d.au)auto=d.au==="1";else if("fs" in d){fs=14;auto=false}else if(d.dn)dens=d.dn==="1";else if(d.bk)black=d.bk==="1";else if(d.raw)rawAll=!rawAll;
@@ -422,7 +423,7 @@ for(const x of ROUND)if(x[1].srv){x[1].t2=x[1].t;delete x[1].t}
 function all(){draw(0);if(split)draw(1);time();det();snap()}
 T=LEN+9.6;feedTo(T);lensBar();look();pgs(location.hash.slice(1));all();
 Promise.all([document.fonts.load('20px "EmojiMatched"','⏰'),document.fonts.load('600 14px "Plus Jakarta Sans"')]).catch(()=>{}).then(()=>document.fonts.ready).then(()=>{look();feeds.forEach(f=>{f.sig=""});all()});
-let was=performance.now(),acc=0,lb=0;const still=matchMedia("(prefers-reduced-motion:reduce)").matches;if(still){run=false;$("#pause").textContent="Run the sample"}
+let was=performance.now(),acc=0,lb=0;
 function tick(n){const d=Math.min(.25,(n-was)/1000);was=n;if(run&&!document.hidden){T+=d;acc+=d;lb+=d;if(acc>.1){acc=0;feedTo(T);all()}if(lb>1){lb=0;lensBar()}}requestAnimationFrame(tick)}requestAnimationFrame(tick);
 window.__lv={go(t){T=t;feedTo(T);all()},stop(){run=false},recs};
 }</script></body></html>
