@@ -2,7 +2,7 @@
 
 23 December 2026, 06:02-06:20 UTC. The owner's question: "would it be better if we rendered images/UI elements as terminals instead of having to deal with adding/managing actual terminal window with it's
 visual limitations?" - with "a comprehensive solution that covers all the features the terminal currently have", in the dark style of the component showcase, free hand given. Drawn as a working page
-(`showcases/live-view/index.html`, artifact "Live view showcase"). A design: its first stage is planned as patch8 item 8, nothing is built.
+(`showcases/live-view/index.html`, artifact "Live view showcase"). Its first stage is built, in v3.99 Beta patch8 (item 8, 23 Dec): Proxy > Live View, beside the terminals.
 
 ## Answer
 
@@ -58,5 +58,5 @@ in about 4 ms here. Names, lines and figures are invented; "Save to file" and th
 
 ## Open
 
-- Stage 1 is planned: item 8 of `plans/v3.99-patch8.md` (the owner, 23 Dec 07:35), the font item 9. Stages 2 and 3 are not planned.
-- The name: "Live view" is a working title.
+- Stage 1 is built: item 8 of `plans/v3.99-patch8.md`, the font item 9. Stages 2 and 3 are not planned.
+- Its name in the panel is Live View.
