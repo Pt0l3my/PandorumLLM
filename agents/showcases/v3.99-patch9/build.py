@@ -35,6 +35,10 @@ page = re.sub(r'  @font-face \{ font-family:"Plus Jakarta Sans";[^\n]*\n', "", p
 i = page.index("</style></head><body>"); page = page[:i] + rd("src/extra.css") + page[i:]
 i = page.index("\n<script>\n"); page = page[:i] + "\n<script>\n" + mock + "\n</script>" + page[i:]
 i = page.rindex("</body></html>"); page = page[:i] + "<script>\n" + rd("src/cpu.js") + rd("src/anim.js") + "</script>" + page[i:]
+# item 13: the layout reckons with the area's own padding, 16 px a side in place of 10
+for a, b, n in (('wide("prov") + 20', 'wide("prov") + 32', 1), ("w - 20", "w - 32", 2), ("(c - 1) * NET_STACK + 20)", "(c - 1) * NET_STACK + 32)", 1), ("(rows - 1) * NET_STACK + 16;", "(rows - 1) * NET_STACK + 32;", 1)):
+    assert page.count(a) == n, a
+    page = page.replace(a, b)
 os.makedirs(os.path.join(D, "out"), exist_ok=True)
 open(os.path.join(D, "out", "index.html"), "w", encoding="utf-8", newline="").write(page)
 left = sorted(set(re.findall(r"/ho[m]e/[a-z]+[^\"'\\ <]*|192\.168\.[0-9.]+|10\.[0-9]+\.[0-9]+\.[0-9]+", page))); print(len(page), "left:", left[:10])

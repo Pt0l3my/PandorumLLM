@@ -30,3 +30,5 @@
   .lv-rec[data-smk] { position:relative; }
   .lv-rec[data-smk]::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:2; opacity:0; background:linear-gradient(180deg, color-mix(in srgb, var(--c, #8a94a3) 30%, #858e9b), #434a54);
          mask-image:var(--lvsmoke); mask-size:420px 150px; }
+  /* item 13: the area a server's providers stand in, dark enough to tell from the page, and wider than the glow of what stands in it */
+  .netdrop { background:#020304; box-shadow:0 0 10px 2px #000; padding:16px; border-radius:14px; }
