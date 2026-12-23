@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-23 11:02 UTC.
+Updated 2026-12-23 14:00 UTC.
 
 ## Versions
 
@@ -34,7 +34,7 @@ Updated 2026-12-23 11:02 UTC.
 - **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
 - **Latest built and delivered:** v3.99 Beta patch8 (`v3.99-p8 Beta`, 23 Dec 08:31 - 11:02; [plans/v3.99-patch8.md](plans/v3.99-patch8.md), Build at its end) - all nine items: Live View, the panel's own font, the guides' linked boxes, the link lines, Basalt's own plan in the allocator, the four points of the Basalt 0.11.0 review. `fleet-panel.py` alone, on patch6 or patch7:
   `PandorumLLM-v3_99-Beta-patch8-update.zip` `210308bc72039c5e575799663267d336d785514204cf5e3f14668c21f803a9b1`, `fleet-panel.py` `892a131f92ca724d87a825b938eb5d6b872d84600d243b76c5004612617c8c10`. Gated. Not on main, no tag, no public release.
-  Waits for his test: the Live View in a real session, the memory report of a Basalt card before its first start (how long Basalt's plan takes is not known).
+  The owner installed it 23 Dec (his picture of 13:57: updated). Waits for his test: the Live View in a real session, the memory report of a Basalt card before its first start (how long Basalt's plan takes is not known).
 - **Built before it:** v3.99 Beta patch7 (`v3.99-p7 Beta`, 23 Dec 03:27 - 04:29; [plans/v3.99-patch7.md](plans/v3.99-patch7.md), Build at its end) - room between titles and menus, one title on the pages of the panel's own features, the Panel Features Guide with six subtabs. `fleet-panel.py` alone, on patch6:
   `PandorumLLM-v3_99-Beta-patch7-update.zip` `a66d3448be98c1b3db985dad66bf5cb980c5c7019091d53f0a2bae332b673c07`, `fleet-panel.py` `c55c89d063f094e7a441977282d9a0c624cd3df204f33628ca87f1b534416064`. Gated. Not on main, no tag, no public release.
 - **Built before it:** v3.99 Beta patch6 (`v3.99-p6 Beta`, 22 Dec 23:48 - 23 Dec 02:19; [plans/v3.99-patch6.md](plans/v3.99-patch6.md), Build at its end) - all 22 items, a **full pack** (item 9 changes the three start scripts):
@@ -55,7 +55,7 @@ Updated 2026-12-23 11:02 UTC.
   pack (`agents/pack-need.py`; WORKFLOW, section 3); full packs for those and for public releases. The last full pack is v3.99 Beta (`main`); patch3 differs from it
   in the panel and texts alone, so the .py was enough. The .py goes out as a zip with a name of its own (04:42; `agents/pack-py.py`):
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
-- **Open plan:** none. patch8 is built; nothing is recorded for a patch9.
+- **Open plan:** [plans/v3.99-patch9.md](plans/v3.99-patch9.md), not started. Item 1 (the updater's drop box goes while and after an update) asked for 23 Dec 13:57; item 2 (the page never hears the update helper's record: 404 since the door takes a POST alone, so a failed update reads "no panel answered") waits for the owner's yes.
 - **Gemma 4 26B A4B on Basalt-Ampere, RTX 3090: runs right** (his logs of 22 Dec 15:24). Three small faults of patch5 found in them - the speed read sent to a decision model, Verify's false "differs" for the panel's Python, a kept setting's
   words: [plans/v3.99-patch5.md](plans/v3.99-patch5.md), at its end. Four more from his other PC's logs (18:06): Verify across two drives, the Quality check's figures not in the logs and only for the pack just built, Draft window's default. All are items of patch6 now.
 - **Dropped by the owner (22 Dec 23:48, "don't need those"):** the hotfix of the public v3.99 Beta for two of patch4's faults, the line on Basalt-Ampere's room and the install paragraph in the public notes, the feature request to Basalt. Not to be offered again.
