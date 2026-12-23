@@ -120,7 +120,7 @@ select{appearance:none;background:var(--in) url("data:image/svg+xml,%3Csvg xmlns
 .rec.nt{position:relative}.rec.nt>*{position:relative}.rec.nt>.fw{position:absolute;inset:0;border-radius:11px;overflow:hidden}.nt .ld{position:absolute;inset:0;background:linear-gradient(90deg,color-mix(in srgb,var(--c) 4%,transparent),color-mix(in srgb,var(--c) 20%,transparent));transform-origin:0 0;transition:transform .5s linear}
 .nt .rel{padding:1px 0 0}.nt .ch .s{color:#c3c9d2}.nt .ch.w .s{color:var(--warn)}.nt .ch.e .s{color:var(--err)}.nt .ch.f{display:block}.nt .rel i{font-style:normal;color:var(--dim)}
 .srvm{--c:var(--warn)}.srvm.e{--c:var(--err)}.srvm .old{color:var(--err)}.srvm .nw{color:var(--ok)}
-.sepl{display:flex;align-items:center;gap:14px;color:var(--acc);font-weight:600;font-size:.93em;padding:6px 4px 14px}.sepl::before,.sepl::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--acc) 60%,transparent),transparent)}
+.sepl{--l:var(--acc);display:flex;align-items:center;gap:16px;color:var(--l);font-weight:600;font-size:.93em;padding:7px 4px 16px;text-align:center}.sepl.run{--l:#8b93a1}.sepl.day{--l:var(--blue)}.sepl b{color:var(--txt)}.sepl::before,.sepl::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--l) 65%,transparent))}.sepl::after{transform:scaleX(-1)}
 .lab .tx{display:block;text-box:trim-both cap alphabetic}@supports not (text-box:trim-both cap alphabetic){.lab .tx{position:relative;top:-.04em}}
 .gone{position:absolute;top:0;left:0;white-space:nowrap;pointer-events:none}.a>.gone{left:auto;right:0}.n>.gone{left:0;right:0}.mid,.a,.n,.ev{position:relative}.mid>.gone{left:12px;top:9px}
 .pop.on,.det.on{animation:app .22s ease-out}@keyframes app{from{opacity:0}}
@@ -237,11 +237,14 @@ const ROUND=[
  [43,{n:"proxy",ic:"❌",er:1,say:"<b>Server 3</b> is down, Diary's request failed with 502",raw:["✖ Diary - upstream down, the request failed with 502"]}],
  [48.5,{n:"fleet2",go:["stopping",3.4,"everything stopped"],f:[[.9,"👄","Lip Sync"],[1.4,"🎼","SG server"],[2.1,"🔊","TTS server"],[2.6,"🖥️","Server 1"],[3.3,"🖥️","Server 2"]],raw:["🛑 Terminate - every server stopping"]}],
  [48.7,{n:"tts",go:["stopping",1.9,"stopped"],st:1,say:"Terminate",f:[[1.6,"🔓","GPU clock released"]],raw:["🛑 Stopping the TTS server - Terminate...","🔓 GPU clock released","✅ TTS server stopped (pid 23108)"]}],
+ [12.6,{sep:"Evening session"}],
+ [53.2,{sep:"",sk:"run"}],
  [48.9,{n:"s1",go:["stopping",2.2,"stopped"],st:1,say:"Terminate",raw:["🛑 Server 1 stopping - Terminate","⏹ Server 1 stopped - Terminate"]}]].sort((a,b)=>a[0]-b[0]);
 const LEN=54,CK=[["think","Thinking"]];
 // ---- the clock and the records
 let T=0,run=true,seq=1,round=-1,next=0;const recs=[];
 const wall=t=>{const d=new Date(START+t*1000);return[d.getHours(),d.getMinutes(),d.getSeconds()].map(x=>String(x).padStart(2,"0")).join(":")};
+const dmy=(t,l)=>new Date(START+t*1000).toLocaleDateString("en-GB",l?{weekday:"long",day:"numeric",month:"long"}:{day:"numeric",month:"short"});
 const START=Date.now()-(LEN+9.6)*1000;
 const free={};                                     // server -> free from
 let ttsFree=0,playFree=0;
@@ -280,7 +283,7 @@ const say=(x,v,words,tip)=>OPT.Emojis?`<span class="ev" title="${esc(tip||words)
 const off=new Set(),soff=new Set();let q="",sel=null,tab="Overview",split=false,rawAll=false,cleared=-1;
 const LENS=[["all","Everything"],["proxy","Proxy"],["think","Thinking Content"],["vision","Vision"],["audio","Audio"],["pand","PandorumLLM"],["srv","Server"]];
 const lens=["all","audio"];
-const inLens=(e,l)=>e.sep?true:l==="all"?true:l==="proxy"?!!e.p||e.n==="proxy":l==="think"?!!e.think:l==="vision"?!!e.pic:l==="audio"?!!(/^(tts|ptts|sg|lip|audio|song)$/.test(e.n)||(e.lines&&e.lines.length)):l==="pand"?!!e.job||!!e.rep:!!e.srv||/^(s\d|fleet2?)$/.test(e.n||"");
+const inLens=(e,l)=>e.sep!==undefined?true:l==="all"?true:l==="proxy"?!!e.p||e.n==="proxy":l==="think"?!!e.think:l==="vision"?!!e.pic:l==="audio"?!!(/^(tts|ptts|sg|lip|audio|song)$/.test(e.n)||(e.lines&&e.lines.length)):l==="pand"?!!e.job||!!e.rep:!!e.srv||/^(s\d|fleet2?)$/.test(e.n||"");
 const shown=(e,l)=>e.t>cleared&&inLens(e,l)&&!(e.p&&off.has(e.p))&&!(e.direct&&soff.has(e.s))&&(!q||JSON.stringify([e.p,e.l,e.r,e.think,e.thought,e.t2,e.after,e.before,e.mood,e.pk,e.act,e.from&&e.to,e.srv,e.n&&[N[e.n][1],e.say,e.f,e.raw],e.matter,e.rx,e.sep]).toLowerCase().includes(q));
 const hi=s=>{s=esc(s);if(!q)return s;const i=s.toLowerCase().indexOf(q);return i<0?s:s.slice(0,i)+"<mark>"+s.slice(i,i+q.length)+"</mark>"+hi2(s.slice(i+q.length))},hi2=s=>s;
 const tags=s=>hi(s).replace(/\[[^\]]+\]/g,m=>"<i>"+m+"</i>");
@@ -319,7 +322,7 @@ function nbox(e){
   return{k:k+past.length+"."+rows.length,cls:"rec nt"+(e.q?" q":""),c:e.er?"var(--err)":c,
     h:fil+`<div class="g" data-k="g"><span class="pv">${pic(pe)}${nm}</span><span class="sv">${port}</span><span class="stmp">${wall(e.t)}</span><span class="mid">${mid}</span>${tm||'<span class="n c3"></span>'}</div>${bod?`<div class="bod" data-k="bod">${bod}</div>`:""}`}}
 function box(e,l){
-  if(e.sep!==undefined)return{k:"s",h:`<div class="sepl">${wall(e.t)}${e.sep?" · "+esc(e.sep):""}</div>`};
+  if(e.sep!==undefined)return{k:"s",h:`<div class="sepl ${e.sk||""}"><span>${e.sk==="run"?"Previous session ended, "+dmy(e.t)+" "+wall(e.t).slice(0,5):e.sk==="day"?dmy(e.t,1):dmy(e.t)+" "+wall(e.t).slice(0,5)}${e.sep?"&ensp;<b>"+hi(e.sep)+"</b>":""}</span></div>`};
   if(e.n)return nbox(e);
   if(e.srv)return{k:"v",cls:"rec nt srvm",h:`<div class="g"><span class="pv">${pic("🖥️")}${e.srv}</span><span class="sv">:${{"Server 1":1236,"Server 2":1237}[e.srv]||1238}</span><span class="stmp">${wall(e.t)}</span><span class="mid">${em(e.kind==="fix"?"🔧":"⚠️",e.kind==="fix"?"mended by the panel":"warning")}${hi(e.t2||"")}${e.ed?` <b>${esc(e.ed[0])}</b> <span class="old">${esc(e.ed[1])}</span> → <span class="nw">${esc(e.ed[2])}</span>`:""}&ensp;${e.k>1?lab("×"+e.k,"var(--warn)","how many times"):""}${e.hint?`<span class="kv">${say("🔧","<b>"+esc(e.hint)+"</b>","change: <b>"+esc(e.hint)+"</b>","what to change")}</span>`:""}</span><span class="n c3"></span></div>`};
   const st=T<e.from?"wait":T<e.from+e.rd?"read":T<e.from+e.rd+e.tt?"think":T<e.end?"write":"done",dn=st==="done",big=l==="think",au=l==="audio",vis=l==="vision";
@@ -437,7 +440,7 @@ $("#tools").addEventListener("click",v=>{const b=v.target.closest("button");if(!
   if(b.id==="tls"){shut=!shut}else if(d.pop){pop=pop===d.pop?"":d.pop}else if(d.pv){off.has(d.pv)?off.delete(d.pv):off.add(d.pv)}else if(d.sv){soff.has(d.sv)?soff.delete(d.sv):soff.add(d.sv)}else if(d.o)OPT[d.o]=OPT[d.o]?0:1;
   else if(d.au)auto=d.au==="1";else if("fs" in d){fs=14;auto=false}else if(d.dn)dens=d.dn==="1";else if(d.bk)black=d.bk==="1";else if(d.raw)rawAll=!rawAll;
   else if("cp" in d){navigator.clipboard?.writeText(recs.map(rawOf).join("\n")).then(()=>b.textContent="Copied",()=>b.textContent="Not allowed here");return}
-  else if("sep" in d){recs.push({id:seq++,t:T,end:T,sep:$("#ref").value.trim()});pop=""}else if("unsep" in d){for(let i=recs.length;i--;)if(recs[i].sep!==undefined)recs.splice(i,1);pop=""}
+  else if("sep" in d){recs.push({id:seq++,t:T,end:T,sep:$("#ref").value.trim()});pop=""}else if("unsep" in d){for(let i=recs.length;i--;)if(recs[i].sep!==undefined&&!recs[i].sk)recs.splice(i,1);pop=""}
   else if("clr" in d){cleared=T;sel=null;pop=""}else if("rev" in d){cleared=-1;pop=""}else if(b.id==="full"){document.body.classList.toggle("full");b.textContent=document.body.classList.contains("full")?"Leave full window":"Full window"}
   look();pops();all()});
 $("#pop").addEventListener("input",v=>{if(v.target.id==="fs"){fs=+v.target.value;$("#fsv").textContent=fs+" px";look()}if(v.target.id==="font"){font=v.target.value;look();feeds.forEach(f=>{f.sig=""});all()}});
@@ -472,8 +475,9 @@ const NG=[["Launch All, Terminate, this PC slept",15,"never arrives","var(--err)
 ["Proxy: a request that failed, a port that is taken",3,"plain text","var(--warn)","✖ Diary - upstream down, the request failed with 502",[ROUND.find(x=>x[1].n==="proxy")[1]]],
 ["Scene Reactions and On Their Mind: what a script did",2,"plain text","var(--warn)","Scene Reactions: the hint named Joric in SkyrimNet's speaker decision - picked",[{n:"sre",ic:"🎯",say:"its hint named <b>Joric</b>, and the decision picked him"}]],
 ["LLM servers: start, stop, warm-up, settings, warnings",57,"in a box, not under the columns","var(--blue)","▶ Server 1 starting - Launch All\n✅ Server 1 serving on http://127.0.0.1:1236\n⚠️ RAM low: 1915 MiB free < 2048 MiB guard",[ROUND.find(x=>x[1].n==="s1")[1],{srv:"Server 1",kind:"warn",k:2,t2:"RAM low: 1.9 GiB is free, the guard is 2 GiB"},{srv:"Server 1",kind:"fix",k:1,t2:"settings",ed:["Context","32768","49152"]}]],
+["Separators",0,"in patch8 a separator has no date, the last session\'s end no time, a new day no line","var(--blue)","⁂ ──────── separator, 23 Dec 15:01 [Evening session] ────────\n⁂ ──────── previous session ended ─────────",[{sep:"Evening session"},{sep:""},{sep:"",sk:"run"},{sep:"",sk:"day"}]],
 ["A spoken line's own notes and figures, Repeat Watch",48,"right as it is","var(--ok)",null,[]]];
-{const keep=T;$("#ngs").innerHTML=NG.map(([t,n,w,k,old,ex])=>{T=9e4;const b=ex.map(e=>box({...e,id:0,t:T-60},"all"));return `<section class="ng" style="--k:${k}"><div class="ngh"><h3>${t}</h3><em>${n} kinds, ${w}</em></div>${old?`<div class="wasl">${esc(old)}</div>`:k==="var(--err)"?'<div class="wasl no">Only in the start log, on no page of the Live View.</div>':""}${b.length?`<div class="feed">${b.map(x=>`<div class="${x.cls}" style="${x.c?"--c:"+x.c:""}">${x.h}</div>`).join("")}</div>`:'<p style="margin:0">In the box of the line or the reply it belongs to. In the Audio tab they show in full.</p>'}</section>`}).join("");T=keep}
+{const keep=T;$("#ngs").innerHTML=NG.map(([t,n,w,k,old,ex])=>{T=9e4;const b=ex.map(e=>box({...e,id:0,t:T-60},"all"));return `<section class="ng" style="--k:${k}"><div class="ngh"><h3>${t}</h3><em>${n?n+" kinds, ":""}${w}</em></div>${old?`<div class="wasl">${esc(old)}</div>`:k==="var(--err)"?'<div class="wasl no">Only in the start log, on no page of the Live View.</div>':""}${b.length?`<div class="feed">${b.map(x=>`<div class="${x.cls}" style="${x.c?"--c:"+x.c:""}">${x.h}</div>`).join("")}</div>`:'<p style="margin:0">In the box of the line or the reply it belongs to. In the Audio tab they show in full.</p>'}</section>`}).join("");T=keep}
 // ---- go
 for(const x of ROUND)if(x[1].srv&&x[1].t){x[1].t2=x[1].t;delete x[1].t}
 function all(){draw(0);if(split)draw(1);time();det();snap()}

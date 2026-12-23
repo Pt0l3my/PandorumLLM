@@ -39,6 +39,10 @@
 
 The drawing: `showcases/live-view/`, its page "Every note" with today's text and the box for each group.
 
+## Separators (his question, 15:00)
+
+Not among the 241: they are marks, not notes. In patch8 the Live View's own separator shows its time and its reference but not its date, the end of the last session shows no time, and a new day shows no line. A terminal's separators stay in that terminal. Proposed as item 7 of `plans/v3.99-patch9.md`, drawn in the showcase.
+
 ## The list
 
 Sample values stand where a name or a figure goes. "(at run time)": the words are only known when it happens; its function is named.
