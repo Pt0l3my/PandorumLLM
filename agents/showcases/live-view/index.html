@@ -6,7 +6,9 @@
 <style>
 :root{color-scheme:dark;--bg:#0d0e10;--card:#17191d;--in:#101216;--txt:#ececf1;--dim:#9aa0a8;--faint:#6d747e;--line:#24272d;--acc:#b5f320;--blue:#4da3ff;--ok:#3fdd78;--warn:#eab308;--err:#ef5350;--name:#ff5fd7;--said:#f2c14e;--think:#c07ffb;--tag:#3ee6ff;--fs:14px;--dark:0 0 14px -2px rgba(0,0,0,.95);--mono:"Cascadia Code","Cascadia Mono",Consolas,monospace}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--txt);font:500 14px/1.45 "Plus Jakarta Sans",Inter,"Segoe UI",sans-serif;overflow-x:clip}
+/* the panel's own: an emoji measured as the text beside it */
+@font-face{font-family:"EmojiMatched";src:local("Segoe UI Emoji"),local("Apple Color Emoji"),local("Noto Color Emoji");ascent-override:100%;descent-override:26%;line-gap-override:0%;unicode-range:U+0080-10FFFF}
+body{margin:0;background:var(--bg);color:var(--txt);font:500 14px/1.45 "Plus Jakarta Sans",Inter,"Segoe UI","EmojiMatched",sans-serif;overflow-x:clip}
 button,input,select{font:inherit;color:inherit}
 button{background:none;border:0;padding:0;cursor:pointer;text-align:left}
 h1,h2,h3,p{margin:0}
@@ -68,17 +70,16 @@ select{appearance:none;background:var(--in) url("data:image/svg+xml,%3Csvg xmlns
 .sg .w{height:4px!important;align-self:flex-end;background:repeating-linear-gradient(115deg,var(--warn) 0 3px,transparent 3px 6px)}
 .sg .r{background:color-mix(in srgb,var(--c) 42%,#0d0e10)}.sg .o{background:var(--c)}.sg.say i{background:linear-gradient(90deg,#8a6a1c,var(--said))}
 .tlf{display:flex;gap:4px 18px;flex-wrap:wrap;font-size:12.5px;color:var(--dim);padding:5px 0 0 96px}
-.tlf span::before{content:"";display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:6px;background:var(--k)}
-.tlf span::after{content:attr(data-e);margin-left:6px}.noem .tlf span::after{content:none}
-.tlf .kw::before{background:repeating-linear-gradient(115deg,rgba(234,179,8,.8) 0 3px,#17191d 3px 6px)}
+.tlf>span{display:inline-flex;align-items:center}.tlf>span::before{content:"";display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:6px;background:var(--k)}
+.tlf>.kw::before{background:repeating-linear-gradient(115deg,rgba(234,179,8,.8) 0 3px,#17191d 3px 6px)}
 .tl.shut{display:none}
 .work{flex:1;display:flex;gap:12px;min-height:0}
 .col{flex:1 1 0;display:flex;flex-direction:column;min-height:0;position:relative}
 .colh{display:none;padding:0 0 7px}.split .colh{display:block}.col+.col{display:none}.split .col+.col{display:flex}
 .feed{flex:1;overflow-y:auto;overflow-x:hidden;container-type:inline-size;padding:0 10px 12px;margin:0 -10px;scrollbar-width:thin;scrollbar-color:#33373f transparent}
 .more{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:#22262d;border-radius:20px;padding:8px 18px;font-weight:600;color:var(--acc);box-shadow:0 0 22px 4px #000,0 0 12px -2px var(--acc);display:none;z-index:5}.more.on{display:block}
-.g{display:grid;grid-template-columns:minmax(118px,150px) 62px 62px minmax(0,1fr) 82px 104px 82px 72px 54px;gap:0 12px;align-items:baseline}
-.gh{position:sticky;top:0;z-index:4;background:var(--bg);padding:5px 15px 6px;font-size:.88em;color:var(--dim)}
+.g{display:grid;grid-template-columns:12.4em 4.6em 4.7em minmax(0,1fr) 82px 104px 82px 72px 54px;gap:0 12px;align-items:baseline}
+.gh{position:sticky;top:0;z-index:4;background:var(--bg);padding:5px 15px 6px;color:var(--dim)}.gh>*{font-size:.88em!important}
 .n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .rec{--c:#7a8699;scroll-margin-top:34px;background:color-mix(in srgb,var(--c) 7%,var(--card));border-radius:11px;box-shadow:var(--dark);padding:9px 15px;margin:0 0 9px;cursor:pointer;transition:box-shadow .16s}
 .compact .rec{padding:5px 15px;margin-bottom:6px}
@@ -86,27 +87,32 @@ select{appearance:none;background:var(--in) url("data:image/svg+xml,%3Csvg xmlns
 .rec.sel{box-shadow:0 0 0 1px var(--c),0 0 18px -1px var(--c)}
 .rec.new{animation:arr .34s ease-out}@keyframes arr{from{opacity:0;transform:translateY(12px)}}
 .rec.th{outline:1px dashed color-mix(in srgb,var(--c) 50%,var(--think));outline-offset:-1px}
-.pv{font-weight:600;color:var(--c);text-shadow:0 0 10px color-mix(in srgb,var(--c) 55%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pv em{font-style:normal;margin-right:7px;text-shadow:none}
+.pv{font-weight:600;color:var(--c);text-shadow:0 0 10px color-mix(in srgb,var(--c) 55%,transparent);overflow-wrap:anywhere}.pv em{font-style:normal;margin-right:.55em;text-shadow:none;display:inline-flex;align-items:center;justify-content:center;width:1.2em;line-height:1}
 .sv{color:var(--dim);font-size:.9em;white-space:nowrap}
-.mid{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c3c9d2}
+.mid{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c3c9d2;padding:9px 12px;margin:-9px -12px}
 .rec .n{color:var(--txt)}.n small{color:var(--think);font-size:.86em;margin-left:6px}.n u{text-decoration:none;color:var(--dim);font-size:.82em;margin-left:3px}.rec .n.z{color:var(--faint)}
 .n.live{color:var(--c)}
-.em{display:inline-block;margin-right:.42em;font-style:normal;text-shadow:none;color:initial;font-weight:400}
+/* its slot is as wide as its picture: the empty sides an emoji font adds reach over both edges alike */
+.em{display:inline-flex;align-items:center;justify-content:center;width:1.15em;flex:none;margin-right:.45em;font-style:normal;text-shadow:none;color:var(--txt);font-weight:400;line-height:1}
+.em.sl{width:.86em}.dt2{font-style:normal;margin:0 .5em}
+.ev{white-space:nowrap}.lab .ev{display:inline-flex;align-items:center}.ev .em{margin-right:.35em}.ev .em:last-child{margin-right:0}
 .who{color:var(--name);font-weight:600;text-shadow:0 0 9px rgba(255,95,215,.35)}
 .act{color:var(--acc);font-weight:600;text-shadow:0 0 9px rgba(181,243,32,.45)}
 .kv{color:var(--dim)}.kv b{color:var(--txt)}
-.lab{display:inline-block;padding:0 7px;border-radius:6px;font-size:.86em;font-weight:600;background:var(--in);color:var(--k,var(--warn));margin-right:6px;box-shadow:0 0 8px -2px #000}
+.lab{display:inline-flex;align-items:center;height:1.75em;line-height:1;padding:0 .7em;vertical-align:middle;border-radius:6px;font-size:.86em;font-weight:600;background:var(--in);color:var(--k,var(--warn));margin-right:6px;box-shadow:0 0 8px -2px #000}
 .bod{display:grid;gap:7px;padding-top:8px}
-.ch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:baseline;background:var(--in);border-radius:8px;padding:7px 12px;box-shadow:0 0 11px -2px rgba(0,0,0,.95);position:relative;overflow:hidden}
+.ch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:baseline;background:var(--in);border-radius:8px;padding:7px 12px;box-shadow:0 0 11px -2px rgba(0,0,0,.95);position:relative}
 .ch>*{position:relative}
 .ch .s{color:var(--said)}.ch.t .s{color:var(--think);font-style:italic}.ch.u .s{color:var(--dim)}.ch .s i{color:var(--tag);font-style:normal}
 .ch .a{font-size:.9em;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}.ch .a b{color:var(--ok)}
+.ch>.fw{position:absolute;inset:0;border-radius:8px;overflow:hidden}
 .ch .fil{position:absolute;inset:0;transform-origin:0 0;max-height:2.7em;background:linear-gradient(90deg,rgba(242,193,78,.05),rgba(242,193,78,.17));transform:scaleX(0)}
 .ch .fil.go{animation:ply linear forwards}@keyframes ply{to{transform:scaleX(1)}}
 .mk{animation:mk 1.1s ease-in-out infinite alternate}@keyframes mk{from{opacity:.45}}
 .ch .s.big{white-space:normal;color:#c9b3e6;line-height:1.55;max-width:105ch}
 .pic{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:start}.pic svg{width:142px;height:80px;border-radius:8px;box-shadow:var(--dark);display:block}.lv .pic svg{width:min(420px,48cqw);height:auto;aspect-ratio:16/9}
 .rep{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:7px 14px;font-size:.92em;color:var(--dim)}.rep b{display:block;color:var(--txt);font-variant-numeric:tabular-nums}
+.rel{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:.92em;color:var(--txt);font-variant-numeric:tabular-nums}
 .stk{display:flex;height:9px;border-radius:4px;overflow:hidden;gap:2px;background:var(--in)}.stk i{display:block}
 .note{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;color:var(--dim);padding:3px 15px 10px;font-size:.93em;align-items:baseline}
 .note b{color:#c3c9d2}
@@ -116,7 +122,7 @@ mark{background:rgba(181,243,32,.24);color:inherit;border-radius:3px}
 .empty{color:var(--dim);padding:40px 15px;text-align:center}
 .raw{font:400 .92em/1.6 var(--mono);white-space:pre-wrap;color:#c3c9d2;padding:4px 15px;margin:0;overflow-wrap:anywhere}
 .nostamp .stmp{visibility:hidden}.gh .stmp,.gh .sv{color:var(--dim);font-size:1em}.stmp{color:var(--faint);font-size:.9em;font-variant-numeric:tabular-nums}
-@container (max-width:760px){.g{grid-template-columns:minmax(104px,130px) minmax(0,1fr) auto 54px;gap:0 10px}.g .hd,.g .sv,.g .stmp{display:none}.mid{white-space:normal}.pic{grid-template-columns:1fr}}
+@container (max-width:760px){.g{grid-template-columns:minmax(0,11.5em) minmax(0,1fr) auto 54px;gap:0 10px}.g .hd,.g .sv,.g .stmp{display:none}.mid{white-space:normal;overflow:visible}.pic{grid-template-columns:1fr}}
 @container (max-width:520px){.ch{grid-template-columns:1fr}.g{grid-template-columns:minmax(0,1fr) auto auto}.g .mid{grid-column:1/-1;grid-row:2}}
 @media(max-height:640px){#app{min-height:440px}}
 @media(max-width:700px){#app,.top{padding-left:12px;padding-right:12px}.tl .ln{grid-template-columns:62px 1fr}.tlf{padding-left:0}.split .col+.col{display:none}#lenses{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#lenses .lk{flex:none}.top .hintl{order:9}}
@@ -190,7 +196,7 @@ const ROUND=[
  [9,{p:"ActionEval",s:"1238",i:7999,o:4,rs:3896,ws:51,actor:"Mira Vell",act:["Follow",{target:"Aldric",distance:120}]}],
  [10.4,{p:"Decisions",s:"1238",i:2240,o:null,rs:3600,ws:0,jev:1,pk:{speaker:"Joric",to:"Mira Vell",mood:"tense",gossip:"no",heard:"yes",far:"no",memory:"keep"}}],
  [11.6,{p:"Scene Reactions",s:"1237",i:3105,o:58,rs:3700,ws:95,job:1,sub:"a dragon overhead",verd:"outstanding",rx:[["Joric","Joric drops flat behind the mill wall."]]}],
- [13.6,{p:"Dialogue",s:"1236",i:14120,o:74,rs:3301,ws:42,sre:1,l:[["Joric","Down! Get down, all of you!",2.6,3.4],["Joric","It flew right over the mill. Did you see the size of it?",4.4,3.02]],rep:"a line (3 turns back, 82% the same)"}],
+ [13.6,{p:"Dialogue",s:"1236",i:14120,o:74,rs:3301,ws:42,sre:1,l:[["Joric","Down! Get down, all of you!",2.6,3.4],["Joric","It flew right over the mill. Did you see the size of it?",4.4,3.02]],rep:[3,82]}],
  [14,{p:"Memory",s:"1237",i:6120,o:512,rs:3710,ws:120,cut:"512 of 512",r:"Mira Vell agreed to guide Aldric to the ferry before dawn. They keep the lantern low because of the watch on the north road."}],
  [20,{srv:"Server 2",kind:"warn",k:3,t:"replies of Memory end at their limit of 512 tokens",hint:"Max tokens on the Memory provider",wait:0}],
  [21,{p:"Combat",s:"1236",i:9120,o:44,rs:3301,ws:44,cancel:1,l:[["Bandit Scout","You picked the wrong road!",1.9,3.1]]}],
@@ -222,7 +228,10 @@ function put(at,x){
 function feedTo(t){while(true){if(next>=ROUND.length||round<0){if(round>=0&&t<(round+1)*LEN)return;round++;next=0;}const at=round*LEN+ROUND[next][0];if(at>t)return;put(at,ROUND[next][1]);next++;}}
 // ---- settings
 const OPT={Timestamps:1,"Dialogue Text":1,"Audio Speed":1,"PTI Output":1,"PME Output":1,Thoughts:1,Actions:1,Targets:1,Decisions:1,Emojis:1};
-const em=x=>OPT.Emojis?`<span class="em">${x}</span>`:"";
+const slim=x=>/⏳|❗|🎙|⏰|⚡/.test(x)?" sl":"";                      // a thin picture has a thin slot
+const em=(x,say)=>OPT.Emojis?`<span class="em${slim(x)}"${say?` title="${esc(say)}"`:""}>${x}</span>`:"";
+// say(emoji, what stands after it, the same in words, its tip): Emojis on, the emoji takes the words' place and the words are its tip; off, the words alone
+const say=(x,v,words,tip)=>OPT.Emojis?`<span class="ev" title="${esc(tip||words)}"><span class="em${slim(x)}">${x}</span>${v?`<span>${v}</span>`:""}</span>`:`<span${tip?` title="${esc(tip)}"`:""}>${words}</span>`;
 const off=new Set(),soff=new Set();let q="",sel=null,tab="Overview",split=false,rawAll=false,cleared=-1;
 const LENS=[["all","Everything"],["proxy","Proxy"],["think","Thinking Content"],["vision","Vision"],["audio","Audio"],["pand","PandorumLLM"],["srv","Server"]];
 const lens=["all","audio"];
@@ -231,56 +240,56 @@ const shown=(e,l)=>e.t>cleared&&inLens(e,l)&&!(e.p&&off.has(e.p))&&!(e.direct&&s
 const hi=s=>{s=esc(s);if(!q)return s;const i=s.toLowerCase().indexOf(q);return i<0?s:s.slice(0,i)+"<mark>"+s.slice(i,i+q.length)+"</mark>"+hi2(s.slice(i+q.length))},hi2=s=>s;
 const tags=s=>hi(s).replace(/\[[^\]]+\]/g,m=>"<i>"+m+"</i>");
 const lab=(t,k,tip)=>`<span class="lab" style="--k:${k}" title="${esc(tip||"")}">${t}</span>`;
-const pars=o=>Object.entries(o).map(([k,v])=>`<span class="kv"> ${k} <b>${hi(v)}</b></span>`).join("");
+const PAR={target:"🎯",distance:"📏"},pars=o=>Object.entries(o).map(([k,v])=>`<span class="kv">&ensp;${PAR[k]?say(PAR[k],"<b>"+hi(v)+"</b>",k+" <b>"+hi(v)+"</b>",k):k+" <b>"+hi(v)+"</b>"}</span>`).join("");
 const DEC={mood:"🎭",gossip:"🐦",heard:"👂",far:"📏",memory:"🧠"};
 const moodOf=t=>/\[whisper/.test(t)?"🤫":/\[shout/.test(t)?"📢":"🗣️";
 const PIC='<svg viewBox="0 0 176 99" role="img" aria-label="Sample picture: a lantern by a ferry at night"><rect width="176" height="99" fill="#0f1a2b"/><circle cx="140" cy="20" r="8" fill="#dfe6f2"/><path d="M0 62l18-34 16 30 14-40 18 42 12-26 16 30z" fill="#0a1420"/><path d="M110 62l14-30 12 24 14-34 26 40z" fill="#0a1420"/><rect y="60" width="176" height="39" fill="#16263c"/><path d="M60 99l22-39h14l34 39z" fill="#2b2a26"/><path d="M100 72h52l-7 11h-38z" fill="#4a3826"/><path d="M122 72V48" stroke="#4a3826" stroke-width="3"/><circle cx="98" cy="66" r="20" fill="#ffb347" opacity=".18"/><circle cx="98" cy="66" r="4" fill="#ffd27a"/><path d="M20 80h36M130 90h36" stroke="#27405f"/></svg>';
 // ---- a record's box
 function line(x,e,full){
-  const a=x.dead?`<span class="a">${em("🔇")}not voiced</span>`:T<x.st?`<span class="a mk">${em("⏳")}waits for the voice</span>`:T<x.ready?`<span class="a mk">${em("🎙️")}making the voice</span>`
-    :`<span class="a">${T<x.pl?em("⏸️")+"ready":T<x.pl+x.dur?em("🔊")+"playing":em("✔️")+"played"} · ${x.dur.toFixed(1)} s · <b>${em("⚡")}${x.rt.toFixed(2)}x realtime</b>${OPT["Audio Speed"]?" · "+em("⏩")+"speed +25%":""}</span>`;
-  const play=!x.dead&&T>=x.pl&&T<x.pl+x.dur+.4?`<span class="fil go" style="animation-duration:${x.dur}s;animation-delay:${(x.pl-T).toFixed(2)}s"></span>`:"";
+  const a=x.dead?`<span class="a">${say("🔇","","not voiced")}</span>`:T<x.st?`<span class="a mk">${say("⏳","","waits for the voice")}</span>`:T<x.ready?`<span class="a mk">${say("🎙️","","making the voice")}</span>`
+    :`<span class="a">${((d,w)=>say(w[0],d,w[1]+" · "+d,w[1]+", "+d+" of speech"))(x.dur.toFixed(1)+" s",T<x.pl?["⏸️","ready"]:T<x.pl+x.dur?["🔊","playing"]:["✔️","played"])}<i class="dt2">·</i><b>${say("⚡",x.rt.toFixed(2)+"x",x.rt.toFixed(2)+"x realtime","made "+x.rt.toFixed(2)+" times as fast as it plays")}</b>${OPT["Audio Speed"]?'<i class="dt2">·</i>'+say("⏩","+25%","speed +25%","Audio Speed"):""}</span>`;
+  const play=!x.dead&&T>=x.pl&&T<x.pl+x.dur+.4?`<span class="fw"><span class="fil go" style="animation-duration:${x.dur}s;animation-delay:${(x.pl-T).toFixed(2)}s"></span></span>`:"";
   return{k:x.dead?"d":T<x.st?"q":T<x.ready?"m":T<x.pl?"r":T<x.pl+x.dur?"p":"e",h:`<div class="ch${x.dead?" u":""}">${play}<span class="s">${em(moodOf(x.text))}<span class="who">${hi(x.who)}</span>&ensp;${tags(x.text)}</span>${a}${full&&!x.dead&&T>=x.ready?report(x):""}</div>`};
 }
-function report(x){const pre=.05,over=.04,gen=x.syn*.82,cod=x.syn-gen,wait=Math.max(0,x.st-x.ask),hold=Math.max(0,x.pl-x.ready),all=wait+pre+x.syn+over;
+function report(x,words){const pre=.05,over=.04,gen=x.syn*.82,cod=x.syn-gen,wait=Math.max(0,x.st-x.ask),hold=Math.max(0,x.pl-x.ready),all=wait+pre+x.syn+over;
   const ms=v=>v<1?Math.round(v*1000)+" ms":v.toFixed(2)+" s",seg=(v,c)=>v>.005?`<i style="flex:${v};background:${c}"></i>`:"";
   return `<div style="grid-column:1/-1;display:grid;gap:9px;padding:6px 0 3px"><div class="stk">${seg(wait,"#7a6212")}${seg(pre,"#5b6270")}${seg(gen,"#3ee6ff")}${seg(cod,"#4da3ff")}${seg(over,"#5b6270")}</div>
-  <div class="rep"><span>Waited<b>${ms(wait)}</b></span><span>Prepared<b>${ms(pre)}</b></span><span>Generated<b>${ms(gen)}</b></span><span>Codec<b>${ms(cod)}</b></span><span>Overhead<b>${ms(over)}</b></span><span>Held for the line before<b>${ms(hold)}</b></span><span>Audio<b>${num(Math.round(x.dur*24000))} at 24 kHz</b></span><span>Voice sample<b>${esc(x.who.toLowerCase().replace(/ /g,"_"))}.wav</b></span></div></div>`}
+  ${OPT.Emojis&&!words?`<div class="rel">${[["⏳",ms(wait),"waited"],["🧰",ms(pre),"prepared"],["🎙️",ms(gen),"generated"],["🎛️",ms(cod),"codec"],["➕",ms(over),"overhead"],["⏸️",ms(hold),"held for the line before"],["🎵",num(Math.round(x.dur*24000))+" at 24 kHz","audio"],["🗂️",esc(x.who.toLowerCase().replace(/ /g,"_"))+".wav","voice sample"]].map(a=>say(a[0],a[1],"",a[2])).join("")}</div>`:`<div class="rep"><span>Waited<b>${ms(wait)}</b></span><span>Prepared<b>${ms(pre)}</b></span><span>Generated<b>${ms(gen)}</b></span><span>Codec<b>${ms(cod)}</b></span><span>Overhead<b>${ms(over)}</b></span><span>Held for the line before<b>${ms(hold)}</b></span><span>Audio<b>${num(Math.round(x.dur*24000))} at 24 kHz</b></span><span>Voice sample<b>${esc(x.who.toLowerCase().replace(/ /g,"_"))}.wav</b></span></div>`}</div>`}
 function box(e,l){
   if(e.sep!==undefined)return{k:"s",h:`<div class="sepl">${wall(e.t)}${e.sep?" · "+esc(e.sep):""}</div>`};
-  if(e.audio)return{k:"a",h:`<div class="note"><span class="stmp">${wall(e.t)}</span><span>${em("🔒")}<b>Audio</b>&ensp;${hi(e.audio)}</span></div>`};
-  if(e.srv)return{k:"v",cls:"rec srvm",h:`<div style="display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline"><span class="pv">${e.srv}</span><span class="stmp">${wall(e.t)}</span><span>${em(e.kind==="fix"?"🔧":"⚠️")}${hi(e.t2||"")}${e.ed?` <b>${esc(e.ed[0])}</b> <span class="old">${esc(e.ed[1])}</span> → <span class="nw">${esc(e.ed[2])}</span>`:""}</span>${e.k>1?lab("×"+e.k,"var(--warn)","how many times"):""}${e.hint?`<span class="kv">change: <b>${esc(e.hint)}</b></span>`:""}</div>`};
+  if(e.audio)return{k:"a",h:`<div class="note"><span class="stmp">${wall(e.t)}</span><span>${say("🔒","","<b>Audio</b>","Audio")}&ensp;${hi(e.audio)}</span></div>`};
+  if(e.srv)return{k:"v",cls:"rec srvm",h:`<div style="display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline"><span class="pv">${e.srv}</span><span class="stmp">${wall(e.t)}</span><span>${em(e.kind==="fix"?"🔧":"⚠️",e.kind==="fix"?"mended by the panel":"warning")}${hi(e.t2||"")}${e.ed?` <b>${esc(e.ed[0])}</b> <span class="old">${esc(e.ed[1])}</span> → <span class="nw">${esc(e.ed[2])}</span>`:""}</span>${e.k>1?lab("×"+e.k,"var(--warn)","how many times"):""}${e.hint?`<span class="kv">${say("🔧","<b>"+esc(e.hint)+"</b>","change: <b>"+esc(e.hint)+"</b>","what to change")}</span>`:""}</div>`};
   const st=T<e.from?"wait":T<e.from+e.rd?"read":T<e.from+e.rd+e.tt?"think":T<e.end?"write":"done",dn=st==="done",big=l==="think",au=l==="audio",vis=l==="vision";
   const z=v=>v==null||!dn?'<span class="n z hd">–</span>':`<span class="n hd">${v}<u>t/s</u></span>`,sec=dn?(e.end-e.from).toFixed(1):Math.max(0,T-e.t).toFixed(1);
   let mid="",bod="",k=st;
-  if(!dn)mid=`<span class="mk">${{wait:em("⏳")+"waits for "+S[e.s][0],read:em("📖")+"reads the prompt",think:em("💭")+"thinks",write:em("✏️")+"writes the reply"}[st]}</span>`;
+  if(!dn)mid=`<span class="mk">${{wait:say("⏳",S[e.s][0],"waits for "+S[e.s][0]),read:say("📖","","reads the prompt"),think:say("💭","","thinks"),write:say("✏️","","writes the reply")}[st]}</span>`;
   else{
-    if(e.w>.8)mid+=lab(em("⏳")+e.w.toFixed(1)+" s wait","var(--warn)","waited this long at its server, not counted in Time");
-    if(e.cut)mid+=lab(em("✂️")+"cut at "+e.cut,"var(--warn)","ended at its limit, in tokens");
-    if(e.sre)mid+=lab(em("😲")+"SRE reaction","#ff9f43","this request carried the character's reaction line");
-    if(e.cancel)mid+=lab(em("🚫")+"cancelled by SkyrimNet","var(--err)");
-    if(e.out)mid+=lab(em("⚠️")+"timed out after "+e.out+" s","var(--err)","no reply; the scene kept its last mood");
-    if(e.fault)mid+=lab(em("⚠️")+"not drawn","var(--err)")+esc(e.fault);
-    if(e.to&&OPT.Targets)mid+=em("🎯")+`<span class="who">${hi(e.from_||ROUND[2][1].from)}</span> → <span class="who">${hi(e.to)}</span>`;
-    if(e.actor&&OPT.Actions)mid+=`<span class="who">${hi(e.actor)}</span>&ensp;${em("⚡")}<span class="act">${e.act[0]}</span>${pars(e.act[1])}`;
-    if(e.mood&&OPT["PME Output"])mid+=em("🎭")+`mood <b style="color:var(--tag)">${hi(e.mood)}</b>`;
-    if(e.pk){if(OPT.Targets)mid+=em("🎯")+`<span class="who">${hi(e.pk.speaker)}</span> → <span class="who">${hi(e.pk.to)}</span>`;if(OPT.Decisions)mid+="&ensp;"+Object.entries(e.pk).slice(2).map(([k,v])=>`<span class="kv" style="margin-right:12px">${em(DEC[k])}${k} <b>${hi(v)}</b></span>`).join("")}
-    if(e.verd)mid+=em("👀")+`${hi(e.sub)}&ensp;${em(e.verd==="outstanding"?"❗":"")}<b style="color:var(--acc)">${e.verd}</b>`;
-    if(e.matter)mid+=em("💬")+`<span class="who">${hi(e.who)}</span>&ensp;${hi(e.matter)}`;
+    if(e.w>.8)mid+=lab(say("⏳",e.w.toFixed(1)+" s",e.w.toFixed(1)+" s wait","waited this long at its server, not counted in Time"),"var(--warn)","waited this long at its server, not counted in Time");
+    if(e.cut)mid+=lab(say("✂️",e.cut,"cut at "+e.cut,"ended at its limit, in tokens"),"var(--warn)","ended at its limit, in tokens");
+    if(e.sre)mid+=lab(say("😲","SRE","SRE reaction","this request carried the character's reaction line"),"#ff9f43","this request carried the character's reaction line");
+    if(e.cancel)mid+=lab(say("🚫","SkyrimNet","cancelled by SkyrimNet"),"var(--err)");
+    if(e.out)mid+=lab(say("⏰",e.out+" s","timed out after "+e.out+" s"),"var(--err)","no reply; the scene kept its last mood");
+    if(e.fault)mid+=lab(say("⚠️","","not drawn","the panel does not draw this reply; the details have it as it came"),"var(--err)")+esc(e.fault);
+    if(e.to&&OPT.Targets)mid+=em("🎯","who speaks next, and to whom")+`<span class="who">${hi(e.from_||ROUND[2][1].from)}</span> → <span class="who">${hi(e.to)}</span>`;
+    if(e.actor&&OPT.Actions)mid+=`<span class="who">${hi(e.actor)}</span>&ensp;${em("⚡","action")}<span class="act">${e.act[0]}</span>${pars(e.act[1])}`;
+    if(e.mood&&OPT["PME Output"])mid+=((m)=>say("🎭",m,"mood "+m,"mood"))(`<b style="color:var(--tag)">${hi(e.mood)}</b>`);
+    if(e.pk){if(OPT.Targets)mid+=em("🎯","who speaks next, and to whom")+`<span class="who">${hi(e.pk.speaker)}</span> → <span class="who">${hi(e.pk.to)}</span>`;if(OPT.Decisions)mid+="&ensp;"+Object.entries(e.pk).slice(2).map(([k,v])=>`<span class="kv" style="margin-right:12px">${say(DEC[k],"<b>"+hi(v)+"</b>",k+" <b>"+hi(v)+"</b>",k)}</span>`).join("")}
+    if(e.verd)mid+=em("👀","what they notice")+`${hi(e.sub)}&ensp;${say("❗","",`<b style="color:var(--acc)">${e.verd}</b>`,e.verd)}`;
+    if(e.matter)mid+=em("💬","what they would say")+`<span class="who">${hi(e.who)}</span>&ensp;${hi(e.matter)}`;
     else if(e.who&&e.r)mid+=`<span class="who">${hi(e.who)}</span>&ensp;${hi(e.r)}`;
-    else if(e.pic)mid+=em("🖼️")+`<span style="color:var(--dim)">${hi(e.ask)}</span>`;
+    else if(e.pic)mid+=em("🖼️","asked of the picture")+`<span style="color:var(--dim)">${hi(e.ask)}</span>`;
     else if(e.r)mid+=hi(e.r);
   }
-  if(e.before&&dn&&OPT["PTI Output"])bod+=`<div class="ch u"><span class="s">${hi(e.before)}</span><span class="a">${em("🎤")}you said</span></div><div class="ch"><span class="s">${tags(e.after)}</span><span class="a">${em("🏷️")}sent</span></div>`;
-  if(e.rx&&dn)bod+=e.rx.map(x=>`<div class="ch u"><span class="s"><span class="who">${hi(x[0])}</span>&ensp;${hi(x[1])}</span><span class="a">${em("➡️")}goes with the next line</span></div>`).join("");
+  if(e.before&&dn&&OPT["PTI Output"])bod+=`<div class="ch u"><span class="s">${hi(e.before)}</span><span class="a">${say("🎤","","you said")}</span></div><div class="ch"><span class="s">${tags(e.after)}</span><span class="a">${say("🏷️","","sent")}</span></div>`;
+  if(e.rx&&dn)bod+=e.rx.map(x=>`<div class="ch u"><span class="s"><span class="who">${hi(x[0])}</span>&ensp;${hi(x[1])}</span><span class="a">${say("➡️","","goes with the next line")}</span></div>`).join("");
   if(big)bod+=`<div class="ch"><span class="s big">${T<e.from+e.rd?"":hi(e.think)}</span></div>`;
-  if(e.thought&&!au&&!big&&OPT.Thoughts&&T>=e.from+e.rd+e.tt+.2){bod+=`<div class="ch t"><span class="s">${em("💭")}${esc(e.lines[0].who)}&ensp;${hi(e.thought)}</span><span class="a">thought</span></div>`;k+="t"}
+  if(e.thought&&!au&&!big&&OPT.Thoughts&&T>=e.from+e.rd+e.tt+.2){bod+=`<div class="ch t"><span class="s">${em("💭","thought")}${esc(e.lines[0].who)}&ensp;${hi(e.thought)}</span>${OPT.Emojis?"":`<span class="a">thought</span>`}</div>`;k+="t"}
   if(e.lines&&e.lines.length&&!big&&OPT["Dialogue Text"])for(const x of e.lines){if(T<x.known)continue;const r=line(x,e,au);bod+=r.h;k+=r.k}
-  if(e.un&&dn&&!big)bod+=e.un.map(x=>`<div class="ch u"><span class="s">${hi(x)}</span><span class="a">${em("🔇")}never asked for by SkyrimNet</span></div>`).join("");
-  if(e.lines&&e.lines.length&&e.act&&dn&&OPT.Actions&&!au&&!big)bod+=`<div class="ch"><span class="s" style="color:inherit">${em("⚡")}<span class="act">${e.act[0]}</span>${pars(e.act[1])}</span><span class="a">action in the reply</span></div>`;
-  if(e.rep&&dn&&!au)bod+=`<div class="ch"><span class="s" style="color:var(--warn)">${em("🔁")}Joric repeated ${esc(e.rep)}</span><span class="a">Repeat Watch</span></div>`;
+  if(e.un&&dn&&!big)bod+=e.un.map(x=>`<div class="ch u"><span class="s">${hi(x)}</span><span class="a">${say("🔇","","never asked for by SkyrimNet")}</span></div>`).join("");
+  if(e.lines&&e.lines.length&&e.act&&dn&&OPT.Actions&&!au&&!big)bod+=`<div class="ch"><span class="s" style="color:inherit">${em("⚡","action in the reply")}<span class="act">${e.act[0]}</span>${pars(e.act[1])}</span>${OPT.Emojis?"":`<span class="a">action in the reply</span>`}</div>`;
+  if(e.rep&&dn&&!au)bod+=`<div class="ch"><span class="s" style="color:var(--warn)">${say("🔁",`Joric · ${e.rep[0]} turns back · ${e.rep[1]}%`,`Joric repeated a line (${e.rep[0]} turns back, ${e.rep[1]}% the same)`,`Joric repeated a line: ${e.rep[0]} turns back, ${e.rep[1]}% the same`)}</span>${OPT.Emojis?"":`<span class="a">Repeat Watch</span>`}</div>`;
   if(e.pic)bod+=`<div class="pic">${PIC}<span>${dn?hi(e.r):""}</span></div>`;
-  const h=`<div class="g"><span class="pv"><em>${P[e.p][0]}</em>${e.p}</span><span class="sv">${S[e.s][0]}</span><span class="stmp">${wall(e.t)}</span><span class="mid">${mid}</span><span class="n hd">${num(e.i)}<u>tok</u></span><span class="n${dn&&e.o!=null?"":" z"}">${dn&&e.o!=null?num(e.o)+"<u>tok</u>"+(e.tn?`<small title="of these, thinking">${em("💭")}${e.tn}</small>`:""):"–"}</span>${z(e.out?null:num(e.rs))}${z(e.o==null||!e.ws?null:e.ws)}<span class="n${dn?"":" live"}">${sec} s</span></div>${bod?`<div class="bod">${bod}</div>`:""}`;
+  const h=`<div class="g"><span class="pv"><em>${P[e.p][0]}</em>${e.p}</span><span class="sv">${S[e.s][0]}</span><span class="stmp">${wall(e.t)}</span><span class="mid">${mid}</span><span class="n hd">${num(e.i)}<u>tok</u></span><span class="n${dn&&e.o!=null?"":" z"}">${dn&&e.o!=null?num(e.o)+"<u>tok</u>"+(e.tn?`<small>${say("💭",e.tn,String(e.tn),"of these, thinking")}</small>`:""):"–"}</span>${z(e.out?null:num(e.rs))}${z(e.o==null||!e.ws?null:e.ws)}<span class="n${dn?"":" live"}">${sec}<u>s</u></span></div>${bod?`<div class="bod">${bod}</div>`:""}`;
   return{k:k+(dn?"":sec),cls:"rec"+(e.thought&&!e.lines.length?" th":""),c:e.fault||e.out||e.cancel?"var(--err)":e.c,h};
 }
 function rawOf(e){const p=(s,n)=>String(s??"-").padStart(n);if(e.sep!==undefined)return `====== ${wall(e.t)} ${e.sep} ======`;if(e.audio)return `[${wall(e.t)}] ${e.audio}`;if(e.srv)return `[${wall(e.t)}] ${e.srv} - ${e.t2||""}${e.ed?" "+e.ed.join(" "):""}${e.k>1?" x"+e.k:""}`;
@@ -306,7 +315,7 @@ function draw(i){const f=feeds[i],l=lens[i],vs=recs.filter(e=>shown(e,l)&&T>=e.t
 feeds.forEach(f=>{f.el.addEventListener("scroll",()=>{f.stick=f.el.scrollTop+f.el.clientHeight>=f.el.scrollHeight-30;if(f.stick)f.un=0});f.more.onclick=()=>{f.stick=true;f.un=0;f.el.scrollTop=f.el.scrollHeight}});
 // ---- the timeline
 const SPAN=40,tl=$("#tl");let shut=innerHeight<700;
-tl.innerHTML=["1236","1237","1238"].map(s=>`<div class="ln"><span>${S[s][0]}</span><div class="trk" data-s="${s}"></div></div>`).join("")+'<div class="ln"><span>Voices</span><div class="trk" data-s="say"></div></div><div class="tlf"><span class="kw" data-e="⏳">waits</span><span style="--k:#3b6d57" data-e="📖">prefill</span><span style="--k:#2fcf8a" data-e="✏️">decode</span><span style="--k:var(--said)" data-e="🔊">speaks</span></div>';
+tl.innerHTML=["1236","1237","1238"].map(s=>`<div class="ln"><span>${S[s][0]}</span><div class="trk" data-s="${s}"></div></div>`).join("")+'<div class="ln"><span>Voices</span><div class="trk" data-s="say"></div></div><div class="tlf" id="tlk"></div>';
 const trk=Object.fromEntries($$(".trk",tl).map(t=>[t.dataset.s,t]));
 function bar(host,id,a,b,cls,c,parts,tip){let n=host.querySelector(`[data-b="${id}"]`);if(b<T-SPAN){n&&n.remove();return}if(!n){n=document.createElement("div");n.className="sg "+cls;n.dataset.b=id;n.dataset.id=String(id).split(".")[0];n.title=tip;n.style.setProperty("--c",c);n.innerHTML=parts.map(p=>`<i class="${p[0]}"></i>`).join("");host.append(n)}
   const x0=(a-(T-SPAN))/SPAN*100,x1=(Math.min(b,T)-(T-SPAN))/SPAN*100;n.style.left=x0+"%";n.style.width=Math.max(.25,x1-x0)+"%";const all=Math.min(b,T)-a;let at=0;parts.forEach((p,i)=>{const v=Math.max(0,Math.min(p[1],all-at));at+=p[1];n.children[i].style.width=(all>0?v/all*100:0)+"%"})}
@@ -324,7 +333,7 @@ function det(){const d=$("#det"),e=recs.find(x=>x.id===sel);d.classList.toggle("
     <h3>Samplers of this reply</h3><div class="fct bx" style="white-space:normal"><span>temperature</span><b class="ch2" title="changed by the panel">0.8 → 0.9</b><span>top_p</span><b>0.95</b><span>min_p</span><b>0.05</b><span>max_tokens</span><b>${e.cut?512:1024}</b></div>`,
    Request:`<h3>System</h3><div class="bx sys">You write the next line for ${e.lines[0]?esc(e.lines[0].who):"the character named below"}. Stay in the scene, answer in one or two sentences.\n\n## Scene\nNight, the north road by the river. Aldric and Mira Vell wait for the ferry.</div><h3>User</h3><div class="bx">Aldric: "I won't say it twice. Keep your voice down."</div>`,
    Reply:`<div class="bx">${esc(dn?reply||"(no reply)":"still being written")}</div>`,Thinking:`<div class="bx th">${esc(e.think||"")}</div>`,
-   Audio:e.lines.map(x=>x.dead?`<div class="bx">${esc(x.text)}\n<span style="color:var(--dim)">not voiced: SkyrimNet dropped the reply</span></div>`:`<div class="bx" style="white-space:normal"><span style="color:var(--said)">${esc(x.text)}</span>${T>=x.ready?report(x):'<div class="mk">making the voice</div>'}</div>`).join(""),
+   Audio:e.lines.map(x=>x.dead?`<div class="bx">${esc(x.text)}\n<span style="color:var(--dim)">not voiced: SkyrimNet dropped the reply</span></div>`:`<div class="bx" style="white-space:normal"><span style="color:var(--said)">${esc(x.text)}</span>${T>=x.ready?report(x,1):'<div class="mk">making the voice</div>'}</div>`).join(""),
    Decision:e.pk?`<div class="fct bx" style="white-space:normal">${Object.entries(e.pk).map(([a,b],i)=>`<span>${a}</span><b>${b} <span>${[91,88,74,97,83,95,69][i]}%</span></b>`).join("")}</div>`:"","Raw text":`<pre class="bx" style="margin:0;font:400 13px/1.6 var(--mono)">${esc(rawOf(e))}</pre>`};
   d.innerHTML=`<div class="dh"><span class="pv"><em>${P[e.p][0]}</em>${e.p}</span><span class="sp"></span><button class="lk" data-d="copy">Copy</button><button class="lk" data-d="save" title="saves this record as one page">Save to file</button><button class="lk" data-d="x" aria-label="Close the details">✕</button></div><div class="dt">${tabs.map(t=>`<button class="lk${t===tab?" on":" dimk"}" data-t="${t}">${t}</button>`).join("")}</div><div class="db">${B[tab]}</div>`}
 $("#det").onclick=v=>{const b=v.target.closest("button");if(!b)return;if(b.dataset.t)tab=b.dataset.t;else if(b.dataset.d==="x"){sel=null;follow();return}else if(b.dataset.d==="copy"){const t=$(".db").innerText;navigator.clipboard?.writeText(t).then(()=>b.textContent="Copied",()=>b.textContent="Select the text to copy")?.catch(()=>{});return}else{b.textContent="Saves in the panel";return}all()};
@@ -344,7 +353,7 @@ function pops(){const p=$("#pop");p.classList.toggle("on",!!pop);$$("[data-pop]"
     <h3>Background</h3><div class="chips">${ch(!black,"Midnight","","data-bk=0")}${ch(black,"Black","","data-bk=1")}</div><h3>The plain log</h3><div class="chips">${ch(rawAll,"Raw text","","data-raw=1")}<button class="chip on" style="--c:var(--txt)" data-cp>Copy raw text</button></div><p style="color:var(--dim);font-size:13px;margin:0">From this session's dashboard.log, last read a moment ago</p>`,
    sep:`<h3>A line across the view with the date and time, kept in the log</h3><input type="text" id="ref" placeholder="Reference, if you want one"><div class="chips"><button class="chip on" data-sep>Add the separator</button><button class="chip" data-unsep>Remove Manual Separators</button></div>`,
    clr:`<h3>The view shows nothing from before now. The log files keep every line.</h3><div class="chips"><button class="chip on" data-clr>Clear</button><button class="chip${cleared>=0?" on":""}" data-rev ${cleared<0?"disabled":""}>Revert Clear</button></div>`}[pop]}
-function look(){const f=auto?Math.max(12,Math.min(20,innerWidth/110)):fs;document.documentElement.style.setProperty("--fs",f+"px");$("#app").style.fontFamily='"'+font+'","Plus Jakarta Sans",sans-serif';$("#app").classList.toggle("compact",dens);$("#app").classList.toggle("nostamp",!OPT.Timestamps);$("#app").classList.toggle("noem",!OPT.Emojis);document.body.classList.toggle("black",black)}
+function look(){const f=auto?Math.max(12,Math.min(20,innerWidth/110)):fs;document.documentElement.style.setProperty("--fs",f+"px");$("#app").style.fontFamily='"'+font+'","Plus Jakarta Sans","EmojiMatched",sans-serif';$("#app").classList.toggle("compact",dens);$("#app").classList.toggle("nostamp",!OPT.Timestamps);$("#tlk").innerHTML=[["⏳","waits","","kw"],["📖","prefill","#3b6d57"],["✏️","decode","#2fcf8a"],["🔊","speaks","var(--said)"]].map(a=>`<span class="${a[3]||""}" style="--k:${a[2]}">${say(a[0],"",a[1])}</span>`).join("");document.body.classList.toggle("black",black)}
 $("#tools").addEventListener("click",v=>{const b=v.target.closest("button");if(!b)return;const d=b.dataset;
   if(b.id==="tls"){shut=!shut}else if(d.pop){pop=pop===d.pop?"":d.pop}else if(d.pv){off.has(d.pv)?off.delete(d.pv):off.add(d.pv)}else if(d.sv){soff.has(d.sv)?soff.delete(d.sv):soff.add(d.sv)}else if(d.o)OPT[d.o]=OPT[d.o]?0:1;
   else if(d.au)auto=d.au==="1";else if("fs" in d){fs=14;auto=false}else if(d.dn)dens=d.dn==="1";else if(d.bk)black=d.bk==="1";else if(d.raw)rawAll=!rawAll;
@@ -366,7 +375,7 @@ $("#pause").onclick=()=>{run=!run;$("#pause").textContent=run?"Pause the sample"
 // ---- the other two pages
 const pgs=h=>{const k=["page","where","how"].includes(h)?h:"page";$$(".pg").forEach(p=>p.classList.toggle("on",p.dataset.p===k));$$("[data-pg]").forEach(b=>b.classList.toggle("on",b.dataset.pg===k))};
 $("#pgs").onclick=v=>{const b=v.target.closest("[data-pg]");if(b){location.hash=b.dataset.pg;pgs(b.dataset.pg)}};addEventListener("hashchange",()=>pgs(location.hash.slice(1)));
-const W=[["Proxy Terminal","#2fcf8a",[["A row per request: tokens, speeds, time, server","b","Real columns under one heading: Prompt, Reply, Prefill, Decode, Time, each value with its unit. They line up in any font and size, and the reply's first words use the space that was empty."],["A reply opens as it starts","b","The box says what is happening: waits, reads, thinks, writes. That needs a reply that streams; one that comes in one piece shows how long it has run, and its split when it is done."],["Spoken lines under their reply, with speed and Audio Speed","b","Each line is a box of its own and fills as it plays, worked out from the length of its audio."],["Thoughts, actions, targets, decisions, PTI and PME output","s","Same switches, under Options."],["The emojis of lines, actions and marks","b","All there, and a switch of their own under Options. A provider's own emoji at the start of its box always stays."],["Marks: wait, cut, thinking only, empty, template token, slow, checkpoint, SRE, OTM","b","In words, on the row itself: \"2.1 s wait\", \"cut at 512 of 512\"."],["Cancelled, timed out, repaired rows","s","Red box, with the reason."],["Direct requests to a server","s","Chosen under Servers."],["A loop in a reply, cut and said","s","In the line itself, in the panel's words."],["Click for the payload","b","Opens beside the feed, so the feed stays in view. Its own window stays too (not in this drawing)."]]],
+const W=[["Proxy Terminal","#2fcf8a",[["A row per request: tokens, speeds, time, server","b","Real columns under one heading: Prompt, Reply, Prefill, Decode, Time, each value with its unit. They line up in any font and size, and the reply's first words use the space that was empty."],["A reply opens as it starts","b","The box says what is happening: waits, reads, thinks, writes. That needs a reply that streams; one that comes in one piece shows how long it has run, and its split when it is done."],["Spoken lines under their reply, with speed and Audio Speed","b","Each line is a box of its own and fills as it plays, worked out from the length of its audio."],["Thoughts, actions, targets, decisions, PTI and PME output","s","Same switches, under Options."],["The emojis of lines, actions and marks","b","Each stands in place of its words, which show on hover. Emojis under Options turns them back into words. A provider's own emoji at the start of its box always stays."],["Marks: wait, cut, thinking only, empty, template token, slow, checkpoint, SRE, OTM","b","In words, on the row itself: \"2.1 s wait\", \"cut at 512 of 512\"."],["Cancelled, timed out, repaired rows","s","Red box, with the reason."],["Direct requests to a server","s","Chosen under Servers."],["A loop in a reply, cut and said","s","In the line itself, in the panel's words."],["Click for the payload","b","Opens beside the feed, so the feed stays in view. Its own window stays too (not in this drawing)."]]],
 ["Thinking Content and Vision","#c07ffb",[["The whole thought, its tokens and speed","s","The Thinking Content tab, and in the details of its reply."],["Links between a request, its thought and its voice","b","No jump needed: they are one box."],["A decision's JEV view, a call's timeout report, Repeat Watch's record","s","Tabs of the details, and the link to their own page."],["Pictures with what was asked and the reply","b","Beside each other. The picture shows in Everything too."]]],
 ["Audio Terminal","#3ee6ff",[["Every step of a line: wait, prepare, generate, codec, overhead, hold","b","A bar that shows where the time went, with the figures under it."],["Voice sample, saved file, banned tags, tag limits, take cap","s","In the line's report."],["Retries, short takes, runaway takes, voice check","s","On the line they belong to."],["Start, warm-up, clock hold, listener addresses","s","A quiet line between the boxes; an address still copies on a click."]]],
 ["PandorumLLM Terminal","#ff9f43",[["PTI, PME, Scene Reactions and On Their Mind: asked and answered","s","Your line before and after its tags, the mood, the reaction, the matter."],["Repeat Watch lines","s","Under the reply that repeated, and in this tab."]]],

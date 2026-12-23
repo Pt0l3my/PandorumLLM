@@ -20,7 +20,11 @@ visual limitations?" - with "a comprehensive solution that covers all the featur
 - **Timeline** over the feed: a row for each server and one for the voices, the last 40 seconds. Reading, writing, speaking, and waiting in yellow stripes. A click opens the request. It can be switched off, and starts off on a low window.
 - **Details beside the feed** in place of the Payload window over it: Overview (where the time went, model, samplers sent and changed), Request, Reply, Thinking, Audio, Decision, Raw text. The window of its own stays.
 - **Menus keep their names and order:** Providers, Servers, Options, Adjust, Separator, Clear, Full window. New: Find, Timeline, Compact spacing, and a feed that waits while it is read ("4 new below").
-- **The owner, 23 Dec 06:53 and 06:54** ("I like it, but"): the emojis of the content and the indicators are in it, with a switch of their own under Options (**Emojis**, on to begin with); a provider's emoji at the start of its box always stays. The columns are
+- **The owner, 23 Dec 06:53 and 06:54** ("I like it, but"): the emojis of the content and the indicators are in it, with a switch of their own under Options (**Emojis**, on to begin with); a provider's emoji at the start of its box always stays. The emoji stands **in place of** the words (07:26: "✔️2.6 s · ⚡3.40x · ⏩ +25%"
+  for "played · 2.6 s · 3.40x realtime · speed +25%"), the words show on hover; switched off, the words stand alone.
+- **For the build, from his 07:26-07:29:** no element that glows may sit in one that cuts what goes past it (a title's column did, and shortened "Scene Reactions"); an emoji has a slot of its own width with its picture in the middle, for Windows' emojis carry empty sides; a label's
+  content is centred both ways; every unit wears the same grey. The gate measures these.
+- The columns are
   Prompt, Reply, **Prefill**, **Decode**, Time, and each value has its unit: tok, t/s, s. Reply is the tokens the model wrote, the purple number how many of them were thinking.
 - Every feature found in the code has its place in the list on the drawing's second page (same, better or new). None is dropped.
 
