@@ -13,8 +13,8 @@
 | Notes | Kinds | In patch8 | Proposed |
 |---|---|---|---|
 | Launch All, Terminate, this PC slept | 15 | never arrives | One box for Launch All, one for Terminate, every server on it as it comes or goes; its lines in the details. |
-| TTS server and Proxy TTS | 37 | plain text | One box a start and one a stop: loading in percent, then ready with the seconds it took; device, clock, warm-up, RAM and pid in one row; a warning or a failure as its own row. |
-| SG server | 10 | plain text | As the TTS server. |
+| TTS server and Proxy TTS | 37 | plain text | One row a start and one a stop: loading in percent, then ready with the seconds it took, device, clock, warm-up and RAM behind it. |
+| SG server | 10 | plain text | As the TTS server's. |
 | Songs | 24 | plain text | One box a song: asked for, style, voice, ready or failed, its seconds under Time. |
 | Lip Sync: its server, connections, counts | 18 | plain text | A start and a stop as above. The counts of a stretch of speech go on in one box. |
 | Other audio notes | 27 | plain text | One box a note. The same note again counts on its box. What is said while a thought is voiced goes to the reply that has the thought. |
@@ -38,6 +38,32 @@
 - **Titles beside their figures:** title and value end at the same right edge, so a short title stands right of a long value's middle, and a note has no columns at all. Now: each value in the middle under its title. Measured in the drawing at 14 and 20 px, 950 to 1890 px wide: 0.01 px off at most, no two figures nearer than 8 px.
 
 The drawing: `showcases/live-view/`, its page "Every note" with today's text and the box for each group.
+
+## One row each, and which has a Time (15:08)
+
+The owner: "I suggest we identify what types for logs don't need values such as time and then just make them a single row." A Time is worth its place where it says how long one waits: 66 kinds, in five rows. 125 kinds, in twelve rows, have none. The other 50 stay with their spoken line or their reply.
+
+| Becomes the row of | Kinds | Time |
+|---|---|---|
+| TTS server's start | 27 | until its model is loaded |
+| A song made | 22 | from SkyrimNet's request to the file |
+| An LLM server's start | 8 | until its model is loaded |
+| SG server's start | 6 | until its model is loaded |
+| Lip Sync's start | 3 | until it answers |
+| An LLM server's warning, setting or file | 31 | none |
+| Audio: a note | 26 | none |
+| A server that failed or was not started | 18 | none |
+| A server's stop | 12 | none |
+| Launch All | 12 | none |
+| Lip Sync: connection, counts, files | 12 | none |
+| Proxy TTS | 4 | none |
+| Proxy: a failure | 3 | none |
+| Terminate | 2 | none |
+| Song: lyrics and voices added | 2 | none |
+| Scene Reactions, On Their Mind | 2 | none |
+| This PC slept | 1 | none |
+
+Every one is a single row; a second is only for a warning while a server starts.
 
 ## Separators (his question, 15:00)
 
