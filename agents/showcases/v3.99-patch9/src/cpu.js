@@ -108,3 +108,22 @@ audDrop = function (b, hw) {
   netBusy = true; renderNetwork();
   post("/api/settings", body).then(async function () { netBusy = false; await load(); renderNetwork(); requestAnimationFrame(function () { netTrace("aud", b.key); }); });
 };
+// ---- ITEM 15: PandorumLLM on a provider's box goes to that provider's own page, on Server > Host. The page's own table says which (the panel's list, at the build)
+const OWN_PAGE = { pti: ["ptm", 0, "Player Tags & Mood"], pme: ["ptm", 1, "Player Tags & Mood"], sre: ["sre", -1, "Scene Reactions"], otm: ["otm", -1, "On Their Mind"] };
+provOriginHtml = (function (f) { return function (p) {
+  const h = f(p), g = p && p.origin === "pandorum" && !FRAMED && !pageIsRemote() && OWN_PAGE[p.id];
+  return g ? h.replace('class="nborig"', 'class="nborig nbown" role="button" tabindex="0" data-own="' + p.id + '"').replace(/title="[^"]*"/, 'title="' + esc("PandorumLLM's own provider. Click for its page: Server \u203a Host \u203a " + g[2]) + '"') : h;
+}; })(provOriginHtml);
+function ownOpen(id) {
+  const g = OWN_PAGE[id]; if (!g) return;
+  uiTipHide(); showTab("servers"); showSsub(g[0]);
+  let n = 0; const go = function () {                       // PTI and PME share a page: to its own card, once the page is drawn
+    const c = g[1] >= 0 ? document.querySelectorAll("#ptmpane > .card")[g[1]] : null;
+    window.scrollTo(0, c && g[1] > 0 ? Math.max(0, c.getBoundingClientRect().top + window.scrollY - 110) : 0);
+    if (++n < 4) setTimeout(go, 120);
+  }; requestAnimationFrame(go);
+}
+document.addEventListener("click", function (e) { const l = e.target.closest && e.target.closest(".nbown"); if (l) { e.stopPropagation(); ownOpen(l.dataset.own); } });
+document.addEventListener("keydown", function (e) { if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".nbown")) { e.preventDefault(); ownOpen(e.target.dataset.own); } });
+// a press on it is no press on the box: nothing is picked up, nothing lit
+document.addEventListener("pointerdown", function (e) { if (e.target.closest && e.target.closest(".nbown")) e.stopImmediatePropagation(); }, true);

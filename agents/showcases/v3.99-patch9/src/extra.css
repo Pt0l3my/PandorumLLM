@@ -14,7 +14,7 @@
   #drw button { background:none; border:0; box-shadow:none; color:var(--txt); font:inherit; font-weight:600; padding:4px 2px; cursor:pointer; }
   #drw button:hover { text-shadow:0 0 10px #fff; } #drw button.on { color:var(--acc); text-shadow:0 0 10px var(--acc); }
   #drw .r { margin-left:auto; }
-  #nav-servers, #nav-provmgmt, #nav-dashboard, #nav-hub, #nav-helper, #nav-log, #setsub-folders, #setsub-eng, #setsub-perms { display:none !important; }
+  #nav-provmgmt, #nav-dashboard, #nav-hub, #nav-helper, #nav-log, #ssub-client, #ssub-launcher, #ssub-slots, #ssub-inspect, #ssub-stats, #ssub-ptest, #ssub-dec, #ssub-rep, #setsub-folders, #setsub-eng, #setsub-perms { display:none !important; }
   header, .hdr, #hdr { --x:0; }
   header { display:none !important; }
   /* item 9: the preview's panes, the Live View's own colours */
@@ -37,3 +37,6 @@
   #drw .dk input { width:130px; accent-color:var(--acc); } #drw .dk b { min-width:44px; color:var(--acc); font-variant-numeric:tabular-nums; }
   /* item 14: the sphere is whole, whatever lies under it */
   #netlines circle.netline { opacity:1; } #netwrap.way #netlines circle.netline:not(.on) { opacity:.16; }
+  /* item 15 */
+  .netbox .nborig.nbown { cursor:pointer; } .netbox .nborig.nbown::after { content:""; position:absolute; inset:-4px -11px -5px -12px; }
+  .netbox .nborig.nbown:hover, .netbox .nborig.nbown:focus-visible { color:#e6ff9a !important; text-shadow:0 0 7px var(--acc) !important; outline:0; }

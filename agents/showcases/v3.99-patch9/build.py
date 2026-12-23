@@ -22,6 +22,11 @@ for k, v in d.items():
 b = rec.get("GET /api/boot", {}); b["done"] = True; b.pop("needs", None); b["checks"] = []; b["ready"] = b.get("total", 8); rec["GET /api/boot"] = b; s["ready"] = b
 for m in (rec.get("POST /api/tts-models") or {}).get("models", []): pass
 print("boot:", {k: (v if not isinstance(v, (list, dict)) else "...") for k, v in b.items()})
+scene = {}                                    # item 15's two pages: what a scratch panel answered them, by tool and act
+for k, v in json.loads(rd("seen2.json")).items():
+    q = json.loads(k[k.index("{"):]); scene[q["tool"] + " " + q["act"]] = json.loads(clean(v))
+for v in scene.values(): v["cards"] = [c for c in v.get("cards") or [] if not c.get("error")]
+rec["scene"] = scene
 rec["GET /api/voice-lines"] = {"ver": "", "folder": True, "lines": []}
 js = lambda o: json.dumps(o, ensure_ascii=False).replace("</", "<\\/")
 mock = rd("src/mock.js").replace("__STATE__", js(s)).replace("__REC__", js(rec))

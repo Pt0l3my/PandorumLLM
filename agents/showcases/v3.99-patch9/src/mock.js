@@ -39,6 +39,7 @@
     if (p === "/api/edit" && post && b.gpuId !== undefined) { [S.routing, S.slots].forEach(function (L) { L.forEach(function (x) { if (x.id === b.slot) x.gpuId = b.gpuId; }); }); return Promise.resolve(say({ ok: true })); }
     if (p === "/api/provider-move" && post) { let pr = null; S.routing.forEach(function (x) { x.providers = (x.providers || []).filter(function (y) { if (y.id === b.id) { pr = y; return false; } return true; }); }); S.unallocated = (S.unallocated || []).filter(function (y) { if (y.id === b.id) { pr = y; return false; } return true; });
       if (pr) { const s = S.routing.filter(function (x) { return x.id === b.toSlot; })[0]; if (s) s.providers.push(pr); else S.unallocated.push(pr); } return Promise.resolve(say({ ok: true })); }
+    if (p === "/api/scene-react") return Promise.resolve(say(REC.scene[b.tool + " " + b.act] || { error: "not in the drawing" }));
     const r = REC[(post ? "POST " : "GET ") + p];
     return Promise.resolve(say(r || {}));
   };
