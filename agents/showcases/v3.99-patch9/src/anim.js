@@ -185,7 +185,7 @@ const DRW = [["TTS", function () { goAudio("tts"); }, function () { return curTa
              ["Live View Animation", function () { goSettings("custom"); }, function () { return curTab === "settings"; }, "#lvacard"]];
 (function () {
   const s = document.createElement("div"); s.id = "drw";
-  s.innerHTML = "<span>Working drawing</span>" + DRW.map(function (x, i) { return '<button type="button" data-drw="' + i + '">' + x[0] + "</button>"; }).join("") + '<label class="dk">Darkness of the areas <input type="range" min="0" max="100" step="5" value="20"><b>20%</b></label><span class="r">sample cards, models and figures</span>';
+  s.innerHTML = "<span>Working drawing</span>" + DRW.map(function (x, i) { return '<button type="button" data-drw="' + i + '">' + x[0] + "</button>"; }).join("") + '<label class="dk">Darkness of the areas <input type="range" min="0" max="100" step="5" value="70"><b>70%</b></label><span class="r">sample cards, models and figures</span>';
   document.body.prepend(s);
   const light = function () { s.querySelectorAll("button").forEach(function (b, i) { b.classList.toggle("on", !!DRW[i][2]()); }); };
   s.addEventListener("click", function (e) {
