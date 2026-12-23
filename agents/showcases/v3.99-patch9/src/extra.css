@@ -31,6 +31,7 @@
   .lv-rec[data-smk]::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:2; opacity:0; background:linear-gradient(180deg, color-mix(in srgb, var(--c, #8a94a3) 30%, #858e9b), #434a54);
          mask-image:var(--lvsmoke); mask-size:420px 150px; }
   /* item 13: the area a server's providers stand in, dark enough to tell from the page, and wider than the glow of what stands in it */
-  .netdrop { background:rgba(0,0,0,var(--ndk, .4)); box-shadow:0 0 16px 4px rgba(0,0,0,calc(var(--ndk, .4) * .65)); padding:16px; border-radius:14px; }
+  .netdrop { background:none; box-shadow:none; padding:16px; border-radius:14px; isolation:isolate; }
+  .netdrop::before { content:""; position:absolute; inset:-3px; z-index:-1; border-radius:22px; background:rgba(0,0,0,var(--ndk, .4)); filter:blur(11px); pointer-events:none; }      /* no edge: it fades out over some 40 px */
   #drw .dk { display:none; align-items:center; gap:10px; margin-left:auto; color:var(--txt); } #drw.net .dk { display:flex; } #drw.net .r { margin-left:18px; }
   #drw .dk input { width:210px; accent-color:var(--acc); } #drw .dk b { min-width:44px; color:var(--acc); font-variant-numeric:tabular-nums; }
