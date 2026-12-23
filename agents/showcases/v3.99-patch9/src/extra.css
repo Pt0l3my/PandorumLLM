@@ -1,0 +1,27 @@
+  /* item 8 */
+  .audrow { display:grid; grid-template-columns:minmax(0, 592px) 24px max-content; align-items:center; gap:0 10px; margin:0; }
+  .audrow > .selwrap, .audrow > select { width:100% !important; max-width:none !important; min-width:0; }
+  .audback { display:inline-flex; justify-content:center; } .audback .punset { margin:0; }
+  .audcpu .swlab .sw { margin-right:12px; }
+  .audcpu .swlab { margin:0; gap:0; font-size:13px; font-weight:600; color:var(--dim); }
+  .audcpu.on .swlab { color:var(--cpu); }
+  .audcpu .swlab:has(input:disabled) { cursor:not-allowed; opacity:.45; }
+  .audunder { display:flex; align-items:center; flex-wrap:wrap; gap:4px 14px; margin:8px 0 12px; } .audunder .hint { flex:0 1 auto; width:auto; }
+  .set label.ttl:has(+ .audrow) { margin-bottom:var(--ttlgap); }
+  .set .audrow + label.ttl { margin-top:16px; }
+  /* the drawing's own strip */
+  #drw { position:sticky; top:0; z-index:70; display:flex; flex-wrap:wrap; gap:4px 18px; align-items:center; padding:9px 24px; background:#0b0c0e; box-shadow:0 0 16px #000; font-size:13.5px; color:var(--dim); }
+  #drw button { background:none; border:0; box-shadow:none; color:var(--txt); font:inherit; font-weight:600; padding:4px 2px; cursor:pointer; }
+  #drw button:hover { text-shadow:0 0 10px #fff; } #drw button.on { color:var(--acc); text-shadow:0 0 10px var(--acc); }
+  #drw .r { margin-left:auto; }
+  #nav-servers, #nav-provmgmt, #nav-dashboard, #nav-hub, #nav-helper, #nav-log, #setsub-folders, #setsub-eng, #setsub-perms { display:none !important; }
+  header, .hdr, #hdr { --x:0; }
+  header { display:none !important; }
+  /* item 9: the preview's panes, the Live View's own colours */
+  .lvp.lvp { display:block; min-height:0; }
+  .lvp { --lvin:#101216; --lvfaint:#6d747e; --lvname:#ff5fd7; --lvsaid:#f2c14e; --lvthink:#c07ffb; --lvtag:#3ee6ff; --lvblue:#4da3ff; --lvdark:0 0 14px -2px rgba(0,0,0,.95); --lvcard:#17191d;
+         background:var(--bg); border-radius:12px; box-shadow:var(--lvdark); padding:12px 12px 4px; font-size:14px; line-height:1.45; font-weight:500; pointer-events:none; }
+  .lvp *, .lvp *::before, .lvp *::after { min-width:0; }
+  .lvp b { font-weight:600; }
+  .lvp .lv-feed { height:320px; margin:0; padding:0 2px 8px; overflow:hidden; }
+  #soundbar, #cornernotes { display:none !important; }
