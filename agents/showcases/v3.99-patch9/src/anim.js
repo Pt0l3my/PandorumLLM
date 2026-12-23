@@ -79,15 +79,15 @@ lvGlide = function (f) {
   if (!lvSet().opt.anim || f.first) { f.el.scrollTop = end(); f.sh = f.el.scrollHeight; return; }
   if (f.gl || f.sh === f.el.scrollHeight || performance.now() < (f.hand || 0)) return;
   f.sh = f.el.scrollHeight;
-  let y = f.el.scrollTop, was = performance.now();
-  if (end() - y < 1) return;
+  let was = performance.now(); f.g = f.el.scrollTop;
+  if (end() - f.g < 1) return;
   f.gl = 1;
   const go = function (n) {
     if (!f.gl || !f.stick) { f.gl = 0; return; }
     const to = end();
-    y += (to - y) * (1 - Math.exp(-Math.min(60, n - was) / tau)); was = n;
-    if (to - y < .7) { f.el.scrollTop = to; f.gl = 0; return; }
-    f.el.scrollTop = y; requestAnimationFrame(go);
+    f.g += (to - f.g) * (1 - Math.exp(-Math.min(60, n - was) / tau)); was = n;
+    if (to - f.g < .7) { f.el.scrollTop = to; f.gl = 0; return; }
+    f.el.scrollTop = f.g; requestAnimationFrame(go);
   };
   requestAnimationFrame(go);
 };
@@ -130,13 +130,17 @@ const LVA_STEPS = [
   [900, function () { LVA.e.ln.a.st = "done"; Object.assign(LVA.e.ln.b, { st: "play", rt: 2.81, g0: lvNow(), g1: lvNow() + 3.6 }); LVA.e._n++; }],
   [900, function () { const e = lvaNew({ p: "ActionEval", e: "\u{1F3C3}", pr: "prov7", sv: "1238", sn: "Server 3: RTX 3090", stm: false }); lvaDone(e, { inp: 7999, out: 4, pf: 3896, dc: 51, ms: 4889, act: { who: "Aldric", n: "Follow", p: [["target", "Mira Vell"]], why: "" } }); }],
   [1300, function () { const e = lvaNew({ p: "Memory", e: "\u{1F9E0}", pr: "prov10", sv: "1237", sn: "Server 2: RTX 5090", stm: false }); lvaDone(e, { inp: 6120, out: 212, pf: 3710, dc: 120, ms: 2272 }); }],
-  [1600, function () { LVA.e.ln.b.st = "done"; LVA.e._n++; LVA.recs = LVA.recs.slice(-9); }]];
+  [1600, function () { LVA.e.ln.b.st = "done"; LVA.e._n++; LVA.recs = LVA.recs.slice(-8); }]];
 function lvaDraw(f, sp, anim, now) {
   const keep = LV.set, base = keep || lvSet();
   LVA.sp = sp; LV.set = Object.assign({}, base, { lens: "all", split: false, raw: false, opt: Object.assign({}, base.opt, { stamps: true, text: true, speed: true, thoughts: true, actions: true, targets: true, anim: anim }) });
   try {
     const ids = new Set(LVA.recs.map(function (e) { return e.id; }));
-    f.m.forEach(function (o, id) { if (!ids.has(id)) { f.el.scrollTop -= o.n.offsetHeight + 9; o.n.remove(); f.m.delete(id); f.sh = f.el.scrollHeight; } });
+    // ITEM 11: what falls off above takes its height out of the scroll, so that the newest stays where it stands and the next one still counts as new
+    const tall = f.el.scrollHeight;
+    f.m.forEach(function (o, id) { if (!ids.has(id)) { o.n.remove(); f.m.delete(id); } });
+    const cut = f.first ? 0 : tall - f.el.scrollHeight;
+    if (cut) { f.sh -= cut; f.g = (f.g || 0) - cut; f.el.scrollTop -= cut; }
     LVA.recs.forEach(function (e) {
       let o = f.m.get(e.id); const fresh = !o;
       if (fresh) { o = { n: document.createElement("div"), v: -1, nx: 0 }; f.m.set(e.id, o); f.el.append(o.n); }
