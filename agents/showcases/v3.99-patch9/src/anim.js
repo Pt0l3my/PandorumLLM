@@ -12,8 +12,9 @@ function lvaInstant() { return !!((state && state.settings) || {}).lvAnimInstant
 function lvaVal(k) { const r = document.querySelector('#lvanim input[data-k="' + k + '"]'); return r ? LVA_STOPS[parseInt(r.value, 10)] : lvaPct(k); }
 // Instant animation as the card shows it: the preview's right side goes by it, the setting only once OK is pressed
 function lvaInstVal() { const c = document.querySelector('#lvanim input[data-act="lvaInstant"]'); return c ? c.checked : lvaInstant(); }
-// OUT OF SMOKE (the owner, 23 Dec 15:46): what appears for the first time - a box, a row in one - stands distorted and blurred in smoke for the first
-// half of its fade, then clear. What changes into something else only fades over, as before. One filter each while it lasts, from a small store of
+// OUT OF SMOKE (the owner, 23 Dec 15:46 and 16:08): a box that appears stands distorted and blurred in smoke for the first half of its fade, then clear;
+// a row that appears in one is distorted and blurred the same way, without smoke. Neither leaves its own area: what stands around it is being read.
+// What changes into something else only fades over, as before. One filter each while it lasts, from a small store of
 // them; with none left, or in an instant, there is the plain fade
 const LVS = { free: [], on: new Set(), n: 0, cost: 0 };
 function lvSmokeKit() {
@@ -22,7 +23,7 @@ function lvSmokeKit() {
   const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
   s.setAttribute("width", "0"); s.setAttribute("height", "0"); s.setAttribute("aria-hidden", "true"); s.style.position = "absolute";
   let h = "";
-  for (let i = 0; i < LVS.n; i++) h += '<filter id="lvsm' + i + '" x="-4%" y="-35%" width="108%" height="170%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.011 0.034" numOctaves="2" seed="' + (i * 7 + 3)
+  for (let i = 0; i < LVS.n; i++) h += '<filter id="lvsm' + i + '" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.011 0.034" numOctaves="2" seed="' + (i * 7 + 3)
     + '" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="0" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation="0"/></filter>';
   s.innerHTML = h; document.body.append(s);
   for (let i = 0; i < LVS.n; i++) { const f = s.children[i]; LVS.free.push({ id: "lvsm" + i, t: f.children[0], d: f.children[1], b: f.children[2] }); }
@@ -45,28 +46,31 @@ function lvSmokeStep(now) {
     const p = (now - x.t0) / x.half;                       // 0 to 1 over the fade's first half
     if (p >= 1 || !x.n.isConnected) { LVS.on.delete(x); LVS.free.push(x.f); x.a.cancel(); return; }
     const q = Math.max(0, p), k = Math.pow(1 - q * q, 1.25);      // thick for most of it, then it clears
-    x.f.d.setAttribute("scale", (x.box ? 74 : 46) * k); x.f.b.setAttribute("stdDeviation", (x.box ? 7 : 4.5) * k);
+    x.f.d.setAttribute("scale", x.warp * k); x.f.b.setAttribute("stdDeviation", x.blur * k);
   });
   if (LVS.on.size) requestAnimationFrame(lvSmokeStep);
 }
 function lvSmoke(n, dur, box) {
   lvSmokeKit();
   const f = LVS.free.pop(); if (!f) return false;
-  const go = !LVS.on.size, half = dur / 2;
-  n.dataset.smk = box ? "b" : "r";
-  LVS.on.add({ n: n, f: f, t0: performance.now(), half: half, box: box, a: n.animate([{ filter: "url(#" + f.id + ")" }, { filter: "url(#" + f.id + ")" }], { duration: half + 400 }) });
-  f.d.setAttribute("scale", box ? 74 : 46); f.b.setAttribute("stdDeviation", box ? 7 : 4.5);
-  // the smoke stands over it, drifts up and is gone a little after the form is clear; under it a shadow that goes with it
-  const sm = n.animate([{ opacity: .6, transform: "translate(-2%, 9px) scale(1.02, .92)" }, { opacity: 1, offset: .22 }, { opacity: .62, offset: .5 }, { opacity: .16, offset: .74 }, { opacity: 0, transform: "translate(2.5%, -13px) scale(1.06, 1.18)" }], { duration: dur * .95, pseudoElement: "::after" });
-  n.animate([{ boxShadow: "0 0 34px 13px rgba(0,0,0,.95)" }, { boxShadow: "0 0 30px 9px rgba(0,0,0,.9)", offset: .5 }, {}], { duration: dur });
-  sm.onfinish = function () { delete n.dataset.smk; };
+  const go = !LVS.on.size, half = dur / 2, h = n.offsetHeight || 40, warp = Math.min(box ? 74 : 34, h * (box ? 1.1 : .9)), blur = box ? 7 : 4, r = getComputedStyle(n).borderTopLeftRadius;
+  LVS.on.add({ n: n, f: f, t0: performance.now(), half: half, warp: warp, blur: blur, a: n.animate([{ filter: "url(#" + f.id + ")" }, { filter: "url(#" + f.id + ")" }], { duration: half + 400 }) });
+  f.d.setAttribute("scale", warp); f.b.setAttribute("stdDeviation", blur);
+  // cut at its own edge, corners too, until it is clear; then the cut goes out to where its shadow ends
+  n.animate([{ clipPath: "inset(0 round " + r + ")" }, { clipPath: "inset(0 round " + r + ")", offset: .5 }, { clipPath: "inset(-18px round " + r + ")" }], { duration: dur });
+  if (box) {                                               // the smoke lies in the box and drifts there
+    n.dataset.smk = "";
+    const sm = n.animate([{ opacity: .6, maskPosition: "0 14px" }, { opacity: 1, offset: .22 }, { opacity: .62, offset: .5 }, { opacity: .16, offset: .74 }, { opacity: 0, maskPosition: "26px -22px" }], { duration: dur * .95, pseudoElement: "::after" });
+    sm.onfinish = function () { delete n.dataset.smk; };
+  }
   if (go) requestAnimationFrame(lvSmokeStep);
   return true;
 }
 lvFade = function (n, from, to, box) {
   if (!lvSet().opt.anim) return null;
   const sp = LVA.sp || LVA_KEYS.map(function (x) { return lvaPct(x[0]); }), dur = LV_FADE * 100 / sp[box ? 0 : 1];
-  if (to === 1 && (box || /^lv-(ch|bod|pic)\b/.test(n.className)) && lvSmoke(n, dur, !!box))
+  if (to === 1 && !box && n.className === "lv-bod") { [].forEach.call(n.children, function (c) { lvFade(c, 0, 1); }); return null; }      // a box's first rows: each for itself
+  if (to === 1 && (box || /^lv-(ch|pic)\b/.test(n.className)) && lvSmoke(n, dur, !!box))
     return n.animate([{ opacity: 0 }, { opacity: .85, offset: .34 }, { opacity: 1 }], { duration: dur });       // up early, so that the smoke is seen
   return n.animate([{ opacity: from }, { opacity: to }], { duration: dur, easing: "ease-in-out" });
 };

@@ -26,8 +26,7 @@
   .lvp { padding:0; overflow:hidden; }
   .lvp .lv-feed { height:336px; margin:0; padding:16px 14px 8px; overflow:hidden; }
   #soundbar, #cornernotes { display:none !important; }
-  /* the smoke over what appears */
-  [data-smk] { position:relative; }
-  [data-smk]::after { --e:22px; content:""; position:absolute; inset:-20px -12px; pointer-events:none; z-index:2; opacity:0; background:linear-gradient(180deg, color-mix(in srgb, var(--c, #8a94a3) 30%, #858e9b), #434a54);
-         mask-image:var(--lvsmoke), linear-gradient(90deg, transparent, #000 26px, #000 calc(100% - 26px), transparent), linear-gradient(180deg, transparent, #000 var(--e), #000 calc(100% - var(--e)), transparent); mask-size:420px 150px, auto, auto; mask-composite:intersect; }
-  [data-smk="r"]::after { --e:11px; inset:-10px -8px; background:linear-gradient(180deg, #7d8692, #40464f); }
+  /* the smoke in a box that appears: never past its edge */
+  .lv-rec[data-smk] { position:relative; }
+  .lv-rec[data-smk]::after { content:""; position:absolute; inset:0; border-radius:inherit; pointer-events:none; z-index:2; opacity:0; background:linear-gradient(180deg, color-mix(in srgb, var(--c, #8a94a3) 30%, #858e9b), #434a54);
+         mask-image:var(--lvsmoke); mask-size:420px 150px; }
