@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-23 02:55 UTC.
+Updated 2026-12-23 04:29 UTC.
 
 ## Versions
 
@@ -26,9 +26,10 @@ Updated 2026-12-23 02:55 UTC.
   the plugin, its author, its providers with port and server, its pages (each in a new tab, fixed addresses in the panel's table, from the hub's manifests). A client's page is framed with `allow-scripts` alone, so a
   new tab needs `allow-popups allow-popups-to-escape-sandbox` there; the pop-up must close on `pointerdown` (a provider's box stops `mousedown`). Drawn. Read in the mods' repositories (23:04): eight plugins name their entries in a file of their own, under `variants` - `external/<id>/settings/<Name>.yaml`, or
   `config/plugins/<Name>/manifest.yaml` for SeverActions and Familiarity - and every name found matches the panel's table.
-- **Approved:** patch7 items 1-3 (23 Dec 02:31, 02:41; approved 02:54, Repeat Watch and JEV Diagnostics in the guide too): room between titles and menus, one title on the pages of the panel's own features, a Panel Features Guide ([plans/v3.99-patch7.md](plans/v3.99-patch7.md)). Written and measured on a scratch copy of patch6, shown to the owner; not started.
 - **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
-- **Latest built and delivered:** v3.99 Beta patch6 (`v3.99-p6 Beta`, 22 Dec 23:48 - 23 Dec 02:19; [plans/v3.99-patch6.md](plans/v3.99-patch6.md), Build at its end) - all 22 items, a **full pack** (item 9 changes the three start scripts):
+- **Latest built and delivered:** v3.99 Beta patch7 (`v3.99-p7 Beta`, 23 Dec 03:27 - 04:29; [plans/v3.99-patch7.md](plans/v3.99-patch7.md), Build at its end) - room between titles and menus, one title on the pages of the panel's own features, the Panel Features Guide with six subtabs. `fleet-panel.py` alone, on patch6:
+  `PandorumLLM-v3_99-Beta-patch7-update.zip` `a66d3448be98c1b3db985dad66bf5cb980c5c7019091d53f0a2bae332b673c07`, `fleet-panel.py` `c55c89d063f094e7a441977282d9a0c624cd3df204f33628ca87f1b534416064`. Gated. Not on main, no tag, no public release.
+- **Built before it:** v3.99 Beta patch6 (`v3.99-p6 Beta`, 22 Dec 23:48 - 23 Dec 02:19; [plans/v3.99-patch6.md](plans/v3.99-patch6.md), Build at its end) - all 22 items, a **full pack** (item 9 changes the three start scripts):
   `PandorumLLM-v3_99-Beta-patch6.zip` `79f931082a1141a58ecc6907d4af87984151bf881d225b807fac144c30d5a425`, repo zip `f785d3989b654e7a779da376397221834cdf364ef24e5cc47d6414ce046bbbd0`, `fleet-panel.py` `a5b861a2d839269f8a045a3f6d6e911c0aa30ca822d69a7af2faa13750976f00`. Gated. Not on main, no tag, no public release.
   **`code/fleet-panel.py` is still patch5's:** patch6's holds a title of the private sweep list; the owner is asked whether that file may stand here. Waits for his test: the three start scripts on his PC (before anyone else gets the pack), Component Placement with real models, Read plugins on his modlist.
 - **Built before it:** v3.99 Beta patch5 (`v3.99-p5 Beta`, 22 Dec 09:18-10:52; [plans/v3.99-patch5.md](plans/v3.99-patch5.md), Build at its end) - all ten items; `fleet-panel.py` alone, as
@@ -46,7 +47,7 @@ Updated 2026-12-23 02:55 UTC.
   pack (`agents/pack-need.py`; WORKFLOW, section 3); full packs for those and for public releases. The last full pack is v3.99 Beta (`main`); patch3 differs from it
   in the panel and texts alone, so the .py was enough. The .py goes out as a zip with a name of its own (04:42; `agents/pack-py.py`):
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
-- **Open plan:** none. patch6 is built; nothing is recorded for a patch7.
+- **Open plan:** none. patch7 is built; nothing is recorded for a patch8.
 - **Gemma 4 26B A4B on Basalt-Ampere, RTX 3090: runs right** (his logs of 22 Dec 15:24). Three small faults of patch5 found in them - the speed read sent to a decision model, Verify's false "differs" for the panel's Python, a kept setting's
   words: [plans/v3.99-patch5.md](plans/v3.99-patch5.md), at its end. Four more from his other PC's logs (18:06): Verify across two drives, the Quality check's figures not in the logs and only for the pack just built, Draft window's default. All are items of patch6 now.
 - **Dropped by the owner (22 Dec 23:48, "don't need those"):** the hotfix of the public v3.99 Beta for two of patch4's faults, the line on Basalt-Ampere's room and the install paragraph in the public notes, the feature request to Basalt. Not to be offered again.
