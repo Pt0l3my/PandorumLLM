@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-23 14:05 UTC.
+Updated 2026-12-23 14:59 UTC.
 
 ## Versions
 
@@ -55,7 +55,7 @@ Updated 2026-12-23 14:05 UTC.
   pack (`agents/pack-need.py`; WORKFLOW, section 3); full packs for those and for public releases. The last full pack is v3.99 Beta (`main`); patch3 differs from it
   in the panel and texts alone, so the .py was enough. The .py goes out as a zip with a name of its own (04:42; `agents/pack-py.py`):
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
-- **Open plan:** [plans/v3.99-patch9.md](plans/v3.99-patch9.md), not started. Item 1 (the updater's drop box goes while and after an update) asked for 23 Dec 13:57; item 2 (the page never hears the update helper's record: 404 since the door takes a POST alone, so a failed update reads "no panel answered") waits for the owner's yes. Item 3 (the Live View timeline's row Voices is called Audio) asked for 14:04.
+- **Open plan:** [plans/v3.99-patch9.md](plans/v3.99-patch9.md), not started. Item 1 (the updater's drop box goes while and after an update) asked for 23 Dec 13:57; item 2 (the page never hears the update helper's record: 404 since the door takes a POST alone, so a failed update reads "no panel answered") waits for the owner's yes. Item 3 (the Live View timeline's row Voices is called Audio) asked for 14:04. Items 4-6, the Live View after his first session with it (14:49): the arrows over Full window, every note as a box (121 of 241 kinds are plain text, 15 never arrive: `reports/Live View - every note of the terminals (2026-12-23).md`), the columns; 5 and 6 are drawn in the showcase and wait for his yes.
 - **Gemma 4 26B A4B on Basalt-Ampere, RTX 3090: runs right** (his logs of 22 Dec 15:24). Three small faults of patch5 found in them - the speed read sent to a decision model, Verify's false "differs" for the panel's Python, a kept setting's
   words: [plans/v3.99-patch5.md](plans/v3.99-patch5.md), at its end. Four more from his other PC's logs (18:06): Verify across two drives, the Quality check's figures not in the logs and only for the pack just built, Draft window's default. All are items of patch6 now.
 - **Dropped by the owner (22 Dec 23:48, "don't need those"):** the hotfix of the public v3.99 Beta for two of patch4's faults, the line on Basalt-Ampere's room and the install paragraph in the public notes, the feature request to Basalt. Not to be offered again.
