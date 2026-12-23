@@ -64,7 +64,7 @@ The owner: "done another short session, look for issues and check how panel sour
 No request failed, none was stopped for RAM. Three were cut off by SkyrimNet. Voice 4.1 times as fast as it plays in the middle, no line waited over half a second for the engine.
 Lip sync: 3,567 calls, 4 to 5 ms on average, 95 of 100 under 18.2 ms, no failure.
 
-## Proposed for patch10 (not recorded, asked 23 Dec)
+## Proposed for patch10 (approved by the owner 23 Dec 23:43: items 10 to 14)
 
 - **Item 9 widened:** the companion's case with it; a sample on record is never overwritten by a name given by time alone.
 - **10. Scene Reactions:** say what place, person and event mean, event first; a hint only while its line's three minutes last, for On Their Mind too.
