@@ -7,7 +7,7 @@ step with the server card both ways. 20:20: "also allow them to be dragged and d
 LLM box)".
 
 Read in source, not run: llama.cpp main `107750a` (22 Dec), Basalt main `4927d6f` (22 Dec) and Basalt-Ampere v0.10.0-ampere.1, audio.cpp main `488cdc6f` (21 Dec).
-Working drawing: "Model components showcase" (`showcases/model-components/`). Recorded as v3.99 patch6's items 10-17 (22 Dec 22:39); not built.
+Working drawing: "Model components showcase" (`showcases/model-components/`). Recorded as v3.99 patch6's items 10-17 (22 Dec 22:39); built 23 Dec ([plan](../plans/v3.99-patch6.md), Build).
 
 ## Words
 
@@ -55,8 +55,8 @@ Working drawing: "Model components showcase" (`showcases/model-components/`). Re
 
 | Server | Component | Server's card | Another card | CPU + RAM | SSD | Setting |
 | --- | --- | --- | --- | --- | --- | --- |
-| TTS | Experts: Drama 3, ZONOS 2 and 3, Ming3, others | yes | no | by layer | yes | `disk_experts`, `cpu_expert_layers` (TTS Parameters) |
-| TTS | Codec: Drama 3, Irodori | default | no | yes | no | `codec_backend` (TTS Parameters) |
+| TTS | Experts: Drama 3, ZONOS 2 and 3 | yes | no | by layer | yes | `disk_experts`, `cpu_expert_layers` (TTS Parameters) |
+| TTS | Codec: Drama 3 | default | no | yes | no | `codec_backend` (TTS Parameters) |
 | TTS | Voice encoder: ZONOS 2 and 3 | yes | no | default | no | `encoder_backend` (TTS Parameters) |
 | TTS | Every other part: backbone, all of Higgs | default | no | no | no | with the server, in Live Network |
 | TTS | Transcription, Voice Cleaner, Sample Cleaner, Voice Check | default | yes, of the same build | in a small server of its own | no | `asrGpuId`, `lineCleanGpuId`, `cleanGpuId`, `checkGpuId` |
@@ -194,3 +194,9 @@ panel means servers, providers and ports.
 - Which cards one llama.cpp server can span when they need different builds; Tensor Parallelism's own check applies.
 - Several cards in one Basalt server (`gpu-mode`) is a larger piece and is left out here.
 - Updates from the released v3.99 Beta: new fields start at today's behaviour, so nothing changes until one is set.
+
+## Corrected at the build (23 Dec)
+
+- The table of audio servers had named Ming3 and others for expert placement and Irodori for the codec's: audio.cpp's specs give those options to neither, and Irodori is not one of the panel's TTS.
+- The prompt cache and Basalt's idle conversations are off until they are switched on.
+- Too little room is a warning, not a lock.

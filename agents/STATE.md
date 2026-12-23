@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-22 23:43 UTC.
+Updated 2026-12-23 02:19 UTC.
 
 ## Versions
 
@@ -27,7 +27,10 @@ Updated 2026-12-22 23:43 UTC.
   new tab needs `allow-popups allow-popups-to-escape-sandbox` there; the pop-up must close on `pointerdown` (a provider's box stops `mousedown`). Drawn. Read in the mods' repositories (23:04): eight plugins name their entries in a file of their own, under `variants` - `external/<id>/settings/<Name>.yaml`, or
   `config/plugins/<Name>/manifest.yaml` for SeverActions and Familiarity - and every name found matches the panel's table.
 - **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
-- **Latest built and delivered:** v3.99 Beta patch5 (`v3.99-p5 Beta`, 22 Dec 09:18-10:52; [plans/v3.99-patch5.md](plans/v3.99-patch5.md), Build at its end) - all ten items; `fleet-panel.py` alone, as
+- **Latest built and delivered:** v3.99 Beta patch6 (`v3.99-p6 Beta`, 22 Dec 23:48 - 23 Dec 02:19; [plans/v3.99-patch6.md](plans/v3.99-patch6.md), Build at its end) - all 22 items, a **full pack** (item 9 changes the three start scripts):
+  `PandorumLLM-v3_99-Beta-patch6.zip` `79f931082a1141a58ecc6907d4af87984151bf881d225b807fac144c30d5a425`, repo zip `f785d3989b654e7a779da376397221834cdf364ef24e5cc47d6414ce046bbbd0`, `fleet-panel.py` `a5b861a2d839269f8a045a3f6d6e911c0aa30ca822d69a7af2faa13750976f00`. Gated. Not on main, no tag, no public release.
+  **`code/fleet-panel.py` is still patch5's:** patch6's holds a title of the private sweep list; the owner is asked whether that file may stand here. Waits for his test: the three start scripts on his PC (before anyone else gets the pack), Component Placement with real models, Read plugins on his modlist.
+- **Built before it:** v3.99 Beta patch5 (`v3.99-p5 Beta`, 22 Dec 09:18-10:52; [plans/v3.99-patch5.md](plans/v3.99-patch5.md), Build at its end) - all ten items; `fleet-panel.py` alone, as
   `PandorumLLM-v3_99-Beta-patch5-update.zip`. sha256 `f1d2892e2c57d4630382cdd4a20a66a70838d58c70b6332a5905bf9bc73a7af2`, at [`code/fleet-panel.py`](../code/fleet-panel.py). Gated. Not on main, no tag, no public release. Waits for his
   test: Launch All's order with his RAM, the graph at his window's size, Verify of the panel's Python, Remote Access on his second PC.
 - **Built before it:** v3.99 Beta patch4 (`v3.99-p4 Beta`, 22 Dec 06:48-08:08; [plans/v3.99-patch4.md](plans/v3.99-patch4.md), Build at its end) - all eleven items but
@@ -42,16 +45,14 @@ Updated 2026-12-22 23:43 UTC.
   pack (`agents/pack-need.py`; WORKFLOW, section 3); full packs for those and for public releases. The last full pack is v3.99 Beta (`main`); patch3 differs from it
   in the panel and texts alone, so the .py was enough. The .py goes out as a zip with a name of its own (04:42; `agents/pack-py.py`):
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
-- **Open plan:** [plans/v3.99-patch6.md](plans/v3.99-patch6.md) - twenty-two items, all approved (1-9 by 22 Dec 19:26, 10-17 at 22:39: Live Network's links, colours, titles, Component Placement; 18-21 at 23:10: the plugins' names and pages, the Provider page by plugin, new plugins read; 22 at 23:43: the panel's other lines and trees); the ninth is the three start scripts, so a full pack. Not to be built before the owner says so; item 2's button and item 20's page get a drawing first.
+- **Open plan:** none. patch6 is built; nothing is recorded for a patch7.
 - **Gemma 4 26B A4B on Basalt-Ampere, RTX 3090: runs right** (his logs of 22 Dec 15:24). Three small faults of patch5 found in them - the speed read sent to a decision model, Verify's false "differs" for the panel's Python, a kept setting's
   words: [plans/v3.99-patch5.md](plans/v3.99-patch5.md), at its end. Four more from his other PC's logs (18:06): Verify across two drives, the Quality check's figures not in the logs and only for the pack just built, Draft window's default. All are items of patch6 now.
-- **Offered, open:** a hotfix of the public v3.99 Beta for two of patch4's faults: no voice in SkyrimNet from a folder with a space in its path (item 9), the GGUF -> Basalt tab's stop (item 11). ExLlamaV3
-  as a third engine: not taken (06:42).
-- **Open:** a line in the public v3.99 notes about Basalt-Ampere's smaller free room (offered 22 Dec 02:00, not answered); a log set with Server 1 at 2,400 MiB of
-  checkpoints; a session with the Voice Cleaner on and off at +25%.
+- **Dropped by the owner (22 Dec 23:48, "don't need those"):** the hotfix of the public v3.99 Beta for two of patch4's faults, the line on Basalt-Ampere's room and the install paragraph in the public notes, the feature request to Basalt. Not to be offered again.
+- **His tests, another time (23:48):** a log set with Server 1 at 2,400 MiB of checkpoints, a session with the Voice Cleaner on and off at +25%. The speed of the packs he just built: not wanted.
 - **Public:** v3.99 Beta (tag `v3.99-beta` at `5d8004f`, moved by the owner 14:50; the GitHub release, latest, carries rebuild
   2's zip `3b91dc41…8340a4` and its sha256 file, checked 14:53). Its notes' install paragraph still says "Install into a new
-  folder" - the owner to replace it with the in-place line. `main` = `5d8004f`, the repo zip's tree byte for byte. v3.98
+  folder", left so by the owner (23:48). `main` = `5d8004f`, the repo zip's tree byte for byte. v3.98
   Beta was never released publicly.
 - **The public release's build:** v3.99 Beta, rebuild 2 (21 Dec 14:24-14:42; [plans/v3.99-patch1.md](plans/v3.99-patch1.md), Rebuild 2):
   every update updates in place, v3.97's included (`beside_install` gone from `update-helper.py`); each card's launcher is
