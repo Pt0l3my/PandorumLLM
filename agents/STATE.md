@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-23 21:35 UTC.
+Updated 2026-12-23 21:55 UTC.
 
 ## Versions
 
@@ -34,7 +34,7 @@ Updated 2026-12-23 21:35 UTC.
 - **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
 - **Latest built and delivered:** v3.99 Beta patch9 (`v3.99-p9 Beta`, 23 Dec 17:02 - 20:45; [plans/v3.99-patch9.md](plans/v3.99-patch9.md), Build at its end) - all nineteen items: a CPU switch for every audio model, every Live View note a box, 250 a tab and Global, Live View Animation, the updater's record, Live Network's areas and link ends, the Sample Cleaner's own menu, the Audio pages' tooltips, motion at the screen's rate, the converter's tested packages. `fleet-panel.py` alone, on patch6 to patch8:
   `PandorumLLM-v3_99-Beta-patch9-update.zip` `c748b1639179991875d563c80414121b593bf26d7380a3b4887a67fe6f86632c`, `fleet-panel.py` `3a9644f1ff1dbc89c5294cbe98093f071e29aab5de50a128b31aae5ad5db7b2c`. Gated. Not on main, no tag, no public release.
-  Waits for his test: audio models on the CPU with the real audio.cpp, an update with the audio servers running, the converter's Python (Hub > Converter > Python), the timeline on his screen (his log says 60 Hz).
+  The owner installed it 23 Dec 21:10. Waits for his test: audio models on the CPU with the real audio.cpp, an update with the audio servers running, the converter's Python (Hub > Converter > Python), the timeline on his screen (his log says 60 Hz).
 - **Known in the public v3.99 Beta:** updating llama.cpp's converter swaps two of the panel's tested packages for older ones that do not import on Python 3.14 or 3.15. The Python in place stays and works; a first install of it fails there. Mended in patch9 item 19.
 - **Built before it:** v3.99 Beta patch8 (`v3.99-p8 Beta`, 23 Dec 08:31 - 11:02; [plans/v3.99-patch8.md](plans/v3.99-patch8.md), Build at its end) - all nine items: Live View, the panel's own font, the guides' linked boxes, the link lines, Basalt's own plan in the allocator, the four points of the Basalt 0.11.0 review. `fleet-panel.py` alone, on patch6 or patch7:
   `PandorumLLM-v3_99-Beta-patch8-update.zip` `210308bc72039c5e575799663267d336d785514204cf5e3f14668c21f803a9b1`, `fleet-panel.py` `892a131f92ca724d87a825b938eb5d6b872d84600d243b76c5004612617c8c10`. Gated. Not on main, no tag, no public release.
