@@ -2,14 +2,73 @@
 const LVA_KEYS = [
   ["lvAnimBox", "Text box", "A box arriving in the Live View - its fade in - and the feed's scroll following it"],
   ["lvAnimRows", "Text box contents", "What arrives in a box already drawn, and what changes in one: a spoken line, a speed, a status going over into the next"]];
+// 25 to 500 % (the owner, 23 Dec 15:46), in stops: closer together where a step is felt more, 100 % near the middle of the track
+const LVA_STOPS = [25, 30, 40, 50, 60, 70, 80, 90, 100, 125, 150, 175, 200, 250, 300, 350, 400, 450, 500];
+const LVA_RNG = { lo: 0, hi: LVA_STOPS.length - 1, def: LVA_STOPS.indexOf(100), fmt: function (i) { return LVA_STOPS[i] + "%"; } };
+function lvaStop(v) { let at = 0; LVA_STOPS.forEach(function (s, i) { if (Math.abs(s - v) < Math.abs(LVA_STOPS[at] - v)) at = i; }); return at; }
 const LVA = { t: 0, step: 0, at: 0, id: 0, recs: [], f: [], sp: null };
-function lvaPct(k) { const v = parseInt(((state && state.settings) || {})[k], 10); return v >= 50 && v <= 200 ? v : 100; }
+function lvaPct(k) { const v = parseInt(((state && state.settings) || {})[k], 10); return v >= 25 && v <= 500 ? v : 100; }
 function lvaInstant() { return !!((state && state.settings) || {}).lvAnimInstant; }
-function lvaVal(k) { const r = document.querySelector('#lvanim input[data-k="' + k + '"]'); return r ? parseInt(r.value, 10) : lvaPct(k); }
+function lvaVal(k) { const r = document.querySelector('#lvanim input[data-k="' + k + '"]'); return r ? LVA_STOPS[parseInt(r.value, 10)] : lvaPct(k); }
+// Instant animation as the card shows it: the preview's right side goes by it, the setting only once OK is pressed
+function lvaInstVal() { const c = document.querySelector('#lvanim input[data-act="lvaInstant"]'); return c ? c.checked : lvaInstant(); }
+// OUT OF SMOKE (the owner, 23 Dec 15:46): what appears for the first time - a box, a row in one - stands distorted and blurred in smoke for the first
+// half of its fade, then clear. What changes into something else only fades over, as before. One filter each while it lasts, from a small store of
+// them; with none left, or in an instant, there is the plain fade
+const LVS = { free: [], on: new Set(), n: 0, cost: 0 };
+function lvSmokeKit() {
+  if (LVS.n) return;
+  LVS.n = 8;
+  const NS = "http://www.w3.org/2000/svg", s = document.createElementNS(NS, "svg");
+  s.setAttribute("width", "0"); s.setAttribute("height", "0"); s.setAttribute("aria-hidden", "true"); s.style.position = "absolute";
+  let h = "";
+  for (let i = 0; i < LVS.n; i++) h += '<filter id="lvsm' + i + '" x="-4%" y="-35%" width="108%" height="170%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.011 0.034" numOctaves="2" seed="' + (i * 7 + 3)
+    + '" result="t"/><feDisplacementMap in="SourceGraphic" in2="t" scale="0" xChannelSelector="R" yChannelSelector="G" result="d"/><feGaussianBlur in="d" stdDeviation="0"/></filter>';
+  s.innerHTML = h; document.body.append(s);
+  for (let i = 0; i < LVS.n; i++) { const f = s.children[i]; LVS.free.push({ id: "lvsm" + i, t: f.children[0], d: f.children[1], b: f.children[2] }); }
+  // the smoke itself: soft noise, drawn once, laid over the box as a mask
+  const W = 420, H = 150, c = document.createElement("canvas"), g = c.getContext("2d"), im = g.createImageData(W, H), lat = [];
+  c.width = W; c.height = H;
+  for (let o = 0; o < 4; o++) { const a = []; for (let i = 0; i < 64 * 64; i++) a.push(Math.random()); lat.push(a); }
+  const sm = function (x) { return x * x * (3 - 2 * x); };
+  const at = function (o, x, y, px) { const xi = Math.floor(x), yi = Math.floor(y), fx = sm(x - xi), fy = sm(y - yi), v = function (a, b) { return lat[o][(b % (px / 2)) * 64 + a % px]; }; return (v(xi, yi) * (1 - fx) + v(xi + 1, yi) * fx) * (1 - fy) + (v(xi, yi + 1) * (1 - fx) + v(xi + 1, yi + 1) * fx) * fy; };
+  const fbm = function (o0, x, y, px, n) { let v = 0, a = .5; for (let o = 0; o < n; o++) { v += a * at((o0 + o) % 4, x * px, y * px / 2, px); a /= 2; px *= 2; } return v; };
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {                    // bent by itself, so that it hangs in wisps and not in lumps
+    const X = x / W + 1, Y = y / H + 1, wx = fbm(1, X, Y, 4, 3) - .45, wy = fbm(2, X, Y, 4, 3) - .45, v = fbm(0, X + .55 * wx, Y + 1.3 * wy, 6, 4);
+    im.data[(y * W + x) * 4 + 3] = Math.round(255 * sm(Math.max(0, Math.min(1, (v - .3) * 2.5))));
+  }
+  g.putImageData(im, 0, 0);
+  document.documentElement.style.setProperty("--lvsmoke", "url(" + c.toDataURL() + ")");
+}
+function lvSmokeStep(now) {
+  LVS.on.forEach(function (x) {
+    const p = (now - x.t0) / x.half;                       // 0 to 1 over the fade's first half
+    if (p >= 1 || !x.n.isConnected) { LVS.on.delete(x); LVS.free.push(x.f); x.a.cancel(); return; }
+    const q = Math.max(0, p), k = Math.pow(1 - q * q, 1.25);      // thick for most of it, then it clears
+    x.f.d.setAttribute("scale", (x.box ? 74 : 46) * k); x.f.b.setAttribute("stdDeviation", (x.box ? 7 : 4.5) * k);
+  });
+  if (LVS.on.size) requestAnimationFrame(lvSmokeStep);
+}
+function lvSmoke(n, dur, box) {
+  lvSmokeKit();
+  const f = LVS.free.pop(); if (!f) return false;
+  const go = !LVS.on.size, half = dur / 2;
+  n.dataset.smk = box ? "b" : "r";
+  LVS.on.add({ n: n, f: f, t0: performance.now(), half: half, box: box, a: n.animate([{ filter: "url(#" + f.id + ")" }, { filter: "url(#" + f.id + ")" }], { duration: half + 400 }) });
+  f.d.setAttribute("scale", box ? 74 : 46); f.b.setAttribute("stdDeviation", box ? 7 : 4.5);
+  // the smoke stands over it, drifts up and is gone a little after the form is clear; under it a shadow that goes with it
+  const sm = n.animate([{ opacity: .6, transform: "translate(-2%, 9px) scale(1.02, .92)" }, { opacity: 1, offset: .22 }, { opacity: .62, offset: .5 }, { opacity: .16, offset: .74 }, { opacity: 0, transform: "translate(2.5%, -13px) scale(1.06, 1.18)" }], { duration: dur * .95, pseudoElement: "::after" });
+  n.animate([{ boxShadow: "0 0 34px 13px rgba(0,0,0,.95)" }, { boxShadow: "0 0 30px 9px rgba(0,0,0,.9)", offset: .5 }, {}], { duration: dur });
+  sm.onfinish = function () { delete n.dataset.smk; };
+  if (go) requestAnimationFrame(lvSmokeStep);
+  return true;
+}
 lvFade = function (n, from, to, box) {
   if (!lvSet().opt.anim) return null;
-  const sp = LVA.sp || LVA_KEYS.map(function (x) { return lvaPct(x[0]); });
-  return n.animate([{ opacity: from }, { opacity: to }], { duration: LV_FADE * 100 / sp[box ? 0 : 1], easing: "ease-in-out" });
+  const sp = LVA.sp || LVA_KEYS.map(function (x) { return lvaPct(x[0]); }), dur = LV_FADE * 100 / sp[box ? 0 : 1];
+  if (to === 1 && (box || /^lv-(ch|bod|pic)\b/.test(n.className)) && lvSmoke(n, dur, !!box))
+    return n.animate([{ opacity: 0 }, { opacity: .85, offset: .34 }, { opacity: 1 }], { duration: dur });       // up early, so that the smoke is seen
+  return n.animate([{ opacity: from }, { opacity: to }], { duration: dur, easing: "ease-in-out" });
 };
 lvGlide = function (f) {
   const end = function () { return lvGrid(f.el.scrollHeight - f.el.clientHeight); }, tau = 130 * 100 / (LVA.sp ? LVA.sp[0] : lvaPct("lvAnimBox"));
@@ -30,22 +89,29 @@ lvGlide = function (f) {
 };
 function lvaHtml() {
   return '<div id="lvanim"><div class="tanimctl"><div class="tanimrows">' + LVA_KEYS.map(function (x) {
-      return '<div class="row tanimrow"><span class="tanimlab qmtip" title="' + esc(x[2]) + '">' + esc(x[1]) + '<span class="qm">?</span></span>' + pctSliderRngHtml(x[0], lvaPct(x[0]), 10, "lvaSlide()", "50 % is half the speed, 200 % twice it") + "</div>"; }).join("") + "</div>"
-    + '<span class="row" style="gap:8px"><button class="stop" id="lva-ok" onclick="lvaOk()" disabled title="take the sliders&#39; speeds for the Live View">OK</button><button class="stop" id="lva-reset" onclick="lvaReset()" title="both sliders back to 100 %, the default - OK sets it">Reset</button></span></div>'
-    + '<div class="row" style="gap:10px;align-items:center;margin-top:10px">' + swToggle(lvaInstant(), 'data-act="lvaInstant" title="Boxes and what arrives in them appear at once, with no animation. The same setting as Animations under the Live View&#39;s Options."', 'Instant animation<span class="qm">?</span>') + "</div>"
+      return '<div class="row tanimrow"><span class="tanimlab qmtip" title="' + esc(x[2]) + '">' + esc(x[1]) + '<span class="qm">?</span></span>' + pctSliderRngHtml(x[0], lvaStop(lvaPct(x[0])), 1, "lvaSlide()", "25 % is a quarter of the speed, 500 % five times it", false, LVA_RNG) + "</div>"; }).join("") + "</div>"
+    + '<span class="row" style="gap:8px"><button class="stop" id="lva-ok" onclick="lvaOk()" disabled title="take these for the Live View">OK</button><button class="stop" id="lva-reset" onclick="lvaReset()" title="both sliders back to 100 % and Instant animation off, the default - OK sets it">Reset</button></span></div>'
+    + '<div class="row" style="gap:10px;align-items:center;margin-top:10px">' + swToggle(lvaInstant(), 'data-act="lvaInstant" title="Boxes and what arrives in them appear at once, with no animation. OK sets it. The same setting as Animations under the Live View&#39;s Options."', 'Instant animation<span class="qm">?</span>') + "</div>"
     + '<div class="tanimprev"><div><div class="tanimhd">Current</div><div class="lvp"><div class="lv-feed" id="lva-a"></div></div></div><div><div class="tanimhd" id="lva-hb"></div><div class="lvp"><div class="lv-feed" id="lva-b"></div></div></div></div></div>';
 }
 function lvaSlide() {
-  const inst = lvaInstant(); let diff = false;
-  LVA_KEYS.forEach(function (x) { const v = lvaVal(x[0]), set = lvaPct(x[0]); pctSliderSync("#lvanim", x[0], v, set, inst); if (v !== set) diff = true; });
+  const inst = lvaInstVal(); let diff = inst !== lvaInstant();
+  LVA_KEYS.forEach(function (x) { const v = lvaVal(x[0]), set = lvaPct(x[0]); pctSliderSync("#lvanim", x[0], lvaStop(v), lvaStop(set), inst, false, LVA_RNG); if (v !== set && !inst) diff = true; });
   const hb = $("lva-hb"), ok = $("lva-ok"), rs = $("lva-reset"), rows = document.querySelector("#lvanim .tanimrows");
   if (hb) hb.innerHTML = inst ? "Projected: <b>Instant animation</b>" : "Projected at Text Box <b>" + lvaVal("lvAnimBox") + "%</b>, Content <b>" + lvaVal("lvAnimRows") + "%</b>";
-  if (ok) { ok.disabled = !diff || inst; ok.classList.toggle("tanimdue", diff && !inst); }
-  if (rs) rs.disabled = inst || LVA_KEYS.every(function (x) { return lvaVal(x[0]) === 100; });
+  if (ok) { ok.disabled = !diff; ok.classList.toggle("tanimdue", diff); }
+  if (rs) rs.disabled = !inst && LVA_KEYS.every(function (x) { return lvaVal(x[0]) === 100; });
   if (rows) rows.classList.toggle("tanimoff", inst);
 }
-function lvaReset() { LVA_KEYS.forEach(function (x) { const r = document.querySelector('#lvanim input[data-k="' + x[0] + '"]'); if (r) r.value = "100"; }); lvaSlide(); }
-function lvaOk() { const b = {}; LVA_KEYS.forEach(function (x) { b[x[0]] = lvaVal(x[0]); }); Object.assign(state.settings, b); post("/api/settings", b); lvaSlide(); }
+function lvaReset() {
+  LVA_KEYS.forEach(function (x) { const r = document.querySelector('#lvanim input[data-k="' + x[0] + '"]'); if (r) r.value = String(LVA_RNG.def); });
+  const c = document.querySelector('#lvanim input[data-act="lvaInstant"]'); if (c) c.checked = false;
+  lvaSlide();
+}
+function lvaOk() {
+  const b = { lvAnimInstant: lvaInstVal() }; LVA_KEYS.forEach(function (x) { b[x[0]] = lvaVal(x[0]); });
+  Object.assign(state.settings, b); post("/api/settings", b); if (LV.set) LV.set.opt.anim = !b.lvAnimInstant; lvaSlide();
+}
 // its invented records: a reply sent, answered, its two lines made and played, then a request each of three others - round and round
 function lvaNew(o) { const e = Object.assign({ id: ++LVA.id, k: "req", t: lvNow(), np: 1, st: "sent", stm: true, _n: 1 }, o); LVA.recs.push(e); return e; }
 function lvaDone(e, o) { Object.assign(e, { st: "done", te: lvNow() }, o); e._n++; }
@@ -87,8 +153,8 @@ function lvaTick() {
   if (!LVA.f.length || LVA.f[0].el !== $("lva-a")) { LVA.recs = []; LVA.step = 0; LVA.at = performance.now(); LVA.f = ["lva-a", "lva-b"].map(function (x) { $(x).innerHTML = ""; return { el: $(x), m: new Map(), stick: true, first: true }; }); }
   const n = performance.now();
   if (n - LVA.at >= LVA_STEPS[LVA.step][0]) { LVA_STEPS[LVA.step][1](); LVA.at = n; LVA.step = (LVA.step + 1) % LVA_STEPS.length; }
-  const inst = lvaInstant(), now = lvNow(), get = function (g) { return LVA_KEYS.map(function (x) { return g(x[0]); }); };
-  lvaDraw(LVA.f[0], get(lvaPct), !inst, now); lvaDraw(LVA.f[1], get(lvaVal), !inst, now);
+  const now = lvNow(), get = function (g) { return LVA_KEYS.map(function (x) { return g(x[0]); }); };
+  lvaDraw(LVA.f[0], get(lvaPct), !lvaInstant(), now); lvaDraw(LVA.f[1], get(lvaVal), !lvaInstVal(), now);
   LVA.t = setTimeout(lvaTick, 100);
 }
 const renderCustom0 = renderCustom;
@@ -102,7 +168,7 @@ renderCustom = function () {
 };
 document.addEventListener("change", function (e) {
   const d = e.target && e.target.dataset; if (!d || d.act !== "lvaInstant") return;
-  state.settings.lvAnimInstant = e.target.checked; post("/api/settings", { lvAnimInstant: e.target.checked }); if (LV.set) LV.set.opt.anim = !e.target.checked; lvaSlide();
+  lvaSlide();
 }, true);
 // ---- the drawing's strip
 const DRW = [["TTS", function () { goAudio("tts"); }, function () { return curTab === "audio" && curAsub === "tts"; }, "#dpane-tts #tts-ttsAcppModel"],

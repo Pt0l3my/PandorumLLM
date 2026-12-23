@@ -7,3 +7,5 @@ Items 8 (a CPU switch beside each audio model), 9 (Live View Animation) and 10 (
 `names.json` (words to replace); the pattern is that panel's own folder, turned into a neutral one. The page itself is not kept here (3.7 MB).
 
 Tried in it: the switches on both pages and drops in Live Network, each read back on the other side; five window widths; a line's opacity every 40 ms as it starts and stops playing.
+
+Since 15:51: 25 to 500 %, the smoke (`lvSmoke` and `lvSmokeKit` in `src/anim.js`), Instant animation on the right alone until OK. Tried: the fade held at eight moments, which side moves in each state, the time a frame takes, every filter given back.
