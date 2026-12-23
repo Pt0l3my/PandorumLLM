@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-23 05:11 UTC.
+Updated 2026-12-23 05:23 UTC.
 
 ## Versions
 
@@ -15,7 +15,7 @@ Updated 2026-12-23 05:11 UTC.
   with MXFP4 experts is still refused, and prompts may use the VRAM reserve (patch3 items 21, 22): install it after patch3. Report:
   `reports/Basalt-Ampere v0.10.0-ampere.1 - release review (2026-12-22).md`.
 - **Basalt:** v0.11.0 reviewed (`14a54d72`, 23 Dec): runs with patch7. Four things do not fit yet - its page can write the card's config file and the panel's LAN ports pass that on; RAM is
-  sized by free RAM or free commit, the smaller; a draft window over 32 stops a Qwen4 start; Muse Glimmer 1.5's 8-bit and STQ packs need it. Approved 23 Dec 05:07 as items 1-4 of [plans/v3.99-patch8.md](plans/v3.99-patch8.md), not started; item 5, Basalt's own fit check in the card's memory report, is wanted and its place waits for his word. Report:
+  sized by free RAM or free commit, the smaller; a draft window over 32 stops a Qwen4 start; Muse Glimmer 1.5's 8-bit and STQ packs need it. Approved 23 Dec 05:07 as items 1-4 of [plans/v3.99-patch8.md](plans/v3.99-patch8.md), not started; item 5, Basalt's own fit check in the allocator, approved 05:19 and drawn. Report:
   `reports/Basalt 0.11.0 - release review (2026-12-23).md`. With it Basalt-Ampere v0.10.0-ampere.2 (`c555eda5`): Mistral 5 Nano runs on RTX 30 cards, the panel's refusal ends by itself.
 - **Recorded:** On Their Mind (OTM), patch3 item 20 (`reports/On Their Mind - characters who say what is going on with them (2026-12-22).md`).
 - **Recorded:** patch3 items 21 (Mistral 5 Nano marked on Basalt-Ampere), 22 (the VRAM reserve means the same on every Basalt) and 23 (every
