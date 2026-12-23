@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-23 02:19 UTC.
+Updated 2026-12-23 02:50 UTC.
 
 ## Versions
 
@@ -26,6 +26,7 @@ Updated 2026-12-23 02:19 UTC.
   the plugin, its author, its providers with port and server, its pages (each in a new tab, fixed addresses in the panel's table, from the hub's manifests). A client's page is framed with `allow-scripts` alone, so a
   new tab needs `allow-popups allow-popups-to-escape-sandbox` there; the pop-up must close on `pointerdown` (a provider's box stops `mousedown`). Drawn. Read in the mods' repositories (23:04): eight plugins name their entries in a file of their own, under `variants` - `external/<id>/settings/<Name>.yaml`, or
   `config/plugins/<Name>/manifest.yaml` for SeverActions and Familiarity - and every name found matches the panel's table.
+- **Recorded:** patch7 items 1-3 (23 Dec 02:31, 02:41): room between titles and menus, one title on the pages of the panel's own features, a Panel Features Guide ([plans/v3.99-patch7.md](plans/v3.99-patch7.md)). Written and measured on a scratch copy of patch6, shown to the owner; not started.
 - **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
 - **Latest built and delivered:** v3.99 Beta patch6 (`v3.99-p6 Beta`, 22 Dec 23:48 - 23 Dec 02:19; [plans/v3.99-patch6.md](plans/v3.99-patch6.md), Build at its end) - all 22 items, a **full pack** (item 9 changes the three start scripts):
   `PandorumLLM-v3_99-Beta-patch6.zip` `79f931082a1141a58ecc6907d4af87984151bf881d225b807fac144c30d5a425`, repo zip `f785d3989b654e7a779da376397221834cdf364ef24e5cc47d6414ce046bbbd0`, `fleet-panel.py` `a5b861a2d839269f8a045a3f6d6e911c0aa30ca822d69a7af2faa13750976f00`. Gated. Not on main, no tag, no public release.
