@@ -39,6 +39,11 @@ i = page.rindex("</body></html>"); page = page[:i] + "<script>\n" + rd("src/cpu.
 for a, b, n in (('wide("prov") + 20', 'wide("prov") + 32', 1), ("w - 20", "w - 32", 2), ("(c - 1) * NET_STACK + 20)", "(c - 1) * NET_STACK + 32)", 1), ("(rows - 1) * NET_STACK + 16;", "(rows - 1) * NET_STACK + 32;", 1)):
     assert page.count(a) == n, a
     page = page.replace(a, b)
+# item 14: a link's sphere stands on the border of what it links, the line of the border through its middle; a server's link goes on to its providers' own boxes
+for a, b in (("ty: q.t - q.rim - NET_DOT, w: q.w, ink: ink[g] || own", "ty: q.t - q.rim + .5, w: q.w, ink: ink[g] || own"),
+             ('if (d && (s.providers || []).length) drops.push({ from: to, end: "drop:" + s.id, ink: own, pts: [[q.x, q.b + q.rim], [q.x, d.t - NET_DOT]] });', rd("src/drops.js").rstrip("\n"))):
+    assert page.count(a) == 1, a[:60]
+    page = page.replace(a, b)
 os.makedirs(os.path.join(D, "out"), exist_ok=True)
 open(os.path.join(D, "out", "index.html"), "w", encoding="utf-8", newline="").write(page)
 left = sorted(set(re.findall(r"/ho[m]e/[a-z]+[^\"'\\ <]*|192\.168\.[0-9.]+|10\.[0-9]+\.[0-9]+\.[0-9]+", page))); print(len(page), "left:", left[:10])
