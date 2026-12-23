@@ -85,21 +85,21 @@ select{appearance:none;background:var(--in) url("data:image/svg+xml,%3Csvg xmlns
 .compact .rec{padding:5px 15px;margin-bottom:6px}
 .rec:hover{box-shadow:0 0 14px -3px var(--c)}
 .rec.sel{box-shadow:0 0 0 1px var(--c),0 0 18px -1px var(--c)}
-.rec.new{animation:arr .34s ease-out}@keyframes arr{from{opacity:0;transform:translateY(12px)}}
+
 .rec.th{outline:1px dashed color-mix(in srgb,var(--c) 50%,var(--think));outline-offset:-1px}
-.pv{font-weight:600;color:var(--c);text-shadow:0 0 10px color-mix(in srgb,var(--c) 55%,transparent);overflow-wrap:anywhere}.pv em{font-style:normal;margin-right:.55em;text-shadow:none;display:inline-flex;align-items:center;justify-content:center;width:1.2em;line-height:1}
+.pv{font-weight:600;color:var(--c);text-shadow:0 0 10px color-mix(in srgb,var(--c) 55%,transparent);overflow-wrap:anywhere}.pv .em{margin-right:.55em}
 .sv{color:var(--dim);font-size:.9em;white-space:nowrap}
 .mid{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c3c9d2;padding:9px 12px;margin:-9px -12px}
-.rec .n{color:var(--txt)}.n small{color:var(--think);font-size:.86em;margin-left:6px}.n u{text-decoration:none;color:var(--dim);font-size:.82em;margin-left:3px}.rec .n.z{color:var(--faint)}
-.n.live{color:var(--c)}
-/* its slot is as wide as its picture: the empty sides an emoji font adds reach over both edges alike */
-.em{display:inline-flex;align-items:center;justify-content:center;width:1.15em;flex:none;margin-right:.45em;font-style:normal;text-shadow:none;color:var(--txt);font-weight:400;line-height:1}
-.em.sl{width:.86em}.dt2{font-style:normal;margin:0 .5em}
-.ev{white-space:nowrap}.lab .ev{display:inline-flex;align-items:center}.ev .em{margin-right:.35em}.ev .em:last-child{margin-right:0}
+.rec .n{color:var(--txt)}.n small{color:var(--think);font-size:.86em;margin-left:6px}.n u{text-decoration:none;font-size:.86em;font-weight:600;margin-left:4px}
+.c1{--u:#62adff}.c2{--u:#4fd88a}.c3{--u:#ff9d5c}.g .n.c1,.g .n.c2,.g .n.c3{color:color-mix(in srgb,var(--u) 30%,#fff)}.g .n u,.gh .n.c1,.gh .n.c2,.gh .n.c3{color:var(--u)}.g .n.z{color:var(--faint)!important}.rec .n.z{color:var(--faint)}
+.em{display:inline-block;position:relative;height:1em;vertical-align:calc(var(--cap,.71em)/2 - .5em);font-style:normal}
+.em svg{display:block;width:100%;height:100%;overflow:visible}.em text{font:400 100px "EmojiMatched",sans-serif;fill:var(--txt)}
+.eg{display:inline-block;width:.4em}.ev{white-space:nowrap}.lab .ev{display:inline-flex;align-items:center}.lab .em{height:var(--pic,1em)}
+.dt2{font-style:normal;margin:0 .5em}
 .who{color:var(--name);font-weight:600;text-shadow:0 0 9px rgba(255,95,215,.35)}
 .act{color:var(--acc);font-weight:600;text-shadow:0 0 9px rgba(181,243,32,.45)}
 .kv{color:var(--dim)}.kv b{color:var(--txt)}
-.lab{display:inline-flex;align-items:center;height:1.75em;line-height:1;padding:0 .7em;vertical-align:middle;border-radius:6px;font-size:.86em;font-weight:600;background:var(--in);color:var(--k,var(--warn));margin-right:6px;box-shadow:0 0 8px -2px #000}
+.lab{position:relative;display:inline-flex;align-items:center;height:var(--lab,1.75em);line-height:1;padding:0 .7em;vertical-align:middle;margin-block:-4px;border-radius:6px;font-size:.86em;font-weight:600;background:var(--in);color:var(--k,var(--warn));margin-right:6px;box-shadow:0 0 8px -2px #000}
 .bod{display:grid;gap:7px;padding-top:8px}
 .ch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:baseline;background:var(--in);border-radius:8px;padding:7px 12px;box-shadow:0 0 11px -2px rgba(0,0,0,.95);position:relative}
 .ch>*{position:relative}
@@ -118,6 +118,9 @@ select{appearance:none;background:var(--in) url("data:image/svg+xml,%3Csvg xmlns
 .note b{color:#c3c9d2}
 .srvm{--c:var(--warn)}.srvm.e{--c:var(--err)}.srvm .old{color:var(--err)}.srvm .nw{color:var(--ok)}
 .sepl{display:flex;align-items:center;gap:14px;color:var(--acc);font-weight:600;font-size:.93em;padding:6px 4px 14px}.sepl::before,.sepl::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--acc) 60%,transparent),transparent)}
+.lab .tx{display:block;text-box:trim-both cap alphabetic}@supports not (text-box:trim-both cap alphabetic){.lab .tx{position:relative;top:-.04em}}
+.gone{position:absolute;top:0;left:0;white-space:nowrap;pointer-events:none}.n>.gone,.a>.gone{left:auto;right:0}.mid,.a,.n,.ev{position:relative}.mid>.gone{left:12px;top:9px}
+.pop.on,.det.on{animation:app .22s ease-out}@keyframes app{from{opacity:0}}
 mark{background:rgba(181,243,32,.24);color:inherit;border-radius:3px}
 .empty{color:var(--dim);padding:40px 15px;text-align:center}
 .raw{font:400 .92em/1.6 var(--mono);white-space:pre-wrap;color:#c3c9d2;padding:4px 15px;margin:0;overflow-wrap:anywhere}
@@ -228,10 +231,25 @@ function put(at,x){
 function feedTo(t){while(true){if(next>=ROUND.length||round<0){if(round>=0&&t<(round+1)*LEN)return;round++;next=0;}const at=round*LEN+ROUND[next][0];if(at>t)return;put(at,ROUND[next][1]);next++;}}
 // ---- settings
 const OPT={Timestamps:1,"Dialogue Text":1,"Audio Speed":1,"PTI Output":1,"PME Output":1,Thoughts:1,Actions:1,Targets:1,Decisions:1,Emojis:1};
-const slim=x=>/⏳|❗|🎙|⏰|⚡/.test(x)?" sl":"";                      // a thin picture has a thin slot
-const em=(x,say)=>OPT.Emojis?`<span class="em${slim(x)}"${say?` title="${esc(say)}"`:""}>${x}</span>`:"";
+// CENTRED BY WHAT IS DRAWN: every emoji font puts its picture elsewhere in its box. Each emoji is drawn once out of sight and its picture measured (its width,
+// and where its middle lies from the baseline), then set by that. An svg text stands on its exact baseline; a line of the page rounds its own to a whole pixel
+let up=.1;const INK={},cv=document.createElement("canvas"),cx=cv.getContext("2d",{willReadFrequently:true});cv.width=cv.height=160;
+function ink(x){if(INK[x])return INK[x];let r={w:115,x:58,y:37};try{cx.clearRect(0,0,160,160);cx.fillStyle="#fff";cx.font='64px "EmojiMatched",sans-serif';cx.fillText(x,40,100);
+    const d=cx.getImageData(0,0,160,160).data;let l=160,t=160,q=-1,b=-1;
+    for(let y=0;y<160;y++)for(let i=0;i<160;i++)if(d[(y*160+i)*4+3]>70){if(i<l)l=i;if(i>q)q=i;if(y<t)t=y;if(y>b)b=y}
+    if(q>l)r={w:(q-l+1)/.64,x:((l+q+1)/2-40)/.64,y:(100-(t+b+1)/2)/.64}}catch(e){}
+  return INK[x]=r}
+const pic=(x,tip)=>{const k=ink(x),n=v=>v.toFixed(1);return `<span class="em"${tip?` title="${esc(tip)}"`:""} style="width:${n(k.w)/100}em"><svg viewBox="0 0 ${n(k.w)} 100" aria-hidden="true"><text x="${n(k.w/2-k.x)}" y="${n(50+k.y)}">${x}</text></svg></span>`};
+// a label's height is a whole number of the screen's pixels, odd or even as its capitals' and its picture's are, so both can stand in its very middle;
+// and snap() sets each label in the middle of its row's capitals ("middle" means the small letters' to a page), on a whole pixel: between two (Windows at 125%), the box and its text would each be rounded their own way
+function sizes(){for(const k in INK)delete INK[k];const R=document.documentElement.style,d=devicePixelRatio||1,f=(parseFloat(R.getPropertyValue("--fs"))||14)*.86*d;cx.font='600 1000px '+getComputedStyle($("#app")).fontFamily;
+  const cap=(cx.measureText("H").actualBoundingBoxAscent||710)/1000,c=Math.round(cap*f),like=v=>{const n=Math.round(v);return(n-c)%2?n+(v>n?1:-1):n};up=(cap-(cx.measureText("x").actualBoundingBoxAscent||520)/1000)/2;R.setProperty("--cap",cap.toFixed(3)+"em");R.setProperty("--lab",like(1.75*f)/d+"px");R.setProperty("--pic",like(f)/d+"px")}
+const grid=v=>{const d=devicePixelRatio||1;return Math.floor(v*d+.01)/d};
+function snap(){const d=devicePixelRatio||1,near=t=>Math.round(t*d)/d;$$("#app .feed").forEach(w=>{const o=parseFloat(w.style.top)||0,t=w.getBoundingClientRect().top-o,y=near(t)-t;if(t&&Math.abs(y-o)>.005){w.style.position="relative";w.style.top=y.toFixed(4)+"px"}});
+  $$("#app .lab").map(l=>{const o=parseFloat(l.style.top)||0,w=l.closest(".feed,.det"),t=l.getBoundingClientRect().top-o+(w?w.scrollTop:0);return[l,o,near(t-up*parseFloat(getComputedStyle(l.parentNode).fontSize))-t]}).forEach(([l,o,y])=>{if(Math.abs(y-o)>.01)l.style.top=(y+.004).toFixed(4)+"px"})}
+const em=(x,tip)=>OPT.Emojis?pic(x,tip)+`<b class="eg"></b>`:"";
 // say(emoji, what stands after it, the same in words, its tip): Emojis on, the emoji takes the words' place and the words are its tip; off, the words alone
-const say=(x,v,words,tip)=>OPT.Emojis?`<span class="ev" title="${esc(tip||words)}"><span class="em${slim(x)}">${x}</span>${v?`<span>${v}</span>`:""}</span>`:`<span${tip?` title="${esc(tip)}"`:""}>${words}</span>`;
+const say=(x,v,words,tip)=>OPT.Emojis?`<span class="ev" title="${esc(tip||words)}">${pic(x)}${v?`<b class="eg"></b><span class="tx">${v}</span>`:""}</span>`:`<span class="tx"${tip?` title="${esc(tip)}"`:""}>${words}</span>`;
 const off=new Set(),soff=new Set();let q="",sel=null,tab="Overview",split=false,rawAll=false,cleared=-1;
 const LENS=[["all","Everything"],["proxy","Proxy"],["think","Thinking Content"],["vision","Vision"],["audio","Audio"],["pand","PandorumLLM"],["srv","Server"]];
 const lens=["all","audio"];
@@ -239,7 +257,7 @@ const inLens=(e,l)=>e.sep?true:l==="all"?true:l==="proxy"?!!e.p:l==="think"?!!e.
 const shown=(e,l)=>e.t>cleared&&inLens(e,l)&&!(e.p&&off.has(e.p))&&!(e.direct&&soff.has(e.s))&&(!q||JSON.stringify([e.p,e.l,e.r,e.think,e.thought,e.t2,e.after,e.before,e.mood,e.pk,e.act,e.from&&e.to,e.srv,e.audio,e.matter,e.rx,e.sep]).toLowerCase().includes(q));
 const hi=s=>{s=esc(s);if(!q)return s;const i=s.toLowerCase().indexOf(q);return i<0?s:s.slice(0,i)+"<mark>"+s.slice(i,i+q.length)+"</mark>"+hi2(s.slice(i+q.length))},hi2=s=>s;
 const tags=s=>hi(s).replace(/\[[^\]]+\]/g,m=>"<i>"+m+"</i>");
-const lab=(t,k,tip)=>`<span class="lab" style="--k:${k}" title="${esc(tip||"")}">${t}</span>`;
+const lab=(t,k,tip)=>`<span class="lab" style="--k:${k}" title="${esc(tip||"")}">${/class="(ev|tx)"/.test(t)?t:`<span class="tx">${t}</span>`}</span>`;
 const PAR={target:"🎯",distance:"📏"},pars=o=>Object.entries(o).map(([k,v])=>`<span class="kv">&ensp;${PAR[k]?say(PAR[k],"<b>"+hi(v)+"</b>",k+" <b>"+hi(v)+"</b>",k):k+" <b>"+hi(v)+"</b>"}</span>`).join("");
 const DEC={mood:"🎭",gossip:"🐦",heard:"👂",far:"📏",memory:"🧠"};
 const moodOf=t=>/\[whisper/.test(t)?"🤫":/\[shout/.test(t)?"📢":"🗣️";
@@ -249,7 +267,7 @@ function line(x,e,full){
   const a=x.dead?`<span class="a">${say("🔇","","not voiced")}</span>`:T<x.st?`<span class="a mk">${say("⏳","","waits for the voice")}</span>`:T<x.ready?`<span class="a mk">${say("🎙️","","making the voice")}</span>`
     :`<span class="a">${((d,w)=>say(w[0],d,w[1]+" · "+d,w[1]+", "+d+" of speech"))(x.dur.toFixed(1)+" s",T<x.pl?["⏸️","ready"]:T<x.pl+x.dur?["🔊","playing"]:["✔️","played"])}<i class="dt2">·</i><b>${say("⚡",x.rt.toFixed(2)+"x",x.rt.toFixed(2)+"x realtime","made "+x.rt.toFixed(2)+" times as fast as it plays")}</b>${OPT["Audio Speed"]?'<i class="dt2">·</i>'+say("⏩","+25%","speed +25%","Audio Speed"):""}</span>`;
   const play=!x.dead&&T>=x.pl&&T<x.pl+x.dur+.4?`<span class="fw"><span class="fil go" style="animation-duration:${x.dur}s;animation-delay:${(x.pl-T).toFixed(2)}s"></span></span>`:"";
-  return{k:x.dead?"d":T<x.st?"q":T<x.ready?"m":T<x.pl?"r":T<x.pl+x.dur?"p":"e",h:`<div class="ch${x.dead?" u":""}">${play}<span class="s">${em(moodOf(x.text))}<span class="who">${hi(x.who)}</span>&ensp;${tags(x.text)}</span>${a}${full&&!x.dead&&T>=x.ready?report(x):""}</div>`};
+  return{k:x.dead?"d":T<x.st?"q":T<x.ready?"m":T<x.pl?"r":T<x.pl+x.dur?"p":"e",h:`<div class="ch${x.dead?" u":""}" data-k="l${x.known}">${play}<span class="s">${em(moodOf(x.text))}<span class="who">${hi(x.who)}</span>&ensp;${tags(x.text)}</span>${a}${full&&!x.dead&&T>=x.ready?report(x):""}</div>`};
 }
 function report(x,words){const pre=.05,over=.04,gen=x.syn*.82,cod=x.syn-gen,wait=Math.max(0,x.st-x.ask),hold=Math.max(0,x.pl-x.ready),all=wait+pre+x.syn+over;
   const ms=v=>v<1?Math.round(v*1000)+" ms":v.toFixed(2)+" s",seg=(v,c)=>v>.005?`<i style="flex:${v};background:${c}"></i>`:"";
@@ -260,7 +278,7 @@ function box(e,l){
   if(e.audio)return{k:"a",h:`<div class="note"><span class="stmp">${wall(e.t)}</span><span>${say("🔒","","<b>Audio</b>","Audio")}&ensp;${hi(e.audio)}</span></div>`};
   if(e.srv)return{k:"v",cls:"rec srvm",h:`<div style="display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline"><span class="pv">${e.srv}</span><span class="stmp">${wall(e.t)}</span><span>${em(e.kind==="fix"?"🔧":"⚠️",e.kind==="fix"?"mended by the panel":"warning")}${hi(e.t2||"")}${e.ed?` <b>${esc(e.ed[0])}</b> <span class="old">${esc(e.ed[1])}</span> → <span class="nw">${esc(e.ed[2])}</span>`:""}</span>${e.k>1?lab("×"+e.k,"var(--warn)","how many times"):""}${e.hint?`<span class="kv">${say("🔧","<b>"+esc(e.hint)+"</b>","change: <b>"+esc(e.hint)+"</b>","what to change")}</span>`:""}</div>`};
   const st=T<e.from?"wait":T<e.from+e.rd?"read":T<e.from+e.rd+e.tt?"think":T<e.end?"write":"done",dn=st==="done",big=l==="think",au=l==="audio",vis=l==="vision";
-  const z=v=>v==null||!dn?'<span class="n z hd">–</span>':`<span class="n hd">${v}<u>t/s</u></span>`,sec=dn?(e.end-e.from).toFixed(1):Math.max(0,T-e.t).toFixed(1);
+  const z=v=>v==null||!dn?'<span class="n c2 z hd">–</span>':`<span class="n c2 hd">${v}<u>t/s</u></span>`,sec=dn?(e.end-e.from).toFixed(1):Math.max(0,T-e.t).toFixed(1);
   let mid="",bod="",k=st;
   if(!dn)mid=`<span class="mk">${{wait:say("⏳",S[e.s][0],"waits for "+S[e.s][0]),read:say("📖","","reads the prompt"),think:say("💭","","thinks"),write:say("✏️","","writes the reply")}[st]}</span>`;
   else{
@@ -280,39 +298,54 @@ function box(e,l){
     else if(e.pic)mid+=em("🖼️","asked of the picture")+`<span style="color:var(--dim)">${hi(e.ask)}</span>`;
     else if(e.r)mid+=hi(e.r);
   }
-  if(e.before&&dn&&OPT["PTI Output"])bod+=`<div class="ch u"><span class="s">${hi(e.before)}</span><span class="a">${say("🎤","","you said")}</span></div><div class="ch"><span class="s">${tags(e.after)}</span><span class="a">${say("🏷️","","sent")}</span></div>`;
-  if(e.rx&&dn)bod+=e.rx.map(x=>`<div class="ch u"><span class="s"><span class="who">${hi(x[0])}</span>&ensp;${hi(x[1])}</span><span class="a">${say("➡️","","goes with the next line")}</span></div>`).join("");
-  if(big)bod+=`<div class="ch"><span class="s big">${T<e.from+e.rd?"":hi(e.think)}</span></div>`;
-  if(e.thought&&!au&&!big&&OPT.Thoughts&&T>=e.from+e.rd+e.tt+.2){bod+=`<div class="ch t"><span class="s">${em("💭","thought")}${esc(e.lines[0].who)}&ensp;${hi(e.thought)}</span>${OPT.Emojis?"":`<span class="a">thought</span>`}</div>`;k+="t"}
+  if(e.before&&dn&&OPT["PTI Output"])bod+=`<div class="ch u" data-k="b0"><span class="s">${hi(e.before)}</span><span class="a">${say("🎤","","you said")}</span></div><div class="ch" data-k="b1"><span class="s">${tags(e.after)}</span><span class="a">${say("🏷️","","sent")}</span></div>`;
+  if(e.rx&&dn)bod+=e.rx.map(x=>`<div class="ch u" data-k="x"><span class="s"><span class="who">${hi(x[0])}</span>&ensp;${hi(x[1])}</span><span class="a">${say("➡️","","goes with the next line")}</span></div>`).join("");
+  if(big)bod+=`<div class="ch" data-k="big"><span class="s big">${T<e.from+e.rd?"":hi(e.think)}</span></div>`;
+  if(e.thought&&!au&&!big&&OPT.Thoughts&&T>=e.from+e.rd+e.tt+.2){bod+=`<div class="ch t" data-k="t"><span class="s">${em("💭","thought")}${esc(e.lines[0].who)}&ensp;${hi(e.thought)}</span>${OPT.Emojis?"":`<span class="a">thought</span>`}</div>`;k+="t"}
   if(e.lines&&e.lines.length&&!big&&OPT["Dialogue Text"])for(const x of e.lines){if(T<x.known)continue;const r=line(x,e,au);bod+=r.h;k+=r.k}
-  if(e.un&&dn&&!big)bod+=e.un.map(x=>`<div class="ch u"><span class="s">${hi(x)}</span><span class="a">${say("🔇","","never asked for by SkyrimNet")}</span></div>`).join("");
-  if(e.lines&&e.lines.length&&e.act&&dn&&OPT.Actions&&!au&&!big)bod+=`<div class="ch"><span class="s" style="color:inherit">${em("⚡","action in the reply")}<span class="act">${e.act[0]}</span>${pars(e.act[1])}</span>${OPT.Emojis?"":`<span class="a">action in the reply</span>`}</div>`;
-  if(e.rep&&dn&&!au)bod+=`<div class="ch"><span class="s" style="color:var(--warn)">${say("🔁",`Joric · ${e.rep[0]} turns back · ${e.rep[1]}%`,`Joric repeated a line (${e.rep[0]} turns back, ${e.rep[1]}% the same)`,`Joric repeated a line: ${e.rep[0]} turns back, ${e.rep[1]}% the same`)}</span>${OPT.Emojis?"":`<span class="a">Repeat Watch</span>`}</div>`;
-  if(e.pic)bod+=`<div class="pic">${PIC}<span>${dn?hi(e.r):""}</span></div>`;
-  const h=`<div class="g"><span class="pv"><em>${P[e.p][0]}</em>${e.p}</span><span class="sv">${S[e.s][0]}</span><span class="stmp">${wall(e.t)}</span><span class="mid">${mid}</span><span class="n hd">${num(e.i)}<u>tok</u></span><span class="n${dn&&e.o!=null?"":" z"}">${dn&&e.o!=null?num(e.o)+"<u>tok</u>"+(e.tn?`<small>${say("💭",e.tn,String(e.tn),"of these, thinking")}</small>`:""):"–"}</span>${z(e.out?null:num(e.rs))}${z(e.o==null||!e.ws?null:e.ws)}<span class="n${dn?"":" live"}">${sec}<u>s</u></span></div>${bod?`<div class="bod">${bod}</div>`:""}`;
+  if(e.un&&dn&&!big)bod+=e.un.map(x=>`<div class="ch u" data-k="u"><span class="s">${hi(x)}</span><span class="a">${say("🔇","","never asked for by SkyrimNet")}</span></div>`).join("");
+  if(e.lines&&e.lines.length&&e.act&&dn&&OPT.Actions&&!au&&!big)bod+=`<div class="ch" data-k="act"><span class="s" style="color:inherit">${em("⚡","action in the reply")}<span class="act">${e.act[0]}</span>${pars(e.act[1])}</span>${OPT.Emojis?"":`<span class="a">action in the reply</span>`}</div>`;
+  if(e.rep&&dn&&!au)bod+=`<div class="ch" data-k="rep"><span class="s" style="color:var(--warn)">${say("🔁",`Joric · ${e.rep[0]} turns back · ${e.rep[1]}%`,`Joric repeated a line (${e.rep[0]} turns back, ${e.rep[1]}% the same)`,`Joric repeated a line: ${e.rep[0]} turns back, ${e.rep[1]}% the same`)}</span>${OPT.Emojis?"":`<span class="a">Repeat Watch</span>`}</div>`;
+  if(e.pic)bod+=`<div class="pic" data-k="pic">${PIC}<span>${dn?hi(e.r):""}</span></div>`;
+  const h=`<div class="g" data-k="g"><span class="pv">${pic(P[e.p][0])}${e.p}</span><span class="sv">${S[e.s][0]}</span><span class="stmp">${wall(e.t)}</span><span class="mid">${mid}</span><span class="n c1 hd">${num(e.i)}<u>tok</u></span><span class="n c1${dn&&e.o!=null?"":" z"}">${dn&&e.o!=null?num(e.o)+"<u>tok</u>"+(e.tn?`<small>${say("💭",e.tn,String(e.tn),"of these, thinking")}</small>`:""):"–"}</span>${z(e.out?null:num(e.rs))}${z(e.o==null||!e.ws?null:e.ws)}<span class="n c3"${dn?"":" data-raw"}>${sec}<u>s</u></span></div>${bod?`<div class="bod" data-k="bod">${bod}</div>`:""}`;
   return{k:k+(dn?"":sec),cls:"rec"+(e.thought&&!e.lines.length?" th":""),c:e.fault||e.out||e.cancel?"var(--err)":e.c,h};
 }
 function rawOf(e){const p=(s,n)=>String(s??"-").padStart(n);if(e.sep!==undefined)return `====== ${wall(e.t)} ${e.sep} ======`;if(e.audio)return `[${wall(e.t)}] ${e.audio}`;if(e.srv)return `[${wall(e.t)}] ${e.srv} - ${e.t2||""}${e.ed?" "+e.ed.join(" "):""}${e.k>1?" x"+e.k:""}`;
   let s=`[${wall(e.t)}] ${P[e.p][0]} ${e.p.padEnd(15)} [${e.s}] ${p(e.i,6)} / ${p(e.o,5)} ${(e.tn?"("+e.tn+")":"").padEnd(7)} tok ${p(e.rs,5)} / ${p(e.ws||null,3)} tps ${p((e.end-e.from).toFixed(3),8)} sec`;
   const u=[];if(e.thought)u.push("💭 "+e.lines[0].who+": 〰 "+e.thought+" 〰");(e.lines||[]).forEach(x=>u.push("🗣 "+x.who+": 〰 "+x.text+" 〰"));if(e.act)u.push("⚡ "+(e.actor?e.actor+" > ":"Embedded action: ")+e.act[0]+" ("+Object.entries(e.act[1]).map(a=>a.join(": ")).join(", ")+")");if(e.to)u.push("Aldric > "+e.to);if(e.mood)u.push("🎭 "+e.mood);if(e.after)u.push("🏷 "+e.after);
   return s+u.map((x,i)=>`\n   ${i<u.length-1?"├─":"└─"} ${x}`).join("")}
+// ---- WHAT CHANGED, AND NOTHING ELSE: a box keeps its parts. A new part appears gradually, one that changes goes over into the other; nothing grows
+const FADE=480,quiet=matchMedia("(prefers-reduced-motion:reduce)").matches,show=(n,from,to)=>quiet?null:n.animate([{opacity:from},{opacity:to}],{duration:FADE,easing:"ease-in-out"});
+const words=n=>[...n.childNodes].some(x=>x.nodeType===3&&x.data.trim()),nameOf=(n,i)=>n.dataset.k||n.className.split(" ")[0]+i;
+function over(a,b){const was=a.innerHTML;$$(":scope>.gone",a).forEach(o=>o.remove());a.innerHTML=b.innerHTML;if(quiet)return;
+  const o=document.createElement("span");o.className="gone";o.setAttribute("aria-hidden","true");o.innerHTML=was;[...a.childNodes].forEach(n=>n.nodeType===1&&show(n,0,1));a.append(o);const m=show(o,1,0);m.onfinish=()=>o.remove()}
+function part(a,b){const h=b.outerHTML;if(a.__h===h||a.__h===undefined&&a.outerHTML===h){a.__h=h;return}a.__h=h;if(a.className==="fw")return;
+  for(const n of["class","style","title"])b.hasAttribute(n)?a.setAttribute(n,b.getAttribute(n)):a.removeAttribute(n);
+  if(b.dataset.raw!==undefined||a.dataset.raw!==undefined){a.innerHTML=b.innerHTML;b.dataset.raw===undefined&&delete a.dataset.raw;return}
+  if(a.className==="em"||words(a)||words(b)||!a.children.length||!b.children.length||/^(mid|a|n)\b/.test(a.className)&&a.querySelectorAll(":scope>:not(.gone)").length!==b.children.length){over(a,b);return}kids(a,b)}
+function kids(a,b){const A=new Map([...a.children].filter(n=>n.className!=="gone").map((n,i)=>[nameOf(n,i),n]));let at=null;
+  [...b.children].forEach((n,i)=>{const k=nameOf(n,i);let o=A.get(k);if(o){A.delete(k);part(o,n)}else{o=n;show(o,0,1)}if(at?at.nextSibling!==o:a.firstChild!==o)a.insertBefore(o,at?at.nextSibling:a.firstChild);at=o});A.forEach(o=>o.remove())}
+function fill(n,h){if(!n.firstChild){n.innerHTML=h;return}const t=document.createElement("div");t.innerHTML=h;kids(n,t)}
+// the feed glides to its end instead of jumping there
+function glide(f){if(quiet||f.first){f.el.scrollTop=grid(f.el.scrollHeight-f.el.clientHeight);return}if(f.gl)return;let y=f.el.scrollTop,was=performance.now();if(grid(f.el.scrollHeight-f.el.clientHeight)-y<1)return;f.gl=1;
+  const go=n=>{if(!f.gl||!f.stick){f.gl=0;return}const to=grid(f.el.scrollHeight-f.el.clientHeight);y+=(to-y)*(1-Math.exp(-Math.min(60,n-was)/130));was=n;if(to-y<.7){f.el.scrollTop=to;f.gl=0;return}f.el.scrollTop=y;requestAnimationFrame(go)};requestAnimationFrame(go)}
 // ---- a feed: its boxes kept, and drawn again only when they change
 const feeds=[0,1].map(i=>({el:$("#f"+i),m:new Map(),more:$(`[data-m="${i}"]`),stick:true,un:0,sig:""}));
 function draw(i){const f=feeds[i],l=lens[i],vs=recs.filter(e=>shown(e,l)&&T>=e.t);
   const sig=[l,q,rawAll,JSON.stringify(OPT)].join();if(f.sig!==sig){f.el.innerHTML="";f.m.clear();f.sig=sig;f.el.className="feed"+(l==="vision"?" lv":"");f.un=0;
-    if(!rawAll&&l!=="srv")f.el.insertAdjacentHTML("beforeend",'<div class="g gh"><span>Provider</span><span class="sv">Server</span><span class="stmp">At</span><span class="mid"></span><span class="n hd" title="tokens the model was sent">Prompt</span><span class="n" title="tokens the model wrote back; the purple number is how many of them were thinking">Reply</span><span class="n hd" title="how fast the prompt was read">Prefill</span><span class="n hd" title="how fast the reply was written">Decode</span><span class="n">Time</span></div>');
+    if(!rawAll&&l!=="srv")f.el.insertAdjacentHTML("beforeend",'<div class="g gh"><span>Provider</span><span class="sv">Server</span><span class="stmp">At</span><span class="mid"></span><span class="n c1 hd" title="tokens the model was sent">Prompt</span><span class="n c1" title="tokens the model wrote back; the purple number is how many of them were thinking">Reply</span><span class="n c2 hd" title="how fast the prompt was read">Prefill</span><span class="n c2 hd" title="how fast the reply was written">Decode</span><span class="n c3">Time</span></div>');
     f.first=true}
   const ids=new Set(vs.map(e=>e.id));for(const[id,o]of f.m)if(!ids.has(id)){o.n.remove();f.m.delete(id)}
   let grew=0;
   for(const e of vs){let o=f.m.get(e.id);const b=rawAll?{k:"raw"+(T>=e.end),cls:"",h:`<pre class="raw">${hi(rawOf(e))}</pre>`}:box(e,l);
-    if(!o){const n=document.createElement("div");o={n,k:null};f.m.set(e.id,o);f.el.append(n);n.dataset.id=e.id;if(e.p&&!rawAll){n.tabIndex=0;n.setAttribute("role","button")}if(!f.first){n.dataset.nw=1;grew++}}
-    if(o.k!==b.k){o.k=b.k;o.n.innerHTML=b.h;if(b.c)o.n.style.setProperty("--c",b.c)}
-    const c=(b.cls||"")+(o.n.dataset.nw?" new":"")+(sel===e.id&&b.cls?" sel":"");if(o.n.className!==c)o.n.className=c;}
+    if(!o){const n=document.createElement("div");o={n,k:null};f.m.set(e.id,o);f.el.append(n);n.dataset.id=e.id;if(e.p&&!rawAll){n.tabIndex=0;n.setAttribute("role","button")}if(!f.first){show(n,0,1);grew++}}
+    if(o.k!==b.k){o.k=b.k;fill(o.n,b.h);if(b.c)o.n.style.setProperty("--c",b.c)}
+    const c=(b.cls||"")+(sel===e.id&&b.cls?" sel":"");if(o.n.className!==c)o.n.className=c;}
   let em=$(".empty",f.el);if(!vs.length&&!em)f.el.insertAdjacentHTML("beforeend",`<div class="empty">${q?"Nothing here matches.":"Nothing of this kind yet."}</div>`);else if(vs.length&&em)em.remove();
-  if(f.stick||f.first)f.el.scrollTop=f.el.scrollHeight;else f.un+=grew;f.first=false;
+  if(f.stick||f.first)glide(f);else f.un+=grew;f.first=false;
   f.more.classList.toggle("on",!f.stick&&f.un>0);f.more.textContent=f.un+" new below";
   if(i===0)$("#found").textContent=q?vs.length+" found":""}
-feeds.forEach(f=>{f.el.addEventListener("scroll",()=>{f.stick=f.el.scrollTop+f.el.clientHeight>=f.el.scrollHeight-30;if(f.stick)f.un=0});f.more.onclick=()=>{f.stick=true;f.un=0;f.el.scrollTop=f.el.scrollHeight}});
+feeds.forEach(f=>{["wheel","touchstart","pointerdown","keydown"].forEach(k=>f.el.addEventListener(k,()=>{f.gl=0},{passive:true}));f.el.addEventListener("scroll",()=>{if(f.gl)return;f.stick=f.el.scrollTop+f.el.clientHeight>=f.el.scrollHeight-30;if(f.stick)f.un=0});f.more.onclick=()=>{f.stick=true;f.un=0;glide(f);f.more.classList.remove("on")}});
 // ---- the timeline
 const SPAN=40,tl=$("#tl");let shut=innerHeight<700;
 tl.innerHTML=["1236","1237","1238"].map(s=>`<div class="ln"><span>${S[s][0]}</span><div class="trk" data-s="${s}"></div></div>`).join("")+'<div class="ln"><span>Voices</span><div class="trk" data-s="say"></div></div><div class="tlf" id="tlk"></div>';
@@ -335,7 +368,7 @@ function det(){const d=$("#det"),e=recs.find(x=>x.id===sel);d.classList.toggle("
    Reply:`<div class="bx">${esc(dn?reply||"(no reply)":"still being written")}</div>`,Thinking:`<div class="bx th">${esc(e.think||"")}</div>`,
    Audio:e.lines.map(x=>x.dead?`<div class="bx">${esc(x.text)}\n<span style="color:var(--dim)">not voiced: SkyrimNet dropped the reply</span></div>`:`<div class="bx" style="white-space:normal"><span style="color:var(--said)">${esc(x.text)}</span>${T>=x.ready?report(x,1):'<div class="mk">making the voice</div>'}</div>`).join(""),
    Decision:e.pk?`<div class="fct bx" style="white-space:normal">${Object.entries(e.pk).map(([a,b],i)=>`<span>${a}</span><b>${b} <span>${[91,88,74,97,83,95,69][i]}%</span></b>`).join("")}</div>`:"","Raw text":`<pre class="bx" style="margin:0;font:400 13px/1.6 var(--mono)">${esc(rawOf(e))}</pre>`};
-  d.innerHTML=`<div class="dh"><span class="pv"><em>${P[e.p][0]}</em>${e.p}</span><span class="sp"></span><button class="lk" data-d="copy">Copy</button><button class="lk" data-d="save" title="saves this record as one page">Save to file</button><button class="lk" data-d="x" aria-label="Close the details">✕</button></div><div class="dt">${tabs.map(t=>`<button class="lk${t===tab?" on":" dimk"}" data-t="${t}">${t}</button>`).join("")}</div><div class="db">${B[tab]}</div>`}
+  d.innerHTML=`<div class="dh"><span class="pv">${pic(P[e.p][0])}${e.p}</span><span class="sp"></span><button class="lk" data-d="copy">Copy</button><button class="lk" data-d="save" title="saves this record as one page">Save to file</button><button class="lk" data-d="x" aria-label="Close the details">✕</button></div><div class="dt">${tabs.map(t=>`<button class="lk${t===tab?" on":" dimk"}" data-t="${t}">${t}</button>`).join("")}</div><div class="db">${B[tab]}</div>`}
 $("#det").onclick=v=>{const b=v.target.closest("button");if(!b)return;if(b.dataset.t)tab=b.dataset.t;else if(b.dataset.d==="x"){sel=null;follow();return}else if(b.dataset.d==="copy"){const t=$(".db").innerText;navigator.clipboard?.writeText(t).then(()=>b.textContent="Copied",()=>b.textContent="Select the text to copy")?.catch(()=>{});return}else{b.textContent="Saves in the panel";return}all()};
 // ---- the bar and its menus
 function lensBar(){$("#lenses").innerHTML=LENS.map(([k,n])=>`<button class="lk${!split&&lens[0]===k?" on":""}" data-l="${k}">${n}${k==="srv"&&recs.some(e=>e.srv&&e.kind==="warn"&&!e.seen&&e.t<=T&&e.t>cleared)?'<i class="dotm"></i>':""}</button>`).join("")+`<button class="lk${split?" on":""}" data-l="split">Split View</button>`;
@@ -353,7 +386,7 @@ function pops(){const p=$("#pop");p.classList.toggle("on",!!pop);$$("[data-pop]"
     <h3>Background</h3><div class="chips">${ch(!black,"Midnight","","data-bk=0")}${ch(black,"Black","","data-bk=1")}</div><h3>The plain log</h3><div class="chips">${ch(rawAll,"Raw text","","data-raw=1")}<button class="chip on" style="--c:var(--txt)" data-cp>Copy raw text</button></div><p style="color:var(--dim);font-size:13px;margin:0">From this session's dashboard.log, last read a moment ago</p>`,
    sep:`<h3>A line across the view with the date and time, kept in the log</h3><input type="text" id="ref" placeholder="Reference, if you want one"><div class="chips"><button class="chip on" data-sep>Add the separator</button><button class="chip" data-unsep>Remove Manual Separators</button></div>`,
    clr:`<h3>The view shows nothing from before now. The log files keep every line.</h3><div class="chips"><button class="chip on" data-clr>Clear</button><button class="chip${cleared>=0?" on":""}" data-rev ${cleared<0?"disabled":""}>Revert Clear</button></div>`}[pop]}
-function look(){const f=auto?Math.max(12,Math.min(20,innerWidth/110)):fs;document.documentElement.style.setProperty("--fs",f+"px");$("#app").style.fontFamily='"'+font+'","Plus Jakarta Sans","EmojiMatched",sans-serif';$("#app").classList.toggle("compact",dens);$("#app").classList.toggle("nostamp",!OPT.Timestamps);$("#tlk").innerHTML=[["⏳","waits","","kw"],["📖","prefill","#3b6d57"],["✏️","decode","#2fcf8a"],["🔊","speaks","var(--said)"]].map(a=>`<span class="${a[3]||""}" style="--k:${a[2]}">${say(a[0],"",a[1])}</span>`).join("");document.body.classList.toggle("black",black)}
+function look(){const f=auto?Math.max(12,Math.min(20,Math.round(innerWidth/110))):fs;document.documentElement.style.setProperty("--fs",f+"px");$("#app").style.fontFamily='"'+font+'","Plus Jakarta Sans","EmojiMatched",sans-serif';sizes();$("#app").classList.toggle("compact",dens);$("#app").classList.toggle("nostamp",!OPT.Timestamps);$("#tlk").innerHTML=[["⏳","waits","","kw"],["📖","prefill","#3b6d57"],["✏️","decode","#2fcf8a"],["🔊","speaks","var(--said)"]].map(a=>`<span class="${a[3]||""}" style="--k:${a[2]}">${say(a[0],"",a[1])}</span>`).join("");document.body.classList.toggle("black",black)}
 $("#tools").addEventListener("click",v=>{const b=v.target.closest("button");if(!b)return;const d=b.dataset;
   if(b.id==="tls"){shut=!shut}else if(d.pop){pop=pop===d.pop?"":d.pop}else if(d.pv){off.has(d.pv)?off.delete(d.pv):off.add(d.pv)}else if(d.sv){soff.has(d.sv)?soff.delete(d.sv):soff.add(d.sv)}else if(d.o)OPT[d.o]=OPT[d.o]?0:1;
   else if(d.au)auto=d.au==="1";else if("fs" in d){fs=14;auto=false}else if(d.dn)dens=d.dn==="1";else if(d.bk)black=d.bk==="1";else if(d.raw)rawAll=!rawAll;
@@ -361,7 +394,7 @@ $("#tools").addEventListener("click",v=>{const b=v.target.closest("button");if(!
   else if("sep" in d){recs.push({id:seq++,t:T,end:T,sep:$("#ref").value.trim()});pop=""}else if("unsep" in d){for(let i=recs.length;i--;)if(recs[i].sep!==undefined)recs.splice(i,1);pop=""}
   else if("clr" in d){cleared=T;sel=null;pop=""}else if("rev" in d){cleared=-1;pop=""}else if(b.id==="full"){document.body.classList.toggle("full");b.textContent=document.body.classList.contains("full")?"Leave full window":"Full window"}
   look();pops();all()});
-$("#pop").addEventListener("input",v=>{if(v.target.id==="fs"){fs=+v.target.value;$("#fsv").textContent=fs+" px";look()}if(v.target.id==="font"){font=v.target.value;look()}});
+$("#pop").addEventListener("input",v=>{if(v.target.id==="fs"){fs=+v.target.value;$("#fsv").textContent=fs+" px";look()}if(v.target.id==="font"){font=v.target.value;look();feeds.forEach(f=>{f.sig=""});all()}});
 $("#find").oninput=v=>{q=v.target.value.trim().toLowerCase();all()};
 const pick=n=>{const id=+n.dataset.id,e=recs.find(x=>x.id===id);if(!e||!e.p)return;const f=feeds[n.closest('#f1')?1:0],m=f.m.get(id),y=m&&m.n.getBoundingClientRect().top;sel=sel===id?null:id;if(sel&&f.stick){f.was=true;f.stick=false}all();if(!m||!sel){follow();return}if(n.classList.contains('sg'))m.n.scrollIntoView({block:'center'});else f.el.scrollTop+=m.n.getBoundingClientRect().top-y};
 const follow=()=>{feeds.forEach(f=>{if(f.was){f.was=false;f.stick=true;f.un=0}});all()};
@@ -370,7 +403,7 @@ $("#work").addEventListener("keydown",v=>{if((v.key==="Enter"||v.key===" ")&&v.t
 tl.addEventListener("click",v=>{const n=v.target.closest(".sg");if(n){sel=null;pick(n)}});
 addEventListener("click",v=>{if(pop&&!v.composedPath().includes($("#tools"))){pop="";pops()}});
 addEventListener("keydown",v=>{if(v.key==="Escape"){if(pop){pop="";pops()}else if(document.body.classList.contains("full"))$("#full").click();else{sel=null;follow()}}});
-addEventListener("resize",()=>auto&&look());
+addEventListener("resize",()=>{look();snap()});
 $("#pause").onclick=()=>{run=!run;$("#pause").textContent=run?"Pause the sample":"Run the sample";document.body.style.setProperty("--ps",run?"running":"paused")};
 // ---- the other two pages
 const pgs=h=>{const k=["page","where","how"].includes(h)?h:"page";$$(".pg").forEach(p=>p.classList.toggle("on",p.dataset.p===k));$$("[data-pg]").forEach(b=>b.classList.toggle("on",b.dataset.pg===k))};
@@ -385,8 +418,9 @@ const W=[["Proxy Terminal","#2fcf8a",[["A row per request: tokens, speeds, time,
 $("#wh").innerHTML=W.map(([t,c,l])=>`<section class="wb" style="--c:${c}"><h3>${t}</h3><ul>${l.map(([a,k,b])=>`<li><b>${esc(a)}</b><em class="${k}">${{s:"same",b:"better",n:"new"}[k]}</em><span>${esc(b)}</span></li>`).join("")}</ul></section>`).join("");
 // ---- go
 for(const x of ROUND)if(x[1].srv){x[1].t2=x[1].t;delete x[1].t}
-function all(){draw(0);if(split)draw(1);time();det()}
+function all(){draw(0);if(split)draw(1);time();det();snap()}
 T=LEN+9.6;feedTo(T);lensBar();look();pgs(location.hash.slice(1));all();
+Promise.all([document.fonts.load('20px "EmojiMatched"','⏰'),document.fonts.load('600 14px "Plus Jakarta Sans"')]).catch(()=>{}).then(()=>document.fonts.ready).then(()=>{look();feeds.forEach(f=>{f.sig=""});all()});
 let was=performance.now(),acc=0,lb=0;const still=matchMedia("(prefers-reduced-motion:reduce)").matches;if(still){run=false;$("#pause").textContent="Run the sample"}
 function tick(n){const d=Math.min(.25,(n-was)/1000);was=n;if(run&&!document.hidden){T+=d;acc+=d;lb+=d;if(acc>.1){acc=0;feedTo(T);all()}if(lb>1){lb=0;lensBar()}}requestAnimationFrame(tick)}requestAnimationFrame(tick);
 window.__lv={go(t){T=t;feedTo(T);all()},stop(){run=false},recs};

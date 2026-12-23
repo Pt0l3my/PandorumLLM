@@ -2,7 +2,7 @@
 
 23 December 2026, 06:02-06:20 UTC. The owner's question: "would it be better if we rendered images/UI elements as terminals instead of having to deal with adding/managing actual terminal window with it's
 visual limitations?" - with "a comprehensive solution that covers all the features the terminal currently have", in the dark style of the component showcase, free hand given. Drawn as a working page
-(`showcases/live-view/index.html`, artifact "Live view showcase"). A design: no patch holds it and nothing is built.
+(`showcases/live-view/index.html`, artifact "Live view showcase"). A design: its first stage is planned as patch8 item 8, nothing is built.
 
 ## Answer
 
@@ -23,9 +23,11 @@ visual limitations?" - with "a comprehensive solution that covers all the featur
 - **The owner, 23 Dec 06:53 and 06:54** ("I like it, but"): the emojis of the content and the indicators are in it, with a switch of their own under Options (**Emojis**, on to begin with); a provider's emoji at the start of its box always stays. The emoji stands **in place of** the words (07:26: "✔️2.6 s · ⚡3.40x · ⏩ +25%"
   for "played · 2.6 s · 3.40x realtime · speed +25%"), the words show on hover; switched off, the words stand alone.
 - **For the build, from his 07:26-07:29:** no element that glows may sit in one that cuts what goes past it (a title's column did, and shortened "Scene Reactions"); an emoji has a slot of its own width with its picture in the middle, for Windows' emojis carry empty sides; a label's
-  content is centred both ways; every unit wears the same grey. The gate measures these.
-- The columns are
-  Prompt, Reply, **Prefill**, **Decode**, Time, and each value has its unit: tok, t/s, s. Reply is the tokens the model wrote, the purple number how many of them were thinking.
+  content is centred both ways. The gate measures these.
+- **The owner, 23 Dec 07:34:** new things appear gradually and values go over into each other, nothing grows ("it's enough if they gradually appear and cycle smoothly"); the units are in colours (tok blue, t/s green, s orange), their titles too; the drawing's font becomes the default; and
+  the labels that were still off the middle: at a scaling like Windows' 125% a box and its text were each rounded their own way. Each emoji is now set by its measured picture, each label on a whole pixel of the screen. Measured with real scaling at 100, 125, 150 and 175%: text within 0.25 px of
+  the middle, emojis within 0.55 px, every label the same height. Windows' own emoji font is not here to test with; emoji fonts with their pictures moved up, down and aside gave the same result.
+- The columns are Prompt, Reply, **Prefill**, **Decode**, Time, and each value has its unit: tok, t/s, s. Reply is the tokens the model wrote, the purple number how many of them were thinking.
 - Every feature found in the code has its place in the list on the drawing's second page (same, better or new). None is dropped.
 
 ## What the panel can and cannot know
@@ -55,5 +57,5 @@ in about 4 ms here. Names, lines and figures are invented; "Save to file" and th
 
 ## Open
 
-- Whether stage 1 is planned, and in which patch (patch8 is Basalt 0.11.0's five items).
+- Stage 1 is planned: item 8 of `plans/v3.99-patch8.md` (the owner, 23 Dec 07:35), the font item 9. Stages 2 and 3 are not planned.
 - The name: "Live view" is a working title.

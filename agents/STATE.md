@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-23 07:31 UTC.
+Updated 2026-12-23 07:55 UTC.
 
 ## Versions
 
@@ -14,10 +14,10 @@ Updated 2026-12-23 07:31 UTC.
 - **Basalt-Ampere:** v0.10.0-ampere.1 reviewed (`724df566`, 22 Dec): the three refusals lapse with it by themselves; Mistral 5 Nano
   with MXFP4 experts is still refused, and prompts may use the VRAM reserve (patch3 items 21, 22): install it after patch3. Report:
   `reports/Basalt-Ampere v0.10.0-ampere.1 - release review (2026-12-22).md`.
-- **Designed, not planned:** a live view in place of the terminals (the owner, 23 Dec 06:02): boxes drawn from records, a timeline of the servers and voices, details beside the feed. Working drawing in `showcases/live-view/`, the design in
-  `reports/Live view in place of the terminals - design (2026-12-23).md`. Three stages, the terminals beside it until he says otherwise. He likes it (06:53): emojis with a switch, Prefill and Decode are in the drawing. Whether stage 1 is planned waits for his word.
+- **Designed, its first stage planned (patch8 item 8, 23 Dec 07:35):** a live view in place of the terminals (the owner, 23 Dec 06:02): boxes drawn from records, a timeline of the servers and voices, details beside the feed. Working drawing in `showcases/live-view/`, the design in
+  `reports/Live view in place of the terminals - design (2026-12-23).md`. Three stages, the terminals beside it until he says otherwise. He likes it (06:53): emojis with a switch, Prefill and Decode are in the drawing; since 07:34 also gradual fades, units in colours and labels centred by what is drawn. Stages 2 and 3 are not planned.
 - **Basalt:** v0.11.0 reviewed (`14a54d72`, 23 Dec): runs with patch7. Four things do not fit yet - its page can write the card's config file and the panel's LAN ports pass that on; RAM is
-  sized by free RAM or free commit, the smaller; a draft window over 32 stops a Qwen4 start; Muse Glimmer 1.5's 8-bit and STQ packs need it. Approved 23 Dec 05:07 as items 1-4 of [plans/v3.99-patch8.md](plans/v3.99-patch8.md), not started; item 5, Basalt's own fit check in the allocator, approved 05:19, its drawing 05:26. Items 6 (the guides' steps as linked boxes) and 7 (link lines out of the shadow, everywhere), his own of 06:53, are drawn and wait for his word. Report:
+  sized by free RAM or free commit, the smaller; a draft window over 32 stops a Qwen4 start; Muse Glimmer 1.5's 8-bit and STQ packs need it. Approved 23 Dec 05:07 as items 1-4 of [plans/v3.99-patch8.md](plans/v3.99-patch8.md), not started; item 5, Basalt's own fit check in the allocator, approved 05:19, its drawing 05:26. Items 6 (the guides' steps as linked boxes) and 7 (link lines out of the shadow, everywhere) approved as drawn 07:35, with item 8 (the live view as a tab beside the terminals); item 9 (the panel brings its own font) asked for 07:34. All nine are approved, none is started. Report:
   `reports/Basalt 0.11.0 - release review (2026-12-23).md`. With it Basalt-Ampere v0.10.0-ampere.2 (`c555eda5`): Mistral 5 Nano runs on RTX 30 cards, the panel's refusal ends by itself.
 - **Recorded:** On Their Mind (OTM), patch3 item 20 (`reports/On Their Mind - characters who say what is going on with them (2026-12-22).md`).
 - **Recorded:** patch3 items 21 (Mistral 5 Nano marked on Basalt-Ampere), 22 (the VRAM reserve means the same on every Basalt) and 23 (every
