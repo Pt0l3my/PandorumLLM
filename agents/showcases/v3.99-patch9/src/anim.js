@@ -185,7 +185,7 @@ const DRW = [["TTS", function () { goAudio("tts"); }, function () { return curTa
              ["Live View Animation", function () { goSettings("custom"); }, function () { return curTab === "settings"; }, "#lvacard"]];
 (function () {
   const s = document.createElement("div"); s.id = "drw";
-  s.innerHTML = "<span>Working drawing</span>" + DRW.map(function (x, i) { return '<button type="button" data-drw="' + i + '">' + x[0] + "</button>"; }).join("") + '<label class="dk">Darkness of the areas <input type="range" min="0" max="100" step="5" value="70"><b>70%</b></label><span class="r">sample cards, models and figures</span>';
+  s.innerHTML = "<span>Working drawing</span>" + DRW.map(function (x, i) { return '<button type="button" data-drw="' + i + '">' + x[0] + "</button>"; }).join("") + '<label class="dk">Darkness of the areas <input type="range" data-v="--ndk" min="0" max="100" step="5" value="70"><b></b></label><label class="dk">Fade at their edge <input type="range" data-v="--nfd" min="0" max="60" step="5" value="20"><b></b></label><span class="r">sample cards, models and figures</span>';
   document.body.prepend(s);
   const light = function () { s.querySelectorAll("button").forEach(function (b, i) { b.classList.toggle("on", !!DRW[i][2]()); }); };
   s.addEventListener("click", function (e) {
@@ -193,8 +193,10 @@ const DRW = [["TTS", function () { goAudio("tts"); }, function () { return curTa
     let n = 0; const go = function () { const t = x[3] ? document.querySelector(x[3]) : null; if (t) { const at = (t.closest(".card.set") ? t.closest(".audrow") || t : t).getBoundingClientRect().top + window.scrollY; window.scrollTo({ top: Math.max(0, at - 150), behavior: "instant" }); } else window.scrollTo(0, 0); if (++n < 3) setTimeout(go, 250); };
     setTimeout(go, 120);
   });
-  const dk = s.querySelector(".dk input"), say = function () { document.documentElement.style.setProperty("--ndk", String(dk.value / 100)); s.querySelector(".dk b").textContent = dk.value + "%"; };
-  dk.addEventListener("input", say); say();
+  s.querySelectorAll(".dk input").forEach(function (r) {
+    const dark = r.dataset.v === "--ndk", say = function () { document.documentElement.style.setProperty(r.dataset.v, String(dark ? r.value / 100 : r.value)); r.nextSibling.textContent = r.value + (dark ? "%" : " px"); };
+    r.addEventListener("input", say); say();
+  });
   setInterval(function () { light(); s.classList.toggle("net", curTab === "network"); }, 200);
   setTimeout(function () { s.querySelector("button").click(); }, 900);
 })();

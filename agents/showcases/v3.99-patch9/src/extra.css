@@ -32,8 +32,8 @@
          mask-image:var(--lvsmoke); mask-size:420px 150px; }
   /* item 13: the area a server's providers stand in, dark enough to tell from the page, and wider than the glow of what stands in it */
   .netdrop { background:none; box-shadow:none; padding:16px; border-radius:14px; isolation:isolate; }
-  .netdrop::before { content:""; position:absolute; inset:0; z-index:-1; border-radius:18px; background:rgba(0,0,0,var(--ndk, .7)); filter:blur(11px); pointer-events:none; }      /* no edge: it fades out over some 40 px */
-  #drw .dk { display:none; align-items:center; gap:10px; margin-left:auto; color:var(--txt); } #drw.net .dk { display:flex; } #drw.net .r { margin-left:18px; }
-  #drw .dk input { width:210px; accent-color:var(--acc); } #drw .dk b { min-width:44px; color:var(--acc); font-variant-numeric:tabular-nums; }
+  .netdrop::before { content:""; position:absolute; inset:0; z-index:-1; border-radius:18px; background:rgba(0,0,0,var(--ndk, .7)); filter:blur(calc(var(--nfd, 20) * .275px)); pointer-events:none; }      /* no edge: it fades out over some 20 px */
+  #drw .dk { display:none; align-items:center; gap:10px; color:var(--txt); } #drw.net .dk { display:flex; } #drw.net .r { display:none; } #drw .dk:first-of-type { margin-left:auto; }
+  #drw .dk input { width:130px; accent-color:var(--acc); } #drw .dk b { min-width:44px; color:var(--acc); font-variant-numeric:tabular-nums; }
   /* item 14: the sphere is whole, whatever lies under it */
   #netlines circle.netline { opacity:1; } #netwrap.way #netlines circle.netline:not(.on) { opacity:.16; }
