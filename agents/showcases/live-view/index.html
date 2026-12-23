@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live view showcase</title>
+<meta name="claude:search" content="Working drawing of a control panel's live view that draws each AI request as a box instead of terminal text: a running sample feed of dialogue, voices, thoughts, actions, decisions and pictures, a timeline of what each server is doing, filters, options, split view and a details side panel. Dark, with softly glowing boxes. A second page lists where each terminal feature goes.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700&family=Cascadia+Code:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0d0e10;--card:#17191d;--in:#101216;--txt:#ececf1;--dim:#9aa0a8;--faint:#6d747e;--line:#24272d;--acc:#b5f320;--blue:#4da3ff;--ok:#3fdd78;--warn:#eab308;--err:#ef5350;--name:#ff5fd7;--said:#f2c14e;--think:#c07ffb;--tag:#3ee6ff;--fs:14px;--dark:0 0 14px -2px rgba(0,0,0,.95);--mono:"Cascadia Code","Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--txt);font:500 14px/1.45 "Plus Jakarta Sans",Inter,"Segoe UI",sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:left}
+h1,h2,h3,p{margin:0}
+b{font-weight:600}
+:focus-visible{outline:0;box-shadow:0 0 0 2px var(--acc)!important;border-radius:8px}
+.lk{color:var(--txt);font-weight:600;padding:7px 9px;border-radius:7px;transition:color .14s,text-shadow .14s;white-space:nowrap}
+.lk:hover{text-shadow:0 0 10px #fff,0 0 20px #fff}
+.lk.on{color:var(--acc);text-shadow:0 0 10px var(--acc),0 0 22px var(--acc)}
+.lk.dimk{color:var(--dim)}.lk[disabled]{opacity:.4;pointer-events:none}
+.sp{flex:1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;padding:12px 22px 6px}
+.top h1{font-size:19px;font-weight:700;margin-right:12px}
+.top .hintl{color:var(--dim);font-size:13px}
+.pg{display:none}.pg.on{display:block}
+</style>
+<header class="top" id="top"><h1>Live view</h1>
+<nav id="pgs"><button class="lk on" data-pg="page">The page</button><button class="lk" data-pg="where">Where every feature goes</button><button class="lk" data-pg="how">How it works underneath</button></nav>
+<span class="sp"></span><span class="hintl">Sample feed: names, lines and figures are invented</span><button class="lk" id="pause">Pause the sample</button></header>
+
+<style>
+#app{display:flex;flex-direction:column;height:calc(100vh - 58px);min-height:520px;padding:0 22px 14px;font-size:var(--fs)}
+#app:not(.on){display:none}body.full #top{display:none}body.full #app{height:100vh;padding-top:8px}
+body.black{--bg:#000}
+.bars{display:flex;flex-wrap:wrap;gap:0 14px;flex:none}#tools{flex:1 1 760px}
+.bar{display:flex;align-items:center;flex-wrap:wrap;gap:0 4px;position:relative;z-index:30}
+.bar .find{background:var(--in);border:0;border-radius:8px;padding:7px 11px;width:170px;box-shadow:var(--dark);font-size:14px}
+.find::placeholder{color:var(--faint)}
+.dotm{display:inline-block;width:7px;height:7px;border-radius:50%;margin-left:6px;vertical-align:2px;background:var(--warn);box-shadow:0 0 7px var(--warn)}
+.pop{position:absolute;right:0;top:calc(100% + 4px);background:#1b1e23;border-radius:12px;padding:14px 16px;box-shadow:0 0 30px 6px rgba(0,0,0,.95);display:none;width:min(560px,calc(100vw - 44px));z-index:40}
+.pop.on{display:block}
+.pop h3{font-size:13px;color:var(--dim);font-weight:600;margin:0 0 6px}.pop h3+*{margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:4px 6px}
+.chip{padding:6px 10px;border-radius:8px;font-weight:600;color:var(--faint);background:var(--in);box-shadow:var(--dark)}
+.chip.on{color:var(--c,var(--acc));text-shadow:0 0 9px color-mix(in srgb,var(--c,var(--acc)) 70%,transparent)}
+.opt{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:4px 10px}
+.opt button{display:flex;justify-content:space-between;padding:6px 4px;font-weight:600}.opt i{font-style:normal;color:var(--faint)}.opt .on i{color:var(--blue);text-shadow:0 0 9px var(--blue)}
+.setr{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.setr input[type=range]{flex:1;accent-color:var(--acc);min-width:120px}
+select{appearance:none;background:var(--in) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%239aa0a8' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 11px center;border:0;border-radius:8px;padding:7px 30px 7px 11px;box-shadow:var(--dark);font-weight:600}
+.pop input[type=text]{background:var(--in);border:0;border-radius:8px;padding:8px 11px;box-shadow:var(--dark);width:100%}
+</style>
+<main id="app" class="pg on" data-p="page">
+<div class="bars"><div class="bar" id="lenses"></div>
+<div class="bar" id="tools">
+<input class="find" id="find" type="search" placeholder="Find in this view" aria-label="Find in this view"><span class="hintl" id="found" style="color:var(--dim);font-size:13px;padding-left:8px"></span>
+<span class="sp"></span>
+<button class="lk" id="tls">Timeline</button><button class="lk" data-pop="prov">Providers</button><button class="lk" data-pop="srv">Servers</button><button class="lk" data-pop="opt">Options</button><button class="lk" data-pop="adj">Adjust</button><button class="lk" data-pop="sep">Separator</button><button class="lk" data-pop="clr">Clear</button><button class="lk" id="full">Full window</button>
+<div class="pop" id="pop"></div></div></div>
+
+<style>
+.tl{background:var(--card);border-radius:12px;box-shadow:var(--dark);padding:9px 14px 7px;margin:6px 0 8px;flex:none}
+.tl .ln{display:grid;grid-template-columns:96px 1fr;align-items:center;height:21px;font-size:12.5px;color:var(--dim)}
+.trk{position:relative;height:16px;background:var(--in);border-radius:5px;overflow:hidden}
+.sg{position:absolute;top:0;bottom:0;border-radius:4px;display:flex;overflow:hidden;cursor:pointer;min-width:3px}
+.sg:hover{filter:brightness(1.4)}.sg i{display:block;height:10px;flex:none;border-radius:3px}
+.sg .w{height:4px!important;align-self:flex-end;background:repeating-linear-gradient(115deg,var(--warn) 0 3px,transparent 3px 6px)}
+.sg .r{background:color-mix(in srgb,var(--c) 42%,#0d0e10)}.sg .o{background:var(--c)}.sg.say i{background:linear-gradient(90deg,#8a6a1c,var(--said))}
+.tlf{display:flex;gap:4px 18px;flex-wrap:wrap;font-size:12.5px;color:var(--dim);padding:5px 0 0 96px}
+.tlf span::before{content:"";display:inline-block;width:14px;height:8px;border-radius:2px;margin-right:6px;background:var(--k)}
+.tlf .kw::before{background:repeating-linear-gradient(115deg,rgba(234,179,8,.8) 0 3px,#17191d 3px 6px)}
+.tl.shut{display:none}
+.work{flex:1;display:flex;gap:12px;min-height:0}
+.col{flex:1 1 0;display:flex;flex-direction:column;min-height:0;position:relative}
+.colh{display:none;padding:0 0 7px}.split .colh{display:block}.col+.col{display:none}.split .col+.col{display:flex}
+.feed{flex:1;overflow-y:auto;overflow-x:hidden;container-type:inline-size;padding:0 10px 12px;margin:0 -10px;scrollbar-width:thin;scrollbar-color:#33373f transparent}
+.more{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);background:#22262d;border-radius:20px;padding:8px 18px;font-weight:600;color:var(--acc);box-shadow:0 0 22px 4px #000,0 0 12px -2px var(--acc);display:none;z-index:5}.more.on{display:block}
+.g{display:grid;grid-template-columns:minmax(118px,150px) 62px 62px minmax(0,1fr) repeat(2,60px) repeat(2,56px) 62px;gap:0 12px;align-items:baseline}
+.gh{position:sticky;top:0;z-index:4;background:var(--bg);padding:5px 15px 6px;font-size:.88em;color:var(--dim)}
+.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rec{--c:#7a8699;scroll-margin-top:34px;background:color-mix(in srgb,var(--c) 7%,var(--card));border-radius:11px;box-shadow:var(--dark);padding:9px 15px;margin:0 0 9px;cursor:pointer;transition:box-shadow .16s}
+.compact .rec{padding:5px 15px;margin-bottom:6px}
+.rec:hover{box-shadow:0 0 14px -3px var(--c)}
+.rec.sel{box-shadow:0 0 0 1px var(--c),0 0 18px -1px var(--c)}
+.rec.new{animation:arr .34s ease-out}@keyframes arr{from{opacity:0;transform:translateY(12px)}}
+.rec.th{outline:1px dashed color-mix(in srgb,var(--c) 50%,var(--think));outline-offset:-1px}
+.pv{font-weight:600;color:var(--c);text-shadow:0 0 10px color-mix(in srgb,var(--c) 55%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pv em{font-style:normal;margin-right:7px;text-shadow:none}
+.sv{color:var(--dim);font-size:.9em;white-space:nowrap}
+.mid{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#c3c9d2}
+.rec .n{color:var(--txt)}.n small{color:var(--think);font-size:.86em;margin-left:4px}.rec .n.z{color:var(--faint)}
+.n.live{color:var(--c)}
+.who{color:var(--name);font-weight:600;text-shadow:0 0 9px rgba(255,95,215,.35)}
+.act{color:var(--acc);font-weight:600;text-shadow:0 0 9px rgba(181,243,32,.45)}
+.kv{color:var(--dim)}.kv b{color:var(--txt)}
+.lab{display:inline-block;padding:0 7px;border-radius:6px;font-size:.86em;font-weight:600;background:var(--in);color:var(--k,var(--warn));margin-right:6px;box-shadow:0 0 8px -2px #000}
+.bod{display:grid;gap:7px;padding-top:8px}
+.ch{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 14px;align-items:baseline;background:var(--in);border-radius:8px;padding:7px 12px;box-shadow:0 0 11px -2px rgba(0,0,0,.95);position:relative;overflow:hidden}
+.ch>*{position:relative}
+.ch .s{color:var(--said)}.ch.t .s{color:var(--think);font-style:italic}.ch.u .s{color:var(--dim)}.ch .s i{color:var(--tag);font-style:normal}
+.ch .a{font-size:.9em;color:var(--dim);white-space:nowrap;font-variant-numeric:tabular-nums}.ch .a b{color:var(--ok)}
+.ch .fil{position:absolute;inset:0;transform-origin:0 0;max-height:2.7em;background:linear-gradient(90deg,rgba(242,193,78,.05),rgba(242,193,78,.17));transform:scaleX(0)}
+.ch .fil.go{animation:ply linear forwards}@keyframes ply{to{transform:scaleX(1)}}
+.mk{animation:mk 1.1s ease-in-out infinite alternate}@keyframes mk{from{opacity:.45}}
+.ch .s.big{white-space:normal;color:#c9b3e6;line-height:1.55;max-width:105ch}
+.pic{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;align-items:start}.pic svg{width:142px;height:80px;border-radius:8px;box-shadow:var(--dark);display:block}.lv .pic svg{width:min(420px,48cqw);height:auto;aspect-ratio:16/9}
+.rep{display:grid;grid-template-columns:repeat(auto-fit,minmax(118px,1fr));gap:7px 14px;font-size:.92em;color:var(--dim)}.rep b{display:block;color:var(--txt);font-variant-numeric:tabular-nums}
+.stk{display:flex;height:9px;border-radius:4px;overflow:hidden;gap:2px;background:var(--in)}.stk i{display:block}
+.note{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 12px;color:var(--dim);padding:3px 15px 10px;font-size:.93em;align-items:baseline}
+.note b{color:#c3c9d2}
+.srvm{--c:var(--warn)}.srvm.e{--c:var(--err)}.srvm .old{color:var(--err)}.srvm .nw{color:var(--ok)}
+.sepl{display:flex;align-items:center;gap:14px;color:var(--acc);font-weight:600;font-size:.93em;padding:6px 4px 14px}.sepl::before,.sepl::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--acc) 60%,transparent),transparent)}
+mark{background:rgba(181,243,32,.24);color:inherit;border-radius:3px}
+.empty{color:var(--dim);padding:40px 15px;text-align:center}
+.raw{font:400 .92em/1.6 var(--mono);white-space:pre-wrap;color:#c3c9d2;padding:4px 15px;margin:0;overflow-wrap:anywhere}
+.nostamp .stmp{visibility:hidden}.gh .stmp,.gh .sv{color:var(--dim);font-size:1em}.stmp{color:var(--faint);font-size:.9em;font-variant-numeric:tabular-nums}
+@container (max-width:760px){.g{grid-template-columns:minmax(104px,130px) minmax(0,1fr) 50px 58px;gap:0 10px}.g .hd,.g .sv,.g .stmp{display:none}.mid{white-space:normal}.pic{grid-template-columns:1fr}}
+@container (max-width:520px){.ch{grid-template-columns:1fr}.g{grid-template-columns:minmax(0,1fr) auto auto}.g .mid{grid-column:1/-1;grid-row:2}}
+@media(max-height:640px){#app{min-height:440px}}
+@media(max-width:700px){#app,.top{padding-left:12px;padding-right:12px}.tl .ln{grid-template-columns:62px 1fr}.tlf{padding-left:0}.split .col+.col{display:none}#lenses{flex-wrap:nowrap;overflow-x:auto;width:100%;scrollbar-width:none}#lenses .lk{flex:none}.top .hintl{order:9}}
+</style>
+<section class="tl" id="tl"></section>
+<div class="work" id="work">
+<div class="col"><div class="colh"><select data-side="0" aria-label="Left side shows"></select></div><div class="feed" id="f0"></div><button class="more" data-m="0"></button></div>
+<div class="col"><div class="colh"><select data-side="1" aria-label="Right side shows"></select></div><div class="feed" id="f1"></div><button class="more" data-m="1"></button></div>
+
+<style>
+.det{flex:0 0 min(460px,42%);background:var(--card);border-radius:14px;box-shadow:var(--dark);display:none;flex-direction:column;min-height:0;--c:#7a8699}
+.det.on{display:flex}
+.dh{display:flex;align-items:center;gap:8px;padding:12px 16px 2px;flex-wrap:wrap}.dh .pv{font-size:16px}
+.dt{display:flex;flex-wrap:wrap;padding:0 8px}.dt .lk{padding:7px 8px}
+.db{overflow:auto;padding:10px 16px 16px;display:grid;gap:12px;align-content:start;scrollbar-width:thin;scrollbar-color:#33373f transparent}
+.db h3{font-size:.93em;color:var(--dim);font-weight:600}
+.bx{background:var(--in);border-radius:9px;padding:10px 13px;box-shadow:0 0 11px -2px #000;white-space:pre-wrap;overflow-wrap:anywhere}
+.bx.sys{color:#b9c0ca}.bx.th{color:#c9b3e6;font-style:italic}
+.fct{display:grid;grid-template-columns:auto 1fr;gap:5px 18px}.fct span{color:var(--dim)}.fct b{text-align:right;overflow-wrap:anywhere}.fct b.ch2{color:var(--acc)}
+.tb{display:grid;gap:7px}.tb div{display:grid;grid-template-columns:74px 1fr 60px;gap:10px;align-items:center;font-size:.94em;color:var(--dim)}.tb i{display:block;height:9px;border-radius:4px;background:var(--k)}.tb b{text-align:right;color:var(--txt);font-variant-numeric:tabular-nums}
+@media(max-width:900px){.det{position:fixed;inset:12vh 0 0;z-index:50;border-radius:16px 16px 0 0;box-shadow:0 0 60px 20px #000}}
+</style>
+<aside class="det" id="det" aria-label="Details"></aside></div></main>
+
+<style>
+.txt{max-width:1180px;padding:10px 22px 60px;margin:0 auto}
+.txt h2{font-size:21px;margin:26px 0 12px}.txt h2:first-child{margin-top:8px}.txt p{max-width:74ch;color:#c3c9d2;margin-bottom:10px;font-size:15px;line-height:1.6}
+.wh{columns:2 440px;column-gap:14px}
+.wb{break-inside:avoid;margin-bottom:14px;background:var(--card);border-radius:14px;box-shadow:var(--dark);padding:14px 16px}.wb h3{font-size:16px;color:var(--c);text-shadow:0 0 10px color-mix(in srgb,var(--c) 50%,transparent);margin-bottom:10px}
+.wb ul{list-style:none;margin:0;padding:0;display:grid;gap:7px}.wb li{background:var(--in);border-radius:8px;padding:8px 12px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;box-shadow:0 0 11px -2px #000}.wb li span{grid-column:1/-1;color:var(--dim);font-size:13.5px}
+.wb em{font-style:normal;font-size:13px;font-weight:600;color:var(--dim)}.wb em.b{color:var(--ok)}.wb em.n{color:var(--acc)}
+</style>
+<main class="pg txt" data-p="where"><h2>Everything the terminals do today, and where it is in the live view</h2>
+<p>Every button keeps its name and its place. <b style="color:var(--dim)">Same</b> works as now, <b style="color:var(--ok)">better</b> does the same job with more, <b style="color:var(--acc)">new</b> is something a text terminal cannot do. Nothing is taken away.</p><div class="wh" id="wh"></div></main>
+
+<style>
+.flow{display:grid;gap:10px;margin:0 0 6px}.fr{display:flex;flex-wrap:wrap;align-items:stretch;gap:10px 0}
+.fb{flex:1 1 150px;background:color-mix(in srgb,var(--c) 8%,var(--card));border-radius:11px;padding:11px 14px;box-shadow:0 0 13px -4px var(--c),var(--dark)}.fb b{color:var(--c);display:block}.fb span{color:var(--dim);font-size:13.5px}
+.ar{align-self:center;width:34px;height:2px;background:linear-gradient(90deg,transparent,var(--dim));position:relative}.ar::after{content:"";position:absolute;right:0;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.txt ol{margin:0;padding:0;list-style:none;display:grid;gap:10px}.txt ol li{background:var(--card);border-radius:12px;box-shadow:var(--dark);padding:13px 16px;font-size:15px;color:#c3c9d2}.txt ol b{color:var(--txt);display:block;margin-bottom:2px}
+@media(max-width:760px){.ar{width:2px;height:16px;margin:0 50%;flex:none}.fb{flex-basis:100%}}
+</style>
+<main class="pg txt" data-p="how"><h2>Why text is the limit</h2>
+<p>The panel has no real terminal windows. Each terminal is a part of the page that reads a log file. The proxy knows every figure of a request, writes them as one padded line of text, and the page takes that line apart again to colour it.</p>
+<h3 style="color:var(--dim);margin:14px 0 8px">Today</h3>
+<div class="fr"><div class="fb" style="--c:#4da3ff"><b>Proxy</b><span>Knows each figure on its own</span></div><i class="ar"></i><div class="fb" style="--c:#ef5350"><b>One padded line</b><span>Everything pressed into columns of characters</span></div><i class="ar"></i><div class="fb" style="--c:#9aa0a8"><b>Log file</b><span>Text, kept per session</span></div><i class="ar"></i><div class="fb" style="--c:#ef5350"><b>Page takes it apart</b><span>Patterns find the port, the speeds, the names again</span></div><i class="ar"></i><div class="fb" style="--c:#9aa0a8"><b>Coloured text</b><span>Scaled so the columns fit</span></div></div>
+<h3 style="color:var(--dim);margin:20px 0 8px">Live view</h3>
+<div class="fr"><div class="fb" style="--c:#4da3ff"><b>Proxy, TTS, servers</b><span>Know each figure on its own</span></div><i class="ar"></i><div class="fb" style="--c:#b5f320"><b>A record</b><span>Each figure under its name, updated as the reply grows</span></div><i class="ar"></i><div class="fb" style="--c:#3fdd78"><b>Boxes</b><span>The page draws the record; nothing to line up</span></div></div>
+<p style="margin-top:14px">The text logs are still written, line for line as now. The Log page, bug reports and Raw text use them.</p>
+<h2>How it would be built</h2>
+<ol><li><b>1. Records, and the live view beside the terminals</b>The proxy, the audio side and the server notices write records next to their text logs. The live view opens as a tab of its own, and the terminals stay as they are.</li>
+<li><b>2. Everywhere a terminal is used</b>Split View, a client's page, Remote Access, a session opened from the Log page, the Server Terminal and the fleet start log. Older sessions have no records, so they are read from their text once, in one place.</li>
+<li><b>3. The terminals go, when you say so</b>Only after you have played with the live view and miss nothing. The code that pads, takes apart, measures and scales text goes with them.</li></ol>
+<h2>What it costs</h2>
+<ol><li><b>It is a large change</b>The part of the page that draws terminals is up to about 4,000 lines, and many of the panel's own checks read the terminals. That is why it goes in stages, with both views side by side.</li>
+<li><b>Copying is different</b>Text cannot be dragged across several boxes as in a terminal. Each box has Copy, and Raw text shows the plain log for longer pieces.</li>
+<li><b>Two files per feed</b>The record file is written beside the text log. It holds the same facts, so it follows the same rules on what may be kept.</li></ol></main>
+
+<script>{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)],esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";"),num=n=>Number(n).toLocaleString("en-US");
+const P={Dialogue:["💬","#2fcf8a"],Combat:["⚔️","#ff6b5e"],Meta:["🧪","#93a1b5"],ActionEval:["🏃","#9b7bff"],Vision:["👁️","#2cc9e8"],Memory:["🧠","#e06bff"],Decisions:["🧭","#ffb347"],Diary:["✍️","#8fb0ff"],PTI:["🏷️","#b5f320"],PME:["🎭","#ff8fb1"],"Scene Reactions":["😲","#ff9f43"],"On Their Mind":["🙋","#5eead4"],GM:["🎲","#d8c25a"],"Direct Server 2":["↪","#9aa0a8"]};
+const S={"1236":["Server 1","Dense-19B-Q6_K.gguf","llama.cpp",32768],"1237":["Server 2","MoE-35B-A3B-NVFP4.basalt","Basalt",196608],"1238":["Server 3","Small-8B-Q5_K.gguf","llama.cpp",24576]};
+// ---- the sample: what happens, and when (seconds from the round's start)
+const ROUND=[
+ [0,{p:"PTI",s:"1238",i:812,o:24,rs:3100,ws:92,job:1,before:"I won't say it twice. Keep your voice down.",after:"[whisper] I won't say it twice. [pause 0.4s] Keep your voice down."}],
+ [.4,{p:"PME",s:"1238",i:1930,o:9,rs:3300,ws:90,job:1,mood:"wary, hushed"}],
+ [1.6,{p:"Meta",s:"1237",i:4315,o:12,rs:3887,ws:90,from:"Aldric",to:"Mira Vell"}],
+ [3,{p:"Dialogue",s:"1236",i:13594,o:117,tn:38,rs:3259,ws:42,think:"Aldric is whispering, so the guards must be close. The ferryman will not wait for us past dawn, and the lantern shows for a mile on that road. I should tell him to keep it low, and stay near him.",thought:"The lantern will give us away if the wind turns.",
+   l:[["Mira Vell","[whisper] The ferry leaves at dawn, not before.",3.9,3.26],["Mira Vell","Bring the lantern, and keep it low on the north road.",5.1,2.81]],act:["Follow",{target:"Aldric"}]}],
+ [3.3,{p:"Vision",s:"1237",i:1275,o:141,rs:1616,ws:100,pic:1,ask:"Describe what the player sees, in two sentences.",r:"A narrow road runs north between dark pines toward a river. A lantern stands by a moored ferry, its light the only one for miles."}],
+ [9,{p:"ActionEval",s:"1238",i:7999,o:4,rs:3896,ws:51,actor:"Mira Vell",act:["Follow",{target:"Aldric",distance:120}]}],
+ [10.4,{p:"Decisions",s:"1238",i:2240,o:null,rs:3600,ws:0,jev:1,pk:{speaker:"Joric",to:"Mira Vell",mood:"tense",gossip:"no",heard:"yes",far:"no",memory:"keep"}}],
+ [11.6,{p:"Scene Reactions",s:"1237",i:3105,o:58,rs:3700,ws:95,job:1,sub:"a dragon overhead",verd:"outstanding",rx:[["Joric","Joric drops flat behind the mill wall."]]}],
+ [13.6,{p:"Dialogue",s:"1236",i:14120,o:74,rs:3301,ws:42,sre:1,l:[["Joric","Down! Get down, all of you!",2.6,3.4],["Joric","It flew right over the mill. Did you see the size of it?",4.4,3.02]],rep:"a line (3 turns back, 82% the same)"}],
+ [14,{p:"Memory",s:"1237",i:6120,o:512,rs:3710,ws:120,cut:"512 of 512",r:"Mira Vell agreed to guide Aldric to the ferry before dawn. They keep the lantern low because of the watch on the north road."}],
+ [20,{srv:"Server 2",kind:"warn",k:3,t:"replies of Memory end at their limit of 512 tokens",hint:"Max tokens on the Memory provider",wait:0}],
+ [21,{p:"Combat",s:"1236",i:9120,o:44,rs:3301,ws:44,cancel:1,l:[["Bandit Scout","You picked the wrong road!",1.9,3.1]]}],
+ [22.6,{p:"Combat",s:"1236",i:9164,o:31,rs:3340,ws:44,l:[["Bandit Scout","[shout] There! By the water!",2.2,3.3]],un:["They won't get far."]}],
+ [24,{audio:"GPU clock held at 2,610 MHz for speech"}],
+ [25,{p:"Direct Server 2",s:"1237",i:642,o:88,rs:3500,ws:118,direct:1,r:"The three nearest inns are listed with their distance and price."}],
+ [27,{p:"On Their Mind",s:"1238",i:2680,o:41,rs:3500,ws:88,job:1,who:"Mira Vell",matter:"her brother is still on the far bank",r:"tell"}],
+ [28.4,{p:"PME",s:"1238",i:1988,o:null,rs:3300,ws:90,job:1,out:4}],
+ [31,{p:"GM",s:"1237",i:8810,o:63,rs:3650,ws:112,fault:"the speaker's name carried a line break",r:""}],
+ [33,{srv:"Server 1",kind:"fix",k:1,t:"launcher mended",ed:["--no-context-shift","removed","--context-shift off"]}],
+ [32.8,{p:"Diary",s:"1238",i:5210,o:236,rs:3640,ws:88,who:"Mira Vell",r:"The river was louder than I remembered. Aldric did not ask why I knew the way, and I did not say."}]];
+const LEN=39,CK=[["think","Thinking"]];
+// ---- the clock and the records
+let T=0,run=true,seq=1,round=-1,next=0;const recs=[];
+const wall=t=>{const d=new Date(START+t*1000);return[d.getHours(),d.getMinutes(),d.getSeconds()].map(x=>String(x).padStart(2,"0")).join(":")};
+const START=Date.now()-(LEN+9.6)*1000;
+const free={};                                     // server -> free from
+let ttsFree=0,playFree=0;
+function put(at,x){
+  const e={id:seq++,t:at,...x};
+  if(e.p){e.c=P[e.p][1];const from=Math.max(at,free[e.s]||0);e.w=from-at;e.rd=e.i/e.rs;e.tt=e.tn?e.tn/e.ws:0;e.wr=e.out?e.out-e.rd:e.ws&&e.o?(e.o-(e.tn||0))/e.ws:.02;
+    e.end=from+e.rd+e.tt+e.wr;free[e.s]=e.end;e.from=from;
+    if(e.cancel)e.end=from+e.rd+e.tt+e.wr*.5;
+    const sp=from+e.rd+e.tt;let n=(e.l||[]).length,k=0;
+    e.lines=(e.l||[]).map(([who,text,dur,rt])=>{k++;const known=sp+e.wr*k/n*.95,ask=known+.1,st=Math.max(ask,ttsFree),syn=dur/rt,ready=st+syn,pl=Math.max(ready,playFree);if(e.cancel)return{who,text,known,dead:1};ttsFree=ready;playFree=pl+dur+.15;return{who,text,dur,rt,known,ask,st,syn,ready,pl,seq:seq*3+k}});
+  }else e.end=at;
+  recs.push(e);if(recs.length>60)recs.shift();
+}
+function feedTo(t){while(true){if(next>=ROUND.length||round<0){if(round>=0&&t<(round+1)*LEN)return;round++;next=0;}const at=round*LEN+ROUND[next][0];if(at>t)return;put(at,ROUND[next][1]);next++;}}
+// ---- settings
+const OPT={Timestamps:1,"Dialogue Text":1,"Audio Speed":1,"PTI Output":1,"PME Output":1,Thoughts:1,Actions:1,Targets:1,Decisions:1};
+const off=new Set(),soff=new Set();let q="",sel=null,tab="Overview",split=false,rawAll=false,cleared=-1;
+const LENS=[["all","Everything"],["proxy","Proxy"],["think","Thinking Content"],["vision","Vision"],["audio","Audio"],["pand","PandorumLLM"],["srv","Server"]];
+const lens=["all","audio"];
+const inLens=(e,l)=>e.sep?true:l==="all"?true:l==="proxy"?!!e.p:l==="think"?!!e.think:l==="vision"?!!e.pic:l==="audio"?!!(e.audio||(e.lines&&e.lines.length)):l==="pand"?!!e.job||!!e.rep:!!e.srv;
+const shown=(e,l)=>e.t>cleared&&inLens(e,l)&&!(e.p&&off.has(e.p))&&!(e.direct&&soff.has(e.s))&&(!q||JSON.stringify([e.p,e.l,e.r,e.think,e.thought,e.t2,e.after,e.before,e.mood,e.pk,e.act,e.from&&e.to,e.srv,e.audio,e.matter,e.rx,e.sep]).toLowerCase().includes(q));
+const hi=s=>{s=esc(s);if(!q)return s;const i=s.toLowerCase().indexOf(q);return i<0?s:s.slice(0,i)+"<mark>"+s.slice(i,i+q.length)+"</mark>"+hi2(s.slice(i+q.length))},hi2=s=>s;
+const tags=s=>hi(s).replace(/\[[^\]]+\]/g,m=>"<i>"+m+"</i>");
+const lab=(t,k,tip)=>`<span class="lab" style="--k:${k}" title="${esc(tip||"")}">${t}</span>`;
+const pars=o=>Object.entries(o).map(([k,v])=>`<span class="kv"> ${k} <b>${hi(v)}</b></span>`).join("");
+const PIC='<svg viewBox="0 0 176 99" role="img" aria-label="Sample picture: a lantern by a ferry at night"><rect width="176" height="99" fill="#0f1a2b"/><circle cx="140" cy="20" r="8" fill="#dfe6f2"/><path d="M0 62l18-34 16 30 14-40 18 42 12-26 16 30z" fill="#0a1420"/><path d="M110 62l14-30 12 24 14-34 26 40z" fill="#0a1420"/><rect y="60" width="176" height="39" fill="#16263c"/><path d="M60 99l22-39h14l34 39z" fill="#2b2a26"/><path d="M100 72h52l-7 11h-38z" fill="#4a3826"/><path d="M122 72V48" stroke="#4a3826" stroke-width="3"/><circle cx="98" cy="66" r="20" fill="#ffb347" opacity=".18"/><circle cx="98" cy="66" r="4" fill="#ffd27a"/><path d="M20 80h36M130 90h36" stroke="#27405f"/></svg>';
+// ---- a record's box
+function line(x,e,full){
+  const a=x.dead?'<span class="a">not voiced</span>':T<x.st?'<span class="a mk">waits for the voice</span>':T<x.ready?'<span class="a mk">making the voice</span>'
+    :`<span class="a">${T<x.pl?"ready":T<x.pl+x.dur?"playing":"played"} · ${x.dur.toFixed(1)} s · <b>${x.rt.toFixed(2)}x realtime</b>${OPT["Audio Speed"]?" · speed +25%":""}</span>`;
+  const play=!x.dead&&T>=x.pl&&T<x.pl+x.dur+.4?`<span class="fil go" style="animation-duration:${x.dur}s;animation-delay:${(x.pl-T).toFixed(2)}s"></span>`:"";
+  return{k:x.dead?"d":T<x.st?"q":T<x.ready?"m":T<x.pl?"r":T<x.pl+x.dur?"p":"e",h:`<div class="ch${x.dead?" u":""}">${play}<span class="s"><span class="who">${hi(x.who)}</span>&ensp;${tags(x.text)}</span>${a}${full&&!x.dead&&T>=x.ready?report(x):""}</div>`};
+}
+function report(x){const pre=.05,over=.04,gen=x.syn*.82,cod=x.syn-gen,wait=Math.max(0,x.st-x.ask),hold=Math.max(0,x.pl-x.ready),all=wait+pre+x.syn+over;
+  const ms=v=>v<1?Math.round(v*1000)+" ms":v.toFixed(2)+" s",seg=(v,c)=>v>.005?`<i style="flex:${v};background:${c}"></i>`:"";
+  return `<div style="grid-column:1/-1;display:grid;gap:9px;padding:6px 0 3px"><div class="stk">${seg(wait,"#7a6212")}${seg(pre,"#5b6270")}${seg(gen,"#3ee6ff")}${seg(cod,"#4da3ff")}${seg(over,"#5b6270")}</div>
+  <div class="rep"><span>Waited<b>${ms(wait)}</b></span><span>Prepared<b>${ms(pre)}</b></span><span>Generated<b>${ms(gen)}</b></span><span>Codec<b>${ms(cod)}</b></span><span>Overhead<b>${ms(over)}</b></span><span>Held for the line before<b>${ms(hold)}</b></span><span>Audio<b>${num(Math.round(x.dur*24000))} at 24 kHz</b></span><span>Voice sample<b>${esc(x.who.toLowerCase().replace(/ /g,"_"))}.wav</b></span></div></div>`}
+function box(e,l){
+  if(e.sep!==undefined)return{k:"s",h:`<div class="sepl">${wall(e.t)}${e.sep?" · "+esc(e.sep):""}</div>`};
+  if(e.audio)return{k:"a",h:`<div class="note"><span class="stmp">${wall(e.t)}</span><span><b>Audio</b>&ensp;${hi(e.audio)}</span></div>`};
+  if(e.srv)return{k:"v",cls:"rec srvm",h:`<div style="display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline"><span class="pv">${e.srv}</span><span class="stmp">${wall(e.t)}</span><span>${hi(e.t2||"")}${e.ed?` <b>${esc(e.ed[0])}</b> <span class="old">${esc(e.ed[1])}</span> → <span class="nw">${esc(e.ed[2])}</span>`:""}</span>${e.k>1?lab("×"+e.k,"var(--warn)","how many times"):""}${e.hint?`<span class="kv">change: <b>${esc(e.hint)}</b></span>`:""}</div>`};
+  const st=T<e.from?"wait":T<e.from+e.rd?"read":T<e.from+e.rd+e.tt?"think":T<e.end?"write":"done",dn=st==="done",big=l==="think",au=l==="audio",vis=l==="vision";
+  const z=v=>v==null||!dn?'<span class="n z hd">–</span>':`<span class="n hd">${v}</span>`,sec=dn?(e.end-e.from).toFixed(1):Math.max(0,T-e.t).toFixed(1);
+  let mid="",bod="",k=st;
+  if(!dn)mid=`<span class="mk">${{wait:"waits for "+S[e.s][0],read:"reads the prompt",think:"thinks",write:"writes the reply"}[st]}</span>`;
+  else{
+    if(e.w>.8)mid+=lab(e.w.toFixed(1)+" s wait","var(--warn)","waited this long at its server, not counted in Time");
+    if(e.cut)mid+=lab("cut at "+e.cut,"var(--warn)","ended at its limit, in tokens");
+    if(e.sre)mid+=lab("SRE reaction","#ff9f43","this request carried the character's reaction line");
+    if(e.cancel)mid+=lab("cancelled by SkyrimNet","var(--err)");
+    if(e.out)mid+=lab("timed out after "+e.out+" s","var(--err)","no reply; the scene kept its last mood");
+    if(e.fault)mid+=lab("not drawn","var(--err)")+esc(e.fault);
+    if(e.to&&OPT.Targets)mid+=`<span class="who">${hi(e.from_||ROUND[2][1].from)}</span> → <span class="who">${hi(e.to)}</span>`;
+    if(e.actor&&OPT.Actions)mid+=`<span class="who">${hi(e.actor)}</span>&ensp;<span class="act">${e.act[0]}</span>${pars(e.act[1])}`;
+    if(e.mood&&OPT["PME Output"])mid+=`mood <b style="color:var(--tag)">${hi(e.mood)}</b>`;
+    if(e.pk){if(OPT.Targets)mid+=`<span class="who">${hi(e.pk.speaker)}</span> → <span class="who">${hi(e.pk.to)}</span>`;if(OPT.Decisions)mid+=pars(Object.fromEntries(Object.entries(e.pk).slice(2)))}
+    if(e.verd)mid+=`${hi(e.sub)}&ensp;<b style="color:var(--acc)">${e.verd}</b>`;
+    if(e.matter)mid+=`<span class="who">${hi(e.who)}</span>&ensp;${hi(e.matter)}`;
+    else if(e.who&&e.r)mid+=`<span class="who">${hi(e.who)}</span>&ensp;${hi(e.r)}`;
+    else if(e.pic)mid+=`<span style="color:var(--dim)">${hi(e.ask)}</span>`;
+    else if(e.r)mid+=hi(e.r);
+  }
+  if(e.before&&dn&&OPT["PTI Output"])bod+=`<div class="ch u"><span class="s">${hi(e.before)}</span><span class="a">you said</span></div><div class="ch"><span class="s">${tags(e.after)}</span><span class="a">sent</span></div>`;
+  if(e.rx&&dn)bod+=e.rx.map(x=>`<div class="ch u"><span class="s"><span class="who">${hi(x[0])}</span>&ensp;${hi(x[1])}</span><span class="a">goes with the next line</span></div>`).join("");
+  if(big)bod+=`<div class="ch"><span class="s big">${T<e.from+e.rd?"":hi(e.think)}</span></div>`;
+  if(e.thought&&!au&&!big&&OPT.Thoughts&&T>=e.from+e.rd+e.tt+.2){bod+=`<div class="ch t"><span class="s">${esc(e.lines[0].who)}&ensp;${hi(e.thought)}</span><span class="a">thought</span></div>`;k+="t"}
+  if(e.lines&&e.lines.length&&!big&&OPT["Dialogue Text"])for(const x of e.lines){if(T<x.known)continue;const r=line(x,e,au);bod+=r.h;k+=r.k}
+  if(e.un&&dn&&!big)bod+=e.un.map(x=>`<div class="ch u"><span class="s">${hi(x)}</span><span class="a">never asked for by SkyrimNet</span></div>`).join("");
+  if(e.lines&&e.lines.length&&e.act&&dn&&OPT.Actions&&!au&&!big)bod+=`<div class="ch"><span class="s" style="color:inherit"><span class="act">${e.act[0]}</span>${pars(e.act[1])}</span><span class="a">action in the reply</span></div>`;
+  if(e.rep&&dn&&!au)bod+=`<div class="ch"><span class="s" style="color:var(--warn)">Joric repeated ${esc(e.rep)}</span><span class="a">Repeat Watch</span></div>`;
+  if(e.pic)bod+=`<div class="pic">${PIC}<span>${dn?hi(e.r):""}</span></div>`;
+  const h=`<div class="g"><span class="pv"><em>${P[e.p][0]}</em>${e.p}</span><span class="sv">${S[e.s][0]}</span><span class="stmp">${wall(e.t)}</span><span class="mid">${mid}</span><span class="n hd">${num(e.i)}</span><span class="n${dn&&e.o!=null?"":" z"}">${dn&&e.o!=null?num(e.o)+(e.tn?`<small title="of these, thinking">${e.tn}</small>`:""):"–"}</span>${z(e.out?null:num(e.rs))}${z(e.o==null||!e.ws?null:e.ws)}<span class="n${dn?"":" live"}">${sec} s</span></div>${bod?`<div class="bod">${bod}</div>`:""}`;
+  return{k:k+(dn?"":sec),cls:"rec"+(e.thought&&!e.lines.length?" th":""),c:e.fault||e.out||e.cancel?"var(--err)":e.c,h};
+}
+function rawOf(e){const p=(s,n)=>String(s??"-").padStart(n);if(e.sep!==undefined)return `====== ${wall(e.t)} ${e.sep} ======`;if(e.audio)return `[${wall(e.t)}] ${e.audio}`;if(e.srv)return `[${wall(e.t)}] ${e.srv} - ${e.t2||""}${e.ed?" "+e.ed.join(" "):""}${e.k>1?" x"+e.k:""}`;
+  let s=`[${wall(e.t)}] ${P[e.p][0]} ${e.p.padEnd(15)} [${e.s}] ${p(e.i,6)} / ${p(e.o,5)} ${(e.tn?"("+e.tn+")":"").padEnd(7)} tok ${p(e.rs,5)} / ${p(e.ws||null,3)} tps ${p((e.end-e.from).toFixed(3),8)} sec`;
+  const u=[];if(e.thought)u.push("💭 "+e.lines[0].who+": 〰 "+e.thought+" 〰");(e.lines||[]).forEach(x=>u.push("🗣 "+x.who+": 〰 "+x.text+" 〰"));if(e.act)u.push("⚡ "+(e.actor?e.actor+" > ":"Embedded action: ")+e.act[0]+" ("+Object.entries(e.act[1]).map(a=>a.join(": ")).join(", ")+")");if(e.to)u.push("Aldric > "+e.to);if(e.mood)u.push("🎭 "+e.mood);if(e.after)u.push("🏷 "+e.after);
+  return s+u.map((x,i)=>`\n   ${i<u.length-1?"├─":"└─"} ${x}`).join("")}
+// ---- a feed: its boxes kept, and drawn again only when they change
+const feeds=[0,1].map(i=>({el:$("#f"+i),m:new Map(),more:$(`[data-m="${i}"]`),stick:true,un:0,sig:""}));
+function draw(i){const f=feeds[i],l=lens[i],vs=recs.filter(e=>shown(e,l)&&T>=e.t);
+  const sig=[l,q,rawAll,JSON.stringify(OPT)].join();if(f.sig!==sig){f.el.innerHTML="";f.m.clear();f.sig=sig;f.el.className="feed"+(l==="vision"?" lv":"");f.un=0;
+    if(!rawAll&&l!=="srv")f.el.insertAdjacentHTML("beforeend",'<div class="g gh"><span>Provider</span><span class="sv">Server</span><span class="stmp">At</span><span class="mid"></span><span class="n hd">Prompt</span><span class="n">Reply</span><span class="n hd" title="prompt speed, tokens a second">Read/s</span><span class="n hd" title="reply speed, tokens a second">Write/s</span><span class="n">Time</span></div>');
+    f.first=true}
+  const ids=new Set(vs.map(e=>e.id));for(const[id,o]of f.m)if(!ids.has(id)){o.n.remove();f.m.delete(id)}
+  let grew=0;
+  for(const e of vs){let o=f.m.get(e.id);const b=rawAll?{k:"raw"+(T>=e.end),cls:"",h:`<pre class="raw">${hi(rawOf(e))}</pre>`}:box(e,l);
+    if(!o){const n=document.createElement("div");o={n,k:null};f.m.set(e.id,o);f.el.append(n);n.dataset.id=e.id;if(e.p&&!rawAll){n.tabIndex=0;n.setAttribute("role","button")}if(!f.first){n.dataset.nw=1;grew++}}
+    if(o.k!==b.k){o.k=b.k;o.n.innerHTML=b.h;if(b.c)o.n.style.setProperty("--c",b.c)}
+    const c=(b.cls||"")+(o.n.dataset.nw?" new":"")+(sel===e.id&&b.cls?" sel":"");if(o.n.className!==c)o.n.className=c;}
+  let em=$(".empty",f.el);if(!vs.length&&!em)f.el.insertAdjacentHTML("beforeend",`<div class="empty">${q?"Nothing here matches.":"Nothing of this kind yet."}</div>`);else if(vs.length&&em)em.remove();
+  if(f.stick||f.first)f.el.scrollTop=f.el.scrollHeight;else f.un+=grew;f.first=false;
+  f.more.classList.toggle("on",!f.stick&&f.un>0);f.more.textContent=f.un+" new below";
+  if(i===0)$("#found").textContent=q?vs.length+" found":""}
+feeds.forEach(f=>{f.el.addEventListener("scroll",()=>{f.stick=f.el.scrollTop+f.el.clientHeight>=f.el.scrollHeight-30;if(f.stick)f.un=0});f.more.onclick=()=>{f.stick=true;f.un=0;f.el.scrollTop=f.el.scrollHeight}});
+// ---- the timeline
+const SPAN=40,tl=$("#tl");let shut=innerHeight<700;
+tl.innerHTML=["1236","1237","1238"].map(s=>`<div class="ln"><span>${S[s][0]}</span><div class="trk" data-s="${s}"></div></div>`).join("")+'<div class="ln"><span>Voices</span><div class="trk" data-s="say"></div></div><div class="tlf"><span class="kw">waits</span><span style="--k:#3b6d57">reads</span><span style="--k:#2fcf8a">writes</span><span style="--k:var(--said)">speaks</span></div>';
+const trk=Object.fromEntries($$(".trk",tl).map(t=>[t.dataset.s,t]));
+function bar(host,id,a,b,cls,c,parts,tip){let n=host.querySelector(`[data-b="${id}"]`);if(b<T-SPAN){n&&n.remove();return}if(!n){n=document.createElement("div");n.className="sg "+cls;n.dataset.b=id;n.dataset.id=String(id).split(".")[0];n.title=tip;n.style.setProperty("--c",c);n.innerHTML=parts.map(p=>`<i class="${p[0]}"></i>`).join("");host.append(n)}
+  const x0=(a-(T-SPAN))/SPAN*100,x1=(Math.min(b,T)-(T-SPAN))/SPAN*100;n.style.left=x0+"%";n.style.width=Math.max(.25,x1-x0)+"%";const all=Math.min(b,T)-a;let at=0;parts.forEach((p,i)=>{const v=Math.max(0,Math.min(p[1],all-at));at+=p[1];n.children[i].style.width=(all>0?v/all*100:0)+"%"})}
+function time(){tl.classList.toggle("shut",shut);$("#tls").classList.toggle("on",!shut);if(shut)return;
+  for(const e of recs){if(!e.p||e.t>T)continue;bar(trk[e.s],e.id,e.t,e.end,"",e.c,[["w",e.w],["r",e.rd],["o",e.tt+e.wr]],e.p);e.lines.forEach((x,i)=>{if(!x.dead&&T>x.pl)bar(trk.say,e.id+"."+i,x.pl,x.pl+x.dur,"say","#f2c14e",[["",x.dur]],x.who)})}
+  $$(".sg",tl).forEach(n=>{if(!recs.some(e=>e.id==n.dataset.id))n.remove()})}
+// ---- the details
+function det(){const d=$("#det"),e=recs.find(x=>x.id===sel);d.classList.toggle("on",!!(e&&e.p));if(!e||!e.p){d.dataset.k="";return}
+  const dn=T>=e.end,tabs=["Overview","Request","Reply",...(e.think?["Thinking"]:[]),...(e.lines.length?["Audio"]:[]),...(e.jev?["Decision"]:[]),"Raw text"];if(!tabs.includes(tab))tab="Overview";
+  const ls=e.lines.map(x=>T>=x.ready).join(),k=[e.id,tab,dn,tab==="Audio"?ls:""].join();if(d.dataset.k===k)return;d.dataset.k=k;d.style.setProperty("--c",e.c);
+  const top=Math.max(e.w,e.rd,e.tt,e.wr,.01),tb=(n,v,c)=>`<div><span>${n}</span><i style="--k:${c};width:${Math.max(1,v/top*100)}%"></i><b>${v.toFixed(2)} s</b></div>`,s=S[e.s];
+  const reply=(e.thought?`*${e.thought}*\n`:"")+(e.l?e.l.map(x=>x[1]).join(" "):e.r||e.after||(e.to?e.to:e.mood||(e.act?"ACTION: "+e.act[0]:"")))+(e.un?" "+e.un.join(" "):"");
+  const B={Overview:`${e.out?`<div class="bx" style="color:var(--err);white-space:normal"><b>No reply in ${e.out} s</b><div class="fct" style="margin-top:6px"><span>Timeout</span><b style="color:var(--txt)">${e.out} s, set on PME's page</b><span>Then open on that server</span><b style="color:var(--txt)">1 other request</b></div></div>`:""}<h3>Where the time went</h3><div class="tb">${tb("Waited",e.w,"var(--warn)")}${tb("Read",e.rd,"color-mix(in srgb,var(--c) 45%,#0d0e10)")}${e.tt?tb("Thought",e.tt,"var(--think)"):""}${tb("Wrote",e.wr,"var(--c)")}</div>
+    <div class="fct bx" style="white-space:normal"><span>Model</span><b>${s[1]}</b><span>Server</span><b>${s[0]}, ${s[2]}, port ${e.s}</b><span>Context used</span><b>${num(e.i+(e.o||0))} of ${num(s[3])}</b><span>Started</span><b>${wall(e.t)}</b></div>
+    <h3>Samplers of this reply</h3><div class="fct bx" style="white-space:normal"><span>temperature</span><b class="ch2" title="changed by the panel">0.8 → 0.9</b><span>top_p</span><b>0.95</b><span>min_p</span><b>0.05</b><span>max_tokens</span><b>${e.cut?512:1024}</b></div>`,
+   Request:`<h3>System</h3><div class="bx sys">You write the next line for ${e.lines[0]?esc(e.lines[0].who):"the character named below"}. Stay in the scene, answer in one or two sentences.\n\n## Scene\nNight, the north road by the river. Aldric and Mira Vell wait for the ferry.</div><h3>User</h3><div class="bx">Aldric: "I won't say it twice. Keep your voice down."</div>`,
+   Reply:`<div class="bx">${esc(dn?reply||"(no reply)":"still being written")}</div>`,Thinking:`<div class="bx th">${esc(e.think||"")}</div>`,
+   Audio:e.lines.map(x=>x.dead?`<div class="bx">${esc(x.text)}\n<span style="color:var(--dim)">not voiced: SkyrimNet dropped the reply</span></div>`:`<div class="bx" style="white-space:normal"><span style="color:var(--said)">${esc(x.text)}</span>${T>=x.ready?report(x):'<div class="mk">making the voice</div>'}</div>`).join(""),
+   Decision:e.pk?`<div class="fct bx" style="white-space:normal">${Object.entries(e.pk).map(([a,b],i)=>`<span>${a}</span><b>${b} <span>${[91,88,74,97,83,95,69][i]}%</span></b>`).join("")}</div>`:"","Raw text":`<pre class="bx" style="margin:0;font:400 13px/1.6 var(--mono)">${esc(rawOf(e))}</pre>`};
+  d.innerHTML=`<div class="dh"><span class="pv"><em>${P[e.p][0]}</em>${e.p}</span><span class="sp"></span><button class="lk" data-d="copy">Copy</button><button class="lk" data-d="save" title="saves this record as one page">Save to file</button><button class="lk" data-d="x" aria-label="Close the details">✕</button></div><div class="dt">${tabs.map(t=>`<button class="lk${t===tab?" on":" dimk"}" data-t="${t}">${t}</button>`).join("")}</div><div class="db">${B[tab]}</div>`}
+$("#det").onclick=v=>{const b=v.target.closest("button");if(!b)return;if(b.dataset.t)tab=b.dataset.t;else if(b.dataset.d==="x"){sel=null;follow();return}else if(b.dataset.d==="copy"){const t=$(".db").innerText;navigator.clipboard?.writeText(t).then(()=>b.textContent="Copied",()=>b.textContent="Select the text to copy")?.catch(()=>{});return}else{b.textContent="Saves in the panel";return}all()};
+// ---- the bar and its menus
+function lensBar(){$("#lenses").innerHTML=LENS.map(([k,n])=>`<button class="lk${!split&&lens[0]===k?" on":""}" data-l="${k}">${n}${k==="srv"&&recs.some(e=>e.srv&&e.kind==="warn"&&!e.seen&&e.t<=T&&e.t>cleared)?'<i class="dotm"></i>':""}</button>`).join("")+`<button class="lk${split?" on":""}" data-l="split">Split View</button>`;
+  $$("[data-side]").forEach(s=>{if(!s.options.length)s.innerHTML=LENS.map(([k,n])=>`<option value="${k}">${n}</option>`).join("");s.value=lens[s.dataset.side]})}
+$("#lenses").onclick=v=>{const b=v.target.closest("[data-l]");if(!b)return;const l=b.dataset.l;if(l==="split"){split=!split;if(split&&lens[0]===lens[1])lens[1]="proxy"}else{split=false;lens[0]=l}if(l==="srv")recs.forEach(e=>{if(e.srv)e.seen=1});$("#work").classList.toggle("split",split);feeds.forEach(f=>{f.stick=true});lensBar();all()};
+$$("[data-side]").forEach(s=>s.onchange=()=>{lens[s.dataset.side]=s.value;all()});
+let pop="";const FONTS=["Plus Jakarta Sans","Segoe UI","Verdana","Georgia","Cascadia Code","Consolas"];let fs=14,auto=false,font=FONTS[0],dens=innerHeight<700,black=false;
+function pops(){const p=$("#pop");p.classList.toggle("on",!!pop);$$("[data-pop]").forEach(b=>b.classList.toggle("on",b.dataset.pop===pop));if(!pop)return;
+  const ch=(on,n,c,a)=>`<button class="chip${on?" on":""}" style="--c:${c||"var(--acc)"}" ${a}>${n}</button>`;
+  p.innerHTML={prov:`<h3>Providers in this view</h3><div class="chips">${Object.keys(P).filter(x=>!x.startsWith("Direct")).map(x=>ch(!off.has(x),P[x][0]+" "+x,P[x][1],`data-pv="${x}"`)).join("")}</div>`,
+   srv:`<h3>Requests sent to a server's own port</h3><div class="chips">${Object.keys(S).map(x=>ch(!soff.has(x),"Direct "+S[x][0],"var(--txt)",`data-sv="${x}"`)).join("")}</div>`,
+   opt:`<h3>Show in this view</h3><div class="opt">${Object.keys(OPT).map(o=>`<button class="${OPT[o]?"on":""}" data-o="${o}">${o}<i>${OPT[o]?"On":"Off"}</i></button>`).join("")}</div>`,
+   adj:`<h3>Text size</h3><div class="setr">${ch(auto,"Auto","","data-au=1")}${ch(!auto,"Manual","","data-au=0")}<input type="range" id="fs" min="11" max="22" value="${fs}" ${auto?"disabled":""} aria-label="Text size"><b id="fsv">${fs} px</b><button class="lk" data-fs>Default text size</button></div>
+    <h3>Font</h3><div class="setr"><select id="font" aria-label="Font">${FONTS.map(f=>`<option${f===font?" selected":""}>${f}</option>`).join("")}</select></div><h3>Spacing</h3><div class="chips">${ch(!dens,"Comfortable","","data-dn=0")}${ch(dens,"Compact","","data-dn=1")}</div>
+    <h3>Background</h3><div class="chips">${ch(!black,"Midnight","","data-bk=0")}${ch(black,"Black","","data-bk=1")}</div><h3>The plain log</h3><div class="chips">${ch(rawAll,"Raw text","","data-raw=1")}<button class="chip on" style="--c:var(--txt)" data-cp>Copy raw text</button></div><p style="color:var(--dim);font-size:13px;margin:0">From this session's dashboard.log, last read a moment ago</p>`,
+   sep:`<h3>A line across the view with the date and time, kept in the log</h3><input type="text" id="ref" placeholder="Reference, if you want one"><div class="chips"><button class="chip on" data-sep>Add the separator</button><button class="chip" data-unsep>Remove Manual Separators</button></div>`,
+   clr:`<h3>The view shows nothing from before now. The log files keep every line.</h3><div class="chips"><button class="chip on" data-clr>Clear</button><button class="chip${cleared>=0?" on":""}" data-rev ${cleared<0?"disabled":""}>Revert Clear</button></div>`}[pop]}
+function look(){const f=auto?Math.max(12,Math.min(20,innerWidth/110)):fs;document.documentElement.style.setProperty("--fs",f+"px");$("#app").style.fontFamily='"'+font+'","Plus Jakarta Sans",sans-serif';$("#app").classList.toggle("compact",dens);$("#app").classList.toggle("nostamp",!OPT.Timestamps);document.body.classList.toggle("black",black)}
+$("#tools").addEventListener("click",v=>{const b=v.target.closest("button");if(!b)return;const d=b.dataset;
+  if(b.id==="tls"){shut=!shut}else if(d.pop){pop=pop===d.pop?"":d.pop}else if(d.pv){off.has(d.pv)?off.delete(d.pv):off.add(d.pv)}else if(d.sv){soff.has(d.sv)?soff.delete(d.sv):soff.add(d.sv)}else if(d.o)OPT[d.o]=OPT[d.o]?0:1;
+  else if(d.au)auto=d.au==="1";else if("fs" in d){fs=14;auto=false}else if(d.dn)dens=d.dn==="1";else if(d.bk)black=d.bk==="1";else if(d.raw)rawAll=!rawAll;
+  else if("cp" in d){navigator.clipboard?.writeText(recs.map(rawOf).join("\n")).then(()=>b.textContent="Copied",()=>b.textContent="Not allowed here");return}
+  else if("sep" in d){recs.push({id:seq++,t:T,end:T,sep:$("#ref").value.trim()});pop=""}else if("unsep" in d){for(let i=recs.length;i--;)if(recs[i].sep!==undefined)recs.splice(i,1);pop=""}
+  else if("clr" in d){cleared=T;sel=null;pop=""}else if("rev" in d){cleared=-1;pop=""}else if(b.id==="full"){document.body.classList.toggle("full");b.textContent=document.body.classList.contains("full")?"Leave full window":"Full window"}
+  look();pops();all()});
+$("#pop").addEventListener("input",v=>{if(v.target.id==="fs"){fs=+v.target.value;$("#fsv").textContent=fs+" px";look()}if(v.target.id==="font"){font=v.target.value;look()}});
+$("#find").oninput=v=>{q=v.target.value.trim().toLowerCase();all()};
+const pick=n=>{const id=+n.dataset.id,e=recs.find(x=>x.id===id);if(!e||!e.p)return;const f=feeds[n.closest('#f1')?1:0],m=f.m.get(id),y=m&&m.n.getBoundingClientRect().top;sel=sel===id?null:id;if(sel&&f.stick){f.was=true;f.stick=false}all();if(!m||!sel){follow();return}if(n.classList.contains('sg'))m.n.scrollIntoView({block:'center'});else f.el.scrollTop+=m.n.getBoundingClientRect().top-y};
+const follow=()=>{feeds.forEach(f=>{if(f.was){f.was=false;f.stick=true;f.un=0}});all()};
+$("#work").addEventListener("click",v=>{const n=v.target.closest(".rec");if(n&&n.dataset.id&&!getSelection().toString())pick(n)});
+$("#work").addEventListener("keydown",v=>{if((v.key==="Enter"||v.key===" ")&&v.target.classList.contains("rec")){v.preventDefault();pick(v.target)}});
+tl.addEventListener("click",v=>{const n=v.target.closest(".sg");if(n){sel=null;pick(n)}});
+addEventListener("click",v=>{if(pop&&!v.composedPath().includes($("#tools"))){pop="";pops()}});
+addEventListener("keydown",v=>{if(v.key==="Escape"){if(pop){pop="";pops()}else if(document.body.classList.contains("full"))$("#full").click();else{sel=null;follow()}}});
+addEventListener("resize",()=>auto&&look());
+$("#pause").onclick=()=>{run=!run;$("#pause").textContent=run?"Pause the sample":"Run the sample";document.body.style.setProperty("--ps",run?"running":"paused")};
+// ---- the other two pages
+const pgs=h=>{const k=["page","where","how"].includes(h)?h:"page";$$(".pg").forEach(p=>p.classList.toggle("on",p.dataset.p===k));$$("[data-pg]").forEach(b=>b.classList.toggle("on",b.dataset.pg===k))};
+$("#pgs").onclick=v=>{const b=v.target.closest("[data-pg]");if(b){location.hash=b.dataset.pg;pgs(b.dataset.pg)}};addEventListener("hashchange",()=>pgs(location.hash.slice(1)));
+const W=[["Proxy Terminal","#2fcf8a",[["A row per request: tokens, speeds, time, server","b","Real columns under one heading. They line up in any font and size, and the reply's first words use the space that was empty."],["A reply opens as it starts","b","The box says what is happening: waits, reads, thinks, writes. That needs a reply that streams; one that comes in one piece shows how long it has run, and its split when it is done."],["Spoken lines under their reply, with speed and Audio Speed","b","Each line is a box of its own and fills as it plays, worked out from the length of its audio."],["Thoughts, actions, targets, decisions, PTI and PME output","s","Same switches, under Options."],["Marks: wait, cut, thinking only, empty, template token, slow, checkpoint, SRE, OTM","b","In words, on the row itself: \"2.1 s wait\", \"cut at 512 of 512\"."],["Cancelled, timed out, repaired rows","s","Red box, with the reason."],["Direct requests to a server","s","Chosen under Servers."],["A loop in a reply, cut and said","s","In the line itself, in the panel's words."],["Click for the payload","b","Opens beside the feed, so the feed stays in view. Its own window stays too (not in this drawing)."]]],
+["Thinking Content and Vision","#c07ffb",[["The whole thought, its tokens and speed","s","The Thinking Content tab, and in the details of its reply."],["Links between a request, its thought and its voice","b","No jump needed: they are one box."],["A decision's JEV view, a call's timeout report, Repeat Watch's record","s","Tabs of the details, and the link to their own page."],["Pictures with what was asked and the reply","b","Beside each other. The picture shows in Everything too."]]],
+["Audio Terminal","#3ee6ff",[["Every step of a line: wait, prepare, generate, codec, overhead, hold","b","A bar that shows where the time went, with the figures under it."],["Voice sample, saved file, banned tags, tag limits, take cap","s","In the line's report."],["Retries, short takes, runaway takes, voice check","s","On the line they belong to."],["Start, warm-up, clock hold, listener addresses","s","A quiet line between the boxes; an address still copies on a click."]]],
+["PandorumLLM Terminal","#ff9f43",[["PTI, PME, Scene Reactions and On Their Mind: asked and answered","s","Your line before and after its tags, the mood, the reaction, the matter."],["Repeat Watch lines","s","Under the reply that repeated, and in this tab."]]],
+["Server Terminal and start log","#eab308",[["Notices with their count, old and new value","s","The Server tab. The amber or red dot is on the tab."],["The glow on the server card's field","s","Stays on the card."],["Fleet start log, calibration, converter and helper logs","s","The same boxes, in stage 2."]]],
+["Every terminal","#b5f320",[["Providers, Servers, Options, Adjust, Separator, Clear, Full window","s","Same names, same order, their undo included."],["Text size, Auto, fonts","b","Every font works: nothing depends on equal letter widths."],["Terminal background color: Midnight, Black","s","Under Adjust, as Background."],["Animation speed and Instant animation","s","Settings, as now."],["Split View","b","Any two tabs side by side, Everything and Server too."],["Copy raw tail, the log file's name","s","Under Adjust, from the same log file as now."],["Save to file, Copy, the picture's own window","s","In the details."],["Older sessions, Remote Access, a client's page","s","In stage 2."]]],
+["Only possible with boxes","#4da3ff",[["Timeline","n","What each server and the voices did in the last 40 seconds. Striped yellow is waiting, so a queue shows at once."],["Everything in one tab","n","A reply, its thought, its voice and its action in one box, in place of four terminals."],["Find","n","Any word, name or provider."],["The feed waits while you read","n","Scroll up and it stays. A button says how many are new."],["Compact spacing","n","For the small screen."]]]];
+$("#wh").innerHTML=W.map(([t,c,l])=>`<section class="wb" style="--c:${c}"><h3>${t}</h3><ul>${l.map(([a,k,b])=>`<li><b>${esc(a)}</b><em class="${k}">${{s:"same",b:"better",n:"new"}[k]}</em><span>${esc(b)}</span></li>`).join("")}</ul></section>`).join("");
+// ---- go
+for(const x of ROUND)if(x[1].srv){x[1].t2=x[1].t;delete x[1].t}
+function all(){draw(0);if(split)draw(1);time();det()}
+T=LEN+9.6;feedTo(T);lensBar();look();pgs(location.hash.slice(1));all();
+let was=performance.now(),acc=0,lb=0;const still=matchMedia("(prefers-reduced-motion:reduce)").matches;if(still){run=false;$("#pause").textContent="Run the sample"}
+function tick(n){const d=Math.min(.25,(n-was)/1000);was=n;if(run&&!document.hidden){T+=d;acc+=d;lb+=d;if(acc>.1){acc=0;feedTo(T);all()}if(lb>1){lb=0;lensBar()}}requestAnimationFrame(tick)}requestAnimationFrame(tick);
+window.__lv={go(t){T=t;feedTo(T);all()},stop(){run=false},recs};
+}</script></body></html>
