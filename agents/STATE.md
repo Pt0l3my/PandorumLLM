@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-24 10:36 UTC.
+Updated 2026-12-24 10:56 UTC.
 
 ## Versions
 
@@ -32,7 +32,7 @@ Updated 2026-12-24 10:36 UTC.
   new tab needs `allow-popups allow-popups-to-escape-sandbox` there; the pop-up must close on `pointerdown` (a provider's box stops `mousedown`). Drawn. Read in the mods' repositories (23:04): eight plugins name their entries in a file of their own, under `variants` - `external/<id>/settings/<Name>.yaml`, or
   `config/plugins/<Name>/manifest.yaml` for SeverActions and Familiarity - and every name found matches the panel's table.
 - **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
-- **Open plan:** [plans/v3.99-patch13.md](plans/v3.99-patch13.md) (24 Dec 08:24): item 1, Live Network puts the window back to the top at every redraw, since patch5. Cause found, mend tried on a scratch copy; not started, waits for his word. SNChatbox 1.6.0 read with it (10:08): same row, World-Chat fits as it is. Items 2 (Live View's rows and gaps 20 % lower, decided 10:35) and 3 (its title bar round, with a fade), drawn in `showcases/live-view-rows/`.
+- **Open plan:** [plans/v3.99-patch13.md](plans/v3.99-patch13.md) (24 Dec 08:24): item 1, Live Network puts the window back to the top at every redraw, since patch5. Cause found, mend tried on a scratch copy; not started, waits for his word. SNChatbox 1.6.0 read with it (10:08): same row, World-Chat fits as it is. Items 2 (Live View's rows and gaps 20 % lower, decided 10:35) and 3 (its title bar round, with a fade), drawn in `showcases/live-view-rows/`. Item 4 (10:36): Live View stutters - too much drawn for each new box (measured, mend tried), and `nvidia-smi` started several times every 5 s inside a state read (from his log). His logs also show lip sync's copy in RAM gone: graph capture taken for both models.
 - **Latest built and delivered:** v3.99 Beta patch12 (`v3.99-p12 Beta`, 24 Dec 07:10 - 08:10; [plans/v3.99-patch12.md](plans/v3.99-patch12.md), Build at its end) - a test patch for SkyrimNet 1.5.0-rc1 and Actions v2: its new prompt read whole, the action tag no speech, the decisions about an action in words, ActionEval's new answers, the player left the turn, an action record with a report.
   `PandorumLLM-v3_99-Beta-patch12-update.zip` `4f01820f21bf492d99bae1dbd06390715eaaf4b8673371779d7cb5b8e2dd745f`, `fleet-panel.py` `5ed2db105a713a4d229df7f4cc52c3700d025317b576f29c807872ec0b046e3e`. Gated. Not on main, no tag, no public release. What SkyrimNet changed: `reports/SkyrimNet 1.5.0-rc1 - evaluation (2026-12-24).md`.
   Waits for his test session on 1.5.0-rc1: Save Session (with `actions-report.md`) and SkyrimNet.log. Then: which figures are worth a page, whether the bias wants moving, which mods still send old actions.
