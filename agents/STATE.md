@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-24 01:01 UTC.
+Updated 2026-12-24 01:58 UTC.
 
 ## Versions
 
@@ -34,7 +34,7 @@ Updated 2026-12-24 01:01 UTC.
 - **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
 - **Latest built and delivered:** v3.99 Beta patch10 (`v3.99-p10 Beta`, 23 Dec 23:43 - 24 Dec 01:01; [plans/v3.99-patch10.md](plans/v3.99-patch10.md), Build at its end) - items 2 to 14: a character's own words win over a name guessed by time, the Live View's guard, newest entry, tree and names, the Live View on Remote Access, lip sync's RAM and its card's room, Scene Reactions and On Their Mind, a thinking limit for one provider, Voice Check. `fleet-panel.py` alone, on patch6 to patch9:
   `PandorumLLM-v3_99-Beta-patch10-update.zip` `f02ee633e3e9ba152752d79fc921674b4611009f6fa66d8e0fb8e4cc8fff697b`, `fleet-panel.py` `34c71df4912abd1c737fe192f247817add2dd7aa51db33d0ba6885e4e38ccff9`. Gated. Not on main, no tag, no public release.
-  Waits for his test: the log's lines on lip sync's RAM after its start (each step, before and after), the warning on a full card, a thinking limit on Server 3's long thinkers, On Their Mind at Openness Open.
+  The owner installed it 24 Dec 01:26. **Its lip-sync part does not free the RAM** (patch11 item 1). Waits for his test: the warning on a full card, a thinking limit on Server 3's long thinkers, On Their Mind at Openness Open.
 - **Built before it:** v3.99 Beta patch9 (`v3.99-p9 Beta`, 23 Dec 17:02 - 20:45; [plans/v3.99-patch9.md](plans/v3.99-patch9.md), Build at its end) - all nineteen items: a CPU switch for every audio model, every Live View note a box, 250 a tab and Global, Live View Animation, the updater's record, Live Network's areas and link ends, the Sample Cleaner's own menu, the Audio pages' tooltips, motion at the screen's rate, the converter's tested packages. `fleet-panel.py` alone, on patch6 to patch8:
   `PandorumLLM-v3_99-Beta-patch9-update.zip` `c748b1639179991875d563c80414121b593bf26d7380a3b4887a67fe6f86632c`, `fleet-panel.py` `3a9644f1ff1dbc89c5294cbe98093f071e29aab5de50a128b31aae5ad5db7b2c`. Gated. Not on main, no tag, no public release.
   The owner installed it 23 Dec 21:10. Waits for his test: audio models on the CPU with the real audio.cpp, an update with the audio servers running, the converter's Python (Hub > Converter > Python), the timeline on his screen (his log says 60 Hz).
@@ -63,7 +63,8 @@ Updated 2026-12-24 01:01 UTC.
   in the panel and texts alone, so the .py was enough. The .py goes out as a zip with a name of its own (04:42; `agents/pack-py.py`):
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
 - **MakoraTTS's voices (the owner, 23 Dec 17:13):** no fault in the panel or in how audio.cpp takes a sample, read and counted; its weights are untested here (their host is closed to this workspace). [reports/MakoraTTS - do its lines use the voice samples (2026-12-23).md](<reports/MakoraTTS - do its lines use the voice samples (2026-12-23).md>). Open: Voice Check's figures from his PC, or the model's file; Kyutai's own 18M small model offered for the Hub.
-- **Open plan:** [plans/v3.99-patch10.md](plans/v3.99-patch10.md), item 1 alone: Nemotron-Labs-Dory 2.0 4B in the Hub and the Converter, waits for llama.cpp (pull request #32766); listed greyed before that or not is his to say. No patch11 yet.
+- **Open plan:** [plans/v3.99-patch11.md](plans/v3.99-patch11.md), three items, proposed 24 Dec 01:56, wait for his yes: 1 lip sync's second copy of its models in RAM (a fault of ONNX Runtime's DirectML part since 1.14; two of its settings to try on his card), 2 the RAM figures count it, 3 Save Session's check of the installed programs with 16 threads.
+- **Open plan:** [plans/v3.99-patch10.md](plans/v3.99-patch10.md), item 1 alone: Nemotron-Labs-Dory 2.0 4B in the Hub and the Converter, waits for llama.cpp (pull request #32766); listed greyed before that or not is his to say.
 - **Gemma 4 26B A4B on Basalt-Ampere, RTX 3090: runs right** (his logs of 22 Dec 15:24). Three small faults of patch5 found in them - the speed read sent to a decision model, Verify's false "differs" for the panel's Python, a kept setting's
   words: [plans/v3.99-patch5.md](plans/v3.99-patch5.md), at its end. Four more from his other PC's logs (18:06): Verify across two drives, the Quality check's figures not in the logs and only for the pack just built, Draft window's default. All are items of patch6 now.
 - **Dropped by the owner (22 Dec 23:48, "don't need those"):** the hotfix of the public v3.99 Beta for two of patch4's faults, the line on Basalt-Ampere's room and the install paragraph in the public notes, the feature request to Basalt. Not to be offered again.
