@@ -1,0 +1,66 @@
+# SkyrimNet 1.5.0-rc1: evaluation for PandorumLLM
+
+Written 24 Dec 2026 by Claude, at the owner's request. What is built from it: [../plans/v3.99-patch12.md](../plans/v3.99-patch12.md).
+The alpha of the same system was read on 18 Dec ("SkyrimNet Actions v2 alpha - evaluation and notes for v1 and v2 support", kept in the owner's Project).
+
+## Read from
+
+- Both archives of the release (the mod, the dev tools) and the public repository at its tags v1.4.2-rc1 and v1.5.0-rc1, with its notes per change
+  (`changelog.d`). **The release page itself could not be opened**: the fetch service refused it twice. Notes that stand only there are not covered.
+- The guides `ACTIONS_V2_REFERENCE.md`, `MIGRATING_ACTIONS_V1_TO_V2.md`, `prompts-and-decorators.md`, and the texts inside SkyrimNet's DLL.
+- **Its prompts rendered**: the templates of both versions filled with made-up people and given to the panel's own readers, side by side. Nothing of SkyrimNet was run.
+- The owner's v2 alpha session of 17 Dec, replayed through the new record, counts only.
+
+## What changed for whoever reads its requests
+
+1. **The prompt is built from folders in a fixed order** (its author: to stop prompts growing with every plugin, and to simplify the format): system message (who
+   you are, how to play, the reply format), the history, then **two** closing messages: the scene, and `# Your Reply` / `# Your Line` / `# Your Thought`.
+   Until 1.4.2 there was one. A heading with nothing under it is left out, so `# What Is Happening Now` is often missing.
+2. **Every reply ends in `<game_action>`**: a label from a menu in the last message, a label with specifics, or `none`.
+3. **After the reply** the decision model is asked which action is meant (`action`), for whom or how much (slots), and whether it is meant now (`commit`). The bars: 0.50 for
+   normal risk (the alpha: none), 0.60 medium, 0.70 high, all shifted by **Action Confidence Bias**. `minConfidence: 0` on an action means that it is taken by its tag alone. At most one action a reply.
+4. **SkyrimNet shortens the list first** with its own embedding model (setting "Semantic Action Resolver Retrieval"); without that model it falls back to other matching.
+5. **ActionEval is the fallback**: without a decision model, while decisions fail in a row, for actions that want free text, and for old actions that need prose.
+6. **A failed action** leaves a private note in its character's own history.
+7. **NPCs leave the player the turn**: after a line to the player one other may speak if that line gives them one; from the second line on nobody who was not spoken to.
+8. **The history starts at an anchor** that moves in steps, so that a server can reuse the prompt up to it.
+9. Old actions of other mods still load. Files at old prompt paths still work; copies of four split files and whole prompts without `{# layout: 2 #}` are not used.
+
+## What that did to the panel
+
+| Part | On patch11 with 1.5.0 | Patch12 |
+|---|---|---|
+| Scene Reactions, On Their Mind | no place, no people, no events, no state; the scene taken for the newest turn, cut at 600 characters | read as before |
+| Repeat Watch | the scene counted as a line heard, so "nothing said since" never came | as before |
+| Fresh Lines' version line | reached the model when it stood in the first of the two messages | taken out of either |
+| The spoken line, Repeat Watch's words, "never requested" | the action tag read as speech | one cleaner |
+| Decisions about an action | a number with a description cut in the middle | in words |
+| ActionEval | no row, or "someone" | who, what, its values |
+| JEV Diagnostics | a silence that SkyrimNet asked for counted as a doubt, a line it did not want as a judgement call | four forms, four new cases |
+| Who is spoken to | named as the player when two NPCs talk and nothing better is known (an old fault) | mended |
+| Providers, ports, providers.yaml | nothing to change | - |
+
+Unchanged and checked: whose reply it is, the player's name, where a block is written (`## Task` stands in the last message), GM's actions, the target selectors.
+
+## The alpha session through the new record (check of the record, not of 1.5.0)
+
+104 replies with actions on: 13 named one, 88 `none`, 3 without a tag; all 13 labels on offer; 167 actions in 9 categories. 9 were meant now, 1 was not, for 3 none
+was found on offer. The same figures as counted by hand on 18 Dec.
+
+## Open until it is played
+
+The action record of patch12 answers these from one play session. SkyrimNet's setting **Explicit-None Shadow Audit Sample Rate** at 1.0 for that session adds the one thing the
+requests alone do not show: how often a reply said `none` and yet promised an action.
+
+- How often the owner's models end a reply with the tag, and whether naming a packed category works.
+- How long an action takes from the reply's end, with the decision model beside a dialogue model.
+- How many actions stand near a bar; whether the bias wants moving.
+- Whether the prompt's reuse gets better with the anchored history.
+- Which mods still send old actions.
+
+## For the mod's side (the MO2 agent)
+
+- A Fresh Lines file in `user_final_instructions/` stays valid, and now prints **before** the whole `# Your Reply` message, no longer near the end. To stand near the end: `task/`, numbered 0800 to
+  9899, with `{% if default(ask, "") == "reply" %}` (or the thoughts' values). Header `##` or lower.
+- `speech_cached`, `task_at_end` and `combat_at_end` are gone; a check of `stable_split` outside `character_bio/` can go.
+- Text about `ACTION:` or `PARAMS` in any plugin works against the tag and should go.
