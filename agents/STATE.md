@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-24 04:13 UTC.
+Updated 2026-12-24 04:16 UTC.
 
 ## Versions
 
@@ -63,7 +63,7 @@ Updated 2026-12-24 04:13 UTC.
   in the panel and texts alone, so the .py was enough. The .py goes out as a zip with a name of its own (04:42; `agents/pack-py.py`):
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
 - **MakoraTTS's voices (the owner, 23 Dec 17:13):** no fault in the panel or in how audio.cpp takes a sample, read and counted; its weights are untested here (their host is closed to this workspace). [reports/MakoraTTS - do its lines use the voice samples (2026-12-23).md](<reports/MakoraTTS - do its lines use the voice samples (2026-12-23).md>). Open: Voice Check's figures from his PC, or the model's file; Kyutai's own 18M small model offered for the Hub.
-- **Open plan:** [plans/v3.99-patch11.md](plans/v3.99-patch11.md), seven items, not started; 1 to 3 recorded by the owner 24 Dec 01:49: 1 lip sync's second copy of its models in RAM (a fault of ONNX Runtime's DirectML part since 1.14) - patch11 measures every way of loading on his card and writes `lipsync-memory.txt`, and takes the one without the copy; graph capture with `gpu_graph_id` -1 is the likely one; 2 the RAM figures count it; 3 Save Session's check of the installed programs with 16 threads, a second Save quicker. Asked for 24 Dec 03:32: 4 the Live View in Live Network's colours, 5 a playing line's bar runs with the line, 6 what Pause Speed did to a line in seconds, 7 system lines one can read at a glance; 4, 6 and 7 are drawn and wait for his look.
+- **Open plan:** [plans/v3.99-patch11.md](plans/v3.99-patch11.md), seven items, not started; 1 to 3 recorded by the owner 24 Dec 01:49: 1 lip sync's second copy of its models in RAM (a fault of ONNX Runtime's DirectML part since 1.14) - patch11 measures every way of loading on his card and writes `lipsync-memory.txt`, and takes the one without the copy; graph capture with `gpu_graph_id` -1 is the likely one; 2 the RAM figures count it; 3 Save Session's check of the installed programs with 16 threads, a second Save quicker. Asked for 24 Dec 03:32: 4 the Live View in Live Network's colours, 5 a playing line's bar runs with the line (measured with SkyrimNet's log: 0.45 s behind the same speaker, 0.08 s behind another, not 0.60 s), 6 what Pause Speed did to a line in seconds, 7 system lines one can read at a glance; 4, 6 and 7 are drawn and wait for his look.
 - **Open plan:** [plans/v3.99-patch10.md](plans/v3.99-patch10.md), item 1 alone: Nemotron-Labs-Dory 2.0 4B in the Hub and the Converter, waits for llama.cpp (pull request #32766); listed greyed before that or not is his to say.
 - **Gemma 4 26B A4B on Basalt-Ampere, RTX 3090: runs right** (his logs of 22 Dec 15:24). Three small faults of patch5 found in them - the speed read sent to a decision model, Verify's false "differs" for the panel's Python, a kept setting's
   words: [plans/v3.99-patch5.md](plans/v3.99-patch5.md), at its end. Four more from his other PC's logs (18:06): Verify across two drives, the Quality check's figures not in the logs and only for the pack just built, Draft window's default. All are items of patch6 now.
