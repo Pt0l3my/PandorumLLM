@@ -6,7 +6,8 @@ Compares what an install holds (line endings aside). Exit 0: the .py alone; 1: a
 import os, subprocess, sys
 
 # the panel itself, texts that nothing runs on, and what an install does not hold; launcher-src/ counts: PandorumLLM.exe is built from it
-ASIDE = {"fleet-panel.py", "HISTORY.txt", "README.txt", "README.md", "CHANGELOG.md", "DEVELOPMENT.md", "AUTHORSHIP.md", "BUILD.md", "LICENSE",
+# fleet-config.default.json is read by a first start with no config alone, and the panel adds what it lacks: an update has no use for it
+ASIDE = {"fleet-panel.py", "fleet-config.default.json", "HISTORY.txt", "README.txt", "README.md", "CHANGELOG.md", "DEVELOPMENT.md", "AUTHORSHIP.md", "BUILD.md", "LICENSE",
          "gate.py", ".gitattributes", ".gitignore"}
 ASIDE_IN = ("gate-tools/",)
 
