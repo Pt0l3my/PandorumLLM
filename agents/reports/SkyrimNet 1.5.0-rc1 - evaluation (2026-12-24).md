@@ -52,12 +52,12 @@ was found on offer. The same figures as counted by hand on 18 Dec.
 77 requests of the game beside 1,717 external jobs. **No action was tried in it:** 13 requests of Dialogue, 9 of them replies with actions asked for: 8 finished, all with `none`, one cancelled by SkyrimNet. Nobody was asked for anything in those
 talks, so `none` is right as far as words show. No decision about an action, no ActionEval, no refusal.
 
-- **patch12 reads it as meant:** all 11 speech prompts told as 1.5.0's order, the tag found and taken out of every finished reply, a menu of 167 actions in 9 categories. Scene Reactions and On Their Mind found place and people in 9 of 9; neither had a
-  line to give (three reactions waited for a character who did not speak again; On Their Mind kept its four). Who speaks next: 4 ordinary questions, 4 of the player's turn (3 times nobody, once somebody joined in), 1 with the player owing lines.
-- **SkyrimNet's own look at a `none` did not run:** the Sample Rate was not raised.
+- **patch12 reads it as meant:** all 11 speech prompts told as 1.5.0's order, the tag found and taken out of every finished reply, a menu of 167 actions in 9 categories. Scene Reactions and On Their Mind found place and people in 9 of 9; neither gave a
+  line (three reactions were not taken up before their talk ended; On Their Mind kept its four). Who speaks next: 4 ordinary questions, 4 of the player's turn (3 times nobody, once somebody joined in), 1 with the player owing lines.
+- **SkyrimNet's own look at a `none` did not run:** none was looked at, so its Sample Rate most likely stood at 0.
 - **World Chat's first requests from the game:** 7 on World-Chat (4 for the player, 2 ads, 1 follow-up), 0.6 to 1.8 s, every line in the form the chatbox reads. One turn at 10:46 went to Dialogue: its row was not placed yet.
 - **Reuse of the prompt** is no better so far: the middle reply keeps nothing, 13 % of all its tokens were kept (1.4.2 on 23 Dec: 1 %). 11 replies are too few to say more.
-- **A fault of the panel's found with it:** Save Session's privacy filter takes a quote behind three backslashes for a network path and cuts it: 3 requests of 77 are no longer valid JSON in the archive (62 of 437 on 23 Dec, most of them ActionEval's). The files on
+- **A fault of the panel's found with it:** Save Session's privacy filter takes a quote behind three backslashes for a network path and cuts it: 3 requests of 77 are no longer valid JSON in the archive (64 of 437 on 23 Dec, most of them ActionEval's). The files on
   the PC are whole. Patch13 item 6.
 
 ## Open until it is played
