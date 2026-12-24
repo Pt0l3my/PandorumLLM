@@ -1,0 +1,5 @@
+/* THE COLUMN TITLES as a bar of their own: round corners, and what scrolls up to it fades away under it (--fd: 0 at the top of the list, 1 once it is scrolled) */
+.nb .lv-gh { background:none; padding:3px 15px; margin-bottom:8px; }
+.nb .lv-gh::before { content:""; position:absolute; z-index:-2; inset:0 -10px auto; height:calc(100% + 26px); pointer-events:none; opacity:var(--fd, 0);
+  background:linear-gradient(var(--bg) calc(100% - 26px), color-mix(in srgb, var(--bg) 88%, transparent) calc(100% - 21px), color-mix(in srgb, var(--bg) 62%, transparent) calc(100% - 15px), color-mix(in srgb, var(--bg) 30%, transparent) calc(100% - 9px), color-mix(in srgb, var(--bg) 9%, transparent) calc(100% - 4px), transparent); }
+.nb .lv-gh::after { content:""; position:absolute; z-index:-1; inset:0; border-radius:11px; background:var(--lvcard); box-shadow:var(--lvdark); }

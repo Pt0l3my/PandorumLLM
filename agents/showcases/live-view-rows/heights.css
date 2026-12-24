@@ -1,0 +1,13 @@
+/* THE HEIGHTS (in place of Comfortable's fixed paddings): --k is what is left of a bar's height, --g of a gap. A bar is a line of text (1.45em) and its two paddings; what comes off the
+   whole bar comes off the paddings, and past those off the line's own empty room, never off the letters */
+.h { --k:1; --g:1; --half:calc((1 - var(--k)) * .725em); }
+.h .lv-rec { --p:calc(9px * var(--k) - var(--half)); display:flow-root; padding-block:max(0px, var(--p)); margin-bottom:calc(9px * var(--g)); }
+.h .lv-rec.nt { --p:calc(6px * var(--k) - var(--half)); }
+.h .lv-rec > .lv-g { margin-block:min(0px, var(--p)); }
+.h .lv-rec:has(> .lv-bod) { padding-bottom:calc(9px * var(--g)); }
+.h .lv-bod { --gt:calc(7px * var(--g)); --pc:calc(7px * var(--k) - var(--half)); gap:var(--gt); padding-top:calc(1px + var(--gt)); }
+.h .lv-ch { padding-block:max(0px, var(--pc)); }
+.h .lv-ch > :not(.lv-fw) { margin-block:min(0px, var(--pc)); }
+.h .lv-tw::before { top:calc(-1px - var(--gt)); }
+.h .lv-tw::after { top:calc(-1px - var(--gt)); height:calc(1px + var(--gt) + var(--pc) + .72em); }
+.h .lv-tw:first-of-type::before { top:-3px; } .h .lv-tw:first-of-type::after { top:-3px; height:calc(3px + var(--pc) + .72em); }
