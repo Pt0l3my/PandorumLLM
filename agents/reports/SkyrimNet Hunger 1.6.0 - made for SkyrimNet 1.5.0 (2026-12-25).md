@@ -5,7 +5,7 @@ actions v2? (also some people noticed that feeding doesn't always reduce hunger 
 
 ## SkyrimNet 1.5.0 and Actions v2
 
-- The mod has no actions, so there is nothing to convert. The bite action belongs to SkyrimNet Paired Animations (`VampireBiteTarget`), still in the old form; SkyrimNet says old actions go on working.
+- The mod has no actions, so there is nothing to convert. The bite action belongs to SkyrimNet Paired Animations (`VampireBiteTarget`), in the old form until its [1.3.0](<SkyrimNet Paired Animations 1.3.0 - actions v2 (2026-12-25).md>), made the same night.
 - Its scripts call three functions of SkyrimNet, all unchanged in 1.5.0-rc1.
 - Its prompt was written for the old layout: at full hunger it said to disregard all other instructions, against the action tag every reply must end with; its speech rules went into diaries; and a vampire player was described as a
   satiated NPC, because a character without hunger data counted as 0. Now the state is in `character_bio/`, what it does to speech in `user_final_instructions/`, and who has no data is left out.
