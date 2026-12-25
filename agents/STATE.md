@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-25 03:58 UTC.
+Updated 2026-12-25 04:03 UTC.
 
 ## Versions
 
@@ -40,7 +40,7 @@ Updated 2026-12-25 03:58 UTC.
   First session on 1.5.0-rc1 evaluated (24 Dec 11:38, in the report): everything read as meant, but no action tried - 8 replies, all `none`. Waits for one with actions, the Explicit-None Sample Rate at 1.0, and SkyrimNet.log. Then: which figures are worth a page, whether the bias wants moving, which mods still send old actions.
 - **Built before it:** v3.99 Beta patch11 (`v3.99-p11 Beta`, 24 Dec 04:26 - 06:45; [plans/v3.99-patch11.md](plans/v3.99-patch11.md), Build at its end) - all nine items: lip sync's models kept once, the way of loading measured on his card and the best one taken; the RAM figures count what stands there for the card; Save's check many files at a time; the Live View in Live Network's colours, bars that run with the voice, Pause Speed in seconds, the system's lines in short words; Forward audio playback to Remote Access, Audio Cache's Audition menu gone; World-Chat on 1301 for the SNChatbox plugin. `fleet-panel.py` alone, on patch6 to patch10:
   `PandorumLLM-v3_99-Beta-patch11-update.zip` `b1bfb557116c73ce11fd6dffe9f2560a780dd810498cd54f899462604732ee33`, `fleet-panel.py` `66169845d078fe040dd7c788e7f1e9230f30f2256448f6939aca2d3aff57118e`. Gated. Not on main, no tag, no public release.
-  Waits for his test: the measurement before lip sync's next start (`lipsync-memory.txt` in the log folder, packed by Save Session) - whether a way without the copy holds on his card is known only then; the time Save takes; the forwarding on his second PC; a World Chat turn from the game.
+  Lip sync's copy in RAM is gone on his card (his `lipsync-memory.txt` of 24 Dec: graph capture taken for both models); World Chat is in use. Waits for his test: the time Save takes; the forwarding on his second PC.
 - **Built before it:** v3.99 Beta patch10 (`v3.99-p10 Beta`, 23 Dec 23:43 - 24 Dec 01:01; [plans/v3.99-patch10.md](plans/v3.99-patch10.md), Build at its end) - items 2 to 14: a character's own words win over a name guessed by time, the Live View's guard, newest entry, tree and names, the Live View on Remote Access, lip sync's RAM and its card's room, Scene Reactions and On Their Mind, a thinking limit for one provider, Voice Check. `fleet-panel.py` alone, on patch6 to patch9:
   `PandorumLLM-v3_99-Beta-patch10-update.zip` `f02ee633e3e9ba152752d79fc921674b4611009f6fa66d8e0fb8e4cc8fff697b`, `fleet-panel.py` `34c71df4912abd1c737fe192f247817add2dd7aa51db33d0ba6885e4e38ccff9`. Gated. Not on main, no tag, no public release.
   The owner installed it 24 Dec 01:26. **Its lip-sync part does not free the RAM** (patch11 item 1). Waits for his test: the warning on a full card, a thinking limit on Server 3's long thinkers, On Their Mind at Openness Open.
