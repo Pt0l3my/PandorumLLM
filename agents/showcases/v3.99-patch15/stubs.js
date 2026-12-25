@@ -8,3 +8,6 @@ const adTake = (s) => ({ line: s, draw: (h) => h }), termFontStack = () => "", c
 const Q = []; let QN = 0;
 const post = (u, b) => Promise.resolve(u === "/api/live" ? { boot: 1, n: ++QN, now: Date.now() / 1000, marks: { clear: 0, sep: 0 }, recs: Q.splice(0), all: false, gone: GONE.splice(0), session: "x" } : { error: "This drawing has no panel behind it." });
 const GONE = [];
+
+// a click on a spoken line: the drawing has no sound, so its line and its bar are lit for as long as it would take
+const aqClick = (el, aid) => { const all = (on) => document.querySelectorAll('.spk[data-aid="' + aid + '"]').forEach((x) => x.classList.toggle("playing", on)); if (window.__hear) window.__hear(); const g = document.querySelector('.lv-sg[data-aid="' + aid + '"]'), du = g ? parseFloat(g.style.getPropertyValue("--du")) : 3; all(true); const t = setTimeout(() => { all(false); window.__hear = null; }, du * 1000); window.__hear = () => { clearTimeout(t); all(false); }; return Promise.resolve(); };
