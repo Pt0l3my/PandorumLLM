@@ -31,7 +31,7 @@ async function play() {
   for (;;) {
     await wait(1500); if (!RUN.sn) continue;
     const T = TALK[n++ % TALK.length], w = T[1].map((x) => x.split(" ").length), say = T[1].map((x, i) => [x, w.slice(0, i).reduce((a, b) => a + b, 0), w.slice(0, i + 1).reduce((a, b) => a + b, 0)]);
-    const id = await ask({ p: "Dialogue", e: "💬", s: 2, who: T[0], inp: int(5200, 14400), out: int(40, 110), rd: int(900, 1900), wr: int(500, 1600), ex: int(48, 160), say });
+    const id = await ask({ p: "Dialogue", e: "💬", s: 2, who: T[0], inp: int(5200, 9800), out: int(40, 110), rd: int(900, 1900), wr: int(500, 1600), ex: int(48, 160), say });
     const late = Math.random() < .6; ask({ p: "Meta", e: "🧪", s: 3, inp: 3100, out: 12, rd: 760, wr: 130, ex: late ? int(500, 1900) : int(50, 110), whole: true, behind: late ? ["Direct Server 3"] : undefined, r: "Mira Vell speaks next." });
     let at = now(); const ln = {};
     for (let i = 0; i < T[1].length; i++) {
@@ -45,8 +45,8 @@ async function play() {
     await ask({ p: "Memory", e: "🧠", s: 2, inp: int(6000, 9000), out: int(150, 300), rd: int(1400, 2100), wr: 3400 + int(300, 900), th: int(2100, 3400), ex: int(60, 200), more: { think: "…", tn: 260, tx: true }, r: T[0] + " agreed to go before dawn." });
   }
 }
-const RUN = { ext: 2, sn: true };
-setInterval(() => { const L = [...REC.keys()]; while (L.length > 250) { const id = L.shift(); REC.delete(id); GONE.push(id); } }, 1500);
+const RUN = { ext: 2, sn: true, keep: 250 };
+setInterval(() => { const L = [...REC.keys()]; while (L.length > RUN.keep) { const id = L.shift(); REC.delete(id); GONE.push(id); } }, 700);
 // the kinds of request, each with what its Time is made of
 const F = [["Dialogue", "💬", 2, "Mira Vell", 9120, 74, 1530, 495, 45, { ca: 3260, xt: [["way", 1.1], ["prep", 27.6], ["gap", 9.8], ["end", 6.5]] }], ["OTM", "💭", 3, "", 3100, 212, 872, 485, 2640, { xw: ["SRE", "Meta"], xt: [["way", 1.2], ["turn", 2574], ["srv", 64.1], ["end", 0.7]] }], ["Direct Server 1", "⇄", 1, "", 1166, 73, 151, 634, 45, { xt: [["way", .4], ["prep", 26.2], ["gap", 11.1], ["end", 7.3]] }], ["Dialogue", "💬", 2, "Joric", 7866, 512, 1477, 4210, 63, { wt: 3535, think: "…", t1: 1.6, t2: 4.4, tn: 341, tx: true, xw: ["Memory"], xt: [["way", 1.1], ["turn", 3535], ["prep", 38.4], ["gap", 14.2], ["end", 9.3]] }], ["Director", "🎬", 3, "", 2960, 1689, 308, 11623, 62, { think: "…", tn: 1637, tx: true, xt: [["way", 1], ["srv", 60.4], ["end", .8]] }], ["Vision", "🖼️", 3, "", 1188, 128, 402, 1199, 331, { pics: [], xt: [["way", 3.2], ["srv", 327.1], ["end", .7]] }]];
 function still(host) {
@@ -59,10 +59,10 @@ function still(host) {
   host.addEventListener("click", (v) => { const c = v.target.closest(".lv-tm[data-act]"); if (c) { v.stopPropagation(); const e = L.find((x) => String(x.id) === c.closest(".lv-rec").dataset.id); LV.recs.set(e.id, e); lvSumPop(c, true); LV.recs.delete(e.id); } });
   return L;
 }
-const NOW = { ext: () => window.__EXT, lanes: () => window.__LANES.length ? "on" : "off", many: () => RUN.ext, sn: () => RUN.sn ? "on" : "off", s2: () => state.slots[1].status.state === "serving" ? "on" : "off" };
+const NOW = { ext: () => window.__EXT, lanes: () => window.__LANES.length ? "on" : "off", many: () => RUN.ext, sn: () => RUN.sn ? "on" : "off", keep: () => RUN.keep, big: () => "", s2: () => state.slots[1].status.state === "serving" ? "on" : "off" };
 function look() { document.querySelectorAll(".ctl button").forEach((b) => b.classList.toggle("on", String(NOW[b.dataset.k]()) === b.dataset.v)); }
 document.querySelector(".ctl").addEventListener("click", (v) => { const b = v.target.closest("button"); if (!b) return; const k = b.dataset.k, x = b.dataset.v;
-  if (k === "ext") window.__EXT = x; else if (k === "lanes") window.__LANES = x === "on" ? ["tts", "ls"] : []; else if (k === "many") RUN.ext = Number(x); else if (k === "sn") RUN.sn = x === "on"; else state.slots[1].status.state = x === "on" ? "serving" : "down";
+  if (k === "ext") window.__EXT = x; else if (k === "lanes") window.__LANES = x === "on" ? ["tts", "ls"] : []; else if (k === "many") RUN.ext = Number(x); else if (k === "keep") RUN.keep = Number(x); else if (k === "big") ask({ p: "Diary", e: "📔", s: 2, inp: 21480, out: 1312, rd: 620, wr: 900, ex: 60, r: "A long day on the road, and a longer night at the inn." }); else if (k === "sn") RUN.sn = x === "on"; else state.slots[1].status.state = x === "on" ? "serving" : "down";
   look(); LV.tlat = 0; lvAll(); });
 document.addEventListener("click", (v) => { const n = v.target.closest("[data-act]"); if (n && n.closest("#dpane-live") && lvAct(n.dataset, n)) { v.stopPropagation(); return; } if (!v.target.closest("#qm-pop")) qmTipClose(); });
 document.addEventListener("mouseover", uiTipOver); document.addEventListener("mousemove", uiTipMove, { passive: true }); document.addEventListener("mouseout", uiTipOut);
