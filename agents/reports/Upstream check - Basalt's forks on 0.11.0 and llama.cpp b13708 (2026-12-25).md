@@ -61,7 +61,7 @@
 - A crash on older NVIDIA drivers (b13566). Muse Glimmer's tool calls (b13580, b13691). The converter refuses a checkpoint with a tensor name twice (b13654).
 
 **Changed**
-- CUDA speed: Q-type products on cards without tensor cores in use, small matrices, several products of one input together (b13605, b13633), the MoE cache filled while the shared expert runs (b13667), DFlash features gathered on the drafter's card (b13681). No figures in the notes.
+- CUDA speed: several products of one input done together (b13633), small matrices, quantized products on old cards without tensor cores (b13605), the MoE cache filled while the shared expert runs (b13667), DFlash features gathered on the drafter's card (b13681). No figures in the notes.
 - `config.ini` moves by itself from `%APPDATA%\llama.cpp` to `%APPDATA%\llama` (b13588). The panel writes none; one made by hand goes on being read.
 - The rest is mostly for other cards: 22 OpenCL and 20 Vulkan commits.
 
