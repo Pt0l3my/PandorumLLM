@@ -9,4 +9,4 @@
   .ctl button.on { color:var(--acc); text-shadow:0 0 10px var(--acc); } .ctl button:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
   #dpane-live #lv { height:660px; min-height:0; } #lv .lv-tools > .lv-lk[data-p=prov], #lv .lv-tools > .lv-lk[data-p=srv], #lv .lv-tools > .lv-lk[data-p=sep], #lv .lv-tools > .lv-lk[data-p=clr], #lvfull { display:none; }
   #lv input[type=range] { height:auto; }
-  .fig { display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:14px 30px; margin:10px 0 0; max-width:1200px; } .fig b { display:block; font-size:23px; line-height:1.2; font-variant-numeric:tabular-nums; } .fig span { color:var(--dim); }
+  .sums { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap:14px 18px; align-items:start; --lvin:#0b0c0e; } .sums .lv-db { padding:0; overflow:visible; } .sums h3 { font-size:14px; margin:0 0 6px; }

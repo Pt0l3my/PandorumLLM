@@ -1,5 +1,5 @@
 // the drawing's own part: made-up records, handed over as the panel hands its own, and the switches
-window.__TM = "b"; window.__EXT = "new"; window.__LANES = [];
+window.__EXT = "new"; window.__LANES = [];
 const now = () => Date.now() / 1000, tabs = (e) => { e.tb = ["proxy", "audio"]; return e; }, REC = new Map(); let ID = 0;
 const put = (id, o) => { const e = Object.assign(REC.get(id) || { id }, o); REC.set(id, e); Q.push(tabs(Object.assign({ id }, o))); lvFetch(); return id; };
 const S = { 1: { sv: "1236", sn: "Server 1: GPU A", np: 1 }, 2: { sv: "1237", sn: "Server 2: GPU B", np: 1 }, 3: { sv: "1238", sn: "Server 3: GPU C", np: 1 } };
@@ -44,23 +44,28 @@ async function play() {
   }
 }
 const RUN = { ext: 2, sn: true };
-setInterval(() => { const L = [...REC.keys()]; while (L.length > 90) { const id = L.shift(); REC.delete(id); GONE.push(id); } }, 1500);
-// the same rows, drawn once for each version
-const F = [["Dialogue", "💬", 2, "Mira Vell", 9120, 74, 1530, 540, 22], ["Meta", "🧪", 3, "", 3100, 12, 872, 485, 2640], ["Direct Server 1", "⇄", 1, "", 1166, 73, 151, 634, 45], ["Direct Server 3", "⇄", 3, "", 7, 85, 47, 578, 153], ["Memory", "🧠", 2, "", 7866, 512, 1477, 24470, 1]];
-function still(host, tm) {
-  const f = { el: host.querySelector(".lv-feed"), m: new Map(), stick: true, first: true, g: 0, sh: 0 }, t = now() - 60, keep = window.__TM;
-  window.__TM = tm; f.el.innerHTML = document.querySelector("#lvf0 .lv-gh").outerHTML;
-  const L = F.map((x, i) => ({ id: "s" + i, k: "req", t: t + i * 3, te: t + i * 3 + 2, st: "done", p: x[0], e: x[1], pr: x[0], who: x[3], ...S[x[2]], inp: x[4], out: x[5], pf: x[4] / x[6] * 1000, dc: x[5] / x[7] * 1000, ms: x[6] + x[7] + x[8], rd: x[6], wr: x[7], bl: [["", "Mira Vell speaks next.", EXT[0], EXT[2], "She agreed to guide the carter to the ferry before dawn."][i]], _n: 1 }));
-  L.push({ id: "s9", k: "nt", n: "tts", t: t + 20, te: t + 28, tm: true, go: "", end: "ready", port: 1240, say: ["", "Higgs TTS 3", ", audio.cpp"], fx: [["🔧", "CUDA"]], _n: 1 });
-  lvPaint(f, L, "all", now()); window.__TM = keep;
+setInterval(() => { const L = [...REC.keys()]; while (L.length > 250) { const id = L.shift(); REC.delete(id); GONE.push(id); } }, 1500);
+// the kinds of request, each with what its Time is made of
+const F = [["Dialogue", "💬", 2, "Mira Vell", 9120, 74, 1530, 495, 45, { ca: 3260 }], ["OTM", "💭", 3, "", 3100, 212, 872, 485, 2640], ["Direct Server 1", "⇄", 1, "", 1166, 73, 151, 634, 45], ["Dialogue", "💬", 2, "Joric", 7866, 512, 1477, 4210, 63, { wt: 3535, think: "…", t1: 1.6, t2: 4.4 }], ["Vision", "🖼️", 3, "", 1188, 128, 402, 1199, 331, { pics: [] }]];
+function still(host) {
+  const f = { el: host, m: new Map(), stick: true, first: true, g: 0, sh: 0 }, t = now() - 60;
+  f.el.innerHTML = document.querySelector("#lvf0 .lv-gh").outerHTML;
+  const L = F.map((x, i) => { const T = t + i * 3, m = x[9] || {}; return Object.assign({ id: 9001 + i, k: "req", t: T, te: T + (x[6] + x[7] + x[8] + (m.wt || 0)) / 1000, st: "done", p: x[0], e: x[1], pr: x[0], who: x[3] }, S[x[2]], { inp: x[4], out: x[5], pf: x[4] / x[6] * 1000, dc: x[5] / x[7] * 1000, ms: x[6] + x[7] + x[8] + (m.wt || 0), rd: x[6], wr: x[7], bl: [["The road north is closed, so we take the ferry.", "nothing", EXT[0], "Then we leave before dawn.", "A stone bridge over a river, a cart on it."][i]], _n: 1 }, m, m.t1 ? { t1: T + m.t1, t2: T + m.t2 } : {}); });
+  L.push({ id: 9008, k: "req", t: t + 17, te: t + 17.4, st: "done", p: "ActionEval", e: "⚡", pr: "ActionEval", ...S[3], inp: 7244, ms: 415, pas: 2, dec: [["action", "Follow"]], _n: 1 });
+  L.push({ id: 9009, k: "req", t: t + 18, te: t + 19.1, st: "done", p: "Dialogue", e: "💬", pr: "Dialogue", who: "Hesta", ...S[2], ms: 1129, cn: "while it was written", _n: 1 });
+  lvPaint(f, L, "all", now());
+  host.addEventListener("click", (v) => { const c = v.target.closest(".lv-tm[data-act]"); if (c) { v.stopPropagation(); const e = L.find((x) => String(x.id) === c.closest(".lv-rec").dataset.id); LV.recs.set(e.id, e); lvSumPop(c, true); LV.recs.delete(e.id); } });
+  return L;
 }
-const NOW = { tm: () => window.__TM, ext: () => window.__EXT, lanes: () => window.__LANES.length ? "on" : "off", many: () => RUN.ext, sn: () => RUN.sn ? "on" : "off", s2: () => state.slots[1].status.state === "serving" ? "on" : "off" };
-function look() { document.querySelectorAll(".ctl button").forEach((b) => b.classList.toggle("on", String(NOW[b.dataset.k]()) === b.dataset.v)); const lv = document.getElementById("lv"); if (lv) lv.classList.toggle("tmb", window.__TM === "b"); }
+const NOW = { ext: () => window.__EXT, lanes: () => window.__LANES.length ? "on" : "off", many: () => RUN.ext, sn: () => RUN.sn ? "on" : "off", s2: () => state.slots[1].status.state === "serving" ? "on" : "off" };
+function look() { document.querySelectorAll(".ctl button").forEach((b) => b.classList.toggle("on", String(NOW[b.dataset.k]()) === b.dataset.v)); }
 document.querySelector(".ctl").addEventListener("click", (v) => { const b = v.target.closest("button"); if (!b) return; const k = b.dataset.k, x = b.dataset.v;
-  if (k === "tm") { window.__TM = x; lvForget(); } else if (k === "ext") window.__EXT = x; else if (k === "lanes") window.__LANES = x === "on" ? ["tts", "ls"] : []; else if (k === "many") RUN.ext = Number(x); else if (k === "sn") RUN.sn = x === "on"; else state.slots[1].status.state = x === "on" ? "serving" : "down";
+  if (k === "ext") window.__EXT = x; else if (k === "lanes") window.__LANES = x === "on" ? ["tts", "ls"] : []; else if (k === "many") RUN.ext = Number(x); else if (k === "sn") RUN.sn = x === "on"; else state.slots[1].status.state = x === "on" ? "serving" : "down";
   look(); LV.tlat = 0; lvAll(); });
 document.addEventListener("click", (v) => { const n = v.target.closest("[data-act]"); if (n && n.closest("#dpane-live") && lvAct(n.dataset, n)) { v.stopPropagation(); return; } if (!v.target.closest("#qm-pop")) qmTipClose(); });
 document.addEventListener("mouseover", uiTipOver); document.addEventListener("mousemove", uiTipMove, { passive: true }); document.addEventListener("mouseout", uiTipOut);
 new MutationObserver((L) => { L.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1) tipHarvest(n); })); }).observe(document.body, { childList: true, subtree: true });
-lvOpen(); look(); still(document.getElementById("ta"), "a"); still(document.getElementById("tb"), "b"); tipHarvest(document.body);
+lvOpen(); look(); const LS = still(document.getElementById("tb"));
+{ const at = lvNow(), P = (s) => '<div class="lv-db"><h3>' + s[0] + "</h3>" + lvSum(s[1], at) + "</div>"; LV.recs.set(1e6, { id: 1e6, k: "req", sv: "1238", p: "Meta", t: LS[1].t - 2, te: LS[1].t + 2.4, tb: [] }); document.getElementById("sums").innerHTML = [["A reply of Dialogue's", LS[0]], ["One that came while its server was busy", LS[1]], ["With thinking, after a wait of its own", LS[3]], ["A typed decision", LS[5]], ["A cancelled one", LS[6]]].map(P).join(""); LV.recs.delete(1e6); }
+tipHarvest(document.body);
 document.fonts.ready.then(() => { lvSnap(); }); jobs(1); jobs(3); play();
