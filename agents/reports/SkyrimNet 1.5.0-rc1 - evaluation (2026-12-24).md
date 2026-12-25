@@ -60,6 +60,15 @@ talks, so `none` is right as far as words show. No decision about an action, no 
 - **A fault of the panel's found with it:** Save Session's privacy filter takes a quote behind three backslashes for a network path and cuts it: 3 requests of 77 are no longer valid JSON in the archive (64 of 437 on 23 Dec, most of them ActionEval's). The files on
   the PC are whole. Patch13 item 6.
 
+## The second session on it, with patch13 (24 Dec 23:16 - 25 Dec 00:36; logs sent 00:56)
+
+13 replies of Dialogue with actions asked for: 12 finished, all with `none`, one cancelled by SkyrimNet. **Again no action.**
+
+- **SkyrimNet's own look at a `none` ran for all 12** and claimed no action in any: `none` was right. The closest was 0.53 for none against 0.43. It asks about the menu in two halves and took 0.47 s at the median; the panel's report counted the halves (patch14 item 2).
+- The menu: 164 to 171 actions in 8 or 9 categories, none packed. 10 of the 12 replies held something in asterisks.
+- Prompts of 15,600 to 18,900 tokens, nothing reused in any, though one reply opened with the same 27,500 characters as the one before it, of the same speaker.
+- Scene Reactions and On Their Mind found place and people in 13 of 13; neither gave a line.
+
 ## Open until it is played
 
 The action record of patch12 answers these from one play session. SkyrimNet's setting **Explicit-None Shadow Audit Sample Rate** at 1.0 for that session adds the one thing the
