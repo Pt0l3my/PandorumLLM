@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-25 02:14 UTC.
+Updated 2026-12-25 02:39 UTC.
 
 ## Versions
 
@@ -73,7 +73,7 @@ Updated 2026-12-25 02:14 UTC.
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
 - **MakoraTTS's voices (the owner, 23 Dec 17:13):** no fault in the panel or in how audio.cpp takes a sample, read and counted; its weights are untested here (their host is closed to this workspace). [reports/MakoraTTS - do its lines use the voice samples (2026-12-23).md](<reports/MakoraTTS - do its lines use the voice samples (2026-12-23).md>). Open: Voice Check's figures from his PC, or the model's file; Kyutai's own 18M small model offered for the Hub.
 - **Side jobs, not PandorumLLM's (another author's mods, 25 Dec):** SkyrimNet Hunger 1.6.0 for SkyrimNet 1.5.0, with six causes mended why feeding did not always count ([report](<reports/SkyrimNet Hunger 1.6.0 - made for SkyrimNet 1.5.0 (2026-12-25).md>)); SkyrimNet Paired Animations 1.3.0, its three actions in the v2 form ([report](<reports/SkyrimNet Paired Animations 1.3.0 - actions v2 (2026-12-25).md>)). Neither seen in the game yet. Asked: whether an NPC may go on executing the player.
-- **Open plan:** [plans/v3.99-patch14.md](plans/v3.99-patch14.md), opened 24 Dec 23:13, item 1 approved 23:42, item 2 (the action report counts a `none` twice) approved 25 Dec 00:59, not begun; items 3 (a JSON reply is not speech) and 4 (Live View says when nothing comes in) written 25 Dec 02:15, not approved; item 1: a Basalt card's memory report names Vision, the KV pool beside the KV cache, and what the card holds beyond what Basalt states (Compute; on dense packs the KV too). No row was lost in patch13: Gemma 4's sentence about its image encoder was never read.
+- **Open plan:** [plans/v3.99-patch14.md](plans/v3.99-patch14.md), opened 24 Dec 23:13, item 1 approved 23:42, item 2 (the action report counts a `none` twice) approved 25 Dec 00:59, not begun; items 3 (a JSON reply is not speech), 4 (Live View says when nothing comes in) and 5 (World Chat's @Name in blue, drawn) not approved; item 1: a Basalt card's memory report names Vision, the KV pool beside the KV cache, and what the card holds beyond what Basalt states (Compute; on dense packs the KV too). No row was lost in patch13: Gemma 4's sentence about its image encoder was never read.
 - **Open plan:** [plans/v3.99-patch10.md](plans/v3.99-patch10.md), item 1 alone: Nemotron-Labs-Dory 2.0 4B in the Hub and the Converter, waits for llama.cpp (pull request #32766); listed greyed before that or not is his to say.
 - **Gemma 4 26B A4B on Basalt-Ampere, RTX 3090: runs right** (his logs of 22 Dec 15:24). Three small faults of patch5 found in them - the speed read sent to a decision model, Verify's false "differs" for the panel's Python, a kept setting's
   words: [plans/v3.99-patch5.md](plans/v3.99-patch5.md), at its end. Four more from his other PC's logs (18:06): Verify across two drives, the Quality check's figures not in the logs and only for the pack just built, Draft window's default. All are items of patch6 now.
