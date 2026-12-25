@@ -64,7 +64,7 @@ function look() { document.querySelectorAll(".ctl button").forEach((b) => b.clas
 document.querySelector(".ctl").addEventListener("click", (v) => { const b = v.target.closest("button"); if (!b) return; const k = b.dataset.k, x = b.dataset.v;
   if (k === "ext") window.__EXT = x; else if (k === "lanes") window.__LANES = x === "on" ? ["tts", "ls"] : []; else if (k === "many") RUN.ext = Number(x); else if (k === "keep") RUN.keep = Number(x); else if (k === "big") ask({ p: "Diary", e: "📔", s: 2, inp: 21480, out: 84, rd: 2600, wr: 700, ex: 60, r: "A long day on the road, and a longer night at the inn." }); else if (k === "sn") RUN.sn = x === "on"; else state.slots[1].status.state = x === "on" ? "serving" : "down";
   look(); LV.tlat = 0; lvAll(); });
-document.addEventListener("click", (v) => { const n = v.target.closest("[data-act]"); if (n && n.closest("#dpane-live") && lvAct(n.dataset, n)) { v.stopPropagation(); return; } if (!v.target.closest("#qm-pop")) qmTipClose(); });
+document.addEventListener("click", (v) => { const n = v.target.closest("[data-act]"); if (n && n.closest("#dpane-live, #lvacard") && lvAct(n.dataset, n)) { v.stopPropagation(); return; } if (!v.target.closest("#qm-pop")) qmTipClose(); });
 document.addEventListener("mouseover", uiTipOver); document.addEventListener("mousemove", uiTipMove, { passive: true }); document.addEventListener("mouseout", uiTipOut);
 new MutationObserver((L) => { L.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1) tipHarvest(n); })); }).observe(document.body, { childList: true, subtree: true });
 lvOpen(); look(); const LS = still(document.getElementById("tb"));
@@ -81,3 +81,6 @@ lvOpen(); look(); const LS = still(document.getElementById("tb"));
 document.querySelector(".tryt").addEventListener("click", (v) => { const n = v.target.closest("[data-tip]"); if (n && !v.target.closest(TIP_CTL)) { v.stopPropagation(); qmShowTip(n); } });
 tipHarvest(document.body);
 document.fonts.ready.then(() => { lvSnap(); }); jobs(1); jobs(3); play();
+document.querySelector("#lvacard").innerHTML = '<div class="hd">Live View Animation</div>' + lvaHtml(); tipHarvest(document.querySelector("#lvacard"));
+document.querySelector("#lvacard").addEventListener("input", () => lvaSlide()); document.querySelector("#lvacard").addEventListener("change", () => lvaSlide());
+lvaSlide(); new IntersectionObserver((L) => { const on = L[L.length - 1].isIntersecting; if (on !== !!window.__card) { window.__card = on; lvaTick(); } }).observe(document.querySelector("#lvacard"));          // as in the panel, where they run while Settings is open
