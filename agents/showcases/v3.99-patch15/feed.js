@@ -10,7 +10,9 @@ async function ask(o) {                  // a request's whole life: arrives, may
   if (!late) put(id, base);
   await wait(ex * .7 + rd); if (!late) put(id, { st: "write", t2: now() });
   await wait(wr + ex * .3);
-  const end = Object.assign({ st: "done", te: now(), inp: o.inp, out: o.out, tn: o.tn, tx: 1, pf: o.inp / rd * 1000, dc: o.out / wr * 1000, ms: rd + wr + ex, rd, wr, pid: id, bl: o.say ? undefined : [o.r], say: o.say }, o.more || {});
+  const u = (a, b) => ex * rnd(a, b), way = u(.02, .05), fin = u(.1, .2), gap = u(.12, .25), rest = ex - way - fin - gap, tn = o.behind ? rest * rnd(.8, .92) : 0;
+  const xt = o.whole ? [["way", way], ["turn", tn], ["srv", ex - way - tn]] : [["way", way], ["turn", tn], ["prep", rest - tn], ["gap", gap], ["end", fin]];
+  const end = Object.assign({ st: "done", xt: xt.filter((x) => x[1] >= .05), xw: o.behind, te: now(), inp: o.inp, out: o.out, tn: o.tn, tx: 1, pf: o.inp / rd * 1000, dc: o.out / wr * 1000, ms: rd + wr + ex, rd, wr, pid: id, bl: o.say ? undefined : [o.r], say: o.say }, o.more || {});
   put(id, late ? Object.assign(base, end) : end); return id;
 }
 const EXT = ["The three nearest inns are listed, the cheapest first.", "The road north is closed until the thaw.", "A ferry leaves twice a day, at dawn and at dusk.", "The smith asks for iron, not for coin.", "Two of the four letters were never delivered.", "The guard remembers a cart, but not who drove it.", "The mill has stood empty since the spring flood.", "Nobody at the market sells rope this week."];
@@ -30,7 +32,7 @@ async function play() {
     await wait(1500); if (!RUN.sn) continue;
     const T = TALK[n++ % TALK.length], w = T[1].map((x) => x.split(" ").length), say = T[1].map((x, i) => [x, w.slice(0, i).reduce((a, b) => a + b, 0), w.slice(0, i + 1).reduce((a, b) => a + b, 0)]);
     const id = await ask({ p: "Dialogue", e: "💬", s: 2, who: T[0], inp: int(5200, 14400), out: int(40, 110), rd: int(900, 1900), wr: int(500, 1600), ex: int(48, 160), say });
-    ask({ p: "Meta", e: "🧪", s: 3, inp: 3100, out: 12, rd: 760, wr: 130, ex: int(60, 2300), r: "Mira Vell speaks next." });
+    const late = Math.random() < .6; ask({ p: "Meta", e: "🧪", s: 3, inp: 3100, out: 12, rd: 760, wr: 130, ex: late ? int(500, 1900) : int(50, 110), whole: true, behind: late ? ["Direct Server 3"] : undefined, r: "Mira Vell speaks next." });
     let at = now(); const ln = {};
     for (let i = 0; i < T[1].length; i++) {
       const L = ln["v" + id + "_" + i] = { at: now(), who: T[0], tx: T[1][i], st: "make", o: i + 1, w: [say[i][1], say[i][2]], ic: "🗣️", nt: [] }; put(id, { ln: Object.assign({}, ln) });
@@ -46,7 +48,7 @@ async function play() {
 const RUN = { ext: 2, sn: true };
 setInterval(() => { const L = [...REC.keys()]; while (L.length > 250) { const id = L.shift(); REC.delete(id); GONE.push(id); } }, 1500);
 // the kinds of request, each with what its Time is made of
-const F = [["Dialogue", "💬", 2, "Mira Vell", 9120, 74, 1530, 495, 45, { ca: 3260 }], ["OTM", "💭", 3, "", 3100, 212, 872, 485, 2640], ["Direct Server 1", "⇄", 1, "", 1166, 73, 151, 634, 45], ["Dialogue", "💬", 2, "Joric", 7866, 512, 1477, 4210, 63, { wt: 3535, think: "…", t1: 1.6, t2: 4.4 }], ["Vision", "🖼️", 3, "", 1188, 128, 402, 1199, 331, { pics: [] }]];
+const F = [["Dialogue", "💬", 2, "Mira Vell", 9120, 74, 1530, 495, 45, { ca: 3260, xt: [["way", 1.1], ["prep", 27.6], ["gap", 9.8], ["end", 6.5]] }], ["OTM", "💭", 3, "", 3100, 212, 872, 485, 2640, { xw: ["SRE", "Meta"], xt: [["way", 1.2], ["turn", 2574], ["srv", 64.1], ["end", 0.7]] }], ["Direct Server 1", "⇄", 1, "", 1166, 73, 151, 634, 45, { xt: [["way", .4], ["prep", 26.2], ["gap", 11.1], ["end", 7.3]] }], ["Dialogue", "💬", 2, "Joric", 7866, 512, 1477, 4210, 63, { wt: 3535, think: "…", t1: 1.6, t2: 4.4, xw: ["Memory"], xt: [["way", 1.1], ["turn", 3535], ["prep", 38.4], ["gap", 14.2], ["end", 9.3]] }], ["Vision", "🖼️", 3, "", 1188, 128, 402, 1199, 331, { pics: [], xt: [["way", 3.2], ["srv", 327.1], ["end", .7]] }]];
 function still(host) {
   const f = { el: host, m: new Map(), stick: true, first: true, g: 0, sh: 0 }, t = now() - 60;
   f.el.innerHTML = document.querySelector("#lvf0 .lv-gh").outerHTML;
@@ -66,6 +68,6 @@ document.addEventListener("click", (v) => { const n = v.target.closest("[data-ac
 document.addEventListener("mouseover", uiTipOver); document.addEventListener("mousemove", uiTipMove, { passive: true }); document.addEventListener("mouseout", uiTipOut);
 new MutationObserver((L) => { L.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1) tipHarvest(n); })); }).observe(document.body, { childList: true, subtree: true });
 lvOpen(); look(); const LS = still(document.getElementById("tb"));
-{ const at = lvNow(), P = (s) => '<div class="lv-db"><h3>' + s[0] + "</h3>" + lvSum(s[1], at) + "</div>"; LV.recs.set(1e6, { id: 1e6, k: "req", sv: "1238", p: "Meta", t: LS[1].t - 2, te: LS[1].t + 2.4, tb: [] }); document.getElementById("sums").innerHTML = [["A reply of Dialogue's", LS[0]], ["One that came while its server was busy", LS[1]], ["With thinking, after a wait of its own", LS[3]], ["A typed decision", LS[5]], ["A cancelled one", LS[6]]].map(P).join(""); LV.recs.delete(1e6); }
+{ const at = lvNow(), P = (s) => '<div class="lv-db"><h3>' + s[0] + "</h3>" + lvSum(s[1], at) + "</div>"; document.getElementById("sums").innerHTML = [["A reply of Dialogue's", LS[0]], ["One that came while its server was busy", LS[1]], ["With thinking, after a wait of its own", LS[3]], ["A picture's reply, in one piece", LS[4]], ["A typed decision", LS[5]], ["A cancelled one", LS[6]]].map(P).join(""); }
 tipHarvest(document.body);
 document.fonts.ready.then(() => { lvSnap(); }); jobs(1); jobs(3); play();

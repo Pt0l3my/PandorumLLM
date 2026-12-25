@@ -1,6 +1,6 @@
 # v3.99 patch15 showcase
 
-Items 5 to 10 of the plan: the Time column with its prefill and decode, and the equation of what a time is made of; Decode in cyan; external jobs that appear and run like any other request; the timeline's bars, each out of its own smoke, its tips, and its rows that go when nothing uses them. Private artifact, 25 Dec; updated the same day after the owner's answer.
+Items 5 to 12 of the plan: the Time column with its prefill and decode, and the equation of what a time is made of, its extra time included; Decode in cyan; external jobs that appear and run like any other request; the timeline's bars, each out of its own smoke, its tips, and its rows that go when nothing uses them. Private artifact, 25 Dec; updated the same day after the owner's answer.
 
 The Live View's own code and styles, taken out of the page of a scratch panel with the prototype in it, with made-up records in place of a panel's.
 `shake.js <page.html> <names not to take> <names to start from> <out>` takes the functions the view needs (acorn and acorn-walk); `stubs.txt` has the names it leaves out, `stubs.js` what stands in for them, `feed.js` the records and the switches.
