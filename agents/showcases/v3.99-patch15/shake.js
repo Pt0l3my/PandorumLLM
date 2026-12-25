@@ -1,0 +1,10 @@
+// the top-level names a set of the page's own functions needs, in the page's order. shake.js <page.html> <stubs, comma> <roots, comma>
+const fs = require("fs"), acorn = require("acorn"), walk = require("acorn-walk");
+const html = fs.readFileSync(process.argv[2], "utf8"), stubs = new Set(process.argv[3].split(",").filter(Boolean)), roots = process.argv[4].split(",");
+const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).sort((a, b) => b.length - a.length), src = scripts[0], ast = acorn.parse(src, { ecmaVersion: "latest" });
+const D = new Map(); ast.body.forEach((n, i) => { const add = (x) => { if (!D.has(x)) D.set(x, []); D.get(x).push(i); }; const ids = (p) => p.type === "Identifier" ? add(p.name) : p.type === "ObjectPattern" ? p.properties.forEach((q) => ids(q.value || q.argument)) : p.type === "ArrayPattern" ? p.elements.forEach((q) => q && ids(q)) : 0;
+  if (n.type === "FunctionDeclaration" || n.type === "ClassDeclaration") add(n.id.name); else if (n.type === "VariableDeclaration") n.declarations.forEach((d) => ids(d.id)); });
+const via = {}; const need = new Set(), names = new Set(), q = [...roots]; while (q.length) { const x = q.pop(); if (names.has(x) || stubs.has(x)) continue; names.add(x); (D.get(x) || []).forEach((i) => { if (need.has(i)) return; need.add(i); walk.full(ast.body[i], (n) => { if (n.type === "Identifier" && D.has(n.name)) { if (!via[n.name]) via[n.name] = x; q.push(n.name); } }); }); }
+const out = [...need].sort((a, b) => a - b).map((i) => src.slice(ast.body[i].start, ast.body[i].end)); fs.writeFileSync(process.argv[5] || "/dev/stdout", out.join("\n") + "\n");
+console.error(names.size, "names,", need.size, "statements,", out.join("\n").length, "characters"); const big = [...need].map((i) => [ast.body[i].end - ast.body[i].start, src.slice(ast.body[i].start, ast.body[i].start + 60).replace(/\n/g, " ")]).sort((a, b) => b[0] - a[0]).slice(0, 14); console.error(big.map((x) => x.join(" ")).join("\n"));
+const seen2 = new Set(); [...names].filter((k) => !/^(lv|LV)/.test(k)).slice(0, 60).forEach((k) => console.error(k, "<-", via[k]));

@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-25 17:26 UTC.
+Updated 2026-12-25 17:50 UTC.
 
 ## Versions
 
@@ -76,7 +76,7 @@ Updated 2026-12-25 17:26 UTC.
   `PandorumLLM-v3_99-Beta-patch3-update.zip`. Update has taken such a zip since v3.98 patch51, dropped or picked - tried on v3.99 Beta and patch2; nothing to build.
 - **MakoraTTS's voices (the owner, 23 Dec 17:13):** no fault in the panel or in how audio.cpp takes a sample, read and counted; its weights are untested here (their host is closed to this workspace). [reports/MakoraTTS - do its lines use the voice samples (2026-12-23).md](<reports/MakoraTTS - do its lines use the voice samples (2026-12-23).md>). Open: Voice Check's figures from his PC, or the model's file; Kyutai's own 18M small model offered for the Hub.
 - **Side jobs, not PandorumLLM's (another author's mods, 25 Dec):** SkyrimNet Hunger 1.6.0 for SkyrimNet 1.5.0, with six causes mended why feeding did not always count ([report](<reports/SkyrimNet Hunger 1.6.0 - made for SkyrimNet 1.5.0 (2026-12-25).md>)); SkyrimNet Paired Animations 1.3.0, its three actions in the v2 form ([report](<reports/SkyrimNet Paired Animations 1.3.0 - actions v2 (2026-12-25).md>)). Neither seen in the game yet. Asked: whether an NPC may go on executing the player.
-- **Open plan:** [plans/v3.99-patch15.md](plans/v3.99-patch15.md) (25 Dec), not approved: 1, the Sample Cleaner goes with the Voice Cleaner and keeps a pick for each of its models; 2, a greyed menu entry says why again; 3, every audio model's work known, and shown in the Live View and the Audio terminal; 4, a new voice transcribed once. The analysis behind 3 and 4:
+- **Open plan:** [plans/v3.99-patch15.md](plans/v3.99-patch15.md) (25 Dec), not approved: 1, the Sample Cleaner goes with the Voice Cleaner and keeps a pick for each of its models; 2, a greyed menu entry says why again; 3, every audio model's work known, and shown in the Live View and the Audio terminal; 4, a new voice transcribed once; 5 to 10, the Live View: external jobs that run like any other request, the timeline's effects, tips and rows that go when nothing uses them, Decode in cyan, Time with its prefill and decode (two versions to choose from), drawn in `showcases/v3.99-patch15/`. The analysis behind 3 and 4:
   `reports/Audio features - what each does and how the panel shows it (2026-12-25).md`.
 - **Waiting:** [plans/v3.99-patch10.md](plans/v3.99-patch10.md), item 1 alone: Nemotron-Labs-Dory 2.0 4B in the Hub and the Converter, waits for llama.cpp (pull request #32766); listed greyed before that or not is his to say.
 - **Gemma 4 26B A4B on Basalt-Ampere, RTX 3090: runs right** (his logs of 22 Dec 15:24). Three small faults of patch5 found in them - the speed read sent to a decision model, Verify's false "differs" for the panel's Python, a kept setting's

@@ -1,0 +1,10 @@
+let curTab = "dashboard", curDsub = "live", curSetSub = "";
+const HB_LOST = 1e9, TERM_FONT_DEFAULT = "", TERM_FONTS = [], TERM_FILTERS = { prov: { items: () => [] }, direct: { items: () => [] } }, PAYV = {}, LVA = { recs: [], f: [] }, termScales = {}, termStampsOn = () => true;
+const state = { scope: "host", watchMarks: [], gpus: [], settings: { liveView: { lens: "all", time: true, opt: {} } },
+  slots: [{ id: "slot1", port: 1236, label: "Server 1: GPU A", gpuId: "a", m: "Dense-31B", status: { state: "serving" }, providers: [1, 2, 3, 4, 5] }, { id: "slot2", port: 1237, label: "Server 2: GPU B", gpuId: "b", m: "MoE-35B", status: { state: "serving" }, providers: [1, 2] }, { id: "slot3", port: 1238, label: "Server 3: GPU C", gpuId: "c", m: "MoE-26B", status: { state: "serving" }, providers: [1, 2, 3, 4] }] };
+const INK = { Dialogue: "#1fc98a", Meta: "#ff9f43", Combat: "#ef4444", Memory: "#c07ffb", Vision: "#4da3ff", ActionEval: "#e0c23c", "Direct Server 1": "#e8ebf0", "Direct Server 3": "#e8ebf0" };
+const entInk = (n) => INK[n] || "#9aa6b5", hwInk = () => ({ a: "#4da3ff", b: "#4da3ff", c: "#ff8f8f" }), panelOwn = () => null, slotModel = (s) => s.m, worldText = (t, f) => f(t), picParse = () => null, directTitle = (id) => id;
+const adTake = (s) => ({ line: s, draw: (h) => h }), termFontStack = () => "", cornerNote = () => {}, trace = () => {}, uiTipBlocked = () => false, load = () => Promise.resolve(), lvaAct = () => {}, act = () => {}, timeoutBody = () => "", paySamplerRow = () => "", payloadPretty = String, replyHtml = () => "", allProvs = () => [], dialogueOnlySet = () => new Set(), dialogueOnlyOn = () => false, proxyPayloadOpen = () => {}, copyText = () => {}, rpwRef = () => {};
+const Q = []; let QN = 0;
+const post = (u, b) => Promise.resolve(u === "/api/live" ? { boot: 1, n: ++QN, now: Date.now() / 1000, marks: { clear: 0, sep: 0 }, recs: Q.splice(0), all: false, gone: GONE.splice(0), session: "x" } : { error: "This drawing has no panel behind it." });
+const GONE = [];

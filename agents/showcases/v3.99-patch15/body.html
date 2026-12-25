@@ -1,0 +1,17 @@
+</style></head><body><main>
+<h1>Live View: Time, external jobs and the timeline</h1>
+<p>Patch15 items 5 to 10, drawn by the panel's own code. Names, lines and figures are made up. Nothing is built yet.</p>
+<h2>Time in two versions</h2>
+<p>The whole time stands under the title. Its prefill and decode are two text sizes smaller, and so is what lies outside both. Hover a time for its words.</p>
+<h3 class="v">Version A: on one row</h3><div class="wide"><div id="ta" class="lvp"><div class="lv-feed"></div></div></div>
+<h3 class="v">Version B: prefill over decode</h3><div class="wide tmb"><div id="tb" class="lvp"><div class="lv-feed"></div></div></div>
+<h2>Is the extra time worth showing?</h2>
+<p>Yes. 5,757 of the 5,770 requests in your newest logs have time outside prefill and decode. The other 13 carry a wait mark on their row already.</p>
+<div class="fig"><div><b>45 ms</b><span>the middle one of 5,614 external jobs</span></div><div><b>77 ms</b><span>the middle one of 52 streamed replies to SkyrimNet</span></div><div><b>2.6 s</b><span>of 4.0 s: a request of the panel's own that waited behind two others, with nothing on its row to say so today</span></div></div>
+<h2>Running</h2>
+<p>Hover or click a lane's name, a bar or a symbol under the timeline for what it means. The slider and the switch for hiding quiet rows are under Options. To see a row go: set it to 10 s, stop Server 2 and quiet SkyrimNet; let SkyrimNet run again and it comes back in its place.</p>
+<div class="ctl"><div><span>Time</span><button data-k="tm" data-v="a">A</button><button data-k="tm" data-v="b">B</button></div><div><span>External jobs</span><button data-k="ext" data-v="now">Today</button><button data-k="ext" data-v="new">Proposed</button></div>
+<div><span>How many</span><button data-k="many" data-v="0">None</button><button data-k="many" data-v="1">A few</button><button data-k="many" data-v="2">As in your picture</button></div><div><span>SkyrimNet</span><button data-k="sn" data-v="on">Runs</button><button data-k="sn" data-v="off">Quiet</button></div>
+<div><span>Server 2</span><button data-k="s2" data-v="on">Running</button><button data-k="s2" data-v="off">Stopped</button></div><div><span>Item 3's audio lanes</span><button data-k="lanes" data-v="off">Off</button><button data-k="lanes" data-v="on">On</button></div></div>
+<div class="wide"><div id="dpane-live"></div></div>
+</main>
