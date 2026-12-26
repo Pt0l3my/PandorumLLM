@@ -21,3 +21,4 @@
 #lvacard { background:#17191d; border-radius:12px; box-shadow:0 0 14px -2px rgba(0,0,0,.95); padding:16px; margin:14px 0 40px; } #lvacard .row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; } #lvacard .hd { font-weight:600; }
 #lvacard button { background:transparent; border:0; box-shadow:none; color:var(--txt); font:600 14px/1.4 inherit; font-family:inherit; font-size:14px; font-weight:600; padding:7px 12px; cursor:pointer; border-radius:8px; } #lvacard button:disabled { opacity:.45; cursor:default; } #lvacard button.tanimdue { color:var(--warn); } #lvacard label { color:var(--dim); font-size:13.5px; }
 #lvacard .lvp .lv-feed { padding:14px 14px 12px; overflow:hidden; }
+@media(max-width:860px){#lvacard{overflow-x:auto}}

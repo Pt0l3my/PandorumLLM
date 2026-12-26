@@ -1,5 +1,5 @@
 // the top-level names a set of the page's own functions needs, in the page's order. shake.js <page.html> <stubs, comma> <roots, comma>
-const fs = require("fs"), acorn = require("/opt/npm-tools/node_modules/acorn"), walk = require("/opt/npm-tools/node_modules/acorn-walk");
+const fs = require("fs"), acorn = require("acorn"), walk = require("acorn-walk");
 const html = fs.readFileSync(process.argv[2], "utf8"), stubs = new Set(process.argv[3].split(",").filter(Boolean)), roots = process.argv[4].split(",");
 const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]).sort((a, b) => b.length - a.length), src = scripts[0], ast = acorn.parse(src, { ecmaVersion: "latest" });
 const D = new Map(); ast.body.forEach((n, i) => { const add = (x) => { if (!D.has(x)) D.set(x, []); D.get(x).push(i); }; const ids = (p) => p.type === "Identifier" ? add(p.name) : p.type === "ObjectPattern" ? p.properties.forEach((q) => ids(q.value || q.argument)) : p.type === "ArrayPattern" ? p.elements.forEach((q) => q && ids(q)) : 0;
