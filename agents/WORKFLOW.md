@@ -116,6 +116,10 @@ the owner wins - and the notes are corrected.
   dialogue, addresses or user names. Nothing from them is ever written here.
 - Before anything is uploaded, it is swept: nothing personal about the owner or his accounts.
 
+**Live View's limit** (the owner, 26 Dec 2026: "reduce what patch 14 cost by half, and set that as limit/budget")
+- A patch that touches the Live View is measured against a patch14 panel with [tools/live-cost.js](tools/live-cost.js), in
+  turns on one quiet machine, before it is delivered. Over half of patch14's work, it is not delivered.
+
 ## 6. Upstream checks
 
 Before a public release, and once a week while a patch is open: llama.cpp, audio.cpp and Basalt - their releases, notes
