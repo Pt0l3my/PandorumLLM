@@ -1,0 +1,11 @@
+  :root { color-scheme:dark; } body { margin:0; background:var(--bg); color:var(--txt); font:500 15px/1.55 "Plus Jakarta Sans","EmojiMatched",system-ui,sans-serif; }
+  main { max-width:1760px; margin:0 auto; padding:26px max(18px, env(safe-area-inset-right, 0px)) 60px max(18px, env(safe-area-inset-left, 0px)); }
+  h1 { font-size:27px; line-height:1.15; margin:0 0 6px; text-wrap:balance; } h2 { font-size:18px; margin:34px 0 6px; } main p { margin:0 0 12px; color:var(--dim); max-width:78ch; }
+  .wide { overflow-x:auto; scrollbar-width:thin; scrollbar-color:#33373f transparent; } .wide > #stage { min-width:1100px; padding:2px 0 8px; }
+  .ctl { display:flex; flex-wrap:wrap; gap:10px 26px; margin:14px 0; } .ctl > div { display:flex; align-items:center; flex-wrap:wrap; gap:4px; } .ctl span { color:var(--dim); margin-right:4px; }
+  .ctl button { background:#1a1b1e; color:var(--dim); border:0; border-radius:8px; padding:8px 13px; font:inherit; font-weight:600; cursor:pointer; } .ctl button:hover { color:var(--txt); }
+  .ctl button.on { color:var(--acc); text-shadow:0 0 10px var(--acc); } .ctl button:focus-visible { outline:2px solid var(--acc); outline-offset:2px; }
+  #dpane-live #lv { height:660px; min-height:0; } #lv .lv-tools > .lv-lk[data-p=prov], #lv .lv-tools > .lv-lk[data-p=srv], #lv .lv-tools > .lv-lk[data-p=sep], #lv .lv-tools > .lv-lk[data-p=clr], #lvfull { display:none; } #lv input[type=range] { height:auto; }
+  .fig { border-collapse:collapse; font-variant-numeric:tabular-nums; } .fig th, .fig td { padding:7px 22px 7px 0; text-align:right; } .fig th:first-child, .fig td:first-child { text-align:left; } .fig th { color:var(--dim); font-weight:600; font-size:13.5px; } .fig tr + tr td { border-top:1px solid #1e2024; } .fig .n { color:var(--acc); }
+  .chg { display:grid; grid-template-columns:minmax(120px, 190px) minmax(0, 1fr) minmax(0, 1fr); gap:0 24px; max-width:1200px; } .chg > * { padding:9px 0; border-top:1px solid #1e2024; min-width:0; } .chg > b { font-weight:600; } .chg .h { color:var(--dim); font-weight:600; font-size:13.5px; border:0; } .chg i { font-style:normal; color:var(--dim); }
+  @media (max-width:700px) { .chg { grid-template-columns:1fr; } .chg > * { border:0; padding:2px 0; } .chg > b { border-top:1px solid #1e2024; padding-top:10px; } .chg .h { display:none; } }
