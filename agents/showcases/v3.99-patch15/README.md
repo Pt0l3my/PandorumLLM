@@ -1,6 +1,6 @@
 # v3.99 patch15 showcase
 
-Items 5 to 15, 17 and 19 of the plan: columns as wide as what stands in them; the Time column with its prefill and decode, and the equation of what a time is made of, its extra time included; one tooltip for the whole panel beside the looks there are today; Decode in cyan; external jobs that appear and run like any other request; the timeline's bars, each out of its own smoke, its tips, and its rows that go when nothing uses them. Since 26 Dec with a switch between three smokes, of which one will be built. Private artifact, 25 Dec; updated the same day after the owner's answer.
+Items 5 to 15, 17 and 19 of the plan: columns as wide as what stands in them; the Time column with its prefill and decode, and the equation of what a time is made of, its extra time included; one tooltip for the whole panel beside the looks there are today; Decode in cyan; external jobs that appear and run like any other request; the timeline's bars, each out of its own smoke, its tips, and its rows that go when nothing uses them. Private artifact, 25 Dec; updated the same day after the owner's answer.
 
 The Live View's own code and styles, taken out of the page of a scratch panel with the prototype in it, with made-up records in place of a panel's.
 `shake.js <page.html> <names not to take> <names to start from> <out>` takes the functions the view needs (acorn and acorn-walk); `stubs.txt` has the names it leaves out, `stubs.js` what stands in for them, `feed.js` the records and the switches.
