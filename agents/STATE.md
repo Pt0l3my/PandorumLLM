@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-26 15:14 UTC.
+Updated 2026-12-27 08:36 UTC.
 
 ## Versions
 
@@ -36,6 +36,7 @@ Updated 2026-12-26 15:14 UTC.
   `PandorumLLM-v3_99-Beta-patch16-update.zip` `260f9ea44a5fd10e7423800976332c4dab01af439d5e69bcbc14ca77f924e05b`, `fleet-panel.py` `76ae0b19712e23f0753d513572e0263fccbd0a7baef320cf22a0ab641c2dbebf`. Gated. Not on main, no tag, no public release.
   **Live View's limit from now on:** half of what patch14 cost, measured by `gate-tools/live-cost.js` for every patch that touches it (DEVELOPMENT.md).
   Waits for his test: another recording for a character in SkyrimNet, World Chat's boxes beside the game, Live View with external jobs (performance.log's minute), and panel.log's line "a wait of 1 ms takes".
+- **Proposed, not approved (27 Dec):** a spoken line that ran past its end made again sentence by sentence, and a voice that did so twice from the start; audio.cpp's own second takes seen again after a restart of the panel alone (`tts_server_log_path()` names the log by the panel's session, a server that kept running writes to the older one). Both from the logs of a character of another game's mod (progress, 27 Dec 08:25).
 - **Built before it:** v3.99 Beta patch15 (`v3.99-p15 Beta`, 26 Dec 05:17 - 07:26; [plans/v3.99-patch15.md](plans/v3.99-patch15.md), Build at its end) - items 1 to 15 and 17 to 20: the Sample Cleaner by the Voice Cleaner, a pick kept for each of its models; every audio model's work known (`audio_ask`, the one place) and shown in Live View and the Audio terminal; a new voice transcribed once; external jobs from their arrival; what a Time is made of, Extra included; one tooltip for the panel; Live View's rows that go when unused, columns as wide as their contents, Decode cyan, its smoke with a switch and speeds; a line no longer held up by the copy of the one before it. `fleet-panel.py` alone, on patch6 to patch14:
   `PandorumLLM-v3_99-Beta-patch15-update.zip` `8e379c69ba3e4b555e8a09e2f900dca85e8a1b37ebb499a34f3d2ec203f23060`, `fleet-panel.py` `16b46eb41a05057aff51e8a95fae7faa41769aa7887826093ea811574894cbb6`. Gated. Not on main, no tag, no public release.
   Waits for his test: Live View on his PC with its smoke (performance.log's minute says how many frames came late), a session with the Voice Cleaner and lip sync on, an external job, a new voice.
