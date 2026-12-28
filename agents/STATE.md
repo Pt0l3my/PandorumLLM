@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-28 12:12 UTC.
+Updated 2026-12-28 20:36 UTC.
 
 ## Versions
 
@@ -34,7 +34,7 @@ Updated 2026-12-28 12:12 UTC.
 - **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
 - **Latest built and delivered:** v3.99 Beta patch17 (`v3.99-p17 Beta`, 28 Dec 09:50 - 12:12; [plans/v3.99-patch17.md](plans/v3.99-patch17.md), Build at its end) - all eight items, `fleet-panel.py` alone, for installs of patch6 to patch16.
   `PandorumLLM-v3_99-Beta-patch17-update.zip` `c69946bae8f94181504b2016a9982273f691d84afa94f1d255375c470a17e943`, `fleet-panel.py` `ec048e71529bffda49b7cf801a3c1fc5335e91dd1aa5b37275a8cced3a2629d9`. Gated. Not on main, no tag, no public release.
-  **In the public v3.99 Beta too, mended here:** half a second lost after every line of Higgs TTS 3 with audio.cpp v0.9.9; an install without a server card that writes its config without a pause.
+  **In the public v3.99 Beta too, mended here:** half a second lost after every line of Higgs TTS 3 with audio.cpp v0.9.9; an install without a server card that writes its config without a pause; llama.cpp's own page blank from another PC (a user's report, 28 Dec; the way round is at the end of patch17's plan).
   Waits for his test: Oculory's names on Dialogue and on 1301, its row set in SkyrimNet, llama.cpp's chat page from the other PC, a page named under Web pages allowed, a line that runs past its end, Save's Cancel, the sessions' list.
   Open with him: whether the launch buttons' gears tick or wait while boxes come into the Live View.
 - **Built before it:** v3.99 Beta patch16 (`v3.99-p16 Beta`, 26 Dec 13:17 - 15:14; [plans/v3.99-patch16.md](plans/v3.99-patch16.md), Build at its end) - all four items, `fleet-panel.py` alone, for installs of patch6 to patch15.
