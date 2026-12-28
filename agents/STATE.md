@@ -1,6 +1,6 @@
 # State
 
-Updated 2026-12-28 09:03 UTC.
+Updated 2026-12-28 12:12 UTC.
 
 ## Versions
 
@@ -32,11 +32,15 @@ Updated 2026-12-28 09:03 UTC.
   new tab needs `allow-popups allow-popups-to-escape-sandbox` there; the pop-up must close on `pointerdown` (a provider's box stops `mousedown`). Drawn. Read in the mods' repositories (23:04): eight plugins name their entries in a file of their own, under `variants` - `external/<id>/settings/<Name>.yaml`, or
   `config/plugins/<Name>/manifest.yaml` for SeverActions and Familiarity - and every name found matches the panel's table.
 - **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
-- **Latest built and delivered:** v3.99 Beta patch16 (`v3.99-p16 Beta`, 26 Dec 13:17 - 15:14; [plans/v3.99-patch16.md](plans/v3.99-patch16.md), Build at its end) - all four items, `fleet-panel.py` alone, for installs of patch6 to patch15.
+- **Latest built and delivered:** v3.99 Beta patch17 (`v3.99-p17 Beta`, 28 Dec 09:50 - 12:12; [plans/v3.99-patch17.md](plans/v3.99-patch17.md), Build at its end) - all eight items, `fleet-panel.py` alone, for installs of patch6 to patch16.
+  `PandorumLLM-v3_99-Beta-patch17-update.zip` `c69946bae8f94181504b2016a9982273f691d84afa94f1d255375c470a17e943`, `fleet-panel.py` `ec048e71529bffda49b7cf801a3c1fc5335e91dd1aa5b37275a8cced3a2629d9`. Gated. Not on main, no tag, no public release.
+  **In the public v3.99 Beta too, mended here:** half a second lost after every line of Higgs TTS 3 with audio.cpp v0.9.9; an install without a server card that writes its config without a pause.
+  Waits for his test: Oculory's names on Dialogue and on 1301, its row set in SkyrimNet, llama.cpp's chat page from the other PC, a page named under Web pages allowed, a line that runs past its end, Save's Cancel, the sessions' list.
+  Open with him: whether the launch buttons' gears tick or wait while boxes come into the Live View.
+- **Built before it:** v3.99 Beta patch16 (`v3.99-p16 Beta`, 26 Dec 13:17 - 15:14; [plans/v3.99-patch16.md](plans/v3.99-patch16.md), Build at its end) - all four items, `fleet-panel.py` alone, for installs of patch6 to patch15.
   `PandorumLLM-v3_99-Beta-patch16-update.zip` `260f9ea44a5fd10e7423800976332c4dab01af439d5e69bcbc14ca77f924e05b`, `fleet-panel.py` `76ae0b19712e23f0753d513572e0263fccbd0a7baef320cf22a0ab641c2dbebf`. Gated. Not on main, no tag, no public release.
   **Live View's limit from now on:** half of what patch14 cost, measured by `gate-tools/live-cost.js` for every patch that touches it (DEVELOPMENT.md).
   Waits for his test: another recording for a character in SkyrimNet, World Chat's boxes beside the game, Live View with external jobs (performance.log's minute), and panel.log's line "a wait of 1 ms takes".
-- **Open plan:** [plans/v3.99-patch17.md](plans/v3.99-patch17.md) (27 Dec) - items 1 (the sessions' list keeps its place) and 2 (Cancel beside Save's words) are the owner's; 3 (a line that ran past its end made sentence by sentence), 4 (audio.cpp's own second takes seen after a restart of the panel alone) and 5 (an install without a server card writes its config without a pause; **in the public v3.99 Beta too**) are proposed, not approved; 6 (a server card's field for the web pages that may use the server) is approved, 28 Dec 00:35, drawn 09:03; 7 (SNChatbox is Oculory now: its row, its label and page, the provider World-Chat titled Oculory) is taken as approved, 04:05 and 04:21; 8 (Oculory's people have their names, on whichever provider its requests come, each kind of reply with its own rows) is the owner's, 08:30, its drawing approved 08:55. Not begun: it waits for his word to build.
 - **Built before it:** v3.99 Beta patch15 (`v3.99-p15 Beta`, 26 Dec 05:17 - 07:26; [plans/v3.99-patch15.md](plans/v3.99-patch15.md), Build at its end) - items 1 to 15 and 17 to 20: the Sample Cleaner by the Voice Cleaner, a pick kept for each of its models; every audio model's work known (`audio_ask`, the one place) and shown in Live View and the Audio terminal; a new voice transcribed once; external jobs from their arrival; what a Time is made of, Extra included; one tooltip for the panel; Live View's rows that go when unused, columns as wide as their contents, Decode cyan, its smoke with a switch and speeds; a line no longer held up by the copy of the one before it. `fleet-panel.py` alone, on patch6 to patch14:
   `PandorumLLM-v3_99-Beta-patch15-update.zip` `8e379c69ba3e4b555e8a09e2f900dca85e8a1b37ebb499a34f3d2ec203f23060`, `fleet-panel.py` `16b46eb41a05057aff51e8a95fae7faa41769aa7887826093ea811574894cbb6`. Gated. Not on main, no tag, no public release.
   Waits for his test: Live View on his PC with its smoke (performance.log's minute says how many frames came late), a session with the Voice Cleaner and lip sync on, an external job, a new voice.

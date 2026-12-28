@@ -13,6 +13,8 @@
 //   rest     234    40      117    20       71    19
 // By the test the limit was set with, on a page drawn to a window: patch14 876 and 260, 1006 and 315, 357 and 44; patch15 1548 and 791, 1453 and 666, 387 and 70;
 // patch16 430 and 119, 461 and 142, 121 and 23. At rest the page's thread has little left but the browser's own work, and moves by a few milliseconds: it may come to 55 %.
+// Measured with no server up in either panel. A server that runs turns a gear on its launch button, and what moves in the header beside a box at the foot has the whole
+// page drawn. Two gears, 28 Dec 2026, jobs, all of it: patch14 656, patch16 404, patch17 385 (its gears keep the Live View's thirty steps), and 291 with them held still.
 const { chromium } = require("playwright"), fs = require("fs");
 const [OLD, NEW, ROUNDS = "3", SECS = "8"] = process.argv.slice(2), LOADS = ["jobs", "talk", "rest"];
 

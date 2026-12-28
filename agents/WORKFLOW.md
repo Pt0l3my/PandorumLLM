@@ -119,6 +119,11 @@ the owner wins - and the notes are corrected.
 **Live View's limit** (the owner, 26 Dec 2026: "reduce what patch 14 cost by half, and set that as limit/budget")
 - A patch that touches the Live View is measured against a patch14 panel with [tools/live-cost.js](tools/live-cost.js), in
   turns on one quiet machine, before it is delivered. Over half of patch14's work, it is not delivered.
+- Both ways: with no server up, and with servers up (a stand-in on their ports is enough). With one up its launch
+  button's gear turns, and who looks at the Live View has servers up. Not seen until patch17.
+- The share depends on the machine: patch14 cost half as much on 28 Dec as on 26 Dec, patch16 and patch17 did not. So
+  the patch before is measured in turns too, and the owner is told where the limit is passed. patch17 was delivered with
+  jobs at 55 %, no dearer than patch16 in the same hour, and said so.
 
 ## 6. Upstream checks
 
