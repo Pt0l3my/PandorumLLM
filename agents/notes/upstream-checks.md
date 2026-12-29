@@ -4,9 +4,11 @@ The versions last checked - the reference for the next check (routine: [WORKFLOW
 
 | Upstream | Last checked | Version read | Previous reference |
 |---|---|---|---|
-| llama.cpp | 2026-12-19 | b13499 (Glimmer 1.5 vision via mmproj - nothing to change) | b13487 (18 Dec) |
-| audio.cpp | 2026-12-19 | release v0.9.8-mr3-acemusic (13 Dec, d6b1e19f), no newer; main read to eb242c10 (quote normalisation, Japanese frontend, Beat This - nothing to change) | main b33f06ae (18 Dec) |
-| Basalt (jesdga95/basalt) | 2026-12-19 | release v0.9.0 (18 Dec, e013a79b3), no newer; main read to 58307a5e (Gemma 4 converter files, mistral5 `--gpu-mode peer` on six cards - nothing to change) | v0.9.0 (18 Dec) |
+| llama.cpp | 2026-12-28 | b13760 (`5f739719`): `--moe-cache-host-mib`, `--act-type bf16`, the prompt cache saves the conversation going out - nothing to change | b13708 (25 Dec) |
+| audio.cpp | 2026-12-28 | release v0.9.9, no newer; main read to `193b02f4` (NeuTTS Mini, VoXtream3, ZONOS3-Small, MesM-TTS, MusicGen, TinyASR for a later release; RE-USE's F16 and Q8_0 and Chatterbox Turbo's F16 packages taken down - the panel offers none of them) | v0.9.9 (21 Dec) |
+| Basalt (jesdga95/basalt) | 2026-12-28 | release v0.11.0, no newer; main read to `18fa5d9d` | v0.11.0 (25 Dec) |
+| Basalt-Ada | 2026-12-28 | v0.11.0-ada.4 (27 Dec): every key the panel writes is taken, `uv.lock` unchanged | 0.11.0 (25 Dec) |
+| Basalt-Ampere | 2026-12-28 | v0.11.0-ampere.4 (27 Dec): the same; since .3 a yes or no where a value is asked for is refused - the panel writes none | 0.11.0 (25 Dec) |
 
 What each check covers:
 - **llama.cpp:** flags and defaults the server cards and launchers use; model support with per-model runtimes (which
@@ -23,5 +25,5 @@ What each check covers:
 
 Deferred: llama.cpp as a TTS engine on the panel's TTS page (decided 2026-12-14, revisit later).
 
-Last report: [reports/2026-12-18-upstream-check.md](../reports/2026-12-18-upstream-check.md). The 19 Dec check, at
-patch55's build, found nothing to change; it is noted in the patch55 plan's build section.
+Last report: [the one of 25 Dec](<../reports/Upstream check - Basalt's forks on 0.11.0 and llama.cpp b13708 (2026-12-25).md>). The 28 Dec check, before v4.00 Beta, found nothing to change; it stands in the table above and in
+[plans/v4.00.md](../plans/v4.00.md). One thing to know: llama.cpp's `--moe-cache-fit` may now keep a part of its cache in RAM by itself (`--moe-cache-host-mib`), which the panel's projection does not count.
