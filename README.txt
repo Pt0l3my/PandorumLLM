@@ -1,4 +1,4 @@
-PandorumLLM v3.99 Beta - local LLM stack for SkyrimNet, all in one folder
+PandorumLLM v4.00 Beta - local LLM stack for SkyrimNet, all in one folder
 ============================================================
 
 
@@ -33,7 +33,9 @@ INSTALLING
 ================================================================
 
  1. Extract this zip into a new, empty folder, e.g. C:\PandorumLLM\
-    (all paths are relative to the folder, so it can live anywhere).
+    (all paths are relative to the folder, so it can live anywhere;
+    names with spaces, [ ], !, & or % are fine - a network share or a
+    mapped drive is not tried).
  2. Double-click PandorumLLM.exe. Where this PC has no Python, it
     offers to install it through winget, Windows' own installer.
  3. The page opens on the start-up screen. Before the panel opens it
@@ -47,12 +49,12 @@ INSTALLING
     audio.cpp for the TTS, Basalt for RTX 30, 40 and 50 cards, and
     their Pythons.
 
-COMING FROM v3.97 BETA
-Use v3.97 Beta's own Update button: it updates that install in place,
-as every update does. Your settings, server cards, providers and
-folders stay as they are; each card's launcher is written again from
-the card at the first start, and the start-up screen installs any
-engine v3.99 needs that is missing.
+COMING FROM AN EARLIER RELEASE
+Use its own Update button: it updates that install in place, as every
+update does. Your settings, server cards, providers and folders stay
+as they are; each card's launcher is written again from the card at
+the first start, and the start-up screen installs any engine this
+release needs that is missing.
 
 WHAT IT REACHES ONLINE
 Only what is listed under SAFETY & TRUST below: the update checks,
@@ -80,6 +82,10 @@ You may not republish it, and you may not use it - its code, its
 documentation, its screens or its features - to build or extend
 any other application. Credit is not permission. Full terms in
 LICENSE; what was first published here is in AUTHORSHIP.md.
+
+The font inside fleet-panel.py, Plus Jakarta Sans, is its own
+authors', under the SIL Open Font License 1.1: its notice and
+terms stand beside it in the file.
 
 
 ================================================================
@@ -120,7 +126,9 @@ WHAT IT DOES TO PROTECT YOU
    audio folders are there, and no setting moves them - and the folders you
    set: the models folders and the launcher folder - a launcher of your own
    is loaded from it, and the panel edits it there (plus, read only, the BFA
-   archive or folder you import from). Paths that try to escape those folders
+   archive or folder you import from, and Mod Organizer 2's mod list with the
+   SkyrimNet plugin files of the mods it switches on, for the providers they
+   bring). Paths that try to escape those folders
    (via "..\" or symlinks) are refused, and opening executable file types is
    refused outright.
  - Hub > Converter's Clean deletes only the large files in its work
@@ -142,7 +150,8 @@ WHAT IT DOES TO PROTECT YOU
    GPU IDs and filenames are stripped out before the data ever
    leaves this PC.
  - It blocks other web pages from sending commands to the panel in
-   the background (Origin/Host checks; also stops DNS-rebinding).
+   the background (Origin/Host checks; also stops DNS-rebinding), and
+   from showing the panel's page inside their own.
  - No account, no login, no cloud, no payment - there is nothing
    for anyone to steal.
  - SkyrimNet talks to your model servers directly and is unaffected
@@ -176,8 +185,8 @@ without warranty of any kind; you use it at your own risk and take
 responsibility for doing so.
 
 THE FILES
-Updating a v3.99 install with its own Update button, or extracting
-a later v3.99 zip over it, is safe: fleet-config.json,
+Updating an install with its own Update button, or extracting a later
+release's zip over it, is safe: fleet-config.json,
 fleet-history.json, servers-before-restore.json, logs\, Scene
 Reactions\ and the ps1-launchers\ archive are not in the zip and
 survive.

@@ -7,8 +7,9 @@ REM It checks the same four things PandorumLLM.exe checks - Python 3.10 or later
 REM PowerShell 7, the panel's files, a folder it can write - and says them as a list
 REM when one needs you (v3.98 Beta patch29). This file installs nothing: it names the
 REM command and the address, for you to run or open.
-setlocal EnableDelayedExpansion
+REM The folder is entered before delayed expansion is on: with it on, a "!" in the folder's name is taken out of it.
 cd /d "%~dp0"
+setlocal EnableDelayedExpansion
 
 set "FLOOR=3.10"
 set "WINGET_ID=Python.Python.3.15"
@@ -32,7 +33,7 @@ if not defined PY for %%N in (pythonw.exe py.exe python.exe) do call :pypath "%%
 REM ---- PowerShell 7: every server launch runs it; the panel itself starts without it.
 REM      The panel's own copy first (powershell\<version>\pwsh.exe), then one installed in Windows
 set "PS="
-for /d %%D in ("powershell\*") do if exist "%%~fD\pwsh.exe" set "PS=%%~fD\pwsh.exe"
+for /d %%D in ("powershell\*") do if exist "%%D\pwsh.exe" set "PS=%%D\pwsh.exe"
 if not defined PS for %%N in (pwsh.exe) do set "PS=%%~$PATH:N"
 if not defined PS if exist "%ProgramFiles%\PowerShell\7\pwsh.exe" set "PS=%ProgramFiles%\PowerShell\7\pwsh.exe"
 

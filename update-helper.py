@@ -17,17 +17,15 @@ WHAT IT WILL NOT DO
   - leave you between versions: every file it touches is backed up first, and any
     failure at any point puts all of them back before it stops.
 
-A PANEL OLDER THAN v3.99 (v3.99, item 18): v3.99 is a fresh install. Asked by v3.97 Beta's
-Update - or any panel before v3.99 - the helper writes the new release into a new folder
-beside the old one, matches it against the release's manifest, and starts it there; the
-new panel offers to bring the old one's settings over. The old folder is left as it was.
+EVERY UPDATE IS IN PLACE: the panel's folder is the folder that is updated, whichever
+version asks. The settings, logs, models and samples in it are no files of a release and
+are not touched.
 
 Usage (the panel supplies all of this):
   update-helper.py --zip PATH --sha HEX --root DIR --port N --pid N
 """
 import argparse
 import hashlib
-import io
 import os
 import shutil
 import socket

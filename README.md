@@ -1,6 +1,6 @@
 # PandorumLLM
 
-**A browser control panel for a local llama.cpp fleet, built for SkyrimNet.**
+**A browser control panel for a local llama.cpp and Basalt fleet, built for SkyrimNet.**
 
 One Python file, no dependencies, no cloud. It starts your servers, routes SkyrimNet's
 providers to them, and shows you what the models are actually doing while you play.
@@ -21,8 +21,11 @@ sync. PandorumLLM does the juggling.
   including model paths held in variables.
 - **Route providers by dragging them.** A live network graph shows GPU → server → provider,
   and drops take effect immediately.
-- **Watch it work.** Three live terminals: the proxy feed, the models' reasoning as it's
-  generated, and a split view. Colour-coded per provider, scalable, in whichever font you like.
+- **Watch it work.** Live View shows each request, thought, spoken line and server event as a box,
+  over a timeline of what every server is doing. The terminals beside it have the same as text,
+  colour-coded per provider, scalable, in whichever font you like.
+- **Give NPCs their voices.** audio.cpp runs the text-to-speech and the Song Generator, on a card or on
+  the CPU, with voice samples cleaned and checked, and the time of each line shown.
 - **See where the time goes.** Per-provider generation, prefill and decode timings with
   tokens/second, input and output token counts, cache hits, queue time, and MTP acceptance
   rates if you're running speculative decoding.
@@ -70,7 +73,7 @@ sync. PandorumLLM does the juggling.
 Every release ships a SHA-256. Check it before you run anything:
 
 ```
-certutil -hashfile PandorumLLM-v3.75-Beta.zip SHA256
+certutil -hashfile PandorumLLM-v4_00-Beta.zip SHA256
 ```
 
 Compare it against the `.sha256.txt` attached to the same release. If they don't match,

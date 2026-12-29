@@ -5,7 +5,7 @@ zip) and work can continue with no ramp-up. It says what the project is, how it 
 how a release is cut, and — most importantly — the traps that have already cost real
 debugging time. **Read §5 before editing anything.**
 
-**Current version:** v3.99 Beta (`v3.99 Beta` in the header).
+**Current version:** v4.00 Beta (`v4.00 Beta` in the header; a patch reads `v4.00-p1 Beta`).
 
 ---
 
@@ -25,7 +25,7 @@ on Windows and drives a local **llama.cpp inference fleet**, plus an embedded
 
 Distributed **source-visible** with a **SHA-256 per release**. No code signing.
 
-**Version string.** `APP_VERSION` ("v3.99 Beta") + `APP_PATCH` (an int, 0 = none) are
+**Version string.** `APP_VERSION` ("v4.00 Beta") + `APP_PATCH` (an int, 0 = none) are
 combined into `APP_VER_UI` — the single source feeding the header, console banner, error
 log, launch log, debug report, `X-App` and the page-cache check. `APP_RELEASE_TAG` holds the
 GitHub tag this build ships under and **must match the tag actually published**, because the
@@ -344,7 +344,7 @@ construction, not to `build()`.**
   Adapter / Process Memory counters (`pdh_read`, `pdh_rows`, `pdh_luid_is`) into `gpu_mem_used` and
   `tts_vram_probe`, marked `approx`. `cpu_avx512()` (`IsProcessorFeaturePresent(41)`) with `cpu_info()`, once.
   The backend: `gpu_vendor` / `gpu_backend` / `pc_backend` / `slot_backend` / `audio_gpu` / `audio_backend` -
-  NVIDIA CUDA, others Vulkan, Run on CPU the CPU build (the TTS only). Folders: `ENGINES[(engine, backend)]` -
+  NVIDIA CUDA, others Vulkan, a model switched to the CPU the CPU build (every audio model since v3.99 patch9). Folders: `ENGINES[(engine, backend)]` -
   dir, version and line or build keys - and `engine_dir`; `llama_exe(cfg, backend)`; the three new folders are
   in `TTS_FIXED_DIRS` (gotcha 730). Pins: `PIN_VARS`, `_gpu_pin_value` (UUID or Vulkan index),
   `ps1_force_gpu_pin(text, pin, backend)` (either variable is the pin line), `ps1_backend` / `ps1_backend_text`
@@ -378,13 +378,263 @@ construction, not to `build()`.**
   `provHome`, `netoff`; `transfer_*` (`TRANSFER_STATE`, `transfer_pending`; the update's note, `TRANSFER_NOTE`),
   `start_llama_wants`, `start_cards`, `start_llama_cards`; `slot_rail_off`, the providers' `railOff`, Diary's
   `diaryGrammar` switch. Rebuilt: an update from v3.97 lands in place (`beside_install`, `beside_folder`, `root_version`,
-  `FRESH_FROM` and the helper's note went; the transfer code, dormant, goes at the next patch); `launchers_rebuild`
-  (`launchersBuiltFor`). The start-up screen holds the Start-up checks: `READY_LATER`, `ready_declare`,
-  `boot_view` (/api/boot: `checks`, `carried`, `transfer` for this PC's page), `api_boot_carry` (/api/boot-carry),
-  `START_CARRIED`; the page's `bootHeld`, `bootNeeds`, `bootHold`, `bootChecksHtml`, `bootTransferHtml`, `BOOT_FOLD`,
+  `FRESH_FROM` and the helper's note went; the transfer code went in patch2); `launchers_rebuild`
+  (`launchersBuiltFor`). The start-up screen holds the Start-up checks:
+  `boot_view` (/api/boot: `checks`, `carried` for this PC's page), `api_boot_carry` (/api/boot-carry),
+  `START_CARRIED`; the page's `bootHeld`, `bootNeeds`, `bootHold`, `bootChecksHtml`,
   `startLlamaHtml` (its own field, `startLlamaPick`, `startLlamaGo`), `startPortsHtml` (one drawing for the start-up
   screen and a server start's window). `api_transfer`, `transfer_offer`, `transfer_finds`, `transferSeen`,
   `startTransferHtml`, `startFaultsWatch`, `pwshInStart` and the state's `startFaults` went.
+- **v4.00: the public release after v3.99 Beta.** **llama.cpp's own page from another PC** is patch17's `relay_own_page`, tried against a llama-server built from its source with its own page (gotcha 1467); the gate's stand-in keeps its rule.
+  **`PAGE_ALONE`**: the headers `/` is sent with - no page of another address may frame the panel; a client's page comes through `_relay` with its own. **Text of others is read within bounds**: `_md_inline`'s rules take a bounded stretch each,
+  `_CSS_DECL` / `_CSS_BAD` read a style a declaration at a time, `_CSS_URL` takes an address left open to the end, `mood_valid` reads a line in single spaces. **One writer**: `report_written` for Repeat Watch's and the decision report,
+  `_sre_sess_write(snap, what)` for every Scene Reactions session.
+- **v3.99 patch17: Oculory, web pages allowed, a runaway line by its sentences, Save's Cancel.** **Oculory** (SNChatbox before its 2.0.0): `ocu_kind(body, port)` says what a request of its asks for by its own words (`OCU_MARKS`), "" for any
+  other; a route's `listen` is the port it is asked on. `ocu_rows` reads a reply by that - `world_read`, `ocu_react`, `ocu_group` - as `[what it is, who, the words, {to, s, pic, n, a}]`; `ocu_told` takes off what a message says of its place.
+  `world_row` writes the terminal's row, `ocu_wc` the record's (`wc`, its sixth part), the page's `lvOcu` draws it. A new kind of request: its mark in `OCU_MARKS`, its reading in `ocu_rows`, a request of it in the gate's `_Q83`.
+  `ocu_arrived` / `OCU_ELSE`: its requests on a provider for speech, said once. `PROVIDER_ENTRY_WAS`: the names a plugin's row had before; `oculory_title_once`; the page's `PROV_WAS`.
+  **Web pages allowed**: `web_pages(text)` is the one reading of the value (the page's `webPagesWhy` says why not), `cors` on a llama.cpp card, `cors-origin` on a Basalt one; `relay_own_page` gives a server its own page's Origin
+  as it knows it. **Runaway lines**: `tts_line_parts`, `tts_acpp_speak(parts=)`, `tts_by_sentence`; `acpp_retry_seen` reads the log once. **The running gear** is on the Live View's beat (`LV_BEATS`). **Save**: `save_ask` is called between any two pieces of work and raises `SaveStopped`.
+- **v3.99 patch16: the sample asked for, Live View's cost, World Chat as posted.** **Sample Vault**: `_vault_home` gives a recording's folder - the vault for a name's first one, `more\<sha>` for each other, a
+  vault of one voice with its own index and `plain`; `_vault_rec` / `_vault_index_set` / `_vault_index_put` the records, `vault_now(vt)` the copy asked for last (the index's `*now`), `_vault_shown` for the lists.
+  `tts_sample_gate` refuses nothing for its bytes. `vault_alike`, `_vault_not`: a cleaning measured (`alike`, `by`, `not` in the record); `voice_check_ready` is the one question whether a voice can be measured now.
+  **Sample Cleaner**: `clean_pick` is Off without a pick; `_carry_cleaning_off`. **World Chat**: `world_seen` reads a request's list as it arrives, `world_box` opens a reply's box, `_world_fit` finds its lines, `world_shown`
+  makes the record's `wc` (its fifth part: which line of the reply), `wn`, `wq`, `wh`; the page's `lvPosted`. It reads the lines `#n [Type] Name: text` after "The World channel so far" and the words of a whisper's
+  request: a chatbox that writes them otherwise has its boxes as the model wrote them. **Windows' clock**: `fine_clock`.
+- **LIVE VIEW'S LIMIT (v3.99 patch16; the owner, 26 Dec: "reduce what patch 14 cost by half, and set that as limit/budget").** It may cost half of what patch14 cost, in all of it and in the page's own thread, with external jobs, in a
+  conversation and at rest. Every patch that touches it is measured with `gate-tools/live-cost.js` against a patch14 panel, in turns on one machine; the figures stand in its head. How it is kept: `lvGo` starts every movement, on one beat of thirty
+  steps a second (`LV_STEP`, `lvNext`), held at its end until the clock's tick takes it away (`lvRest`); `lvBeat` puts what a style moves on the same beat (`LV_BEATS`: a new one goes in there, with `steps()`). Only opacity and
+  transform move. The smoke's pictures: `lvAirMake` in a worker, `lvAirPack`, `lvSmoke`, `lvMist`. Which boxes are drawn: `lvNear`, `lvEye`. The header waits while boxes come: `lvCalm`; its glow is a picture: `brandGlow`.
+- **v3.99 patch15: audio work, direct requests from their arrival, extra time, tooltips, Live View's rows and smoke.** **Audio work**: `audio_ask` is the one place a request to an audio model goes out,
+  under a kind of `AUDIO_WORK`; `audio_work` one piece (`k a b ms w m h er of n`), `live_work` puts it on its record: a line's in the field `j:<eid>` beside `ln`, a story's in `jb`, a thought's in `tv.jb`;
+  `audio_for` says what a thread works for. The page: `LV_WORK`, `LV_LANES`, `lvJobs`, `lvDid`, `lvAfter`. A new audio model goes into both tables. A voice's box: `voice_open`, `voice_did`, `voice_row`.
+  **Late rows**: a row that ends in "   for <take or voice>" is put into that box by `audio_late`. **Lip sync**: the worker's `seq`; `_LINES_OUT`, `lip_sort`, `lip_told`. **Copies**: `tts_save_name` names
+  without touching the disk, `saved_copy` writes outside the report's lock; `_ARRIVED` / `arrived_row`. **Sample Cleaner**: `clean_of`, `clean_fits`, `clean_pick`, `clean_keep`, `ttsCleanOf`, `_carry_cleaners`.
+  **Direct requests**: `_relay` opens the record (`live_request`), `direct_stage` moves it on, `report_direct` ends it whatever fails. **Extra**: `ReqLegs` (`xt`, `xw`), `watch_enter(server, title, legs)`,
+  `local_opener`. **Spend**: `spend_step` is net of the steps inside it. **Tooltips**: `tipHtml`, `tipBox`, `tipPlace`, `tipPop`; no other box. **Live View**: `lvParts`, `lvSum`, `lvThought`, `lvIdle`, `lvUsed`,
+  `lvCols`; the smoke and its guard `lvLate`: drawn otherwise since patch16, see there.
+- **v3.99 patch14: a Basalt card's report, JSON replies, Live View's quiet line, @names and clicks, the LAN rule for both engines.** **Report**: `BASALT_ENG_PARTS` reads every family's image
+  encoder (`imgSaid` its sentence); `basalt_held` is what the process holds less what Basalt states (`bheld`: `compute`, `kv`, `kvCompute`, `load`, `total`), kept apart from `basalt_vram`, which the spill
+  judge asks; `basalt_load_held` the load's own reading, else `alloc_log_load` from the allocator logs; `basalt_load_read` takes it after the warm-up. **Actions**: `act_look`. **JSON**: `json_asked`,
+  `json_reply`, `json_reply_said`; in `report` `_talk` is speech and `_shape` a record's `js`; `client_said` says whose request it was (`cb`, `cancel.by`). **Live View**: `lvQuiet` (an entry of
+  `lvList` that is no record), `HB_LOST`; `lvLeft`, `lvRight`, `lvHold`; `lvPayOf` and `proxyPayloadOpen(pid, view, s)` carry a record's session; `world_names`, `world_at`, a `wc` entry's fourth
+  value, `lvWorld`, `.wcat`. **LAN ports**: `lan_refused` for both kinds of port, `llama_lan_why` beside `basalt_lan_why`. **Converter**: `_CONV_KEEP` read at b13708.
+- **v3.99 patch13: Live Network's place, Live View's rows and its evenness, the cards' memory, World Chat's messages, Save's filter.** **Live Network**: `netFill(el)` is the one
+  drawing of its card and holds the page's height until the graph stands. **Rows**: `--k` and `--g` on `#lv, .lvp` are the shares left of a bar's height and of a gap (0.8 and 0.8; Compact 0.65 and
+  0.533); `--p`, `--pc` and `--gt` follow, a label's height (`--lvlab`, `--lvlabn` in a one-row box) is capped in `lvSizes`. **Titles**: `.lv-gh`'s `::after` is the bar, `::before` the fade, `lvVeil` sets
+  `--fd`. **Evenness**: `content-visibility:auto` on the feed's boxes, `--n` rows for the height of one never drawn, the newest `LV_TOP` (`.drawn`) at once; `lvPut`, `lvDrop`, `lvOrder` and `LV.open` keep
+  what every change asks for; `lvDraw` draws one box, `lvDue` those the clock changes, `lvPaint` measures what goes before it touches anything; the page's
+  search for new tips and menus (`tipHarvest`) takes the feeds' own new parts alone. `perfLive` writes the minute's line. **The cards**: `gpu_mem_used`, `tts_vram_probe` and `pdh_kept` answer a state
+  read with the last figures (`gpu_last`), read by `_gpu_reader` (`gpu_later`); `nvml_mem`, `nvml_procs` and `_nvml_open` are `nvml.dll`. **World Chat**: `world_read`, `world_row`, a record's `wc`;
+  `WORLD_LINE` (U+2062) marks such a row, `worldShield` keeps its text from the terminal's passes, `worldText` draws `SKYRIM_EMOJI`. **Filter**: `_LOG_NOQ`.
+- **v3.99 patch12: SkyrimNet 1.5.0's order of a prompt, its action tag, the decisions about it, the action record.** **A prompt's end**: `prompt_ends(msgs, last)` gives
+  the messages that hold SkyrimNet's instructions - the last, or the last two of 1.5.0 ("# What Is Happening Now", then "# Your Reply | Line | Thought"). `sre_msgs`
+  returns them as its third value (a list), `_repeat_read` as `ends`; `last` is the first of them, where the history stops. `prompt_kind` knows the thoughts without a `## Task`
+  and the "player line". **What is spoken**: `reply_spoken(said, blank)` is the one cleaner (`REPLY_ASIDE_RX`: thought, action in either form, translation, a tag still being written);
+  `reply_untagged` keeps the thought. `action_tag(said)` reads the v2 tag, `embedded_pick` it or v1's last `ACTION:` line. **Decisions**: `action_asked(qid, q, req)` says what a
+  question about an action asks ("action", "check", "commit", "slot"), by SkyrimNet's own words and the state's `current_exchange`; `action_answer` puts the answer in words.
+  **ActionEval**: `extract_read(req, said)`, three forms (`EXTRACT_RXS`); the v1 readers stay for mods' old actions. **Who speaks next**: `TDIAG_FORMS`, `_td_form`; cases n17 to n20.
+  **The record**: `act_note` at the end of `report()`, `act_reply`, `act_refused`, `act_decision`, `act_extract`; `act_link` finds the reply a question is about by its words. `<session>_actions.jsonl`;
+  `act_report_write` from Save. v1's readers go when SkyrimNet drops v1 actions: `action_parse`, `action_row`'s old half, `ACTION_RX`, `DRILL_RX`, `EMBED_ACTION_RX`.
+- **v3.99 patch11: one copy of the lip-sync models, the bars' clock, the short words, sounds forwarded to Remote Access.** **Lip sync's copy**: `A2F_WAYS` ("" as
+  before, `capture`, `nofuse`), each a set of session or run options in `OrtRuntime.session(path, ov, device, way, profile)`; `A2fCore(ways=...)` loads a model its way
+  and falls back to the first one for a run that is refused (`way_off`). `fleet-panel.py --a2f-measure` (`a2f_measure`, driven by `a2f_mem_run`) measures one way in a
+  process of its own; `a2f_mem_test` runs them all, `a2f_way_pick` chooses, `a2f_mem_report` writes `lipsync-memory.txt`, `lipsync-way.json` keeps the choice under
+  `a2f_way_key` (card, runtime, models). `start_a2f_server` measures first while `a2f_mem_due`, three tries at the most. `ram_held_mib(ws, shared, trimmed)` is the
+  one figure of what a process on a card holds in RAM; `a2f_card_ram` reads Windows' shared figure.
+  **Receipts**: `files_at_once()` threads in `receipt_files` and `receipt_compare`; `RECEIPT_READS` what the last check read, `receipts_read_say()`.
+  **The bars**: `_aq_heard_start(it, now)` is when the game starts a line, for what is SHOWN (`b0`, `b1`); `g0`, `g1` stay the queue's own, which err on the late side.
+  `speech_silent_before(pid, at)` for stage directions. Page: `lvBarsRun(now)` sets each `.lv-fil` animation to the clock.
+  **The words**: `LOG_SAID`, a row per kind of line by `@_said(what it holds, its shape)`; `log_said(line)` gives picture, words and figures (`["", value, word, tone]`) to a
+  record, `said_flat(line)` the same to a terminal; the logs are written as before. A line that fits no shape stays as it is. `tts_line_finish` returns a fourth value, the
+  seconds its pauses changed by (`pd`). **Colours**: `lvInks()` writes one CSS variable a port, `lvSrvInk(port)` names it.
+  **Sounds**: `FW`, `fwdHear`, `fwdDid` on the page that plays, `fwdDo` on the one that is heard, `/api/fwd` between them; the server's `FWD`, `fwd_page`, `fwd_sound`; `sound_file(path, q)`
+  is the one way from a sound's address to its file; `_send_sound` answers byte ranges. A client's framed page asks by `postMessage` (`fwdUp`). `ttsAuditionTarget` became `forwardAudio`.
+  **World Chat**: `PLUGIN_PROVIDERS`' row for SNChatbox (1301; Oculory since patch17); `create_missing_default_providers` takes a provider made by hand for an entry shipped since
+  (`PROVIDER_ENTRY`) as the shipped one, and says once where the user's own holds a shipped port.
+- **v3.99 patch10: a name given by time is a guess; the Live View on Remote Access, its tree, titles and guards; lip sync's RAM and room; the readers
+  in a fight; a provider's thinking limit.** **Names**: `_SPK_GUESS` holds the voicetypes whose name in `_spk_voices` came from a waiting request alone
+  (the queue's pairing, the Meta pick). `tts_pin_speaker` takes a name back from one when `speech_only(text)` finds the words in this character's replies
+  and in nobody else's; a guess is refused where `TTS_REF_BY_NAME` has another sample for the name. **`tts_book_note(who, ref, role)` is the one place a
+  line's sample is written into the books.** `_speech_recent()` is the ledger both `speech_place` and `speech_only` read.
+  **Live View**: `lvTry(part, f)` around each box, the feed, the timeline and the details; `lvEnd()` on every opening; `lvNameOf`, `lvTitled`, `lvTree` (a
+  branch is an element before its row, not a part of it: a new row is cut at its own edge while it is distorted); `lvFar()` and `lvMine()` for a viewer, whose
+  look is in `localStorage.pandorumLiveView`. `/api/live` is a scoped door (`_mask_content` for a viewer); its marks and `/api/live-record` stay the host's.
+  A thought without a voice carries `tv.why`. The page reports one fault once a second at the most (`CLIENT_SAID`).
+  **Processes**: `self_args(flag)` starts a process of the panel's own from Python's compiled copy (`SELF_RUN`, `self_compiled`); `proc_mem_mib(pid)` gives the
+  working set and the private memory; `heap_give_back()`; `panel_start_ram()` once, 90 s after the panel's start. **Lip sync**: `a2f_ram_tick` in the worker says the
+  steps (`A2fCore.steps`) and frees (`a2fFreeRam`, boot `free`, `A2F_PROC["ram"]`, `["freed"]`); its RAM record is another one with it (`a2f_ram_name`).
+  `a2f_room(cfg, card)` against `ram-seen.json`'s `lipsync:card`; `card_started_beside` for a server's shared memory warning.
+  **The readers**: `SRE_ABOUT` has the event first; `scene_hint_live()` for both hints; `scene_new_in_fight(note, n)`; `otm_schema(asks, fight)` with `danger`, which
+  decides in `otm_keep`; `OTM_MORE` newest lines of talk and events. **Providers**: `thinkLimit`, `provider_think_limit(p, slot)` (the smaller of it and the server's),
+  sent as `reasoning_budget_tokens` by `apply_route_shape`. `VOICE_CHECK_LEAST_S`.
+- **v3.99 patch9: a CPU switch for every audio model, two servers where it takes two; every note of the Live View a story or a counted
+  row; the updater's record; the Sample Cleaner's own menu; the Audio pages' tooltips.** **Audio models**: each has two settings, a card
+  (`AUDIO_PARTS[*]["set"]`, `AUDIO_SRVS[srv][0]`) and a switch (`["cpu"]`, `AUDIO_SRVS[srv][1]`), read by `audio_cpu(cfg, key)`; the page's `AUD_CPU`
+  names the same nine and lip sync's. `audio_part_place` says "none", "cpu" or "card" with the card, `audio_card` what a menu's card comes to.
+  **`audio_runs(cfg, srv)` is the one place that splits a start**: the audio.cpp servers it takes, the one with the TTS or the song model first, each
+  its models, its cards in pin order and its port; the config (`audio_config`, `audio_entries`), the pins (`audio_env(cards=)`), the boxes, the
+  port list, the updaters' locks, the RAM and the Converter's hold all read it. The second server is `AUDIO_SIDE[srv]` (`audio_side_start`,
+  `_stop`, `_wait`, `_port`), started after its audio server's own start line. A request goes to `audio_ask_port(cfg, key)`, by the run's `ports`.
+  An update leaves both servers running: `tts-own.json` names the second too (`side`), and `audio_side_adopt` takes it back with the TTS server; the
+  song server has no note, so `song_kill_leftover` ends both its ports and its models are asked where the switches put them.
+  `audio_cpu_ram(cfg, more, srvs)` (state `audioCpu`) adds up all that stands on the CPU; `audio_cpu_refusal` refuses a switch, and the start of a
+  TTS or a song model there; a small server short of RAM starts and says so. `audio_put` is what a move writes. `audio_cpu_carry` brought
+  the old settings over, once (`audioCpuV9`). Gone: `asr_cpu_*`, `ASR_PROC`, `audio_place`, `audio_placed`, `audio_cards`, `cpu_audio_port`,
+  `tts_cpu_ram`, `tts_cpu_refusal`, `audio_more_vram`; page `ttsRam*`, `ttsCpuMissing`, act `ttsCpu`.
+  **Live View's stories**: a writer of a terminal's line hands its `tale` on beside the text. `live_tale(key, line, **f)` keeps one record a thing
+  that goes on (a start, a stop, a launch, a download): what it does, its figures (`fx`), its end, its lines (`l0`...). `live_note` is a row said once,
+  counted when said again within two minutes. `live_tabs(f)` says which tabs a record is in; each tab holds its newest `LIVE_TAB_KEEP`, a record goes
+  when none holds it (`_live_drop`, `gone`). Global is the page's own sum of them. **The page's code** of the feed is `lvPaint`, shared with the
+  previews of Live View Animation (`LVA_*`, `lvaHtml`, settings `liveView.box`, `.rows`, `.opt.anim`).
+  **The updater**: `/api/update-result` answers a GET and names the panel that answers (`now`); the page ticks only what the record holds.
+  **Sample Cleaner**: `CLEAN_STEPS` gives a step's files, the first here is used (`clean_step_file`); a step whose file the lines' cleaner has loaded
+  on the same hardware asks that one (`clean_shared`, the run's `shared`). Page `sampleField`, `sampleAsk`; `toolInstallAsk` takes several tools.
+  **Tooltips**: `AUD_TIP`, one table for the three Audio pages; `audBand(name)` draws a section's title with its own.
+  **Motion**: the timeline's bars stand at their own seconds in strips (`.lv-run`) that one style animation slides (`lvrun`, `lvRun` sets its
+  delay and width); `lvTimeline` runs twice a second and on a new record. The title's, the icon's and the status dot's glows (`brandRays`,
+  `dotPulse`) change transform and opacity alone. `perfStart` asks for one frame every `PERF_ASK_MS`.
+  **The converter's packages**: `CONV_LOCK_PAST` holds what llama.cpp asked of the packages the lock goes past when the lock was made; asked the
+  same, `conv_env_rows` keeps the lock's. `conv_env_make` is `conv_env_build` with the lock's own set where packages past it do not pass the test
+  (`ConvEnvUnfit`). A new lock: write what llama.cpp asks that day into `CONV_LOCK_PAST`.
+  NOT RUN: Windows, a real audio.cpp on the CPU beside one on a card, a song on the CPU (audio.cpp publishes no speed for it); a 120 Hz screen.
+- **v3.99 patch8: the Live View and its records; the panel's font; linked steps and lines; Basalt's plan and 0.11.0.**
+  **The Live View's records** (block "THE LIVE VIEW'S RECORDS"): `live_put(kind, keys, at, **fields)`, `live_set(id or key, *keys, **fields)`,
+  `live_line(eid, **fields)`; `LIVE` holds the newest 500, each field with the count it was last written at, so `api_live(since)` answers the
+  changed fields alone. A writer of a text line hands the same values over at the same place: `live_request` as the proxy, `_systemone` or
+  `_chat` starts (`fin["live"]`, `rt["_live"]`, report's `live`), `live_reply` in `report`, `live_lost` where no report comes, `live_speech` in
+  `say_line` (from there the line's thread says its line's story: `_LIVE_LINE`, `TTSW.log(..., fig=True)` for a figure the record has by name),
+  `live_notice` for a server's notice, `live_put` in `proxy_note`, `panel_script_line`, `song_log`, `a2f_log`. File: `<session>_live.jsonl`, a line a
+  change, written by a thread of its own, which also sends the page's `live` event; `live_open` reads the run before's newest 120 back at
+  the start. A kept file by its stamp like every session file (`STAMPED_RX`). Host only: `/api/live`, `/api/live-mark`, `/api/live-record`.
+  **One reading, two forms**: `action_pick`, `embedded_pick`, `target_read` and `watch_mark`'s `.kind`/`.value` serve the row and the record.
+  **The page** (block "THE LIVE VIEW"; every name begins with lv): `lvBox` draws a record, `lvFeed` a tab, `lvPart`/`lvKids`/`lvOver` touch what
+  changed and fade it (`el.animate`, opacity alone), `lvSnap`, `lvSizes` and `lvPic` set labels and emojis by measured ink. Settings:
+  `settings.liveView`, cleaned by `live_view_clean`; `lvTaken` is the terminals' as they stand, taken once. Stages 2 and 3 - Remote Access, a
+  client's page, older sessions, then the terminals' own code - are in the design report on the agents branch.
+  **The payload window's functions** stand before the page's click handler now, no longer inside it.
+  **Font**: `PANEL_FONT` (two woff2 of Plus Jakarta Sans, OFL 1.1, its text beside them), `panel_font_css`, `/font/<name>` for every reader of a page;
+  the session viewer holds it as data. **Guides**: `hgStep`, `hgSee`, `hgRef`, `hgBad`, `hgFlow` say a step's kind; `linkFade` is the one link
+  line. **Basalt**: `basalt_plan*` run `--gpu-plan` and read its JSON (`BASALT_PLAN_SINCE`), never while another server loads on that card;
+  `basalt_mem` is the smaller of free RAM and free commit from 0.11.0; `basalt_window_top`; `BASALT_LAN_ASKS`, `basalt_lan_why` and
+  `lan_forwarded` on both of the panel's ports to a Basalt server.
+- **v3.99 patch7: titles clear of their menus; one head for the panel's own features; the Panel Features Guide.** **Room**:
+  `--ttlgap` (10 px, beside `label.ttl`) is the distance from a title to its field; a feature page's cell is `.fcell` (`srxCell`),
+  an Audio page's field `.set > .tfold`. A menu glows about 10 px on hover, so what stands over or under one keeps that much:
+  a new field takes `ttsTitle` and one of these, and no margin of its own. **Head**: `featHead(pid, tip, sw)` in place of
+  `ptmHead` - emoji, short name (a link to Live Network), title with "?", the switch - for every entry of `PANEL_PROVIDERS`; the
+  state's `panelProviders` sends `name` (`feature`, else `long`), no longer `long`. **Guide**: `featGuides()` holds a text for each
+  id, `renderFeatGuide` draws the subtabs from `panelProviders`, then `rep` and `jev` by `VW_PAGES`' name and mark; `UG_SUBS` has
+  `feat` after `dec`; routes `feat:*` open a feature's page, `featguide:*` its guide, `errors` the Log's Errors. A new feature of
+  the panel's own is not done before it has its entry there: the gate asks for one per provider, and compares the guide's figures with the constants.
+- **v3.99 patch6: Component Placement; links in the gaps; plugins on the providers; the start scripts in any folder; the
+  converter's one name and its later Quality check**. **Component Placement** (block "COMPONENT PLACEMENT"): `PLACE_TABLE` is
+  the one table - its rows are the guide under the view and the menu of every component; a cell's marks are said above it. The
+  panel decides, the page draws: `api_components` (view | plan | undo) writes nothing; `place_view` gathers `place_llama`,
+  `place_basalt`, `place_audio` (each around a `_do`, so one server that cannot be read leaves the rest standing), `place_plan`
+  answers a move with the door and the body of the setting that already exists - `/api/slot-params`, `/api/slot-basalt`,
+  `/api/tts-param`, `/api/settings` - and the page sends it there. So a new component is a row of the table, its size in its
+  engine's `_do`, and a line in `place_plan`. What a run started with is `s["ran"]` (`place_ran`, set in `launch_prepare`) and
+  `TTS_PROC["run"]["place"]` (`place_tts_now`): the mark "waits for a restart" is that against the settings. New settings:
+  `PLACE_KEYS` = `kvAt`, `visAt`, `draftAt` in a card's params (absent: as before; "ram"; a card's id), written by `place_args`
+  and `place_draft_ngl`, refused by `place_no`; `kv-resident` in a Basalt card (`basalt_kvr`, its rate from `basalt_kv_rate`);
+  `songTextAt` ("" | "cpu", `song_text_moves`). A second card joins `CUDA_VISIBLE_DEVICES` behind the server's own
+  (`place_devices`), so device 0 stays the server's. **A model's parts**: `tensor_part` names a tensor's part, `gguf_tensor_scan`
+  sums them (`parts`), `place_tally` a pack's by section, `audio_tensor_part` an audio model's; the allocation report
+  (`slot_vram_report_text`) has `kvHost`,
+  `mmprojHost`, `away`. **Links**: `ductWays(rows, links)` and `ductPath(P)` route both views - rows of boxes, a link leaves its
+  box's edge, runs in the gap between two rows in a lane of its own, and enters on the outline (a dot's rim, not its middle);
+  `bus` is one line with branches, `reach` where it may end, `pass` a row's openings; Live Network's callers are `netWays`,
+  `netTrees`, `netChain`, `netPools`, Component Placement's `cpLines`. **Page**: `CPV` and the `cp*` functions; the view's
+  choice and the guide's fold are the browser's (`pandorum.srvview`, `pandorum.cpguide`); a client's page looks only where its
+  Client Settings say so (`cpLook`). **Plugins**: `PLUGIN_PROVIDERS` (a provider's plugin), `PLUGIN_PAGES` (its pages),
+  `PROVIDER_ENTRY`; `snp_*` read the MO2 profile's plugin files on request, `api_sn_plugins`; page `plugOpen`, `provFold`.
+  **Start scripts**: `launch-llm-fleet.ps1` takes every path by -LiteralPath, `StartPandorumLLM.bat` enters its folder before
+  delayed expansion is on, `force-stop.bat` says its folder in quotes. **Converter**: `bcvPair` (Name and Pack file), `bcvFile`, `bcvNaming`; `bconv_quality_pack` and `BASALT_QRUN`
+  (a check asked from a history row). **Else**: `verify_py_options` / `PY_MSI_OPT` (what python.org's installer leaves out),
+  `verify_unread`, `model_speed_refused`, `basalt_window`, `AUTOCAL_HEAD_PAD` 1.50. Gone: nothing by name; the straight
+  link lines, the audio boxes' stacked tree pieces and the terminals' branch pieces are drawn otherwise. NOT RUN: Windows - the
+  three start scripts were checked by reading alone; the owner's cards; llama.cpp, Basalt and audio.cpp with a part moved (their flags
+  and keys were read in their source, the files the panel writes were compared).
+- **v3.99 patch5: Live Network on one grid and what each box may be linked to; Repeat Watch, Scene Reactions and On Their
+  Mind on Remote Access; what passes through RAM first; the label and the cap from what was measured; the panel's Python
+  verified**. **Live Network, the layout**: `netDraw(was, again)` is the one way it is drawn - `netParts` (what there is to
+  place), `netSizes` (the boxes' sizes, read off a copy nobody sees), `netPlan` over `netPlans` (`netRowSteps`, `netFree`,
+  `netSplits`, `netBand`; `netPack` the stacks, kept in `NET_PACKS`), `buildNet(W, H, M, S, ink)` the markup,
+  `drawNetLines`, and the glide from `netPlaces` (animations with the id "netglide"). `netFit` asks again when the page or
+  the window changes size; the width leaves the scroll bar its 17 px, there or not, so a plan never changes what it was made
+  from. The distances are `NET_AREA`, `NET_GAP`, `NET_LINK`, `NET_STACK` and the same numbers in the styles; a box's size is
+  `--nw`, `--pw`, `--sh`. A pooled card with no server of its own stands beside its server's card (`more`). **Links**:
+  `NET_WHY` in the panel is the one table - `net_why` for `/api/provider-move` and `/api/edit`, `netWhy` on the page, which
+  adds `audio_no`'s list for an audio box and the group's holder for a provider; `netPlaceAt`, `netOver`, `netDragDone`;
+  `netMoveLocal(kind, id, to)`. A redraw waits while a box is in hand. **Remote Access**: `REMOTE_REACT_ACTS`,
+  `scene_react_seen`, `scene_overview`, `sre_log_sessions`, `sre_sess_view(viewer=)`, `repeat_view(viewer=)`,
+  `_mask_content`, `SCOPED_DOORS` (the doors that take the scope); page `lookOnly()`, `data-noframe`, `data-noview`, `VIEW_SSUBS` (a viewer's Server tab). **Launch All**:
+  `seq_audio_first`, `seq_audio_start`, `seq_staging`, `audio_stage_mib`, `audio_ram_warn`, `RAM_STAGE_SPARE_MIB`,
+  `AUDIO_NAMES`. **Speeds**: `server_warmup_start`, `llama_first_read` (`LLAMA_READ_TOKENS`), `model_speed_read_due`,
+  `report_direct(infl=)`, `watch_enter` / `watch_leave` around a relayed request. **TTS cap**: `tts_autocal_fit` scores the
+  lines the estimate or the guard decided and counts runaways apart; the margin is the worst times `AUTOCAL_HEAD_PAD`
+  (1.30). **Verify**: `verify_py_msi`, `PYORG_MSI`, `PY_SIGNER`, `file_signers`, `signer_refusal`. **Else**:
+  `LINE.classes.err.test`, `BASALT_INFO_RX`, `_VR_SCAN` by path, `gguf_skip_array` in one pass. Gone: `netEqualize`,
+  `netZoneAt`, `netDragEnd`, the bands' styles, `MODEL_SPEED_SHOW`, `basalt_warmup_start`, `a2f_dll_signers`,
+  `A2F_SIG_WORDS`. NOT RUN: Windows, the owner's cards, python.org's packages through msiexec, a real tensor-parallel pool.
+- **v3.99 patch4: the listener's own addresses; every audio model's hardware; the processor in Hardware and Live Network; start
+  lines with both addresses; EXL3 in Basalt's converter; the terminals' row ends**. **Proxy TTS**: `TtsWrapper.WIRE`, `wire`
+  (a file's address) and `real` (its file again; a path given out before is itself) - the upload's answer, the result, HEAD, GET and
+  `tts_speaker_path` read and write nothing else. **Audio models**: one table, `AUDIO_PARTS`, and `audio_part_file` (what the next
+  start loads), `audio_part_why` (why a menu is greyed), `audio_part_place`, `audio_place(cfg, want, srv, alone)`, `audio_no` (why
+  hardware is refused - the menus, the drops and /api/settings all from it), `audio_cards(cfg, srv)`, `audio_placed` (a config
+  entry's device), `audio_base_card`, `cpu_audio_port`, `audio_ask_port` (by the run, not the menu), `audio_at` (kept with each run:
+  `TTS_PROC["run"]["at"]` and `["cpu"]`, `SONG_PROC["at"]`, `A2F_PROC["at"]`), `audio_boxes` (the state's `audioBoxes`),
+  `audio_env(card=)`, `cpu_env`, `clean_entries`, `conv_audio_cards`, `audio_more_vram`. Settings `cleanGpuId`, `checkGpuId`,
+  `splitGpuId`, `songSepGpuId`, `songVcGpuId`, all empty: as their server. Page: `netAudCol`, `audBox`, `audDrop`, `audCanDrag`, `audTip`,
+  `audGpuOpts` / `audGpuRow` (act `audGpu`), `audSig`, `netTrace(kind, id, since)` with `netLit` (a redraw keeps the glow). **Hardware**:
+  `cpuEnabled`, `cpu_on`, `cpu_info`'s `sig`, `hwInk` over `CARD_COLS` (one list), `hwName`, `cpuName`, `cpuWords`, `cpuOn`, `gpuBare`,
+  `--cpu`. **Start lines**: `addr_said`, the mark `lan:<port>`, the state's `lanIp` (a viewer has none), page `adTake`, `adBtn`,
+  `adCopy`, act `copyAddr`. **EXL3**: `BASALT_EXL3`, `basalt_exl3_here`, `basalt_exl3_list`, `basalt_exl3_get`, `_exl3_keep`,
+  `_bconv_files` and `_bconv_fetch` (a checkpoint's fetch too), `bconv_workers`, `hub_info(rev=)`, `_hub_file_url(rev=)`; page
+  `bggufExl3`, `bggufX`, `BCONV.x`. Gone: `netAudBox`, `asr_place`, `line_clean_place`, `asr_tts_card`, `asr_server_port`,
+  `audio_device`, `asrGpuOpts`, the acts `lineCleanGpu` and `revealUuid`, `TtsWrapper.upstream`.
+- **v3.99 patch3: Scene Reactions by subject and verdict; On Their Mind; the viewer's window; model speeds; marks as labels;
+  Audio Speed by planned cuts, Pause Speed, the Voice Viewer, the Voice Cleaner; DialogueSidon2 and the voice check; the
+  checkpoint pool's menu, the VRAM reserve by build, fit max tokens, the Resident budget; the slow state read; v3.99's
+  settings carried over**. **One machinery, two tools**: `SCENE_TOOLS` holds what differs between Scene Reactions ("sre") and On
+  Their Mind ("otm") - state, settings, journal, reader, block, reply's end, hint, overview; the rest is said once and takes
+  the tool: `scene_request` (the proxy's one door, `fin["scene"]`), `scene_write`, `scene_wrote`, `scene_done`, `scene_queue`,
+  `scene_pump`, `scene_begin`, `scene_live`, `scene_cfg`, `scene_run`, `reader_ask`, `reader_schema`, `reader_json`,
+  `reader_one`, `sre_hint` (`_sre_hint_due`, `_otm_hint_due`), `sre_note(ev, save, tool)`, `sre_events`, `sre_status`,
+  `sre_view`, `sre_save`, `api_scene_react` (its body's `tool`). The play session's file is one for both: `sre_state_new`, its
+  `mind` by `otm_state`. **Scene Reactions**: `sre_news` (what is new, by `sre_line_key` - clocks and numbers are no
+  change), `sre_reader_text`, `sre_told`, `sre_near`, `sre_subject`, `sre_words`, `sre_same`, `sre_keep` (the one place a line is
+  given or held); journal events `read` with subject, special, changed, held and `fell`. **On Their Mind**: `otm_cfg`,
+  `otm_news`, `OTM_LOOKS` and `OTM_FELT_RX` (what of a character's looks starts a reading), `otm_reader_text`, `otm_schema`,
+  `otm_answer`, `otm_keep`, `otm_block_text`, `otm_read`, `otm_done`, `otm_told`, `otm_heard`, `otm_hear` (Asked to Tell, from
+  a line `OTM_ASK_RX` lets through), `otm_ask_add`, `otm_ask_edit`, `otm_asks_view`, `otm_overview`, `otm_let_go`; the journal
+  `<session>_mind.jsonl`; mark `mind`, script line `mind`. **Page**: `SRX_TOOLS`, `SRT`, `srxUse`, `srxNew`, `srovNew`,
+  `srxSlider`, `srxSlide`, `srxMenu`, `srxEditBtn`, `srxInto`, `srxHintHtml`, `srxLab`, `srxHeld`, `otm*`; `showSsub`'s `own`.
+  **The viewer's window**: `_viewer_count`, `VIEWER_EST`, `VIEWER_BLOCKS`, `viewer_made_parts`, `api_logs_viewer`, `LOGVW_ROWS`,
+  `logViewerHtml`. **Speeds**: `MODEL_SPEED_NAME`, `model_speed_note`, `model_speeds_view`, `speed_gpu`, `speed_run`,
+  `basalt_warm_note`, `basalt_ckpt_delay`, `modelSpeedTag`; marks `endLabel`, `wmarkVal`, `markTool`, `RT_LABEL_RX`. **A line's
+  finish**: `tts_line_finish` - `speech_wav_in` / `_out`, `speech_pauses`, `speech_set_pauses`, `speech_cuts` (a beam over the
+  whole line), `speech_fit`, `wav_speech_speed`, `tts_line_clean`; `acpp_task_ask` (audio.cpp's /v1/tasks/run), `audio_place`,
+  `audio_cards`, `CLEAN_TOOLS`, `folder_tool_state`, `line_cleaner`, `line_clean_*`; `voice_check_*`, `voice_vector`,
+  `voice_alike`; `api_sample_split`, `split_*`; `raw_take_keep`, `voice_lines`, `voice_line`; the page's `SPD`, `VV`, `vv*`,
+  `PCT_RNG` (the slider's own range), `vcFamRow`, `folderToolRows`, `split*`. **Basalt**: `basalt_ckpt_*`, `basalt_last_parts`,
+  `basalt_reserve_for`, `BASALT_PANEL_DEFAULT`, `ram_play_sample`, `ram_play_mib`. **Carried over**: `SETTINGS_CARRY`,
+  `settings_carry` (the setting `carried`), `launchersBuiltFor` names the build. **State read**: `facts_kept`, `_FACTS`. Gone:
+  `sre_request`, `sre_pump`, `sre_snap_text`, `SRE_SHOWN`, `wav_wsola_stretch`, `viewer_estimate`, `basalt_speed_note`, `_BSPEED`,
+  `BASALT_SPEED_NAME`, `clean_files`, `logViewerPics`, `cleanInstallAsk`, `cleanFileName`, `ttsAudioSpeedPct` / `Val`.
+- **v3.99 patch2: Free RAM after Load; a Basalt card's Resident budget for the fleet; the page-lock check; Basalt-Ampere's
+  refusals by release, Basalt-Ada's MXFP8; the verifier's fork tags, pip, the panel's Python and once a start; the transfer
+  gone**: `ttsFreeRam`, `proc_trim`, `_k32_proc(pid, access)`, `tts_free_ram` (after `tts_warmup`); `RAM_SEEN`
+  (ram-seen.json in the log folder), `ram_seen_all`, `ram_seen_put`, `ram_seen_running`, `ram_seen_sample` (the status
+  watcher), `ram_due`, `basalt_locked_now`, `basalt_own_locked`, `basalt_auto_budget`, `BASALT_PIN_SHARE`,
+  `basalt_pin_cap`, `basalt_pin_short`, `basalt_start_said`; `regen_slot_script(start)`, `basalt_regen(start)`,
+  `build_basalt_launcher(said)`, the card's `basaltAutoBudget`; `BASALT_BUILD_REFUSES` rows with their release,
+  `basalt_row_holds`; `verify_fork_release`, `VERIFY_ENV_SELF_RX` (pip), `verify_ref_python`'s laid-out parts,
+  `VERIFY_START_AT`. Gone: `TRANSFER_*`, `transfer_version`, `transfer_pending`, `transfer_read`, `transfer_plan`,
+  `transfer_go`, the "transfer" start step, `READY_LATER`, `ready_declare`, `/api/boot`'s `transfer`, `transferredFrom`,
+  `bootTransferHtml`, `BOOT_FOLD`, `bootFold`, `.boottx`.
 - **patch61: the Basalt map's tensors, kinds and cards; an untied head counted once; File; the Quality check's references;
   the RP labels where they apply; b13518's keep rules; a start leaves out what its pack does not take; the packs a build
   cannot run; the Final Check's cards; a Basalt engine's end and its server stopped**: `BASALT_G4_PACK`,
@@ -417,7 +667,7 @@ construction, not to `build()`.**
   `do_DELETE` / `do_PATCH`, `fleetListPaint`, `setFleetList`; `RECEIPTS_FILE`, `receipts_map`, `receipts_flush`,
   `receipt_rel`, `receipt_files`, `receipt_put`, `receipt_drop`, `receipt_kinds`, `receipt_compare`,
   `receipt_judge_one`, `receipt_python_*`, `receipt_say`, `receipts_check`, `receipts_text`, `receipt_launch_note`,
-  `receipts_view`, `rcptPill`; `LABEL_FIT_*`, `labelFit`, `labelFitDue`, `labelFitStart`; `.netclu.netloose`;
+  `receipts_view`, `rcptPill`; `LABEL_FIT_*`, `labelFit`, `labelFitDue`, `labelFitStart`;
   `basaltPyBtns`; `bcv_layers`, `bconv_mx_set`, `bconv_mx_mode`, `bconv_mx_layers`, `bcvMxMode`, `bcvMx`,
   `bcvMxToggles`, `expertsMode`; `BASALT_SHARD_N_RX`, `basalt_ck_renamed`, `basalt_ck_view_make(..., rename)`,
   `basalt_ck_voff`, `basalt_ck_view_parts`; `BASALT_CK_PROBE`, `basalt_ck_step`, `basalt_ck_check`, `bcvCheckWant`,
@@ -474,7 +724,7 @@ construction, not to `build()`.**
   sliders, saves and dialogs**: page `OPT_PARTS`/`ttsOptPart`/`ttsOptPaint(which)`, `ttsOptLogSet` (status `logN`),
   `ttsOptReqHtml`/`ttsOptRespHtml`/`ttsOptPropHtml`, `ttsOptPromptBuild`/`_Soon`/`_NoteHtml`, `ttsOptRows` (the clock row),
   `ttsParamRows(fam, over, sid, o)` (`ro`, `was`, `items`, `rows`), `ttsParamVals`/`ttsParamInert`, `.opt-pair`,
-  `saveFile`, `menuOpts`/`menuVal`, `gpuMenuOpts`/`gpuAutoBtn`, `asrGpuOpts`, `.punset`, `rngCommit`, `rngGain`/`rngDrag`,
+  `saveFile`, `menuOpts`/`menuVal`, `gpuMenuOpts`/`gpuAutoBtn`, `asrGpuOpts` (v3.99 patch4: `audGpuOpts`), `.punset`, `rngCommit`, `rngGain`/`rngDrag`,
   `modalOverlay(outside, layer)`/`closeModal(layer)`/`windowOpen`. Server `tts_opt_vocab`, `tts_opt_names`,
   `tts_opt_outcome`, `tts_opt_tried`, `tts_opt_answer`, `tts_opt_asks`/`_ask_load`/`_ask_save`/`_ask_folder`,
   `tts_opt_proposed`, `tts_opt_run_newest`, `tts_opt_converse`, `tts_opt_conversation_md`, `tts_opt_zip`,
@@ -655,7 +905,7 @@ construction, not to `build()`.**
   `termEase`, `TERM_GLIDE_MS`, `termAtEnd`, `termFollow` (gotcha 1235); vision's own stick gone. **Performance**:
   `PERF_LOG`, `PERF_SLOW_MS`, `perf_log`, `api_perf`, `_perf_write_at`; the slow state read and `_api_tail_answer`'s
   timing written there (gotcha 1240); `/api/perf` readable and postable by a remote page. Page: `PERF_WORK` wrappers,
-  longtask observer, frame gaps, `perfWhile`, `perfSend`, `perfStart`. **Repaint**: `joinLines(..., asParts)`,
+  longtask observer, frame gaps (one frame asked for every 100 ms since v3.99 patch9), `perfWhile`, `perfSend`, `perfStart`. **Repaint**: `joinLines(..., asParts)`,
   `termNode`, `termMorph` by parts returning the changed boxes, `segFit(host, only)`, `SEG_SHADE` (gotcha 1234). Log >
   Files' "perf" category. Gate: section "v3.98 Beta patch47" (`_jsd47` for jsdom), `plantrun47.py`. NOT RUN: the
   owner's browser and Windows animation setting, Scene Reactions in play, Basalt.
@@ -964,8 +1214,7 @@ construction, not to `build()`.**
   Sever-Decisions once (`sevDecChatV1`). **Terminals**: `watch_marked` writes a row's marks before its references and
   `refTake` / `WMARK_RX` read old rows; `term_tail_entries` / `term_entry_starts` (`TERM_ENTRIES`); `loop_find` /
   `loop_cut` (`LOOP_KEEP`, `LOOP_SPAN`) in `row_line`, a thought's text and a job's answer. **Live Network**:
-  `buildNet` draws a cluster a GPU (`.netclu`, `.netcrow`, `.netnogpu`), `netProvCols` packs whole groups into columns
-  of `NET_COL_MAX`, `netAudBox` / `audPorts` / `audPop` the audio servers and their ports' tip (`tipPop`, the address
+  `buildNet` draws a cluster a GPU (laid out anew in v3.99 patch5), `netProvCols` whole groups in columns, `netAudBox` / `audPorts` / `audPop` the audio servers and their ports' tip (`tipPop`, the address
   tip's too). **Hub**: `hub_dec_search` asks each tag's list with the name (`search=`); the Converter's `dec` jobs
   (`HUB_DEC_TAGS`). **TTS**: `POCKET_LANGS` / `tts_file_lang` and the `pocket_tts.language` load option;
   `PLAYER_SAMPLES` at the sample gate. **Log**: `session_save_files(ld, session)`, `save7z_is_text`. Gotchas
@@ -1142,7 +1391,7 @@ construction, not to `build()`.**
   `CALIB_GUIDES`, `renderCalibGuide`, `showCalibGuide`, `ugTable`. Gotchas 1063 to 1067.
 - **The payload window 16:9; Save this session; the audio.cpp temp folder; ZONOS's encoder on the card; Drop and Cut; LS
   on Terminate; a respelt line placed; fleet.log in order; TCP_NODELAY; every audio.cpp build stacked; a terminal's
-  Separator and Clear (v3.98 patch28, the owner; the Project doc `claude/v3.98 patch28 plan.md`)**.
+  Separator and Clear (v3.98 patch28, the owner)**.
   - Save this session: `session_save_files` (this session's stamp and the proxy's, another session's file written since
     `PANEL_START`, the unstamped files but `LOOSE_LOG_GLOBS`, `SAVE7Z_SKIP` and `verify-*.wav`), `save7z_clean`
     (`_save7z_scrub`: a .json's and each .jsonl line's strings through `log_scrub`, other text by `SAVE7Z_CHUNK`),
@@ -1179,7 +1428,7 @@ construction, not to `build()`.**
     Proxy terminal's deep TTS read and the Audio merge; page `termMark`, `runSeam`.
 - **BFA 7.0.0's models and every layout of a name; protocol version 3; the Dictionary's bin and undo, the Hotwords at
   its foot; LS in the Launch cluster; Checkpoint spacing, llama.cpp's own limits, the Sampler Guide's entries (v3.98
-  patch27, the owner; the Project doc `claude/v3.98 patch27 plan.md`)**.
+  patch27, the owner)**.
   - Layouts: `A2F_MODELS[name]["layouts"]` (`_a2f_thin120`, `_a2f_block`; each `label`, `tag`, `ov`, `in`, `out`, and
     `count`, from the shapes, where a line's state is carried), `a2f_layout(io_, name)` (the first that fits, else every
     layout named and "not served"), `a2f_layout_file(path, name)` (`_A2F_LAYOUT`, by size and time) - read by
@@ -1278,10 +1527,9 @@ construction, not to `build()`.**
   - The Voice Sample Cleaner: `CLEAN_TOOL`, `CLEAN_STEPS`, `CLEAN_CHOICES`, `CLEAN_SINCE`, `audio_tool(fam)`,
     `clean_dir`, `clean_steps`, `clean_why`, `clean_loaded`, `clean_state`; `tts_acpp_config`'s `clean-se`/`clean-sr`
     models (task `s2s`); `tts_sample_clean` and `acpp_task_audio(r, who)` (one reader of a task's audio, the song
-    server's too); `_tts_sample_adopt` - `own` (the vault's copy as its source), `changed` (a local clip's sha neither
-    the record's `sha` nor its `made`), `want` (loaded, serving - `TTS_PROC["ready_at"]` - and not failed since the
+    server's too); `_tts_sample_adopt` - `own` (the vault's copy as its source), `changed` (gone since v3.99 patch16: `_vault_home`), `want` (loaded, serving - `TTS_PROC["ready_at"]` - and not failed since the
     server's start), `again` (the cleaning alone), `CLEAN_PLAIN_DIR` (a cleaned copy's plain one) - `_ADOPT_LOCKS`,
-    `_CLEAN_FAILED` (by `TTS_PROC["t0"]`), `_vault_index_get(d, vt, key)` and `_vault_index_set(d, vt, sha, clean,
+    `_CLEAN_FAILED` (by `TTS_PROC["t0"]`), `_vault_rec(d, vt)` and `_vault_index_set(d, vt, sha, clean,
     made)` ({sha, made, clean}), `_vault_ledger_take` (the cleaning alone changed); the start ladder's "clean" rung,
     `_ACPP_NO_CLEAN` and `acpp_no_clean` (before "asr"); settings `cleanModelsDir`, `ttsClean`. Page: `cleanState`,
     `CLEAN_OPTS`, `cleanField`, `cleanInstallAsk`, `toolInstallAsk` (Audio Transcription's too), `songSelHead(text,
@@ -1714,7 +1962,7 @@ construction, not to `build()`.**
   Bridge, an SKSE plugin on the gaming PC built apart from this repo. The protocol is BFAR v1, and v2 since patch8 (`bfar_*`, `BfarReader`,
   `BfarClient`; `BFAR_E_CLOSE` - after 1, 2, 5 and 6 the stream is closed). The runtime is the user's own ONNX Runtime
   1.24.4 through ctypes (`ORT_SLOTS`, counted from `onnxruntime_c_api.h` at v1.24.4; `OrtRuntime`; `ort_load`; gotcha
-  743). The worker is `a2f_worker`, run as `fleet-panel.py --a2f-worker`: its settings come on the first line of stdin
+  743). The worker is `a2f_worker`, run as `fleet-panel.py --a2f-worker` from the panel's compiled copy (`self_args`, v3.99 patch10): its settings come on the first line of stdin
   and its commands after (`stop`, `net`, `test`); its events go out as JSON lines; the end of stdin ends it. Inside it,
   `A2fCore` keeps one session per file and override set, warmed up on zeros, with a lock per session, and `A2fServer`
   runs `listen` and `conn` (gotcha 746). What the server says (patch3): a connection is a record in `conns`; its calls
@@ -1729,15 +1977,14 @@ construction, not to `build()`.**
   patch5: the slow-call line is the bridge agent's wording (it waits up to its Timeout, 1000 ms by default; past it
   BFA drops the line); `lipsBridgeName` reads the bridge's version off the client string and `lipsBridgeVerHtml`
   (`#lipsbridgever`, refreshed by `lipsTick`) names the bridge last heard - from an open connection, the last HELLO or
-  a status check. patch7, for bridge 1.2.0 (protocol version 1; the Project doc `claude/BFA Remote Bridge 1.2 -
-  agreement.md`): the texts say each call waits a fixed 1000 ms on the bridge; the different-file detail names the
+  a status check. patch7, for bridge 1.2.0 (protocol version 1): the texts say each call waits a fixed 1000 ms on the bridge; the different-file detail names the
   sets held (`a2f_set_of`); HELLO_OK's server string ends ", ORT <version>"; `lipsBfaVer` reads the client string's
   "BFA x.y.z.w" and `lipsBridgeVerHtml` says when no set is that version; `A2F_SIZED` (gotcha 781); `a2f_one_line`
   (gotcha 782). The bridge this side was built against is BFA Remote Bridge v1.1.1 (tag, 359639b; v1.1.0 is
   4c47301; the `feat/bridge-1.1` branch and f56a6e2 no longer exist). The page is in the TTS page's form:
   `tsectTip(text, tip)` bands, `ttsTitle` titles, the switches' words white (`#dpane-lips .swrow .swlab`), the prose in
   the tooltips, the warnings in view.
-  patch8, protocol version 2 with bridge 1.3.0 (the Project doc `claude/Patch8 plan.md`; the bridge's PROTOCOL.md):
+  patch8, protocol version 2 with bridge 1.3.0 (the bridge's PROTOCOL.md):
   `BFAR_VERSION` 2, `BFAR_VERSIONS`; `bfar_read(sock, conn_ver)` returns (type, payload, version), the connection's
   version is its first frame's (`rec["ver"]`) and every answer and error goes out in it (`bfar_v`; gotcha 800).
   NOTICE: `A2fServer.notice`, events `notice` and `noticeclear` (a RUN answered from that bridge), `A2F_PROC["notice"]`,
@@ -1749,7 +1996,7 @@ construction, not to `build()`.**
   bytes, as every name - else error 1 (bridge 1.3.0's own tests). `find_loop` lives through any one datagram (gotcha
   808). Bridge 1.3.0's own tests (`tools/test_reference_server.py`) pass against `A2fServer` behind the reference
   server's command line, and the panel's `BfarClient` against its reference server (`w/p23/t`, not shipped).
-  The agreement is the Project doc `claude/BFA Remote Bridge 1.1 - agreement.md`. `A2F_MODELS` holds BFA's roles, each with every layout BFA has
+  `A2F_MODELS` holds BFA's roles, each with every layout BFA has
   shipped under its name (patch27): their overrides, and the tensors BFA sends and reads; `a2f_fits` checks a model's
   tensors against one, `a2f_layout` finds the one a file has - the import's check and label (gotchas 745, 1041).
   Only BFA's own files run: of the copies across the imported sets, `A2fCore.ensure` serves the one with the bridge's
@@ -1767,7 +2014,7 @@ construction, not to `build()`.**
     read are removed (retold v3.98 patch4, gotcha 873). From the Remote PC (patch7): `/api/a2f-upload` and
     `REMOTE_A2F_ACTS` (stage, staged, cancel, dismiss) for the viewer `remote_pc_asks` admits; its upload only into an
     upload folder it made (`_A2F_STAGE_FROM`), and what it sent imported with `remote` set: `a2f_dll_check` keeps a
-    runtime DLL only when `a2f_dll_signers` (`Get-AuthenticodeSignature`, one PowerShell for all) finds it Valid and
+    runtime DLL only when `file_signers` (`Get-AuthenticodeSignature`, one PowerShell for all) finds it Valid and
     `a2f_dll_refusal` its signer's O=Microsoft Corporation - else it is left out, `unsigned` in the report (gotcha 783).
     The viewer's `state.a2f` is `a2f_remote_view`: the import and the sets, masked. Its page is `renderLips`'s remote
     branch: the drop box, Add mod (`#lips-file`, `lipsAddMod`, one sender `lipsSend`), Cancel and Dismiss (`data-rpcok`,
@@ -1790,8 +2037,7 @@ construction, not to `build()`.**
   for bit a local run's, a V3 chain of 12, concurrency, the worker killed mid-request (`w/p14/proof`); the import from
   real 7-Zip and zip archives, a 4.3.1 and a 4.3.2 bridge each served their own V3 (`w/p15/proof`); the server's lines
   and the stderr reader on ONNX Runtime's own UTF-16 output (`w/p16/proof`; not shipped). Not
-  proven: Windows, DirectML, BFA's real files, and the bridge itself. The bridge's side of things is the Project doc
-  `claude/BFA lip sync - PandorumLLM side.md`.
+  proven: Windows, DirectML, BFA's real files, and the bridge itself.
 - **Providers (v3.96)** — BioForge 1270 (the BioForge mod's `Bioforge` entry), PE-Letters 1271 (the Political
   Engine's `Political_letters`), Rel-Judge 1272 (SkyrimNet-Relationships' `Snrom_judgement`; Relationships 1268
   carries its `snrom_background`), in `DEFAULT_PROVIDERS_BY_EXPECTED_PORT[1238]` and the default config,
@@ -2713,12 +2959,10 @@ construction, not to `build()`.**
   `SPEC_GUIDE` or the hand rows' own ref, and that entry's own flag must be the flag (gotcha 712).
   `specRef` maps a per-type n-gram flag to its `--spec-ngram-*-` entry; `ngramRows` names the flag the
   type writes (`MAPF`).
-- **Run on CPU's RAM pre-check (v3.91 patch7)** — `tts_cpu_ram()` (state `ttsCpuRam`): free = total −
-  used (`ram_mib`), plus the running CPU server's own RSS; need = (`_path_bytes` of the model, plus the
-  ASR model when `ttsAsrMode` is on) × 1.2 + 1024 MiB; `ok` when there is no model or free ≥ need.
-  `tts_cpu_refusal()` refuses `ttsAcppCpu` going on in `api_settings` and a CPU start in
-  `_api_tts_server`. Page: `ttsRamHtml` beside the switch, painted alone by `ttsRamPaint` (from
-  `ttsResPaint`); `ttsRamShort()` draws the switch disabled and is in `ttsPaneSig` (gotcha 714).
+- **The RAM pre-check of what runs on the CPU (v3.91 patch7; every audio model since v3.99 patch9)** — `audio_cpu_ram()` (state `audioCpu`):
+  free = total − used (`ram_mib`), plus the running CPU servers' own RSS; need = the files of all that stands there × 1.2 and
+  `AUDIO_CPU_ROOM` for each server; `ok` when nothing does or free ≥ need. `audio_cpu_refusal()` refuses a switch in `api_settings` and a
+  start. Page: `audCpuLine`, its figures painted alone by `audRamPaint` (from `ttsResPaint`); the switches are in `audSig` (gotcha 714).
 - **Download bundles (v3.91 patch7)** — the install record has `files_total`, `files_done`, `got`
   (`[{name, here}]`) and, for Hub > LLM, `now`. `_hi_bundle(n)` starts one, `_hi_got(name, here)` records
   a file, `_hi_download(..., n=k)` labels each progress line "file k of N - name" with N read at that
@@ -2727,7 +2971,7 @@ construction, not to `build()`.**
   Page: `installGotHtml` / `dlDismissHtml` (beside `installErrorHtml`), used by `hubDoneHtml` (both Hub
   pages; one since v3.98 patch5), `higgsInstallBelow`, `installErrorHtml` and `songInstallRow`; `hubQuantsHtml` offers
   "Add to download" on the running repo's other quants and says queued / downloading / downloaded.
-- **Run on CPU (v3.91 patch3)** — `ttsAcppCpu`; `tts_on_cpu()` is audio.cpp's alone. The
+- **The TTS model on the CPU (v3.91 patch3)** — `ttsAcppCpu`; `tts_on_cpu()`, of the model alone since v3.99 patch9. The
   server.json gets `"backend": "cpu"` and `"threads"` = physical cores (`cpu_info()`: registry
   and `GetLogicalProcessorInformation` on Windows, `/proc` elsewhere, read once), and it runs audio.cpp's
   CPU build from its own folder with no card to hide (v3.96 patch2). `tts_server_res()` feeds the field's resources box (RAM on the
@@ -2966,8 +3210,8 @@ including traversal out of the launcher folder. It read as a security control wh
 enforcing nothing. Reachability was the real control: the endpoint is absent from
 `REMOTE_POST_OK`. **Before trusting a guard, feed it something that must fail.**
 
-**18. Reading a CRLF file in text mode defeats any `\r\n` check.** Python's universal
-newlines collapse `\r\n` to `\n` on read, so `open(p).read().split('\r\n')` returns one
+**18. Reading a CRLF file in text mode defeats any `\n` check.** Python's universal
+newlines collapse `\n` to `\n` on read, so `open(p).read().split('\n')` returns one
 element and every per-line assertion silently examines nothing - reporting a clean pass.
 Hit twice in one session. **Open in binary for any line-ending or per-line gate.**
 
@@ -3911,8 +4155,8 @@ must report DIFFERENT and exit 1 - and pins every `gate-tools/` require to a
 relative path. (v3.76 patch24)
 
 **194. A text-mode read of a CRLF file plus a binary write strips every line ending
-in it.** Python's text mode folds `\r\n` to `\n` on read; edit strings written with
-`\r\n` then never match (count 0), and if any edit DOES land, writing the folded
+in it.** Python's text mode folds `\n` to `\n` on read; edit strings written with
+`\n` then never match (count 0), and if any edit DOES land, writing the folded
 string back re-encodes the whole file bare-LF - a one-character diff request becomes a
 two-thousand-line one. The count-asserted `rep()` abort is the only thing that catches
 the first failure before the second happens. Read `rb` and decode, always; the edit
@@ -4393,7 +4637,7 @@ re-entrant. (v3.97 patch5)
 card's root. A rule for `:root`, `html` or `body` then matches nothing, so custom properties declared there never
 exist, and every colour, background and border built on them falls away; the rules on the card's own classes stay. The
 panel's frame is a page of its own, where `:root` and `body` are real, so it drew those cards with frames and colours
-Hugging Face never shows (the owner's Wicked Tutu comparison). `css_scope` prefixes each selector with `#hfroot`,
+Hugging Face never shows (the owner's comparison). `css_scope` prefixes each selector with `#hfroot`,
 inside @media, @supports, @container, @layer, @document and @scope too; @keyframes and @font-face stay as written; a
 statement at-rule (@import, @charset, @namespace) goes. It runs before `_css`'s filter, whose @import pattern stops at a
 ";" inside a url() and left the rest of it behind. (v3.97 patch5)
@@ -4743,7 +4987,7 @@ failed one time in two. Read to the end of the body before waiting. (v3.98)
 
 **824. A LINE'S SPEAKER IS ITS REPLY'S.** The TTS door named a line's speaker by its voice file. A narration in
 SkyrimNet's narrator sample, or a voicetype two characters share, was somebody else: the mood arm waited 1.5 s for a
-reply under that name, and the thought did not wait for the line - the owner's 31 Oct 07:46 turn, Serana's thought
+reply under that name, and the thought did not wait for the line - the owner's 31 Oct turn, Serana's thought
 before her last line. The door asks the speech ledger once - the reply, its speaker, the line's place in it - and the
 mood, the queue and the spoken line take that one answer; the voice file names only a line no reply holds.
 (v3.98 patch1)
@@ -4885,7 +5129,7 @@ the branch's source line; a copy that kept the line and switched it off passed i
 `paintTail` and reads the markup: a `tbr` branch, no `pcell` around the mark. (v3.98 patch2, the review)
 
 **849. AN EMPTY EXCHANGE IS NOT AN EMPTY FLOOR.** SkyrimNet's `last_exchange` read "No one has spoken yet" while
-`recent_dialogue` ended on a line - seven times in the owner's 17:04 session, among them 104222, the question that
+`recent_dialogue` ended on a line - seven times in the owner's session, among them 104222, the question that
 offered Serana again before her 104223 repeat - and twice it still named an earlier line to the player while the last
 line was another NPC's, who went again (103576, 103724). Read from the exchange alone, those picks were Followed the
 cues or "an NPC joined in". Who said the last line is read from the line itself (`_td_line_by`), and that NPC going
@@ -5603,7 +5847,7 @@ cards read the list. (v3.98 patch25)
 under it; a copy the vault makes again for another cleaning is taken into the ledger as the vault's own
 (`_vault_ledger_take`), with no alarm. (v3.98 patch25)
 
-**1022. THE VAULT IS THE FOLDER LOCAL CLIPS ARE READ FROM.** Since p78 a voice's vault copy is found as its local clip
+**1022. THE VAULT IS THE FOLDER LOCAL CLIPS ARE READ FROM.** (Until v3.99 patch16: lesson 1452.) Since p78 a voice's vault copy is found as its local clip
 from its second line, so the copy is its own source. A cleaned copy's sha is never its source's: taken as a re-record,
 it was cleaned again on every line, and Off repaired the cleaned one. The record keeps the copy's own sha (`made`), and
 a cleaning made again starts from the plain copy kept beside it. (v3.98 patch25, the review)
@@ -7055,7 +7299,7 @@ llama.cpp's own order, read from the build the panel runs. (v3.98 patch61)
 
 **1356. A SETTING ON A CARD IS NOT AN ARGUMENT FOR EVERY PACK.** Basalt refuses an argument its pack does not take
 ("unknown argument: --ple-io"); the card keeps its value and the start writes it only for a pack that takes it, saying
-what it left out (`basalt_pack_off`). (v3.98 patch61, the owner's 3090)
+what it left out (`basalt_pack_off`). (v3.98 patch61)
 
 **1357. A BUILD THAT LOADS A PACK MAY NOT RUN IT.** Basalt-Ampere loads a Gemma 4 pack and exits at its first prompt: its
 prompt path is FP8, built for sm_89 and up. What a build runs is checked before the start (`BASALT_BUILD_REFUSES`), not
@@ -7107,6 +7351,345 @@ launcher written again from the card (`launchers_rebuild`). (v3.99, rebuilt)
 **1370. WHAT A START CHECKS IS WHAT RUNS, NOT WHAT IS NEWEST.** The start-up screen holds what is missing or too old for the
 panel to run - a newer release is Check for updates' to say - and its fields go once settled; a remote page gets the
 steps alone (`boot_view`). (v3.99, rebuilt)
+
+**1371. A STUB'S MESSAGE NAMES THE HARDWARE THE REAL PATH NEEDS.** "prefill mxfp8 requires sm_120+" sits in Basalt-Ada's
+`#else` of `BASALT_CUDA_CC >= 89` - a build for older cards; its sm_89 build runs MXFP8. Read the branch a refusal sits in
+before a row refuses a build. (v3.99 patch2)
+
+**1372. ON WINDOWS AUDIO.CPP KEEPS WHAT IT MAPPED.** A model is read through a mapping of its whole file; `discard_range`
+drops each tensor's pages on Linux and macOS, nothing on Windows. A family without `release_storage()` keeps its file in
+RAM beside its copy on the card - the TTS server's working set is trimmed once it serves (`tts_free_ram`). (v3.99 patch2)
+
+**1373. WINDOWS CAPS PAGE-LOCKED RAM ACROSS THE CARDS.** About half the RAM, every card's together: two Basalt servers
+past it stop with RAM free ("no pinned memory", "the GPU reported out of memory"). On a PC of 32 GB they stopped
+at ~14.8 GiB and served at ~13.9 - `BASALT_PIN_SHARE` is 90% of half. A copy sized from free RAM takes the most first.
+(v3.99 patch2)
+
+**1374. A FRESH INSTALL'S FIRST CONFIG IS NOT EMPTY.** `load_config` seeds three default server cards at its first start, so
+code that asks whether an install has cards yet sees three - v3.99's transfer refused every real fresh install so, its
+gate having stubbed an empty config. (v3.99 patch2)
+
+**1375. A READER ASKED WHAT STANDS OUT FINDS SOMETHING.** 173 readings of one session found something in 167, and 8% of it
+was in the last two turns. A verdict has to come before the sentence, with "nothing" said to be the usual answer, and what is
+new has to stand apart from the background - and the panel, not the model, decides what is given. (v3.99 patch3)
+
+**1376. A CHARACTER'S OWN PARTS CHANGE WITH THEIR CLOTHES.** `## Appearance & Physical State` would have started a
+reading after 201 of 379 replies, most of them for what was worn; without the looks it was 38. A watch for "something about them changed" has to leave
+looks out and take a wound's heading below them. Compare lines without their clocks and numbers. (v3.99 patch3)
+
+**1377. ONE NAME FOR TWO THINGS OUTLIVES ITS REVIEW.** patch40 kept the running log session in `SRX.running`, where the page's
+test kept "read" or "try": from then on Read scene and Try reply were greyed and the status line stood still, and no
+check opened the page after a state answer had come. A page's buttons are tried in a browser against a server that
+answers, not read. (v3.99 patch3)
+
+**1378. A STRETCH THAT OVERLAPS A VOICE DULLS IT.** Cross-fading two windows of a voice that are not in phase cancels its
+upper half; the shorter the windows, the more of them. Copy the line and cut it seldom: a cut where the waveform
+matches itself is not heard, and the best set of cuts is found over the whole line, not window by window. (v3.99 patch3)
+
+**1379. A VERSION'S NAME IS NOT A BUILD'S.** `launchersBuiltFor` held "v3.99 Beta", so none of its patches would have written
+the cards' launchers again. What runs once a build compares the release tag. (v3.99 patch3)
+
+**1380. AN ANSWER COMES TO THE PAGE THAT ASKED.** Two pages on one set of functions: an answer to the first arrives after the
+second is open. `srxCall` lets it go and frees the first page's busy mark; a promise left unsettled is the simplest way to
+end a chain of `.then`s that would paint the wrong page. (v3.99 patch3)
+
+**1381. AN ADDRESS IS NOT A PATH.** Gradio's `/gradio_api/file=` takes a path, and SkyrimNet asks for it as it was given: cURL
+  refuses one with a space before anything is sent, so the panel's log had every line spoken and SkyrimNet's "no audio". What
+  leaves the panel as an address is made as one, escaped, and mapped back - never the file's own path.
+
+**1382. WHAT RUNS ANSWERS, NOT WHAT THE MENU SAYS.** A model moved to the CPU server while the TTS runs is asked at the old
+  port until the next start: a place is read from the run's own record, a menu from the settings.
+
+**1383. A RULE'S CLASS MAY HAVE TWO OWNERS.** `.prov` is a card on the Provider page and a box in Live Network: patch-old
+  `!important` paddings meant for one kept the other's port 56 px from its edge. A rule for one names it (`:not(.netbox)`).
+
+**1384. A NAME READ BEFORE IT IS SET BREAKS THE PAGE IN ONE STATE ALONE.** `here` in `renderBGguf` was reached with the
+  converter installed and a model picked, and no check drew that state for five weeks. Each state of a page is drawn once.
+
+**1385. A CLICK HANDLER'S NAMES ARE ITS OWN.** `t` in one listener is the clicked element, `el` in another: Copy raw tail
+  copied and then threw. The name is read from the handler the line stands in.
+
+**1386. A LAYOUT IS PLANNED WHOLE, NOT NUDGED.** Live Network's bands wrapped row by row, each centred by itself: every rule
+was right and the page was scattered. One plan from the room there is, with every candidate compared by the same list, gives
+equal distances for free - and one place to change them. The numbers stand in the plan and in the styles; the check draws
+and measures.
+
+**1387. A PLAN HAS NO END IN NO WIDTH.** Laid out while its tab was hidden, the graph had 0 px and no arrangement that fits:
+the search went on for ever. What measures a page first asks whether it is shown; what searches gives itself a floor to
+stand on - the widest group's own width, the graph scrolling in its place.
+
+**1388. A REDRAW AND A GLIDE MUST NOT MEET.** Lines drawn 120 ms after a resize, by a listener older than the glide, took
+the boxes' places half way. Lines are drawn before the boxes are set moving, by the one function that knows both; anything
+else that draws them finishes the glide first.
+
+**1389. "NOT A TARGET" IS NOT "UNLINK".** The drop read every place that was no provider field as an empty one, so a
+provider let go on its own server's box lost its server. A place is named first - a server, a card, the CPU, nothing - then
+judged by the table.
+
+**1390. A READ THAT WRITES IS NOT A VIEWER'S.** `sre_sess_boot` takes the last play session live again at the first look at
+the page, and writes it. A Remote Access page asks the same questions with `viewer=`: it is shown what that read would do,
+and it is not done.
+
+**1391. MASK BEFORE YOU MEASURE.** A repeat's marks are places in its text; a folder masked after they were counted moves
+every mark behind it. The request is masked first and read again.
+
+**1392. A FIGURE THAT FEEDS ITSELF.** A runaway stops at its cap, so cap over estimate is the margin in force, not a need:
+scored, it held the TTS cap's margin where it was, for weeks. Count what was cut off; learn from what was finished.
+
+**1393. WHAT PASSES THROUGH A RESOURCE GOES BEFORE WHAT STAYS IN IT.** The TTS and song models are in RAM for seconds and on
+the card for good; started behind the servers that keep RAM, they had to fit in what was left.
+
+**1394. A WORD IN A FEED IS NOT A VERDICT.** The terminal's red was found by "failed", "error" and "refused" anywhere in a
+row, and characters say them. A row that quotes is red by the panel's own mark alone.
+
+**1395. A PAGE NOBODY CAN OPEN IS NOT SHARED.** The Performance Test's results were a viewer's for months, its door open and its
+answer masked, and the tab that holds it was the host's. A page's check walks in by the navigation, as a person does; one that
+calls the page's function finds it every time.
+
+**1396. "!" IN A FOLDER'S NAME.** With delayed expansion on, cmd takes it out of every path a `for` or a `set` carries. The folder is
+entered before `setlocal EnableDelayedExpansion`, and what is inside is named without it (`%%D`, not `%%~fD`). PowerShell's
+own trap is the bracket: a plain path is a pattern, and `[Mods] AI` matches nothing.
+
+**1397. A COLOUR IS FAR FROM ITS NEIGHBOURS, NOT PRETTY BY ITSELF.** The third card's pink stood 7 from the servers' and the fourth's
+orange 6 from Lip Sync's, in CIE L*a*b*, where 25 is the least a glance tells apart. The gate measures it, over every pair.
+
+**1398. AN EDGE ON EACH SIDE LEAVES A SEAM.** Two boxes that meet between two pixels, at 125 or 150 %, each fill their share and the
+ground shows through both. A line made of pieces overlaps by a pixel, or is one path.
+
+**1399. A SETTING NOBODY SET WRITES NOTHING.** 1,430 starts written by patch5 and by patch6 from the same settings are the same bytes. That
+is the test for a new placement: not that it works when set, but that nothing knows of it when it is not.
+
+**1400. ASK WHERE A THING IS IN ONE PLACE.** A menu's greyed entry, a drop's refusal, the door's answer and the launcher's silence are
+the same question asked four times. `place_no` answers all of them, so a card switched off after its part was put there is read
+the same by the launcher as by the menu.
+
+**1401. A LINE THAT RUNS STRAIGHT STILL NEEDS A LANE, IF ANYTHING BRANCHES FROM IT.** The router gave a lane to what runs sideways
+and none to a link straight down. In Component Placement a straight one is a trunk: another part's link turns off it, in a lane
+nobody had asked for, on top of a third. The page's own check over 220 random set-ups found two.
+
+**1402. A GLOW HAS A SIZE.** The titles stood half a pixel over their menus and looked right until a menu was hovered: its shadow
+reaches 10 px, over the title and over what stands below. Room is measured with the effect on, on both sides, and on every page
+by a walk through them - three pages were reported, the walk found the Audio pages and the Server Editor too.
+
+**1403. A GUIDE THAT QUOTES THE PANEL IS READ AGAINST ITS STRINGS.** The first text sent the reader to a line on Player Tags & Mood
+that is only in Log › Errors, and quoted a sentence the page does not say. Where a guide says "the page says", look the words up;
+where it gives a number, the gate compares it with the constant.
+
+**1404. WHAT IS PASSED ON COMES FROM YOU.** Basalt gives this PC rights it gives no other, by the address a request comes from. Every request the
+proxy passes on comes from this PC. A port that relays says whose request it is, and refuses what the receiver would refuse that one.
+
+**1405. A TEST BROWSER'S SCALE IS NOT WINDOWS'.** Labels measured right at "125 %" and stood off centre on the owner's screen: the emulated scale
+stretches the finished page, Windows lays it out again on another grid. Only a browser started with the real factor
+(`--force-device-scale-factor`) shows what he sees; then the box, its text and its emoji are measured by their pixels.
+
+**1406. A SYSTEM SETTING IS NO ANSWER TO "WHY DOES NOTHING MOVE".** The fades followed Windows' "Animation effects", as good practice has it. His was off
+for speed, and he saw a feature that did not work. What a user asked for has its own switch, and says so.
+
+**1407. THE NAME OF A FIELD CAN BE THE NAME OF A PARAMETER.** `live_put(kind, ..., **fields)` was given a notice, whose own field is `kind`: a TypeError
+before the function's `try` began, inside the call that files a server's fault. Parameters of a function that takes any field are positional only.
+
+**1408. WHAT STANDS IN THE PAGE IS NOT WHAT WAS WRITTEN THERE.** The tooltips take each `title` for their own a moment after it is drawn, so a part compared
+with the page's own HTML had always changed, and faded for nothing. Keep what was written beside the part and compare with that.
+
+**1409. A GLIDE AND A HAND WANT THE SAME SCROLLBAR.** The feed glides to its end when something new comes. Begun between a turn of the wheel and the
+scroll that follows, it held the reader at the end. It starts for something new alone, and never within 300 ms of a hand.
+
+**1410. A FUNCTION INSIDE A HANDLER IS THAT HANDLER'S.** The payload window's forty functions stood inside the page's click handler: made anew with every
+click, and unknown to anything else on the page.
+
+**1411. SAY IT IS NOT READY BEFORE IT CAN BE.** The TTS start wrote "not ready yet" after watching its first three seconds. A model that loads in one was
+announced by the state's watcher inside them, and the start then took it back: no line cleaned, no voice checked, until the next start. The fields of
+a new run are set before the process exists.
+
+**1412. ONE FUNCTION SPLITS, EVERYONE READS.** Models on cards and models on the CPU are two servers. The config, the pins, the port list, the RAM, the locks
+and the boxes each knew one special case of it and each had its own; with a second way round every one would have been wrong differently. They read
+`audio_runs` now, and all 144 ways to place nine models were checked against it, not against each other.
+
+**1413. A SWITCH THAT COVERS SEVERAL THINGS IS CARRIED OVER FOR EACH.** Run on CPU moved six models. Splitting it means six settings that say what the one did,
+written once, or a user's transcription is back on his card after an update he did not ask that of.
+
+**1414. A DOOR AND A QUESTION ARE TESTED TOGETHER.** The page asked for the update's record with a GET, the panel had it for a POST: 404, in the public v3.99 Beta too. Each
+side's check passed, because a stand-in answered for the other. A check of a conversation has both ends real.
+
+**1415. A GREYED CHOICE SAYS WHERE TO GET IT.** Four of six ways to clean a sample were greyed as not downloaded, and the only Download on the page was for another
+feature's model, listed under a name that was neither's. The owner looked for it and asked three times.
+
+**1416. WHAT IS SENT WITH A STAND-IN'S NUMBERS IS A GUESS.** "Every several lines" fitted a voice kept and spoiled on reuse. The source said no; the owner's own
+voice check said it in one table: 15 takes, 0.05 to 0.40 against 0.65. Measure before explaining.
+
+**1417. AN ANIMATION THAT NEVER ENDS IS PAID FOR ON EVERY PAGE.** The title's glow was a text-shadow that changed and the icon's a drop-shadow: the
+page was styled, painted and handed over sixty times a second on every tab, whatever stood there, and so was a frame counter that asked for the next
+frame each time. With both the page was at work half of the time while nothing happened. What moves for ever changes transform or opacity alone, on
+an element of its own; Chrome's trace event "Animation" says in `compositeFailed` which do not. (v3.99 patch9)
+
+**1418. A SCRIPT'S ANIMATION OF SOMETHING HIDDEN ASKS FOR EVERY FRAME.** An `element.animate()` still running on an element that is not displayed keeps
+Chrome making frames, and cancelling it does not end that. The same slide as a style's `animation` ends with the element's display and starts again
+with it. For what lasts longer than a fade: a style's. (v3.99 patch9)
+
+**1419. "WHERE THE LOCK DOES NOT MEET IT" WAS WHERE THE LOCK HAD BEEN MADE NOT TO.** The lock went past two of llama.cpp's pins on purpose, and v3.99's
+rule replaced whatever did not meet a pin: the two were undone on every update, for a pair that does not import on Python 3.14. A rule laid over an
+older decision has to be able to read that decision. It was tested with a made-up package; run on llama.cpp's real file it fails at once.
+(v3.99 patch9, the owner's log of 23 Dec)
+
+**1420. WHAT IS KEPT OVER AN UPDATE HAS TO KEEP ALL OF ITS PARTS.** The TTS server was taken back by the next panel from its note since v3.76; the
+second server beside it was not, since v3.99 patch4: it ran on, no page showed it and no Stop ended it. A second process beside a first goes through
+every place that knows the first - start, stop, ready, waited for, its port, its lock, its RAM - and the note is one of them. (v3.99 patch9, found
+by ending the panel under a running pair)
+
+**1421. A PART DRAWN TEN TIMES A SECOND FAILS TEN TIMES A SECOND.** One record without one field ended the drawing of everything after it, and the feed stood
+still for as long as that record was in it. What draws a list draws each of its parts for itself: a part that fails is left out, said once, and the next one is
+drawn. And a record's field that can be missing is missing one day: the test takes each field away in turn. (v3.99 patch10, the owner's picture of 23 Dec)
+
+**1422. A GUESS MUST BE WRITTEN DOWN AS ONE.** A name given by the clock and a name given by the words went into the same table, so the rule "one character, one voice"
+protected the guess from the proof: her own line was refused her name because a stranger's had it. From there it went on by itself, to the next voice and into the
+file. Where two sources of different worth write one record, the record says which. (v3.99 patch10, the owner's sessions of 23 Dec)
+
+**1423. LEAVING A MODE PASSES THROUGH NO MODE.** Between the class that gave the view its height and the style that gives it back, a measurement in the middle made the
+browser lay it out with none: the feed was as long as its content, and its scroll was put to 0. What a change of size must keep is set again after it, never trusted
+to have come through. (v3.99 patch10)
+
+**1424. A LIST'S FIRST WORD IS THE ANSWER OF A READER THAT HAS NOT BEEN TOLD.** "about: place, person or event" came back as "place" in 19 of 26 readings, for a wound
+and for a death. An enumeration in an answer's shape needs a sentence for each of its words, and the harmless one first. (v3.99 patch10)
+
+**1425. A NEW SESSION IS NOT A RESTART.** "New session" on the Log page begins new files; the process and all it has learned go on. An advice to restart says Exit and
+start, and a state that must not outlive a session is cleared by name. (v3.99 patch10, the owner's session of 23 Dec)
+
+**1426. A FIGURE MUST COVER WHAT THE USER SEES.** "It holds 236 MiB" was true of the process and wrong for the user: Windows keeps a card's second copy in RAM under
+"shared GPU memory", beside the process and not in it. Task Manager showed it, the panel's own line denied it, and a fix for the first part was taken for the whole. A
+figure of memory says what is in it, and is checked against the tool the user looks at. (v3.99 patch11, the owner's report of 24 Dec)
+
+**1427. WHAT DEPENDS ON THE CARD IS MEASURED ON THE CARD.** Whether a runtime's option gives its memory back, keeps its speed and its results is not to be read from its
+source for a card that is not here. So the panel tries each way in a process of its own, compares the results, writes down what it saw, and takes a way only where every
+figure is better or the same. The way before is always among them. (v3.99 patch11)
+
+**1428. A SAFETY MARGIN IS NOT A MEASUREMENT.** The queue's start of a line errs on the late side so that the panel's voice never speaks into the game's. The bar on the
+page was drawn from the same figure, and stood a second beside the voice. What keeps clear and what shows need two figures, and the second comes from the other
+side's own log. (v3.99 patch11, the owner's picture of 24 Dec)
+
+**1429. AN ANIMATION SHOWN AGAIN BEGINS AGAIN.** A browser starts a CSS animation anew each time what it is on is shown after being hidden, with the delay it was given at
+first. Whatever stands for a time is set from the clock when it is shown. (v3.99 patch11)
+
+**1430. A PLAYER CAN MOVE ONLY WHERE THE DOOR ANSWERS RANGES,** and an audio graph hands on no sound of another origin's file: it plays silence, with no error. Both looked
+like a player that works. The test moves the place and listens for the sound, and does it in a client's framed page as well. (v3.99 patch11)
+
+**1431. AN ADDRESS IS PREFIXED IN ONE PLACE.** In a framed page `fetch` adds the relay's part by itself and a player's `src` does not. Three callers had it the wrong way
+round: twice for a fetch, not at all for a player. On one PC, host and client being the same panel, the second one even worked. (v3.99 patch11)
+
+**1432. "THE LAST MESSAGE" WAS NEVER THE RULE.** Six readers took a prompt's last message for its instructions, each by itself, and none said why. SkyrimNet put them in two, and all six would
+have gone wrong without an error: a scene without a place, a line nobody said. What a part is, is told by what the sender writes at its head, in one function. (v3.99 patch12)
+
+**1433. ANOTHER PROGRAM'S NEW VERSION IS READ BY RENDERING IT.** Its templates, filled with made-up people and given to the panel's own readers beside the old version's, showed in a minute what a
+comparison of the files did not: which reader gets something else. The same pairs, old and new, are the gate's fixtures now. The other half is its guide, read to the end: that a
+heading with nothing under it is left out stands there and in no template, and the first way to tell the new prompt went by just such a heading. (v3.99 patch12)
+
+**1434. A TEST PATCH BRINGS ITS OWN MEASURE.** "Try it and tell me" gives an impression. A record made where every request passes gives the figures - how often, how sure, how long - and costs the player
+nothing. It is written without names or words from the start, so that it can be handed on. (v3.99 patch12, the owner: "fetch the data we need")
+
+**1435. A PLACE ON THE PAGE IS LOST IN BETWEEN.** Empty, measure, draw: for the moment in the middle the page was short, the browser moved the window up, and nothing moved it back. It
+is the page's height that has to hold, not the part's own: a part's leaves out its margin. (v3.99 patch13)
+
+**1436. A LOG WITHOUT A STALL IS NO SMOOTH PAGE.** The page's log named only stalls of 200 ms and more, and one browser tells a page of no long task at all. "Nothing in it" meant that nobody
+had looked at 60 ms. What is asked about gets its own measure, in every browser, and it writes the good minutes too. (v3.99 patch13)
+
+**1437. WHAT IS CHEAP FOR ONE IS PAID BY SIX HUNDRED.** Each box's day worked out anew, all of them sorted, every element of the page searched for a tip after each running second: none of
+it slow, all of it for every change. Reading the code found the first two; the profile found the third, the dearest, in one run. (v3.99 patch13)
+
+**1438. A READING THAT STARTS A PROGRAM IS NO READING.** nvidia-smi cost a state read half a second, and opened every card in the driver to say a number the driver's own library says in the
+panel. Who only shows a figure takes the last one; who decides by it waits for a new one. (v3.99 patch13)
+
+**1439. TEXT BY OTHER PEOPLE GOES ROUND THE PASSES, NOT THROUGH THEM.** The terminal knows its rows by emojis, and a chat writes the same ones. A list of exceptions would have grown with every
+pass; the message is turned into plain letters before the first and back after the last. (v3.99 patch13)
+
+**1440. WHAT NOBODY NAMES IS STILL THERE.** The report added up what the engine said and called it the Total, 5 GiB under what the card held. A list of parts needs the row for the rest,
+marked as measured. And that row stays out of the judge that looks for what is missing: a sum made from the held memory always finds all of it. (v3.99 patch14)
+
+**1441. A PORT IS NO KIND OF TRAFFIC.** Combat's port meant speech for as long as one game asked it. Another program asked it for JSON, and 17 brackets were spoken by "someone". What a
+request is stands in the request: the form it asks for, the prompt it carries. (v3.99 patch14)
+
+**1442. SILENCE LOOKS LIKE A FAULT.** Nothing had come in for five and a half minutes, and the view showed that as it would show its own failure: by standing still. A view of what happens has
+to say when nothing does, and since when. (v3.99 patch14)
+
+**1443. A NUMBER NAMES A RECORD ONLY WITH ITS SESSION.** The side panel asked with both, the window with the number alone, and a box of the session before opened in one and not in the other.
+Two ways to the same record go through one name for it. (v3.99 patch14)
+
+**1444. PASSED ON, EVERY REQUEST IS A LOCAL ONE.** An engine that trusts this PC trusts what our LAN ports hand it. Each new door an engine opens for local requests alone is open to the LAN
+through us until the rule names it: the upstream check reads the routes, and one function holds the rule for both engines. (v3.99 patch14)
+
+**1445. ONE DOOR, OR IT IS NOT KNOWN.** Ten kinds of audio work went out through six pieces of code, and three of them were seen by nobody. What has to be known goes through one function that
+notes it by going through, and a check that counts the ways past it. (v3.99 patch15)
+
+**1446. A TIME INSIDE A TIME IS COUNTED ONCE.** The recogniser ran inside "sample gate" and was added beside it: parts of 1,026 ms in 965. A step's time is its own, less what the steps inside
+it took; then a new step cannot make the sum wrong. (v3.99 patch15)
+
+**1447. NOTHING THAT WAITS FOR A DISK HOLDS A LOCK OTHERS NEED.** The report's lock kept rows together, and the copy was written inside it. A folder that slept for 4.6 s held up a line that had
+nothing to do with it. Name the file first, write it when the lock is gone. (v3.99 patch15)
+
+**1448. A ROW THAT COMES LATE SAYS WHOSE IT IS.** The score of one line stood in the next one's box because it was written when it was known. The log keeps the order of time; the view puts the row
+where its name says. (v3.99 patch15)
+
+**1449. SHOW WORK FROM ITS BEGINNING.** An external job had a box once it was over, so it could have no stage, no running time and no animation. A record made at the end can only say that
+something was. (v3.99 patch15)
+
+**1450. TWO THINGS WITH ONE CLASS NAME.** The Time's extra was called what every label's words were called already. In the drawing all labels were two sizes smaller, and in a narrow view gone.
+Before a class is named, look for it. (v3.99 patch15)
+
+**1451. A VARIABLE USED TWICE FORGETS THE FIRST.** `key` was the kind of a song's step and then the option its model refused; the second request asked the clock of a card for work on the
+processor. (v3.99 patch15)
+
+**1452. A NAME IS NOT A CONTENT.** The vault kept a voice by its file's name, and the file asked for was replaced by that before anything was compared. A new recording under the old name was never heard. What is
+kept for later belongs to the bytes it was made from; the name says only who asked. (v3.99 patch16)
+
+**1453. A REPAIR THAT MAKES ANEW HAS TO BE COMPARED.** A filter leaves the speaker who he is; a model that writes the speech again may not. What it gives is measured against what it was given before anyone hears it, and
+it is no default. (v3.99 patch16)
+
+**1454. THE END OF A MOVEMENT COSTS MORE THAN THE MOVEMENT.** Chrome makes three or four frames of its own round each end, and each one asked for alone is one more. Movements share their moments, and are taken away
+together by a tick that draws anyway. (v3.99 patch16)
+
+**1455. ONE CHANGE IN EACH CORNER IS THE WHOLE SCREEN.** What is drawn again is one rectangle round all that changed. The header's glow at the top and a new box at the bottom had the page put together whole for every
+frame. While one works the other holds still. (v3.99 patch16)
+
+**1456. MEASURE TWO THINGS IN TURNS.** The same page took half as long again ten minutes later. One version after the other says more of the machine than of the versions; in turns, the middle of the rounds says which is
+dearer. (v3.99 patch16)
+
+**1457. A SCROLL IS TOLD OF LATE.** By then the list had grown, its end had gone on, and the reader was taken for one who had gone up. Only a move upwards is a reader's. (v3.99 patch16)
+
+**1458. A WAIT OF 1 MS IS AS LONG AS THE CLOCK'S STEP.** patch3 had Python's threads hand over every millisecond, and measured it where a clock keeps to that. Windows ends a wait every 15.6 ms unless it is asked for less: the
+state reads stayed at 0.6 s with 0.05 s of work. A gain measured on one system is a guess on another until its log says it. (v3.99 patch16)
+
+**1459. A WAIT FOR SOMETHING THAT HAS HAPPENED IS PAID EVERY TIME.** audio.cpp writes its second take into its log before it answers. The panel looked, found none - as nearly always - and looked again for half a second, after every
+line of Higgs. Ask what comes first before waiting for the second. (v3.99 patch17)
+
+**1460. WHAT A THINNED LOG LEAVES OUT CANNOT BE COUNTED LATER.** The two lines that say what a discarded take cost were dropped as noise some patches after the count was written, and the count said 0.0 s from then on. A log's reader and its
+filter are tested on one text. (v3.99 patch17)
+
+**1461. A CANCEL IS NOT AN ERROR.** Deep in the work every `except Exception` takes a failed file for one to leave out, and would have taken the user's Cancel for one too. It is a BaseException, raised between two pieces of work and
+caught in one place. (v3.99 patch17)
+
+**1462. A STEP THAT CANNOT BE DONE IS DONE FOR EVER.** The config's reading put the shipped providers on the first server card, and where there was no card it changed nothing and saved. The save told the pages, the pages asked for the state, the
+state read the config. A save of the same text writes nothing and tells nobody. (v3.99 patch17)
+
+**1463. KNOW A REQUEST BY ITS OWN WORDS, NOT BY THE DOOR IT CAME THROUGH.** A plugin's row that was renamed starts unset, and SkyrimNet sends it where its base settings point. What the panel had tied to the provider's title was gone, and a
+chat of five people was one speaker without a name. (v3.99 patch17)
+
+**1464. A COPY BESIDE A TEXT IS NOT THE TEXT.** The mod's list says "(replying to Name: their words)" in front of a post. Compared whole, two thirds of such posts were not the lines they were. What another program adds is taken off both sides
+before they are compared. (v3.99 patch17)
+
+**1465. A GROUP THAT REPEATS NEEDS SOMETHING BETWEEN.** `(\d+ ?)+` reads a long number in more ways than there is time for. A model that repeats itself writes such numbers. Every pattern that reads a reply is timed on them. (v3.99 patch17)
+
+**1466. MEASURE IT AS IT IS USED.** The Live View was measured with no server up, and stayed at half. With one up a gear turns on its launch button at the screen's own rate, and everything between the header and the newest box was drawn
+for it. Who looks at the Live View has servers up. (v3.99 patch17)
+
+**1467. A SERVER'S PAGE IS TRIED IN A BROWSER, FROM THE OTHER PC.** Launchers were given `--cors-origins localhost` so that no website could use a server, and the chat page still came with 200 from another PC - as a blank page: a browser names
+the page's address when it asks for a module script, and llama-server refused that. A request made by hand shows none of it. The real page, by the LAN address, in a browser, is the test. (v4.00)
+
+**1468. A PAGE ON A PORT CAN STAND INSIDE ANOTHER.** The Origin and Host checks refuse a website's requests, but not a website that frames the panel and has its visitor click: that click is the panel's own. `frame-ancestors 'self'`. (v4.00)
+
+**1469. A PATTERN ON SOMEBODY ELSE'S TEXT HAS A BOUND.** A model card and a model's reply are written elsewhere. A rule that looks for its end from each of forty thousand brackets, or five loose spaces in a row on a line of spaces, takes minutes, and the
+lock it holds stops the proxy too. Give every such stretch a length, or read it once from left to right, and time it on a text of one character. (v4.00)
+
+**1470. A COMMENT IS PUBLISHED TOO.** Why a line is there belongs in the file; at what minute it was found and on whose card does not. The gate reads every shipped text for it. (v4.00)
+
+**1471. ASK A LINK WHERE IT LEADS.** A repo renamed by its author goes on answering through a redirect, so nothing fails and nobody notices. Before a release each repo is asked, and one that points elsewhere is named by its new name. (v4.00)
 
 **987. A REPEAT IN CALIBRATION TEXT ADDS WEIGHT, NOT INFORMATION.** llama-imatrix averages each column's squared
 activations over the tokens it reads, so a template resent with every request would count once per request and pull the
@@ -10398,7 +10981,7 @@ falls. The field fixture's 455.02 was carrying that double count too, and is now
 because it matched `GPU free VRAM:`, which this build does not print - while
 `llama_prepare_model_devices: using device ... - N MiB free` sat in every log,
 read only to detect the zero case. It appears TWICE: before anything loads, and
-again when the drafter's turn comes. The owner's 5090 showed 681 MiB at that
+again when the drafter's turn comes. A 32 GB card showed 681 MiB at that
 second point on a launch whose drafter then died, and nothing on the card said
 so. Read what the log offers, not only what was first looked for.
 
@@ -10965,7 +11548,7 @@ specificity. A style that "does nothing" is usually losing a tie, not missing.
 
 **247. A delete-string that ends at `\r` orphans the `\n`.** Removing three
 blocks this patch left two bare line feeds in a CRLF-only file, which the gate
-caught immediately. Cut whole lines - `\r\n` and all - or the file ends up
+caught immediately. Cut whole lines - `\n` and all - or the file ends up
 mixed.
 
 **243. Deleting a wall of prose deletes what was load-bearing in it.**
@@ -12144,16 +12727,13 @@ present rather than that it worked.
 4. Linux, with vLLM as a backend engine (parallel engines for LLMs).
 
 Features and settings a backend cannot run are greyed out on an AMD or Intel card, with the reason - not hidden.
-The research - what has an equivalent on each backend, what must be greyed, the panel's NVIDIA dependencies by
-function name, llama.cpp's and audio.cpp's backends, GPU telemetry and identity - is the Project doc
-`claude/AMD and Intel GPU support.md` with its notes folder `claude/AMD and Intel GPU support - notes/`.
 
 ---
 
 ## 12. Starting the next chat
 
 > This is **PandorumLLM** — a single-file stdlib-Python browser control panel + embedded
-> thinking-proxy for my SkyrimNet local llama.cpp fleet. Current version is **v3.99 Beta**.
+> thinking-proxy for my SkyrimNet local llama.cpp fleet. Current version is **v4.00 Beta**.
 > I'm attaching `DEVELOPMENT.md` and the current `fleet-panel.py`. Read the Gotchas section
 > first. I want to: **<your change>**.
 
@@ -13799,8 +14379,7 @@ second consumer. Standing behaviour deltas live in section 11.
 The owner's question (1 Nov 2026): lines repeated word for word, or nearly - the model, the prompts, a plugin, a
 SkyrimNet setting? The MO2 agent proposed DRY overrides and a repeat watch (a patch against patch1), with Fresh Lines
 1.0.1, a SkyrimNet prompt mod; an independent review then found the events SkyrimNet files under the speaker
-(gotcha 846) and the lines to the speaker under a first line (847). The Project doc `claude/Repeated lines -
-PandorumLLM's answer (2026-11-01).md` is the answer to it.
+(gotcha 846) and the lines to the speaker under a first line (847).
 
 | The 17:04 session, 145 Dialogue replies | |
 |---|---|
@@ -13830,8 +14409,7 @@ PandorumLLM's answer (2026-11-01).md` is the answer to it.
 The MO2 agent's note on the speaker picks (1 Nov 2026), from the targets-npc logs, the Decisions payloads and
 SkyrimNet.log of 31 Oct, proposed n10 under Judgement call, an [IN SCENE] category, and the strictness and the chosen
 speaker's tags in the record; its counts checked here against the same logs, and the build reviewed by an agent that
-had not seen it (gotchas 849-854). The Project doc `claude/Speaker picks - PandorumLLM's answer (2026-11-01).md`
-answers the note. Both sessions' speaker questions, made into records again by patch3's own `target_diag_records`,
+had not seen it (gotchas 849-854). Both sessions' speaker questions, made into records again by patch3's own `target_diag_records`,
 each pick set beside the reply that followed it:
 
 | Both sessions, 96 picks of a speaker | Picks | The reply after it repeated a line |
@@ -13869,9 +14447,8 @@ Two picks found no reply. All 128 questions carry the Balanced sentence.
 ### 16.2 The replay of 31 Oct (v3.98 patch4)
 
 The two 31 Oct sessions' 245 Dialogue and Combat requests, replayed with seed 1 by the panel's replay tool on the
-owner's 1236 (Gemma-4-Dark-Orthia-Untied-31B Q5_K_M, llama.cpp b12020, context 23552), and their 128 speaker
-questions on 1237 (lev-Q4_K_M). The Project doc `claude/Replay results - PandorumLLM's report (2026-11-01).md` has
-the whole of it.
+owner's 1236 (a Gemma 4 31B at Q5_K_M, llama.cpp b12020, context 23552), and their 128 speaker
+questions on 1237 (lev-Q4_K_M).
 
 | Arm, 245 requests | Repeated a line | Word for word | Repeated a thought |
 |---|---:|---:|---:|
@@ -13884,7 +14461,7 @@ the whole of it.
 - **The first run failed:** b12020 refused DRY's -1 on every request (gotcha 855). The whole context went as the
   server's context size, 23552: the same reach.
 - **The model:** on the 44 requests the Untied model answered in the game, the replay's arm 0 repeated a line 13 times
-  to the game's 12; on the 201 Gemma-4-Dark-Orthia-31B answered, 12 to the game's 43. The 31 Oct rates are mostly
+  to the game's 12; on the 201 a Gemma 4 31B answered, 12 to the game's 43. The 31 Oct rates are mostly
   that model's.
 - **What the replay cannot show:** the cascade - a replayed reply never entered the next request. A session played
   with the chosen settings measures it.
@@ -13895,15 +14472,14 @@ the whole of it.
 ### 16.3 Every reply, recorded (v3.98 patch4)
 
 The two 31 Oct sessions' payload logs made into records by Read earlier sessions, and the MO2 agent's markers
-("Repeat Watch markers: the MO2 agent's answer", 2 Nov) read by the panel's own `repeat_marks`. The Project doc
-`claude/Repeat Watch - what PandorumLLM asks the MO2 agent (2026-11-02).md` asked for them.
+("Repeat Watch markers: the MO2 agent's answer", 2 Nov) read by the panel's own `repeat_marks`.
 
 | Both sessions, 245 replies | Replies | Repeated a line | Word for word | Repeated a thought |
 |---|---:|---:|---:|---:|
 | 16:13 | 100 | 13 | 6 | 13 |
 | 17:04 | 145 | 42 | 17 | 63 |
-| Gemma-4-Dark-Orthia-31B | 201 | 43 | 18 | 58 |
-| Gemma-4-Dark-Orthia-Untied-31B | 44 | 12 | 5 | 18 |
+| a Gemma 4 31B | 201 | 43 | 18 | 58 |
+| the same, untied | 44 | 12 | 5 | 18 |
 | Nothing said to the speaker since their last turn | 136 | 44 | 19 | 59 |
 | Something said to them | 67 | 6 | 2 | 12 |
 | Nothing at all | 22 | 5 | 2 | 5 |

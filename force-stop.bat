@@ -14,7 +14,7 @@ setlocal
 
 set "STACK=%~dp0"
 echo Stopping everything PandorumLLM started from:
-echo    %STACK%
+echo    "%STACK%"
 echo.
 
 pwsh -NoProfile -ExecutionPolicy Bypass -Command "$root=$env:STACK; $n=0; Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -and $_.CommandLine.Contains($root) } | ForEach-Object { try { Stop-Process -Id $_.ProcessId -Force -ErrorAction Stop; $n++ } catch {} }; Get-Process -Name PandorumLLM -ErrorAction SilentlyContinue | Where-Object { $_.Path -and $_.Path.StartsWith($root) } | ForEach-Object { try { Stop-Process -Id $_.Id -Force -ErrorAction Stop; $n++ } catch {} }; Write-Host ('Stopped ' + $n + ' process(es).')"

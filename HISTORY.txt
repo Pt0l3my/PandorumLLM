@@ -6053,6 +6053,140 @@ a new box grows from its bottom-left corner and fades in over a second, as does 
 terminal at its end glides to it. The terminals redraw only what changed; each log session has its performance.log
 of the page's stalls and the panel's slow answers.
 
+v4.00 Beta: the public release - patches 2 to 17 of v3.99 Beta and what its release sweep
+found. llama.cpp's own page opens from another PC again, which it had not with v3.99 Beta. The
+panel's page can be shown inside no other website's page, and a model card or a reply made to
+be slow no longer holds the panel up. Every setting carries over.
+
+v3.99 Beta patch17: every line of Higgs TTS 3 is handed over half a second sooner, and one
+that ran past its end is made sentence by sentence. SNChatbox is Oculory: its people have their
+names, on whichever provider its requests come, and World-Chat is titled Oculory. Web pages
+allowed on a server's card, a Cancel for Save, and Log > Files keeps its place.
+
+v3.99 Beta patch16: the voice sample a request asks for is the one that speaks, each
+recording with a copy of its own in the Sample Vault. The Sample Cleaner is Off until you
+pick a cleaning, and a cleaned sample that became another voice is not used. Live View costs
+half of what it did in patch14. A World Chat box shows what was posted in the game.
+
+v3.99 Beta patch15: every audio model's work is known and shown, in Live View, on its
+timeline and in the Audio terminal. The Sample Cleaner goes with the Voice Cleaner. External
+jobs appear as they arrive. Time says what it is made of. A box opens with its smoke, which
+has a switch and speeds of its own. One tooltip for the whole panel. A line no longer waits
+for the copy of the one before it, and a new voice is transcribed once.
+
+v3.99 Beta patch14: a Basalt card's memory report names all that the card holds. In Live View
+left click opens the payload window and right click the side panel, a grey line says when
+nothing comes in, and World Chat's @names are blue. A reply that is JSON is one row and no
+speech. Another PC cannot reach the settings file of llama.cpp's chat page.
+
+v3.99 Beta patch13: Live Network keeps its place on the page. Live View's rows are lower and
+closer together, its column titles are a bar with round corners, and it runs evenly with
+hundreds of boxes in it. The cards' memory is read inside the panel, in the background. World
+Chat's messages stand in the terminals and in Live View, with a switch in each. Save Session
+keeps the requests whole.
+
+v3.99 Beta patch12: a test patch for SkyrimNet 1.5.0-rc1 and its Actions v2. The new
+prompt, which ends in two messages, is read whole by Scene Reactions, On Their Mind and
+Repeat Watch. The action tag at a reply's end is not taken for speech, and what the decision
+model says of an action stands in words. A record of each session's actions, with a report
+that Save Session writes, holds what is needed to judge them.
+
+v3.99 Beta patch11: lip sync keeps its models once, on the card, where a second copy stood in
+RAM as well: the panel measures on your card which way of loading does that, once, and uses
+it. Saving session logs is quicker. The Live View has Live Network's colours, its bars run
+with the voices, the system's lines are said in short words, and a line's end shows what
+Pause Speed did in seconds. A switch on Remote Access sends every sound of this PC's page to
+the other PC; the Audio Cache's Audition menu is gone for it. SNChatbox's World chat has a
+provider of its own, World-Chat on port 1301.
+
+v3.99 Beta patch10: a character's own words win over a name guessed by time, so a thought is no
+longer made with somebody else's voice. In the Live View one box that cannot be drawn no
+longer stops the rest, every tab opens at its newest entry, a reply's rows hang on a tree
+and the name stands once in the title. Remote Access has the Live View too, to look at. Lip
+sync gives back the RAM its loading took, and says when its card has no room. Scene
+Reactions and On Their Mind judge fights better and read no passing enemy. A provider can
+have a thinking limit of its own, and Voice Check leaves lines under three seconds out.
+fleet-panel.py alone changed.
+
+v3.99 Beta patch9: every audio model has a CPU switch of its own, the song models too, and
+its box in Live Network is the same setting. In Live View everything the terminals say is a
+box, with clear columns, dates across the feed, 250 boxes a tab and an animation speed of
+its own. The updater hides its drop box while it runs and says why an update failed. The
+Sample Cleaner has its own menu and Download, and offers Sidon and RE-USE. Tooltips on the
+Audio pages say what each thing is and does. A small TTS model that is up within three
+seconds is no longer taken for not ready. The Live View's timeline glides instead of stepping,
+and an open page works far less while nothing happens. The converter's Python keeps its tested
+packages when llama.cpp's converter is updated. fleet-panel.py alone changed.
+
+v3.99 Beta patch8: Live View, a tab beside the terminals under Proxy, draws what they
+write as boxes: a request with its thoughts, its spoken lines, its audio and its times in
+one place while it happens, a timeline of the servers and the voices, Find, and a
+request's details beside the feed. The terminals are as they were. The panel brings its
+own font, so every PC shows the same letters. The guides' steps are linked boxes. A Basalt
+card says before its first start whether the pack fits, by Basalt's own plan. Basalt
+0.11.0's packs, limits and memory rules are known, and another PC cannot change a Basalt
+server's settings. fleet-panel.py alone changed.
+
+v3.99 Beta patch7: the User Guide has a Panel Features Guide, a page each for Player Tag
+Injector, Player Mood Evaluation, Scene Reactions, On Their Mind, Repeat Watch and JEV
+Diagnostics: what each does, turning it on, its settings, where to see it work and what to
+do when nothing comes. Titles stand clear of the menus under them on every page, so a
+menu's glow no longer runs into them, and the panel's own features have one title each,
+with their switch beside it. fleet-panel.py alone changed.
+
+v3.99 Beta patch6: Component Placement, a second view of Server > Host > Servers, shows
+every model's parts - layers, experts, KV cache, vision projector, draft model, caches
+and tables - and where each sits: on a card, in RAM or on the SSD. Drag a part onto
+hardware, or click it and choose; it says what the move costs. The KV cache, the vision
+projector and the draft model of a llama.cpp server have places of their own now, and so
+has part of a Basalt server's KV cache. TTS, Song Generator and Lip Sync are in it too.
+What can go where, under it, is a table for each engine. Live Network's links run in the
+gaps between the boxes, never over one. A provider's box names its plugin and links to
+its pages, and Read plugins on the Provider page finds the providers your mods bring.
+Basalt's converter keeps Name and Pack file the same, and checks the quality of a pack
+built earlier. The panel runs from folders with [ ], !, & or % in their name: three start
+scripts changed, so this patch is a full pack.
+
+v3.99 Beta patch5: Live Network stands on one grid, laid out for the room there is and
+again when the window changes size - hardware at the top, the providers on no server in
+the last row. While a box is dragged, what takes it stays lit, and a place that does not
+says why; a provider let go on a card no longer loses its server. Repeat Watch and the
+Overviews of Scene Reactions and On Their Mind are on Remote Access. Launch All starts
+the TTS and the song server first, whose models only pass through RAM. A reply's words
+no longer colour its row red, a model's speed label is there from its first reply, and
+Verify works for the panel's own Python.
+
+v3.99 Beta patch4: SkyrimNet gets its voice from a panel in any folder - with a space in
+the panel's folder every line was spoken and none collected. Every audio model is a box
+in Live Network, dragged onto a card or the CPU to change what runs it, with a GPU menu
+of its own on its page. PC GPUs is Hardware, with the processor in its list. A server's
+start line gives its full address, and this PC's on the network beside it; a click
+copies either. Basalt's converter makes packs from EXL3 models of Qwen4 35B A3B and
+Qwen3.8 Flash-Next, and its GGUF page works again. The TTS Guide names SkyrimNet's Higgs
+engine.
+
+v3.99 Beta patch3: Scene Reactions give a line for special moments only - the reader
+names each moment's subject and says whether it is ordinary, worth a remark or
+outstanding - and never the same subject again soon. On Their Mind (OTM), off by
+default, beside it under Server > Host: a character says, shows or keeps in what is
+going on with themselves, and tells you what you asked them to tell. The session
+viewer's window lists every part with its size. Each model's average speed is a label in
+the model menus. Audio Speed keeps a line's sound; Pause Speed, Skip pauses, the Voice
+Viewer and the Voice Cleaner are new on Audio > TTS. DialogueSidon2, YuE2 RS-FTW 4.6B v2
+and ACE Music's Memory saver by level come with audio.cpp v0.9.9. A Basalt card's
+Checkpoint pool is a menu of the values that work, its VRAM reserve means the same on
+every Basalt, and fit max tokens is on by default. Every setting of v3.99 Beta carries
+over by itself.
+
+v3.99 Beta patch2: Free RAM after Load, on Audio > TTS's Server field and on by default,
+has Windows take back the RAM a TTS server holds of its model's file once it serves -
+audio.cpp keeps some models' whole file in RAM on Windows (Higgs TTS 3, Qwen3-TTS and
+others). A Basalt card left on auto gets a Resident budget for the fleet at each start,
+and a start past what Windows lets the cards page-lock is warned. Basalt-Ampere's
+refusals hold up to v0.7.2-ampere.1; Basalt-Ada runs MXFP8 experts. The verifier finds
+a fork's release by its own tag, leaves pip's files to the environment, and says each
+start's verdict once. The update's transfer is gone.
+
 v3.99 Beta: the public release - a fresh install. Every engine, Python and tool the
 panel installs is verified: matched file by file, by SHA-256, against the release the
 panel would install for it - after each install, at each start, and when a server or

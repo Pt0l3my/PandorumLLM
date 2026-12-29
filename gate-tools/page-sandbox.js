@@ -38,7 +38,7 @@ function sandbox() {
     requestAnimationFrame: () => 0, cancelAnimationFrame() {},
     fetch: () => new Promise(() => {}),
     EventSource: function () { this.addEventListener = () => {}; this.close = () => {}; },
-    Audio: function () { this.play = () => {}; this.pause = () => {}; },
+    Audio: function () { this.play = () => {}; this.pause = () => {}; this.addEventListener = () => {}; },
     FileReader: function () {}, Image: function () {},
     MutationObserver: function () { this.observe = () => {}; this.disconnect = () => {}; },
     ResizeObserver: function () { this.observe = () => {}; this.disconnect = () => {}; },
@@ -47,11 +47,11 @@ function sandbox() {
     getComputedStyle: () => ({ getPropertyValue: () => "" }),
     performance: { now: () => 0 },
     // the three values the panel injects into the page before serving it
-    __TSKINDS__: [], __MOODS__: {}, __PROVMARKS__: [], __HUBSORT__: { default: "createdAt", key: {} }, __SAMPLERCHAIN__: [], __DIRSFIXED__: [], __DIRSSET__: [],
+    __TSKINDS__: [], __MOODS__: {}, __PROVMARKS__: [], __NETWHY__: {}, __HUBSORT__: { default: "createdAt", key: {} }, __SAMPLERCHAIN__: [], __DIRSFIXED__: [], __DIRSSET__: [],
     __PTSTAGES__: [], __PTPAIRS__: [],     // the Performance Test's stages and pairs (v3.98 patch45)
     addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
   };
-  ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx; ctx.top = ctx;
+  ctx.window = ctx; ctx.globalThis = ctx; ctx.self = ctx; ctx.top = ctx; ctx.parent = ctx; ctx.postMessage = () => {};     // a client's framed page speaks to the page it stands in (v3.99 patch11)
   vm.createContext(ctx);
   return ctx;
 }

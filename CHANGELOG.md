@@ -4,9 +4,238 @@ Every released version, newest first. Compiled from the changelog in `README.txt
 which has had a paragraph appended on every release — so this is the real record,
 not a reconstruction.
 
-**Current version:** v3.99 Beta.
+**Current version:** v4.00 Beta.
 
 ---
+
+## v4.00 Beta
+The public release: patches 2 to 17 of v3.99 Beta, each with its own entry below, and what its release sweep found. Every setting of v3.99 Beta and of v3.97 Beta carries over by itself.
+- **llama.cpp's own page opens from another PC again.** It stayed blank there with v3.99 Beta, while the server itself went on answering SkyrimNet. Tried with llama.cpp b13760 and its real page, by an address and by a PC's name: it opens and answers a question. A name of your own domain, a tailnet's for example, goes under **Web pages allowed** on the server's card.
+- **What is new since v3.99 Beta, in short**: Live View beside the terminals, on Remote Access too; Component Placement and Live Network on one grid; On Their Mind; the Voice Cleaner, Sample Cleaner, Voice Viewer and Pause Speed; a CPU switch and a GPU menu for every audio model; SkyrimNet 1.5.0's prompts and its Actions v2; Oculory's provider; providers read from the plugins your mods bring; sounds forwarded to Remote Access; Basalt 0.11.0, with a card's memory told before its first start.
+- **The panel's page can be shown inside no other website's page**, where a click meant for that page could have pressed a button of the panel.
+- **A model card on Hub, or a model's reply, that is made of one repeated character** no longer holds the panel up while it is read.
+- **An unfinished address in a model card's style** is left out. It was written on as it stood; the page it stands in refuses to load it either way.
+- **The font menu shows each font in its own letters**, green where columns stay straight, as it was meant to.
+- **MakoraTTS** is fetched under the name its author gave it since.
+- **For a panel that is public**: the comments no longer say at what time something was found or on whose card it was measured. Styles nothing wears, values nothing reads and two pieces written twice are gone.
+
+## v3.99 Beta patch17
+- **Every line of Higgs TTS 3 is handed over half a second sooner**, with an audio.cpp that makes a second take by itself (v0.9.9 on). Since v3.98 patch55 the panel had waited that long after each line for a word of it in audio.cpp's log, which stands there before the answer comes. What a second take of audio.cpp's own cost is told again too, also after a restart of the panel alone.
+- **Oculory's people have their names.** SNChatbox is Oculory now, and its requests are known by what they ask, on whichever provider they come: World's messages with whom each one answers and a sign for a picture, who reacts to whose post and why, a party's or a faction's chat, who invites whom. On Dialogue they had been taken for one nameless speaker's lines; now they are no speech there: no voice is waited for, and Repeat Watch leaves them alone. While they come in on Dialogue, a notice says which provider to choose for which row in SkyrimNet.
+- **World-Chat is titled Oculory**, `Oculory-1301-PandorumLLM` in providers.yaml, for its row `oculory_network`. On Proxy > SkyrimNet YAML press Generate, then Write, and choose it on SkyrimNet's page. One you have named yourself keeps its name. The two row names before it are read too.
+- **More of a World Chat box's posts are found.** The mod's list says beside a post what it answers; such a post had counted as left out.
+- **A line that ran past its end is made sentence by sentence**, still one audio, and only the sentence that runs again is made again. A voice that does it twice in twenty lines is made that way from the start, until the panel is started again.
+- **Web pages allowed**, on a llama.cpp card and on a Basalt card: the web pages that may use the server from a browser, by their address. None is named at first, and every page at once cannot be. llama.cpp's own chat page works from another PC now.
+- **Save can be cancelled.** Cancel stands beside its grey words, in the viewer's window too, and nothing of it is left behind.
+- **The sessions' list on Log > Files keeps its place** at a click, a tick, while a Save runs and when a new session comes.
+- **The gears of the launch buttons turn thirty steps a second**, as the Live View does. While a server ran, they had had the whole page drawn at the screen's own rate.
+- **An install without a server card leaves its config alone.** It had written it over two hundred times a second while a page was open.
+
+## v3.99 Beta patch16
+- **The voice sample a request asks for is the one that speaks.** SkyrimNet names a character's recording by the character, so another one set there has the same name, and the Sample Vault's older copy went on speaking for good. A copy belongs to its recording now: another recording gets a copy of its own and speaks from the next line on, with a row in the Audio terminal and the voice's box in Live View. A file of the Sample Vault, one of your own too, speaks only while the file asked for is missing, and the row says so. Two characters may have one recording; the second one's lines were refused.
+- **A cleaned sample is measured against its recording** while the Voice Check runs. One that became another voice is not used: the recording itself speaks, and the row says why.
+- **The Sample Cleaner is Off until you pick a cleaning.** Choosing a Voice Cleaner had switched it on. A cleaning you picked stays; one that only came with the Voice Cleaner goes Off with this update.
+- **Live View costs half of what it did in patch14**, a third of patch15, with all that patch15 brought. Its movements keep one beat, the smoke and the header's glow are finished pictures, a figure changes where it stands, and the timeline is drawn seldomer while nothing works. The list no longer lets go of its newest entry by itself.
+- **A World Chat box shows what was posted.** SNChatbox takes emojis away or moves them, and leaves lines out, before it posts a reply. Its next request holds the posts, and each box is put right by it. The details say how many lines were left out, and the Reply tab keeps the model's own words. A whisper's box has the lines of the one it was sent to.
+- **The panel answers its page sooner while other work runs.** Windows ends a short wait only at its clock's next step, 15.6 ms apart; the panel asks for steps of 1 ms, for itself alone. What a wait takes before and after stands in panel.log.
+
+## v3.99 Beta patch15
+- **The Sample Cleaner goes with the Voice Cleaner.** The menu offers what the model chosen as the Voice Cleaner can do and greys the rest, each with its reason. What you pick under a model is kept for it and comes back with it. A cleaning set before the update that the chosen model does not do is kept for the model that does.
+- **Every audio model's work is known and shown.** In Live View a line wears 🧼 when the Voice Cleaner cleaned it and 👄 when its lip sync was made; a voice made ready is a box of its own, "New voice", and so are Two Voices and a song, with a figure for each step. The timeline has a row each for TTS, SG and Lip Sync. The Audio terminal has a block for a new voice and for two voices, and the Voice Check's score and the lip sync in the box of their own line. **Audio Work** under Options switches it. The Song Generator's Lyrics are a request of Server 1's like any other.
+- **Lip sync is told by line.** Calls for speech the panel did not make are counted apart, and said to be that.
+- **A new voice is transcribed once**, behind its first line. It was transcribed twice, once while the line waited. "prep" counted the recogniser twice, and a song asked again without an option its model refused had forgotten that it runs on the CPU.
+- **A line no longer waits for the copy of the one before it.** The copy in the Saved Audio Folder is written once the line's report is; a slow disk had held the next line up for up to 4.6 s.
+- **External jobs appear as they arrive** and read, think and write as SkyrimNet's do. Their box had come only once the reply was complete.
+- **Time shows its prefill and decode, a thought's time beside them, and the extra time that is none of them.** A tip on it, and the side panel, say what each part is, as an equation that adds up. Extra is told apart as well: sent, its turn, prepared, in between, closed. The panel's requests go out without loading the PC's certificates first, which each of them had done.
+- **The timeline explains itself**: a tip on each bar, name and symbol. A row that nothing has used for a minute goes and comes back in its place; the time, and whether, is under Options. A bar goes on to the left end. A click on a spoken line's bar plays it, a right click opens its box.
+- **A box opens with its smoke**, out of a line along its middle, one sheet that folds into arcs, in the box and the gap around it. **Smoke effect** on Settings › Customization switches it off; box and contents have a speed for the smoke beside the one for the animation, the timeline one of its own. On a PC that cannot keep up, boxes only fade in for half a minute.
+- **The columns are as wide as what stands in them** and half as far apart.
+- **One tooltip for the whole panel**, the same by hover and by click, in front of every window. Inside a window, on Hub's repository window and over a Sampler Guide card a tooltip had opened behind it.
+- **Decode is cyan** in Live View. The list waits while the side panel is open. **New below** has its ground again. A greyed menu entry says why again.
+
+## v3.99 Beta patch14
+- **A Basalt card's memory report names all that the card holds.** Vision has a row for every kind of model, not for Qwen's and Hy4's alone; the KV pool stays beside the KV cache; Compute, and the KV cache of a dense model, are measured by Windows' counters less what Basalt states, and marked with ≈. The Total then meets "Held on the card". allocator.log has the same rows, and a launch's record is written with no page open.
+- **SkyrimNet's look at a `none` is counted once a reply** in the action report, not once for each list it asks about.
+- **A reply that is JSON is no speech.** Another program that asks Dialogue's or Combat's port for JSON gets one row, "answered as JSON", with its fields, where its brackets and quotes had stood as spoken lines. A request that somebody else ended is said as ended by the client, not by SkyrimNet.
+- **Live View says when nothing comes in**: after a minute without a request a grey line, "Nothing has come in for 5 min 34 s", with the last one. When the panel does not answer the page, it says that.
+- **World Chat's @names are blue**, the whole name, in the terminals and in Live View.
+- **Left click on a box of Live View opens the payload window, right click the side panel.** With the keyboard Enter and the menu key, on a touch screen a long press. A request of the session before opens in the payload window too.
+- **Llama Chat's settings file stays this PC's.** From b13630 llama.cpp keeps that page's settings in a file of the PC; another PC on a server's or a provider's port can neither read its path nor write it.
+- **The Converter leaves two more kinds of tensors as they are stored**, as llama-quantize does at b13708: Quark's value residuals and GLM-5.4's loop gates.
+
+## v3.99 Beta patch13
+- **Live Network stays where you scrolled it.** Every redraw had put the window back to the top.
+- **Live View's rows are 20 % lower and stand closer together**, at every text size. Compact goes a step below, its lines under a request too.
+- **The column titles are a bar of their own**, with round corners; rows that scroll up to it fade away under it.
+- **Live View runs more evenly.** Boxes out of sight are not drawn, a change touches only the boxes it is about, and the smoke is for a box that comes alone: where one follows another within a second and a half, they only fade in. With 600 boxes and two and a half requests a second, about 20 frames in 12 seconds came late where 115 had.
+- **The cards' memory is read inside the panel**, through the library that comes with NVIDIA's driver, by one reader in the background. While a page was open the panel had started nvidia-smi up to five times every few seconds and waited for it. Where the library does not open, nvidia-smi is asked as before, in the background too.
+- **World Chat's messages** stand under their request in the terminals and in Live View, a row each: the kind of message, who wrote it, and what. **World Chat** in each Options menu switches them. Emojis, text faces and signs come as they were written, SNChatbox's own Skyrim emojis as its drawings.
+- **Save Session keeps the requests whole.** Its privacy filter had taken a quotation inside a request's data for a network path and cut it out.
+- **performance.log** says once a minute how evenly an open Live View ran.
+
+## v3.99 Beta patch12
+A test patch for SkyrimNet 1.5.0-rc1 and its Actions v2. SkyrimNet 1.4.2 and actions of the old kind work as before: which of the two it is, the panel tells by each request.
+- **SkyrimNet 1.5.0's new prompt is read whole.** It ends in two messages where there was one. **Scene Reactions and On Their Mind** would have found no place, no people and no events in it, and **Repeat Watch** would have counted the scene as something said. Their pages show both messages.
+- **The action tag is never spoken.** `<game_action>...</game_action>` at a reply's end stays out of the spoken line, of Repeat Watch and of the lines "never requested". The action stands under the reply as before, on the Actions switch; `none` is not shown. A subtitle's `<translation>` stays out too.
+- **What the decision model says of an action, in words**: which action, whether it is meant now, for whom or how much, and SkyrimNet's own second look at a reply that named none.
+- **ActionEval's new answers** are read like the old ones, with who, what and its values, and "not meant now" where it says so.
+- **SkyrimNet 1.5.0 leaves you the turn** after somebody has spoken to you. JEV Diagnostics tells its four ways of asking apart, with four new cases. A hint of Scene Reactions or On Their Mind waits while SkyrimNet asks for nobody to speak.
+- **A failed action's private note** ("your attempted ... did not take effect") is no event for Scene Reactions and On Their Mind.
+- **An action record for this test**: each session's `actions.jsonl`, and `actions-report.md`, which Save Session writes from it. Which replies named an action, whether it was on offer, how sure the decisions were, how long they took, what came to nothing, how much of a prompt was reused. Labels, counts and times: no names, nothing said, no paths, no addresses.
+- **Two characters talking** no longer make the panel take one of them for the player.
+- **Corrected**: lip sync's way of loading is measured again for another card, runtime or model, not a new driver as Settings › Permissions said; **Measure again** on Audio › LS does that.
+
+## v3.99 Beta patch11
+- **Lip sync keeps its models once.** ONNX Runtime held a second copy of them in RAM for as long as they were on the card, which Free RAM after Load cannot return. Two of its settings load without that copy. The panel measures both once on your card before the server's next start - the RAM held, the speed, and whether the results are the same - and uses the best one from then on. It takes one to two minutes, shows on Audio › LS under **Loading onto the card**, and its report is lipsync-memory.txt in the log folder. Another card, runtime or model is measured anew.
+- **What lip sync says it holds in RAM counts that copy too**: Windows lists it as shared GPU memory, and the panel's figure left it out.
+- **Saving session logs is quicker**: the installs' files are read up to 16 at a time, and a second save reads only what is new or changed since the first.
+- **Live View in Live Network's colours**: every server's name wears the colour of its card, in the boxes, the timeline and the details; TTS, Song Generator and Lip Sync have their own.
+- **Live View: a line's bar runs with its voice.** It began up to a second late or early; the times between two lines are taken from what SkyrimNet's own log shows now, and the bar keeps to the clock after you look at another page.
+- **Pause Speed at a line's end in seconds**: ⏯️ and what it added to the line or took off, beside Audio Speed, in the Live View and the terminals.
+- **The system's own lines in short words**: a lip sync summary, a limit, a probe, a loaded model stand as one sentence with their figures beside them, each with its name; what is wrong is coloured. **Voice Check**'s score stands at the end of its line. The logs keep every line whole.
+- **Forward audio playback to Remote Access**, a switch on Settings › Permissions › Remote Access: every sound started on this PC's page plays on the other PC instead - lines, thoughts, samples, takes, songs, the Voice Viewer, the Sample Cleaner, the Optimizer. Play, pause, the place in the file and the volume are followed there. Without a Remote Access page that has been clicked once, sounds play here. The Audio Cache's Audition menu is gone; who had set it to In remote has the switch on.
+- **World Chat**, a provider of its own for SNChatbox's World chat, on port 1301: SkyrimNet's row `snchatbox_world_chat`. It arrives on no server at the next start; place it, Generate and Write providers.yaml, and pick `WorldChat-1301-PandorumLLM` for that row in SkyrimNet. One you had made with Read plugins becomes this one, with its name and settings. A provider of your own on port 1301 keeps it: the Provider page says so under SNChatbox, and World-Chat comes once that one has another port.
+- **A sound's place can be chosen** in every player of the panel: a click into its bar went back to the start.
+- **A client's page on its host** plays the client's files from the terminals, and its Voice Viewer has its lines; both asked at a wrong address.
+- **Guides, tooltips, the Sampler Guide and Settings › Permissions** updated for all of the above.
+
+## v3.99 Beta patch10
+- **A character's own words win over a name guessed by time.** A spoken line of nobody's reply took the name of whoever's reply was being written. That character's own lines were then refused it, and their thoughts were made with the other voice's sample, which stood in the voice list from then on. A name given by time alone is a guess now: the character's own words take it back at once, and a guess never replaces a sample on record. A wrong sample in the list from before is put right by the character's next spoken line.
+- **Live View: one box that cannot be drawn no longer stops the view.** A thought that could not be voiced has no length, and the drawing ended at its box, with an error ten times a second. Such a thought says that it was not voiced, and why. Whatever else fails is left out alone and reported once.
+- **Live View opens at its newest entry**, on every tab, in Split View, and in Full window both ways. Leaving Full window went to the oldest one.
+- **Live View: a reply's rows hang on a tree**, and the name stands once, in the title: Dialogue - Lydia. What a box says begins right behind it, and Server and At stand beside Prompt. A row has a name of its own only when somebody else speaks it.
+- **Live View on Remote Access**, to look at: everything but Separator, Clear and the requests of an earlier session. How it looks there is kept in that browser, and nothing of it changes this PC.
+- **Lip sync gives its RAM back**: loading its models left over a gigabyte in RAM beside their copy on the card. **Free RAM after Load** on Audio › LS, on to begin with, returns it once they are loaded; the log says what each step took. The server also starts 250 MB lighter, and the panel hands back what its own start left behind.
+- **Lip sync started on a card without room** says so: what it needs and what is free, who shares the card, and a card that has the room - in the log, on Audio › LS, on its box in Live Network and in Launch All. A server's shared memory warning names what started beside it just before.
+- **Scene Reactions**: the reader is told what makes a line one about a place, a person or an event, as a line about a place is dropped when you move on: wounds and deaths were filed under places. **On Their Mind**: in a fight whatever puts somebody in danger is given, not needs alone, and what changed about the character stands before the talk around them. For both: somebody new whose first words come in a fight is read from their second reply on, and the hint into SkyrimNet's choice of speaker ends with its three minutes.
+- **Thinking limit** for one provider, beside its Thinking switch on Proxy Setup: the most its model may think for a request, on llama.cpp and Basalt. For background providers that think long while others wait for the same server.
+- **Voice Check** leaves lines under 3 seconds out: they hold too little of a voice, and nine in ten of them were marked.
+- **Guides, tooltips, the Sampler Guide and Settings › Permissions** updated for all of the above.
+
+## v3.99 Beta patch9
+- **A CPU switch for every audio model**, beside its selector or its GPU menu on Audio › TTS and Audio › Song Generator: the TTS model, Audio Transcription, Voice Cleaner, Sample Cleaner, Voice Check and Two Voices; the song model, Voice Extractor and Voice Converter. Run on CPU moved all of the TTS's models at once, and the song side had no CPU. The card in the menu is kept for when the switch is off. Models on cards and models on the CPU run as two servers side by side, started and stopped together.
+- The switches and Live Network's boxes are one setting: a box dropped on the CPU turns its switch on, dropped on a card it turns it off and names that card. On the CPU a box goes alone. Beside Start stands what is on the CPU, the RAM it takes and what is free; a switch that would not fit is greyed. Whatever ran on the CPU before still does. A song on the CPU can take many times as long.
+- **Live View: everything is a box.** Servers starting, loading and stopping, downloads, Launch All, Terminate, warnings and errors stood as loose text; each is a box of one row now, with what it did and its figures, and a click opens its lines as the log has them. The same thing said again is counted on its row. Launch All names its servers, and each lights up as it is there.
+- **Its columns** stand under their titles with room between them, and thinking tokens have a column of their own. New sessions, new days and your separators run across the feed with their date.
+- **250 boxes a tab**, and Everything is called **Global**: it shows what the other tabs hold. The feed follows its end past that number, where it stopped after 120 boxes, and nothing goes from under you while you read further up. A line's words no longer vanish as it starts and stops playing. Full window hides the arrows in the corner. The timeline's row for the audio side is called Audio.
+- **Live View Animation** on Settings › Customization, beside Terminal Animation: how fast boxes and what is in them appear, 25 to 500 %, Instant animation, and a preview of now and then. New boxes come out of smoke. **Terminal Animation's Instant** changed the preview of what is set as well as that of what you choose.
+- **The updater** hides its drop box from the moment you press Update, and says what happened: the outcome written by the program that swaps the files never reached the page, so a failed update said "no panel answered within four minutes" in place of the reason. A file you added by hand is called that, not a download, and at the end it says from which version to which.
+- **Live Network**: the area a server's providers stand in is darker and fades out at its edge; a link line's dot sits on the border of the box it links; PandorumLLM on one of the panel's own provider boxes opens that feature's page.
+- **Sample Cleaner** has its menu under Voice Check's Mark below and a Download of its own: only the Voice Cleaner's could be downloaded, which left most of its choices greyed. It offers **Sidon** and **RE-USE** too, and where the lines use the same cleaner on the same hardware it is loaded once. MossFormer2 is called by its name in the menus; it was listed as Voice Sample Cleaner.
+- **Tooltips on the Audio pages** say what each thing is and what it does: the engines, the recogniser, both cleaners, Voice check and its Encoder and threshold, every section, the ports. Menu titles have a "?", and a tooltip keeps its paragraphs.
+- **Smooth motion**: the Live View's timeline moved ten times a second; it glides now on every frame your screen shows. The title's glow and the panel's own frame watch had every page drawn anew for each frame, for as long as it was open; both are light now, and an open page with nothing new takes a tenth of the work it took or less.
+- **The converter's Python**: updating llama.cpp's converter swapped two of the panel's tested packages for older ones that do not run on Python 3.14 or 3.15. The Python in place stayed and worked, but a first install of it failed. The tested set stays now until llama.cpp asks for something new, and is what the panel falls back to when newer packages do not pass their test.
+- **A small TTS model that is up within three seconds of its start** was taken for not ready until the next start: its lines went out without the Voice Cleaner and the voice check, and its samples uncleaned.
+- **After an update with the audio servers running**, the panel takes back the second server too, asks each model where it is loaded, and one Stop ends both.
+- **The song model's Download** is no longer greyed by a download on the TTS page.
+- **Guides, tooltips and Settings › Permissions** updated for all of the above.
+
+## v3.99 Beta patch8
+- **Live View**, a tab beside the terminals (Proxy › Live View): what they write as lines of text, drawn as boxes. A request, its thoughts, its spoken lines with their audio, its action and every figure stand in one box, and it says what it is doing while it runs: waits, reads, thinks, writes. The columns are Prompt, Reply, Prefill, Decode and Time, each value with its unit in the unit's colour.
+- Its tabs are Everything, Proxy, Thinking Content, Vision, Audio, PandorumLLM, Server and Split View. A **timeline** shows what each server and the voices did in the last 40 seconds, with the waits striped. **Find** keeps the boxes that hold a word. A click on a box opens its request, reply, thinking, audio and log rows beside the feed.
+- New boxes, lines and values appear gradually; nothing grows or jumps. **Animations** and **Emojis** are switches under Options; off, the emojis are words. The first time it opens it takes over the terminals' settings - hidden providers, options, background - and has its own from then on. The terminals are unchanged and still what opens first. This PC's page only for now.
+- **The panel brings its own font**, Plus Jakarta Sans, in fleet-panel.py itself: every PC shows the same letters, and nothing is asked of the internet. The terminals keep the font you chose for them.
+- **The guides' steps are linked boxes**: blue is something to do, green where it shows, grey to look up, red what to do when it fails. What happens inside the panel is drawn as a row of boxes: Player Tag Injector, Player Mood Evaluation, Scene Reactions, On Their Mind, the Converter.
+- **Every link line begins in a soft fade and ends in a dot**: Live Network, Component Placement, the guides' pictures, the Setup Helper, Settings › Permissions.
+- **Does a Basalt pack fit? Its card says so before the first start.** While the server is down, the memory report asks Basalt's own plan (Basalt 0.8.0 or newer): fits with every expert on the GPU, starts with some of them in RAM, or does not start, with Basalt's reason; the memory of each part, the RAM it takes, and the largest context for each KV type.
+- **Basalt 0.11.0**: a start is checked against what Windows can still commit as well as the free RAM, and the page file is named when that is what is short; the draft window stops at the 32 a Qwen4 pack takes, your own number kept; 8-bit and STQ packs of Muse Glimmer 1.5 say which Basalt runs them, Build a pack makes its 8-bit one from Meta's checkpoint, and the two newly published packs are listed.
+- **Another PC cannot change a Basalt server**: its web page can write its settings from 0.11.0, and what the panel passed on looked like this PC's own. Its pages and its model stay open to that PC; anything that would change the server is refused, with why. A server's settings are set on its card.
+- **Copy To Clipboard** on Server › Launcher File keeps its emoji after a copy, where it showed two question marks.
+
+## v3.99 Beta patch7
+- **Panel Features Guide**, a new tab in the User Guide with a subtab each for Player Tag Injector, Player Mood Evaluation, Scene Reactions, On Their Mind, Repeat Watch and JEV Diagnostics: what it is for, turning it on, what happens step by step, what is given or counted, its settings and what each is unless changed, where to see it work, and what to do when nothing comes.
+- **Room between a title and its menu** on every page: a menu's glow no longer reaches the title above it, nor the title or note under it. It was worst on Player Tags & Mood, Scene Reactions, On Their Mind and Audio › TTS. On the first three, fields, Edit buttons, labels and sliders of a row now stand on one line.
+- **One title for each of the panel's own features**: emoji, short name, title with its "?" and the On/Off menu on one line, the same for Player Tag Injector, Player Mood Evaluation, Scene Reactions and On Their Mind. The grey title that said it a second time is gone.
+- **The Decision Model Guide** links to JEV Diagnostics' own guide.
+
+## v3.99 Beta patch6
+- **Component Placement**, a second view of Server › Host › Servers: every model with its parts as boxes - layers, experts, KV cache, vision projector, draft model, prompt cache, tables, checkpoints - and where each sits, on a card, in RAM or on the SSD. Each says its quant, size and one fact; a click opens the rest and the hardware with its free room, what a move costs and why a place cannot take it. Drag a part onto hardware, or choose it there; layers, experts and a Basalt KV cache also have a slider. The TTS, Song Generator and Lip Sync servers are in it too, with the other models they load.
+- It writes the settings the server cards, the Audio page and Live Network already have, so each shows the other's change. A running server keeps what it was started with: a change is marked until its next start, with Restart and Undo. Each server card has a line saying how many parts sit where.
+- **New places** a card could not set: on llama.cpp the KV cache in RAM, the vision projector and the draft model on another card or in RAM; on Basalt part of the KV cache in RAM, for the models that take it; ACE Music's text encoder on the CPU. Written only to a build that knows them, and nothing is written while none is moved.
+- **What can go where**, a guide under the view: a table for llama.cpp, Basalt, TTS, Song Generator and Lip Sync, with every setting's Sampler Guide card one click away.
+- **Links run in the gaps between the boxes**, in Live Network, on a client's page and in Component Placement: right-angled, none over a box, none on another, each ending on its box's outline. The audio servers' trees are one line without gaps.
+- **Hardware has colours that stay apart** and a title in its own: the third card was nearly the LLM servers' pink, the fourth nearly Lip Sync's orange.
+- **Titles in Live Network**: the glow follows the letters, and a provider's emoji and name stand in the middle of the box.
+- **A provider's box names its plugin** - AgencyEngine, BioForge, Familiarity, IntelEngine, M.A.R.A.S, Narrative Engine, Political Engine, Relationships, RumourEngine, SeverActions, SN Sexual Memories. A click opens a pop-up with its providers and its GitHub and Nexus pages, each in a new tab. Label-Assist is SkyrimNet's own and stands with the core providers.
+- **Provider entries read from your mods**: Read plugins on the Provider page looks through your Mod Organizer 2 profile for the SkyrimNet plugins you have, names the providers they bring, and adds one with a click. It reads plugin files alone and writes nothing in your mods.
+- **The Provider page has a heading for each group** - SkyrimNet, each plugin, PandorumLLM - that folds, and stays as you left it.
+- **Basalt's converter: Name and Pack file are one name**: typing in one changes the other. The filled name says which layers are in MXFP8 (`-MX8x10-L0-8_29`), so two packs no longer get the same one.
+- **A Quality check for a pack built earlier**, from its Build History row, and every check's figures are in the session's convert log.
+- **The TTS token cap's margin** is 1.50 in place of 1.30: fewer good lines cut for the same runaways stopped.
+- **Verify** works with the panel's Python on another drive, and knows the parts of it that python.org's installer leaves out by choice; a file with nothing to compare it with is counted as not checked, not as changed.
+- **A decision model** is no longer asked for a reading speed at its server's start, which it answered with an error each time.
+- **Basalt's card** names the value in force when a kept set comes back, and the Draft window shows a pack's own default.
+- **The panel runs from any folder in normal use**: names with [ ], !, & or % no longer stop a start. `launch-llm-fleet.ps1`, `StartPandorumLLM.bat` and `force-stop.bat` changed for it, so this patch is a full pack.
+- **Lines and trees across the panel** join their boxes without gaps: the terminals' branches, Settings › Permissions, the Network Guide's pictures, JEV Diagnostics, the Setup Helper's arrowheads.
+- **Tooltips, guides and Settings › Permissions** updated for all of the above.
+
+## v3.99 Beta patch5
+- **Live Network on one grid**: every group of boxes is an area of its own with the same distances between them, all boxes in one width. Hardware stands at the top, linked or not, the servers with no card under it, the audio column at the right; the providers on no server are the last row. The whole is laid out for the room there is - rows, columns and the unlinked hardware's place - and again when the window changes size, the boxes gliding to their places.
+- **Audio boxes** have the providers' height, width and type. The cards' names leave out "NVIDIA GeForce"; a long model name takes a second line; the cards of a tensor-parallel pool stand together over their server.
+- **What each box may be linked to**: while you drag one, what takes it stays lit and the rest dims. Over a place that does not take it the place is red and the reason stands beside the box - no provider goes on the CPU or a card, no LLM server on the CPU, no Song Generator. Let go there, it keeps its link. The Network Guide has the table.
+- **A provider let go on a graphics card or on a server's own box lost its server**: on a server's box it now goes on that server, on a card it stays where it was.
+- **Repeat Watch, Scene Reactions and On Their Mind on Remote Access**, under a Server tab of its own there, with the Performance Test's results, which had no way in until now. Repeat Watch whole, its report saved by the viewer's browser; the Overview of the other two, of any play session. Not their settings, prompts or anything that changes them, and nothing is written on the host. Folders, user names and addresses are masked.
+- **Launch All starts the TTS server and the song server first**: their models only pass through RAM on their way to the card. Side by side where the free RAM holds both files, else one after the other; the Basalt servers, one at a time, and the llama.cpp servers follow once they have let that RAM go, lip sync last. Started by its own button while a Basalt server runs and the RAM is short, a TTS or song server starts with a warning.
+- **A reply that says "failed", "error" or "refused" no longer colours its row red** in the Server Terminal. A real refusal stays red.
+- **A model's speed label from its first reply**: requests that go straight to a server's port count as a provider's do, and the reading speed comes from the warm-up - on llama.cpp from one read of about 4,400 tokens, once for a model on a card.
+- **A Gemma 4 pack's drafter** is named in its speed label.
+- **The TTS token cap's margin** is learned from every finished line but those the floor covered, and no longer from runaways of weeks ago: they are counted beside it.
+- **Verify works for the panel's own Python**: the packages python.org's installer keeps inside itself are fetched from python.org's folder for that version, each taken only with the Python Software Foundation's signature.
+- **A model file's header is read once**: with two llama.cpp servers the panel read the files' long lists again every few seconds.
+- **Basalt's line on AVX-512** is no longer counted as an error.
+- **Tooltips, guides and Settings › Permissions** updated for all of the above.
+
+## v3.99 Beta patch4
+- **SkyrimNet gets its voice from a panel in any folder**: Proxy TTS gives each file an address of its own in place of its Windows path. With a space, "#", "%" or an accent in the panel's folder, every line was spoken and none collected ("TTS failed to generate audio") - in v3.99 Beta too. No folder of this PC goes over the network with it any more.
+- **The panel's log lookups** find and prune their files in a folder with [ ] in its name.
+- **Every audio model is a box in Live Network**, in one column beside the cards: the TTS with Transcription, Voice Cleaner, Sample Cleaner, Voice Check and Voice Splitter, the Song Generator with Voice Extractor and Voice Converter, and Lip Sync - each with what runs it in that hardware's colour, its port, and its title lit while it is loaded there.
+- **Drag an audio box onto a card or the CPU** to change what runs it, from its server's next start. A server takes its models with it, but for those with hardware of their own; what cannot go there glows red and says why.
+- **A GPU menu for every audio model**: Voice Sample Cleaner, Voice Check and Two Voices on Audio › TTS, Voice Extractor and Voice Converter on Audio › Song Generator. The small server on the CPU takes the Sample Cleaner and the Voice Check too.
+- **PC GPUs is Hardware**: the processor stands in its list - name, cores, threads, RAM, its model's ID - with a switch of its own, and in Live Network after the cards. Off, no audio model can be put on it.
+- **Yellow is the CPU's** wherever it is named; no card wears it.
+- **A provider box's port** stands at its edge in Live Network, and the boxes are half as high.
+- **A server's start line gives its full address**, and this PC's own on the network beside it where the port is open to it - Proxy TTS, the servers, the song bridge, lip sync. A click copies either. The logs keep the local one alone, and panel.log names no PC's address.
+- **Request, Thinking and the labels stay at the end of their row** in the terminals; a long report row in a narrow Audio terminal folds inside its box.
+- **EXL3 in Basalt's converter**: an EXL3 model of Qwen4 35B A3B or Qwen3.8 Flash-Next becomes a Basalt pack, its experts as they are, with a Basalt pack of the same model as the base. Get an EXL3 model lists the published sizes and downloads the one you pick.
+- **GGUF → Basalt Converter works again**: the page stopped as soon as a model was picked with everything installed - since v3.98 patch51, in v3.99 Beta too.
+- **The TTS Guide** names SkyrimNet's Higgs engine for every TTS, and audio tags take two switches: no list to paste, no prompt to write.
+- **Copy raw tail** says Copied again.
+- **Tooltips, guides and Settings › Permissions** updated for all of the above.
+
+## v3.99 Beta patch3
+- **Scene Reactions give a line for special moments only**: the reader names the moment's subject and says whether it is ordinary, worth a remark or outstanding before it writes. An ordinary moment gives nothing. A remark's subject is given once in the time set (Same Subject Again After, 60 minutes), one remark in ten of a character's turns, and not when someone near them was just given it; an outstanding one comes back only when something about it changed. How Special can leave remarks out. The reader is shown what is new since the character's last reading apart from the background, and what they were already told, numbered; nothing new asks nothing.
+- **A change of place keeps a character's turns and their waiting line** when they speak again within 3 minutes; a line about the place itself falls with it.
+- **Scene Reactions' Overview** shows each reading's subject and verdict as labels and why a line was held back; ordinary moments are one quiet row.
+- **On Their Mind (OTM)**, a second tool on its own page beside it, off by default: a model reads what is going on with a character themselves - body, needs, feelings, goals - when one of these changes, and decides whether they would say it, let it show or keep it in. Their next line is given it as a block of its own. Openness, Same Matter Again After, Feelings At Most Every and Quiet Reading keep it sparse; in a fight only what endangers someone; never in one prompt with a Scene Reactions line.
+- **Asked to Tell**: what you ask a character to tell, warn or remind you of is kept with them until you remove it, taken from your own line or written on the page. It is given at its first sign and at each turn until a reply has said it, then only when it is worse.
+- **Speaks First**: SkyrimNet's own question of who speaks next is told that a character has something to say - for what you asked for and for needs that got worse.
+- **Read scene and Try reply work again**: both buttons stood greyed since v3.98 patch40.
+- **The session viewer's window**: every session as a tree - Requests, the terminals, JEV Diagnostics, Repeat Watch, Scene Reactions, On Their Mind, Pictures - each part with its count and size before anything is made, and with its real size after.
+- **Each model's average speed as a label** in every model menu, reading and writing tokens a second on the card chosen, llama.cpp and Basalt alike, with its drafter; kept in model-speeds.json.
+- **The marks at a terminal row's end are labels**, value first; a request to a Basalt server whose checkpoint pool is off wears the checkpoint's delay.
+- **Audio Speed keeps a line's sound**: the line is copied as it is but for short cuts, planned over the whole line at the places where they are heard least. No dulled or doubled voice.
+- **Pause Speed** changes only a line's pauses, from twice as long to a sixth; **Skip pauses** cuts them out.
+- **The Voice Viewer** on Audio › TTS shows a saved line's shape with its pauses marked, before and after, and plays it with the settings as they stand before OK sets them.
+- **The Voice Cleaner** cleans each spoken line after its speed was changed, on the card chosen or the CPU: DeepFilterNet3, RNNoise, DialogueSidon2 or RE-USE, off by default. A line it cannot clean is spoken as it was.
+- **DialogueSidon2** also splits a sample two people speak in, each voice to listen to and keep; **the voice check** scores each take against its sample and marks one that does not sound like it.
+- **YuE2 RS-FTW 4.6B v2** in the Song Generator, as Q8 and BF16 (audio.cpp v0.9.9); **ACE Music's Memory saver** in two levels; "full" in the Reference prefill's guide.
+- **Fit max tokens is on by default** on a Basalt card.
+- **The Resident budget on auto** counts the TTS's load and leaves room for play.
+- **The Checkpoint pool is a menu** of the values that work for the card's pack, in checkpoints, Basalt's default and the best here marked.
+- **The VRAM reserve means the same on every Basalt**: Basalt-Ampere 0.10.0 keeps the number exactly, where the others keep 1 GiB more while they read a prompt; the panel writes the number that leaves the same room.
+- **Mistral 5 Nano packs with MXFP4 experts** are marked for Basalt-Ampere v0.10.0-ampere.1, which stops at their first long prompt.
+- **A server's warnings reach the panel** without a page open; the logs say things once; the state read no longer waits on the disk while the game loads the PC.
+- **Every setting of v3.99 Beta carries over** by itself at the first start: a checkpoint pool too small for one checkpoint becomes the fewest that works, a card with none set gets the best its pack held here, Memory saver On is level 1, the old speeds, your own prompts and the sessions are read on, and each card's launcher is written again.
+- **Tooltips, guides and Settings › Permissions** updated for all of the above.
+
+## v3.99 Beta patch2
+- **Free RAM after Load** on Audio › TTS's Server field, on by default: once a TTS server the panel started serves and has warmed up, Windows takes back the RAM it holds of its model's file. On Windows audio.cpp keeps some models' whole file in RAM beside their copy on the card - Higgs TTS 3 (4.75 GiB at Q8_0), Qwen3-TTS, VoxCPM2 and others. Not on the CPU.
+- **A Basalt card's Resident budget on auto is set for the fleet**: at each start the panel writes one - the RAM available, less what the servers not running yet held when they last ran here and the start's own parts, within what Windows lets the cards page-lock - so a Basalt server started first no longer takes the RAM the llama.cpp, TTS, song and lip-sync servers need. The card shows its last start's figure; a number set on the card is used as it is.
+- **Page-locked RAM checked before a Basalt start**: the Basalt servers' page-locked RAM with this start's, against what Windows lets the cards page-lock - about half the RAM, across the cards; past it, a warning with the figures and the settings that lower it, and the start goes on.
+- **Basalt-Ampere's refusals by release**: Gemma 4, a pack's hc_fp8 section and MXFP8 experts are refused up to v0.7.2-ampere.1, the release they were read in - a later release that runs them is not refused.
+- **Basalt-Ada runs MXFP8 experts**: v3.99 refused them on RTX 40 cards - a misread of its source.
+- **The verifier**: a fork's release found by its own tag (Basalt-Ampere v0.7.2-ampere.1); pip's own files are an environment's own; the panel's Python matched where its installer lays its files, or said why not; each start's verdict said once.
+- **The update's transfer is gone**: every update updates in place, so nothing of it was left to run.
 
 ## v3.99 Beta
 The public release - a fresh install, with v3.97 Beta's settings brought over.
@@ -7108,7 +7337,7 @@ three live defects were fixed, and the gate learned to catch this class by itsel
 ---
 
 ## v3.74 patch181
-- **A retry now differs from the attempt it retries.** The owner's 12:12 log
+- **A retry now differs from the attempt it retries.** The owner's log
   showed the point exactly: three requests in a row with the identical token
   cap and byte-identical "steadier" samplers - a repeat, not a retry. The cap
   now grows half again per attempt (198 -> 297 -> 445, bounded at 4096) and
@@ -7435,7 +7664,7 @@ three live defects were fixed, and the gate learned to catch this class by itsel
 ---
 
 ## v3.74 patch164
-- **The chain was dropping prefixed chunks - the owner's 19:30 log named it.**
+- **The chain was dropping prefixed chunks - the owner's log named it.**
   SkyrimNet injects vocalization prefixes (*sighs* Ahh, / *laughs* Hehe,) into
   a chunk at TTS time; the completion never contained them, so whole-text
   membership evicted those chunks from the reply trace and the thought fired at

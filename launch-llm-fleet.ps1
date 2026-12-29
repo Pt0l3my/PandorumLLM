@@ -64,24 +64,26 @@ $configPath  = Join-Path $stackDir "fleet-config.json"
 $defaultPath = Join-Path $stackDir "fleet-config.default.json"
 $historyPath = Join-Path $stackDir "fleet-history.json"
 
-New-Item -ItemType Directory -Force -Path $backupDir | Out-Null
+# Every path below is taken as it is written (-LiteralPath): PowerShell reads a plain one as a pattern, and from a folder such as
+# "[Mods] AI" no server started (v3.99 patch6, item 9). New-Item has no such switch: .NET makes the two folders
+[System.IO.Directory]::CreateDirectory($backupDir) | Out-Null
 
 # --- config ------------------------------------------------------
-if (-not (Test-Path $configPath)) {
-    if (Test-Path $defaultPath) {
-        Copy-Item $defaultPath $configPath
+if (-not (Test-Path -LiteralPath $configPath)) {
+    if (Test-Path -LiteralPath $defaultPath) {
+        Copy-Item -LiteralPath $defaultPath -Destination $configPath
         Write-Host "SEED  fleet-config.json created from fleet-config.default.json"
     } else {
         Write-Host "FATAL fleet-config.json missing and no default present"
         Start-Sleep -Seconds 5; exit 1
     }
 }
-$config = Get-Content -Raw $configPath | ConvertFrom-Json
+$config = Get-Content -Raw -LiteralPath $configPath | ConvertFrom-Json
 $slots  = @($config.slots)
 $logDir = $null
 try { $logDir = $config.settings.logDir } catch {}
 if ([string]::IsNullOrWhiteSpace($logDir)) { $logDir = Join-Path $stackDir "logs" }
-New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+[System.IO.Directory]::CreateDirectory($logDir) | Out-Null
 # THIS SESSION'S STAMP (v3.98 patch28, the owner: "let's leave the log files in one folder as before"; "Stamp them"):
 # the panel names it in PANDORUM_SESSION_STAMP, and each server's log is <stamp>_srv_<slot>_<n>.log in the logs folder
 # itself; run on its own, the launcher's own start is the stamp.
@@ -109,21 +111,21 @@ function Resolve-Launcher([string]$primary) {
     # bytes - it is not archived, and never started from an archive: one that is missing is the panel's to write
     $gen = (Join-Path $stackDir "generated-launchers") + [System.IO.Path]::DirectorySeparatorChar
     if ($primary.StartsWith($gen, [System.StringComparison]::OrdinalIgnoreCase)) {
-        if (Test-Path $primary) { return $primary }
+        if (Test-Path -LiteralPath $primary) { return $primary }
         Write-Host ("MISS  {0}: the card's default launcher is not written - start it from the panel" -f $name)
         return $null
     }
-    if (Test-Path $primary) {
-        if (-not (Test-Path $backup)) {
-            Copy-Item $primary $backup
+    if (Test-Path -LiteralPath $primary) {
+        if (-not (Test-Path -LiteralPath $backup)) {
+            Copy-Item -LiteralPath $primary -Destination $backup
             Write-Host ("ARCH  {0} -> ps1-launchers\" -f $name)
         }
-        elseif ((Get-FileHash $primary).Hash -ne (Get-FileHash $backup).Hash) {
+        elseif ((Get-FileHash -LiteralPath $primary).Hash -ne (Get-FileHash -LiteralPath $backup).Hash) {
             Write-Host ("NOTE  {0}: archived copy differs from primary (primary wins; delete the archived file to re-archive)" -f $name)
         }
         return $primary
     }
-    if (Test-Path $backup) {
+    if (Test-Path -LiteralPath $backup) {
         Write-Host ("FALLB {0}: primary missing - launching archived copy" -f $name)
         return $backup
     }
@@ -132,8 +134,8 @@ function Resolve-Launcher([string]$primary) {
 }
 
 function Get-LauncherPort([string]$path) {
-    if ([string]::IsNullOrWhiteSpace($path) -or -not (Test-Path $path)) { return $null }
-    $text = Get-Content -Raw $path
+    if ([string]::IsNullOrWhiteSpace($path) -or -not (Test-Path -LiteralPath $path)) { return $null }
+    $text = Get-Content -Raw -LiteralPath $path
     if ($text -match '"--port"\s*,\s*"(\d+)"') { return [int]$Matches[1] }  # quoted args-array style
     if ($text -match '--port\s+(\d+)')         { return [int]$Matches[1] }  # single-string style
     return $null
@@ -305,8 +307,8 @@ function ConvertTo-PsLiteral([string]$s) { "'" + ($s -replace '[''\u2018\u2019\u
 
 function Add-HistoryEntry($slotObj, [int]$port, [string]$scriptPath) {
     $hist = @()
-    if (Test-Path $historyPath) {
-        try { $hist = @((Get-Content -Raw $historyPath | ConvertFrom-Json)) } catch { $hist = @() }
+    if (Test-Path -LiteralPath $historyPath) {
+        try { $hist = @((Get-Content -Raw -LiteralPath $historyPath | ConvertFrom-Json)) } catch { $hist = @() }
     }
     $entry = [pscustomobject]@{
         time   = (Get-Date -Format "yyyy-MM-dd HH:mm:ss")
@@ -314,11 +316,11 @@ function Add-HistoryEntry($slotObj, [int]$port, [string]$scriptPath) {
         slot   = $slotObj.label
         port   = $port
         script = $scriptPath
-        model  = $(try { $raw = Get-Content -Raw $scriptPath; $mm = [regex]::Match($raw, '"(?:-m|--model)",\s*"([^"]+\.gguf)"'); if (-not $mm.Success) { $mm = [regex]::Match($raw, '\$modelPath\s*=\s*"([^"]+)"') }; if ($mm.Success) { Split-Path $mm.Groups[1].Value -Leaf } else { "" } } catch { "" })
+        model  = $(try { $raw = Get-Content -Raw -LiteralPath $scriptPath; $mm = [regex]::Match($raw, '"(?:-m|--model)",\s*"([^"]+\.gguf)"'); if (-not $mm.Success) { $mm = [regex]::Match($raw, '\$modelPath\s*=\s*"([^"]+)"') }; if ($mm.Success) { Split-Path $mm.Groups[1].Value -Leaf } else { "" } } catch { "" })
     }
     $hist = @($entry) + $hist
     if ($hist.Count -gt 50) { $hist = $hist[0..49] }
-    ConvertTo-Json -InputObject @($hist) -Depth 4 | Set-Content -Path $historyPath -Encoding UTF8
+    ConvertTo-Json -InputObject @($hist) -Depth 4 | Set-Content -LiteralPath $historyPath -Encoding UTF8
 }
 
 # --- main --------------------------------------------------------
@@ -416,18 +418,18 @@ for ($i = 0; $i -lt $slots.Count; $i++) {
             ForEach-Object { if ($_.Name -match '_(\d+)\.log$') { [int]$Matches[1] } })
         $n = 1; while ($used -contains $n) { $n++ }
         $srvLog = Join-Path $logDir ("{0}_srv_{1}_{2}.log" -f $stamp, $s.id, $n)
-        Set-Content -Path $srvLog -Encoding UTF8 -Value ("=== {0} | {1} | {2} ===" -f (Get-Date -Format s), $s.label, $stem)
+        Set-Content -LiteralPath $srvLog -Encoding UTF8 -Value ("=== {0} | {1} | {2} ===" -f (Get-Date -Format s), $s.label, $stem)
         # a tensor-parallel server's cards, read before it starts (v3.91 patch8): its pool and shares as its
         # launcher names them, and every card's memory in use now. The panel reads the cards again once the
         # server serves; the difference on each card is what the server holds there. Without nvidia-smi the
         # pool and shares are still written, and the report says the cards were not measured.
         if ($s.params -and $s.params.tp -eq "on") {
-            $lt  = Get-Content -Raw $launchPath
+            $lt  = Get-Content -Raw -LiteralPath $launchPath
             $pin = if ($lt -match '\$env:(?:CUDA_VISIBLE_DEVICES|HIP_VISIBLE_DEVICES|ONEAPI_DEVICE_SELECTOR|GGML_VK_VISIBLE_DEVICES)\s*=\s*"([^"]*)"') { $Matches[1] } else { "" }
             $tsp = if ($lt -match '"--tensor-split"\s*,\s*"([^"]*)"') { $Matches[1] } elseif ($lt -match '--tensor-split\s+([0-9.,]+)') { $Matches[1] } else { "" }
             $mem = if (Get-Command nvidia-smi -ErrorAction SilentlyContinue) {
                 @(& nvidia-smi --query-gpu=uuid,memory.used --format=csv,noheader,nounits 2>$null) -join ";" } else { "" }
-            Add-Content -Path $srvLog -Encoding UTF8 -Value ("TP pool {0} | split {1} | used before {2}" -f $pin, $tsp, $mem)
+            Add-Content -LiteralPath $srvLog -Encoding UTF8 -Value ("TP pool {0} | split {1} | used before {2}" -f $pin, $tsp, $mem)
         }
         $cmd = "`$Host.UI.RawUI.WindowTitle = $(ConvertTo-PsLiteral $title); " +
        "`$sw = [IO.StreamWriter]::new($(ConvertTo-PsLiteral $srvLog), `$true, [Text.UTF8Encoding]::new(`$false)); `$sw.AutoFlush = `$true; " +
