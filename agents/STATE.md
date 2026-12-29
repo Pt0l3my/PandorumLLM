@@ -1,10 +1,10 @@
 # State
 
-Updated 2026-12-29 00:32 UTC.
+Updated 2026-12-29 00:39 UTC.
 
 ## Versions
 
-- **v4.00 Beta, the public release, is built and delivered to the owner (29 Dec), not public yet:** patches 2 to 17 of v3.99 Beta and what the release sweep found - [plans/v4.00.md](plans/v4.00.md). Waiting for him: his yes for `main` (a plugin's title in it), then his tag `v4.00-beta` and the GitHub release.
+- **v4.00 Beta is on `main` (29 Dec, commit `de7dec4`):** patches 2 to 17 of v3.99 Beta and what the release sweep found - [plans/v4.00.md](plans/v4.00.md). The tag `v4.00-beta` and the GitHub release with its zip are the owner's.
 - **llama.cpp's own page from another PC** (a user's report on v3.99 Beta, 28 Dec): mended since patch17, proven in v4.00 with a real llama-server and its real page.
 - **audio.cpp:** v0.9.9 reviewed (`488cdc6f`, 21 Dec): the panel runs it unchanged; Higgs' retry starts with it; the RAM kept on
   Windows is not fixed; v3.98 patch56's waiting items 2 and 3 can be built. Report:
