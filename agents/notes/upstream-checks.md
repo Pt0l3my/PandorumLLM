@@ -27,3 +27,5 @@ Deferred: llama.cpp as a TTS engine on the panel's TTS page (decided 2026-12-14,
 
 Last report: [the one of 25 Dec](<../reports/Upstream check - Basalt's forks on 0.11.0 and llama.cpp b13708 (2026-12-25).md>). The 28 Dec check, before v4.00 Beta, found nothing to change; it stands in the table above and in
 [plans/v4.00.md](../plans/v4.00.md). One thing to know: llama.cpp's `--moe-cache-fit` may now keep a part of its cache in RAM by itself (`--moe-cache-host-mib`), which the panel's projection does not count.
+
+**Basalt v0.12.0** (`09a63c28`, 28 Dec), looked at 29 Dec, not a full review: all 26 keys the panel writes are in its `data/flags.toml`; its server's nine Python packages are 0.11.0's (jsonschema is in the test group alone), so the environment stays. Gone: `control-vector*`, `cvec-*`, which the panel does not write. New for Gemma 4: `kv nvfp4`, and the VRAM reserve is kept while the cache grows, so a full card reaches less context than with 0.11.0. Still to be read: its converter, its page, what the allocator's fit check answers.

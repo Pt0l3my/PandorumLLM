@@ -1,10 +1,11 @@
 # State
 
-Updated 2026-12-29 00:39 UTC.
+Updated 2026-12-29 02:39 UTC.
 
 ## Versions
 
 - **v4.00 Beta is on `main` (29 Dec, commit `de7dec4`):** patches 2 to 17 of v3.99 Beta and what the release sweep found - [plans/v4.00.md](plans/v4.00.md). The tag `v4.00-beta` and the GitHub release with its zip are the owner's.
+- **Proposed, not approved (29 Dec):** for the next patch, from the owner's logs after v4.00: a card the driver has lost said in plain words, and the cards looked for again before a start; a context the card cannot reach any more, said on the server card (Basalt 0.12.0 keeps its VRAM reserve while Gemma 4's cache grows, 0.11.0 did not); a server's own memory not counted against it in the warning of its next start; a memory report that says "on the GPU" while CUDA had failed; Gemma 4's `nvfp4` cache in the KV type's tip; the Oculory notice naming an empty Model box. See `progress/2026-12.md`, 29 Dec.
 - **llama.cpp's own page from another PC** (a user's report on v3.99 Beta, 28 Dec): mended since patch17, proven in v4.00 with a real llama-server and its real page.
 - **audio.cpp:** v0.9.9 reviewed (`488cdc6f`, 21 Dec): the panel runs it unchanged; Higgs' retry starts with it; the RAM kept on
   Windows is not fixed; v3.98 patch56's waiting items 2 and 3 can be built. Report:
