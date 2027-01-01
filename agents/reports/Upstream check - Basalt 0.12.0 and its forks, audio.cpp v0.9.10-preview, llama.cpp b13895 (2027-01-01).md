@@ -12,7 +12,7 @@
 
 ## Verdict
 
-- **Everything installs and starts with patch1.** Every key the panel writes is still taken by all three Basalts, the nine packages of their environment are 0.11.0's, the lines the panel reads are printed as before, the converter needs no file the panel does not fetch.
+- **All of them run with patch1, but for the two packs of item 1 and Qwen3.6's (item 3).** Every key the panel writes is still taken by all three Basalts, the nine packages of their environment are 0.11.0's, the lines the panel reads are printed as before, the converter needs no file the panel does not fetch.
 - **Five things of Basalt 0.12.0 and one of audio.cpp do not fit the panel**, below. None was in the part of 0.12.0 read on 29 Dec.
 - **llama.cpp: nothing to change.**
 
