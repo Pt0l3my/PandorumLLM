@@ -1,10 +1,10 @@
 # Upstream check - Basalt 0.12.0 and its forks, audio.cpp v0.9.10-preview, llama.cpp b13895
 
-1 January 2027, 23:49 UTC, to 2 January. Asked for by the owner. Read from the repositories' tags and commits; nothing of them was run. Compared against v4.00 Beta patch1. GitHub's release pages could be had for audio.cpp alone; Basalt's own changelog for 0.12.0 stands in its repository.
+1 January 2027, 23:49 to 23:58 UTC. Asked for by the owner. Read from the repositories' tags and commits; nothing of them was run. Compared against v4.00 Beta patch1. GitHub's release pages could be had for audio.cpp alone; Basalt's own changelog for 0.12.0 stands in its repository.
 
 | | Checked | Before |
 |---|---|---|
-| Basalt | v0.12.0 (`09a63c28`, 28 Dec), no newer release; main to `14d8c97c` (2 Jan), 674 commits on | v0.11.0, main to `18fa5d9d`; 0.12.0 looked at in part on 29 Dec |
+| Basalt | v0.12.0 (`09a63c28`, 28 Dec), no newer release; main to `14d8c97c` (1 Jan), 674 commits on | v0.11.0, main to `18fa5d9d`; 0.12.0 looked at in part on 29 Dec |
 | Basalt-Ada | v0.12.0-ada.3 (`f0a841c9`, 31 Dec) | v0.11.0-ada.4 |
 | Basalt-Ampere | v0.12.0-ampere.4 (`223fe496`, 31 Dec) | v0.11.0-ampere.4 |
 | audio.cpp | v0.9.10-preview (`0e4a6bba`, 28 Dec), marked Latest; main to `c9cdba29` (1 Jan), 70 commits on | v0.9.9, main to `193b02f4` |
