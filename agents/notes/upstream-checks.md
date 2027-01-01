@@ -4,11 +4,11 @@ The versions last checked - the reference for the next check (routine: [WORKFLOW
 
 | Upstream | Last checked | Version read | Previous reference |
 |---|---|---|---|
-| llama.cpp | 2026-12-28 | b13760 (`5f739719`): `--moe-cache-host-mib`, `--act-type bf16`, the prompt cache saves the conversation going out - nothing to change | b13708 (25 Dec) |
-| audio.cpp | 2026-12-28 | release v0.9.9, no newer; main read to `193b02f4` (NeuTTS Mini, VoXtream3, ZONOS3-Small, MesM-TTS, MusicGen, TinyASR for a later release; RE-USE's F16 and Q8_0 and Chatterbox Turbo's F16 packages taken down - the panel offers none of them) | v0.9.9 (21 Dec) |
-| Basalt (jesdga95/basalt) | 2026-12-28 | release v0.11.0, no newer; main read to `18fa5d9d` | v0.11.0 (25 Dec) |
-| Basalt-Ada | 2026-12-28 | v0.11.0-ada.4 (27 Dec): every key the panel writes is taken, `uv.lock` unchanged | 0.11.0 (25 Dec) |
-| Basalt-Ampere | 2026-12-28 | v0.11.0-ampere.4 (27 Dec): the same; since .3 a yes or no where a value is asked for is refused - the panel writes none | 0.11.0 (25 Dec) |
+| llama.cpp | 2027-01-02 | b13895 (`af9545a5`): `--spec-type draft-dfly` for Hy4 Flash; nothing to change | b13760 (28 Dec) |
+| audio.cpp | 2027-01-02 | release v0.9.10-preview (`0e4a6bba`, 28 Dec, marked Latest); main read to `c9cdba29` | v0.9.9 (28 Dec) |
+| Basalt (jesdga95/basalt) | 2027-01-02 | release v0.12.0 (`09a63c28`) in full; main looked through to `14d8c97c` | v0.11.0 (28 Dec) |
+| Basalt-Ada | 2027-01-02 | v0.12.0-ada.3 (`f0a841c9`, 31 Dec): every key the panel writes is taken, `uv.lock` is upstream's | v0.11.0-ada.4 (28 Dec) |
+| Basalt-Ampere | 2027-01-02 | v0.12.0-ampere.4 (`223fe496`, 31 Dec): the same | v0.11.0-ampere.4 (28 Dec) |
 
 What each check covers:
 - **llama.cpp:** flags and defaults the server cards and launchers use; model support with per-model runtimes (which
@@ -25,7 +25,8 @@ What each check covers:
 
 Deferred: llama.cpp as a TTS engine on the panel's TTS page (decided 2026-12-14, revisit later).
 
-Last report: [the one of 25 Dec](<../reports/Upstream check - Basalt's forks on 0.11.0 and llama.cpp b13708 (2026-12-25).md>). The 28 Dec check, before v4.00 Beta, found nothing to change; it stands in the table above and in
-[plans/v4.00.md](../plans/v4.00.md). One thing to know: llama.cpp's `--moe-cache-fit` may now keep a part of its cache in RAM by itself (`--moe-cache-host-mib`), which the panel's projection does not count.
+Last report: [the one of 2 Jan 2027](<../reports/Upstream check - Basalt 0.12.0 and its forks, audio.cpp v0.9.10-preview, llama.cpp b13895 (2027-01-02).md>), with six things that do not fit v4.00 Beta patch1.
 
-**Basalt v0.12.0** (`09a63c28`, 28 Dec), looked at 29 Dec, not a full review: all 26 keys the panel writes are in its `data/flags.toml`; its server's nine Python packages are 0.11.0's (jsonschema is in the test group alone), so the environment stays. Gone: `control-vector*`, `cvec-*`, which the panel does not write. New for Gemma 4: `kv nvfp4`, and the VRAM reserve is kept while the cache grows, so a full card reaches less context than with 0.11.0. Read for patch1 (1 Jan): only Gemma 4 among the packs without experts holds the reserve (`gemma4/session_state.cpp` `kv_back`), the dense families still grow into it, packs with experts lend expert slots. Still to be read: its converter, its page, what the allocator's fit check answers.
+Read at every Basalt release, beside `tools/basalt-caps-scan.py`: its `docs/changelog/<version>.md` (Upgrading), `cmake/models.cmake` (`BASALT_DEPRECATED_MODELS`), the models and the doc of each key the panel writes in `data/flags.toml` (a key may take other values for a new model), `qwen4exp/serve/loan_moves.hpp` (`own_headroom`), and what each fork has of upstream's main.
+
+One thing to know: llama.cpp's `--moe-cache-fit` may keep a part of its cache in RAM by itself (`--moe-cache-host-mib`), which the panel's projection does not count.
