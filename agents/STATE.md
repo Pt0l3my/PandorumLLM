@@ -1,11 +1,12 @@
 # State
 
-Updated 2027-01-01 20:26 UTC.
+Updated 2027-01-01 23:24 UTC.
 
 ## Versions
 
 - **v4.00 Beta is on `main` (29 Dec, commit `de7dec4`):** patches 2 to 17 of v3.99 Beta and what the release sweep found - [plans/v4.00.md](plans/v4.00.md). The tag stands since 29 Dec, written `v4.00-Beta`; the update check goes by the numbers in it, so the capital does no harm.
-- **Open plan: v4.00 Beta patch1** - [plans/v4.00-patch1.md](plans/v4.00-patch1.md). Nine items, all approved (1 Jan): a slot's context said right when the slots share it, the Cache chip on a Basalt server, a card the driver has lost, how much context still fits, a server's own memory in its warning, no "on the GPU" after CUDA failed, the KV type's tip, Oculory's notice, a background refresh that leaves unchanged controls alone. Nothing built; the build waits for the owner's word. Item 4 is drawn and shown to him (1 Jan), his word on the drawing awaited.
+- **Latest built and delivered: v4.00 Beta patch1** (`v4.00-p1 Beta`, 1 Jan 21:02 - 23:24; [plans/v4.00-patch1.md](plans/v4.00-patch1.md), Build at its end) - all nine items, `fleet-panel.py` alone, for an install of v4.00 Beta. `PandorumLLM-v4_00-Beta-patch1-update.zip` `db9ca71f23a474d52dd781628e59a1946b2688ea7144c9d4b46f2718703011ca`, `fleet-panel.py` `711b09b1653839bc7b0993f2582d5597df42d872eda929731cf499ebd6e0762f`. Gated. Not on main, no tag, no public release.
+  In the public v4.00 Beta too, mended here: Cache does nothing on a Basalt server with llama.cpp's Parallel slots at 1; the provider cards read every server as one of one slot; a page's refresh writes it whole. No open plan.
 - **llama.cpp's own page from another PC** (a user's report on v3.99 Beta, 28 Dec): mended since patch17, proven in v4.00 with a real llama-server and its real page.
 - **audio.cpp:** v0.9.9 reviewed (`488cdc6f`, 21 Dec): the panel runs it unchanged; Higgs' retry starts with it; the RAM kept on
   Windows is not fixed; v3.98 patch56's waiting items 2 and 3 can be built. Report:
@@ -35,7 +36,7 @@ Updated 2027-01-01 20:26 UTC.
   new tab needs `allow-popups allow-popups-to-escape-sandbox` there; the pop-up must close on `pointerdown` (a provider's box stops `mousedown`). Drawn. Read in the mods' repositories (23:04): eight plugins name their entries in a file of their own, under `variants` - `external/<id>/settings/<Name>.yaml`, or
   `config/plugins/<Name>/manifest.yaml` for SeverActions and Familiarity - and every name found matches the panel's table.
 - **The owner's rule (22 Dec 01:56):** whatever users set in the released version, the new panel turns it into what it needs by itself when they update.
-- **Latest built and delivered:** v3.99 Beta patch17 (`v3.99-p17 Beta`, 28 Dec 09:50 - 12:12; [plans/v3.99-patch17.md](plans/v3.99-patch17.md), Build at its end) - all eight items, `fleet-panel.py` alone, for installs of patch6 to patch16.
+- **Built before v4.00:** v3.99 Beta patch17 (`v3.99-p17 Beta`, 28 Dec 09:50 - 12:12; [plans/v3.99-patch17.md](plans/v3.99-patch17.md), Build at its end) - all eight items, `fleet-panel.py` alone, for installs of patch6 to patch16.
   `PandorumLLM-v3_99-Beta-patch17-update.zip` `c69946bae8f94181504b2016a9982273f691d84afa94f1d255375c470a17e943`, `fleet-panel.py` `ec048e71529bffda49b7cf801a3c1fc5335e91dd1aa5b37275a8cced3a2629d9`. Gated. Not on main, no tag, no public release.
   **In the public v3.99 Beta too, mended here:** half a second lost after every line of Higgs TTS 3 with audio.cpp v0.9.9; an install without a server card that writes its config without a pause; llama.cpp's own page blank from another PC (a user's report, 28 Dec; the way round is at the end of patch17's plan).
   Waits for his test: Oculory's names on Dialogue and on 1301, its row set in SkyrimNet, llama.cpp's chat page from the other PC, a page named under Web pages allowed, a line that runs past its end, Save's Cancel, the sessions' list.
