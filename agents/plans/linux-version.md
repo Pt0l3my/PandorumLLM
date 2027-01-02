@@ -2,7 +2,7 @@
 
 Opened 2 Jan 2027. One file for both systems (the owner, 01:56): "unified version sound better option, we just gotta make sure that the windows version does not suffer". The go (04:35): "okay go ahead with linux support implementation, take your time and make sure you thoroughly checks everything and have a sophisticated plan for the implementation in phases." The count behind it: the [report of 2 Jan](<../reports/Linux version - size, and one file or two (2027-01-02).md>).
 
-**Where it stands:** phases 1 and 2 are built: v4.00 Beta patch3 (2 Jan, 04:35 - 06:40) and [patch4](v4.00-patch4.md) (2 Jan, 07:14 - 09:35), the second on his "yes please" of 07:14. Phase 3 waits until he has used patch4 on Windows, and for his word.
+**Where it stands:** phases 1, 2 and 3 are built: v4.00 Beta patch3 (2 Jan, 04:35 - 06:40), [patch4](v4.00-patch4.md) (07:14 - 09:35) and [patch6](v4.00-patch6.md) (11:12 - 12:45), the third on his "carry on with Linux implementation" of 10:03. Next: phase 4, the words, and what phase 3 left: the Converter's own Python (waits for his answer on PyTorch's server) and the lip-sync server's runtime.
 
 ## How Windows is kept as it is
 
@@ -132,3 +132,11 @@ vLLM. SkyrimNet, the game and the BFA bridge stay on Windows; a Linux AI PC besi
 - **Left for phase 3:** installing the engines; until then a build put into its folder by hand runs. The lip-sync server's ONNX Runtime.
 - **Left for phase 4:** the Launcher Creator shows its templates in PowerShell's form and writes a `.sh` from them. The table of Linux' own sentences (`LX_WORDS`) has its first seven, those of the launchers.
 - The places that still ask for something only Windows has: 143 in 75 functions, from 159 in 92. Most of them are PowerShell 7's own install, the engines' installers and Windows' libraries behind a question of which system it is.
+
+## Build - phase 3 (v4.00 Beta patch6)
+
+2 January 2027, 11:12 to 12:45. What was read from the releases, how each part was built and tried: [the plan of patch6](v4.00-patch6.md).
+
+- 3.1 to 3.3, 3.5 to 3.7 are in. Of 3.4 Basalt's and the verifier's Pythons; the Converter's is left: PyPI has PyTorch for Linux with CUDA alone (2.9 GiB), the small one is on PyTorch's own server.
+- 3.6: the releases' sha256 is what the panel checks, on both systems; nothing else was needed.
+- **Left from phase 2:** the lip-sync server's runtime on Linux.
