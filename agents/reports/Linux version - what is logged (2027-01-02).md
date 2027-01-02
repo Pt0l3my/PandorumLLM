@@ -12,9 +12,10 @@ Read in v4.00 Beta patch3's code: every file the panel writes, and every functio
 | `dashboard.log`, `thinking.log`, `vision.log`, `payloads.jsonl`, `live.jsonl` | The same: the proxy's own |
 | `audio.log`, `tts-identity.log`, `ttscal.log`, `repeats.jsonl`, `targets-*.jsonl`, `actions.jsonl` and its report, `scene.jsonl`, `mind.jsonl`, `ptipme.log` | The same |
 | `hub.log`, `basalt-convert.log`, `launcher-sweep` | The same code. First tried with phase 3 |
-| `servers.log`, `fleet.log`, a server's own `srv_..._N.log`, the start history | Phase 2, in the same files and with the same words |
-| `allocator.log` | Phase 2. What a server holds of its card comes from NVIDIA's library since patch3 |
-| `tts-server.log`, `song-server.log`, a side server's, `lipsync.log` | Phase 2 |
+| `servers.log`, `fleet.log`, a server's own `srv_..._N.log`, the start history | patch4, in the same files and with the same words. A server's end is written there also where the user's launcher does not say it |
+| `allocator.log` | patch4, written at each start. Its figures need a card: first seen by users. What a server holds of it comes from NVIDIA's library since patch3 |
+| `tts-server.log`, `song-server.log`, a side server's | patch4 |
+| `lipsync.log` | patch4; its server needs the ONNX Runtime, which phase 3 brings |
 | Self-test, debug report, Diagnose | The same, with Linux' own rows |
 
 ## What Windows is asked for, and where Linux has it
@@ -30,8 +31,8 @@ Read in v4.00 Beta patch3's code: every file the panel writes, and every functio
 | A model file still being copied | A lock on the file | Who has it open to write | patch3 |
 | How fine the system's clock is | Before and after | Once | patch3 |
 | Panel's RAM after the start | Before and after | Before and after | patch3 |
-| Memory of the lip-sync server by kind | Windows' memory map | `/proc/<pid>/smaps` | Phase 2 |
-| A library that is missing | Read out of the program | The loader's own line, in the server's log | Phase 2 |
+| Memory of the lip-sync server by kind | Windows' memory map | `/proc/self/smaps`, what stands in RAM | patch4 |
+| A library that is missing | Read out of the program | Read out of the library before the start; the loader's own line after a failed one | patch4 |
 | The Converter's facts of the PC (RAM's and CPU's speed, the drive) | PowerShell | `/sys`, `/proc` | Phase 3 |
 | Versions of an engine's libraries | In the files | In their names | Phase 3 |
 | A new model file, seen at once | Windows' folder watch | `inotify` | Phase 4; until then seen when a menu or page opens |
@@ -52,11 +53,11 @@ Written to `panel.log` at every start, and in the debug report:
 - RAM, swap, how memory is granted, and how many programs the kernel has ended for want of it since the panel started.
 - Limits: open files, locked memory.
 - What the panel's folder, the Models Folder and the logs stand on: the file system and the kind of disk.
-- In the report only: a running firewall, SELinux.
+- In the report only: a running firewall, SELinux, and since patch4 for each installed engine the libraries that the system does not find.
 
 **Beside a fault:** when a server ends by itself or a card is lost, the kernel's own lines about the card's driver (`NVRM: Xid ...`), memory that ran out and programs that crashed are written to `panel.log`, each once. Where the user may not read that log, the self-test and the report say which group allows it.
 
-**The self-test** tries on the tester's PC what was built here: who holds a port, whether what the panel started ends with it, NVIDIA's library, the kernel's log.
+**The self-test** tries on the tester's PC what was built here: who holds a port, whether what the panel started ends with it, NVIDIA's library, the kernel's log; since patch4 a launcher that is written and handed to bash, and the engines' libraries.
 
 ## Kept out
 
