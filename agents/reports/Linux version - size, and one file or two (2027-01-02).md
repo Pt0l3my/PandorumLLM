@@ -1,14 +1,24 @@
 # Linux version - size, and one file or two
 
-2 January 2027. The owner, 00:51: "how much would it cost to build linux version? should it be separate or unified with system detection? if we choose separate, we will end up updating two versions." Counted in v4.00 Beta patch1's code; nothing decided, nothing planned.
+2 January 2027. The owner, 00:51: "how much would it cost to build linux version? should it be separate or unified with system detection? if we choose separate, we will end up updating two versions." Counted in v4.00 Beta patch1's code.
+
+**Decided (01:56): one file.** "unified version sound better option, we just gotta make sure that the windows version does not suffer". When, and the plan, are open.
 
 ## One file
 
 - **Recommended: unified, with the system detected at the start.** About 80 of the panel's 3,560 functions call something of Windows' with no other way beside it (2,800 of 76,000 lines of Python). 101 functions ask for the system already. A second file would repeat the rest at every patch.
 - **The checks run on Linux already:** the gate, the page tests and the scratch panel. Linux could be tried here with a real llama.cpp on the CPU, which Windows cannot.
 - **How:** one layer for what differs (processes, ports, memory, windows, folders, file names of the engines), not a question in each function. It is moved first with nothing changed on Windows, as a step of its own.
-- **Price of one file:** a change for Linux can break Windows, and Windows cannot be run here. So each of these patches needs a try on the owner's PC.
+- **Price of one file:** a change for Linux can break Windows, and Windows cannot be run here. How that is kept in check stands below.
 - One release for both, with a start script for Linux beside the launcher.
+
+## How Windows is kept as it is
+
+1. **Nothing of Windows' is rewritten for Linux.** The system is asked once, at the start. What Windows does today stays as written; Linux gets its own beside it. A check of the gate: no Windows way calls a Linux one.
+2. **The same out before and after.** For a set of made-up setups, everything the panel writes and starts on Windows is kept from the version before: launchers, config files, command lines. A patch of the Linux work passes only if it is the same to the byte. Seven places of the gate stand in for Windows today; this makes it all of them.
+3. **Run on a real Windows at every patch.** GitHub lends a Windows machine, free for a public repository: the panel starts, its self-test and the gate run, a small llama.cpp server on the CPU is started by its launcher and stopped. It is of use without Linux too: nothing has run on Windows before the owner's PC so far. On the notes branch, not on `main`; its log is public, so made-up setups alone. It has no graphics card.
+4. **The groundwork alone first,** as a patch the owner plays with before a line of Linux follows. Cards, Windows' memory counters and a game beside it can only be seen on his PC.
+5. **Start time and memory** of the panel on Windows, measured before and after; no more than now.
 
 ## What is to be built
 
