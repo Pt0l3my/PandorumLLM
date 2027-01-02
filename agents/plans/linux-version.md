@@ -128,7 +128,7 @@ vLLM. SkyrimNet, the game and the BFA bridge stay on Windows; a Linux AI PC besi
 
 2 January 2027, 07:14 to 09:35. How each part was built, and how it was tried: [the plan of patch4](v4.00-patch4.md).
 
-- 2.1 to 2.5 and 2.7 to 2.9 are in. 2.6 needed nothing new: the check of a server's memory against what it asked for reads NVIDIA's library since patch3, and a library of CUDA's that is missing is said before the start.
+- 2.1 to 2.5 and 2.7 to 2.9 are in. Of 2.4 the smaller half: the Terminal button says that the server's output is on Server Terminal, it does not open it yet. 2.6 needed nothing new: the check of a server's memory against what it asked for reads NVIDIA's library since patch3, and a library of CUDA's that is missing is said before the start.
 - **Left for phase 3:** installing the engines; until then a build put into its folder by hand runs. The lip-sync server's ONNX Runtime.
 - **Left for phase 4:** the Launcher Creator shows its templates in PowerShell's form and writes a `.sh` from them. The table of Linux' own sentences (`LX_WORDS`) has its first seven, those of the launchers.
 - The places that still ask for something only Windows has: 143 in 75 functions, from 159 in 92. Most of them are PowerShell 7's own install, the engines' installers and Windows' libraries behind a question of which system it is.

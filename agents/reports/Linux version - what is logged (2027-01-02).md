@@ -65,4 +65,4 @@ No name of the user, of the PC or of a folder: the masks read Linux' paths now, 
 
 ## Found beside it, on Windows
 
-The debug report's line "running file" holds the panel's whole path. Where the panel is installed below the user's folder, that holds the user's name. On Linux it is masked since patch3. Windows is not touched in this patch; proposed as an item for a next one.
+The debug report's line "running file" holds the panel's whole path. Where the panel is installed below the user's folder, that holds the user's name. On Linux it is masked since patch3. On Windows it is masked since patch4.
