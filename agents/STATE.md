@@ -1,11 +1,11 @@
 # State
 
-Updated 2027-01-02 18:50 UTC.
+Updated 2027-01-02 18:46 UTC.
 
 ## Versions
 
 - **v4.00 Beta is on `main` (29 Dec, commit `de7dec4`):** patches 2 to 17 of v3.99 Beta and what the release sweep found - [plans/v4.00.md](plans/v4.00.md). The tag stands since 29 Dec, written `v4.00-Beta`; the update check goes by the numbers in it, so the capital does no harm.
-- **Latest built and delivered: v4.00 Beta patch9** (`v4.00-p9 Beta`, 2 Jan 17:06 - 18:46; [plans/v4.00-patch9.md](plans/v4.00-patch9.md), Build at its end) - phase 5 of the Linux version: AMD's and Intel's cards, `StartPandorumLLM.sh`, the READMEs. Windows runs the same program as in patch8. **Full pack.** `PandorumLLM-v4_00-Beta-patch9.zip` `be8b4d57d883a0f26639e71c041fb038fa6aef3d6e19fc7e251e652c3bfb74f1`.
+- **Latest built and delivered: v4.00 Beta patch9** (`v4.00-p9 Beta`, 2 Jan 17:06 - 18:43; [plans/v4.00-patch9.md](plans/v4.00-patch9.md), Build at its end) - phase 5 of the Linux version: AMD's and Intel's cards, `StartPandorumLLM.sh`, the READMEs. Windows runs the same program as in patch8. **Full pack.** `PandorumLLM-v4_00-Beta-patch9.zip` `be8b4d57d883a0f26639e71c041fb038fa6aef3d6e19fc7e251e652c3bfb74f1`.
   All five phases of the Linux version are built. Left: the lip-sync server there, the Converter's own Python (his answer on PyTorch's server), llama.cpp's KV folder. Not on main, no tag, no public release: his word.
 - **Built before it: v4.00 Beta patch8** (`v4.00-p8 Beta`, 2 Jan 15:33 - 17:06; [plans/v4.00-patch8.md](plans/v4.00-patch8.md), Build at its end) - phase 4 of the Linux version: its words, the Terminal window, new models seen at once. Windows runs the same program as in patch7. `fleet-panel.py` alone. `PandorumLLM-v4_00-Beta-patch8-update.zip` `8ccea10deb34154d6fe5513a9b517231cabe92a9703275df8b4ac0620f979fa8`.
   His first session with it on Windows (2 Jan 17:09 - 17:37): "patch 8 seems okay", and the logs agree.
