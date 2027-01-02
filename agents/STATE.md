@@ -1,12 +1,12 @@
 # State
 
-Updated 2027-01-02 06:40 UTC.
+Updated 2027-01-02 07:06 UTC.
 
 ## Versions
 
 - **v4.00 Beta is on `main` (29 Dec, commit `de7dec4`):** patches 2 to 17 of v3.99 Beta and what the release sweep found - [plans/v4.00.md](plans/v4.00.md). The tag stands since 29 Dec, written `v4.00-Beta`; the update check goes by the numbers in it, so the capital does no harm.
 - **Latest built and delivered: v4.00 Beta patch3** (`v4.00-p3 Beta`, 2 Jan 04:35 - 06:40; [plans/linux-version.md](plans/linux-version.md), Build at its end) - phase 1 of the Linux version: the panel itself at home on Linux, no server yet. `fleet-panel.py` alone, for an install of v4.00 Beta, patch1 or patch2. `PandorumLLM-v4_00-Beta-patch3-update.zip` `52db835cc2b6ae3c091f85e4070b84a0c3f718355629386734aecc68fe3536e8`, `fleet-panel.py` `bbe436ddabf3a175edfbc6ec5c5876e1370ac1350ae15f2dc3258d611190f195`.
-  Windows runs the same program as in patch2, compared function by function (`gate-tools/win-same.py`). Waits for his play on Windows; phase 2 (servers on Linux) after it, on his word.
+  Windows runs the same program as in patch2, compared function by function (`gate-tools/win-same.py`). His first session with it (2 Jan 06:50, straight from the public v4.00 Beta): "it seems okay so far", and the logs say the same. Offered, not yet items: an earlier run's llama.cpp error shown as new, slow state reads in the first two minutes, the debug report's "running file" line. Phase 2 (servers on Linux) waits for his word.
 - **Built before it: v4.00 Beta patch2** (`v4.00-p2 Beta`, 2 Jan 02:04 - 03:36; [plans/v4.00-patch2.md](plans/v4.00-patch2.md), Build at its end) - all eight items, `fleet-panel.py` alone, for an install of v4.00 Beta or patch1. `PandorumLLM-v4_00-Beta-patch2-update.zip` `be07ce27b0f33e4285be2eef9a0c40bc52141f69e02aac4395e6c9c646f00ff5`, `fleet-panel.py` `69b696e1e50c8df0cce147faacbda9d02305eef7e38db7d57cf8245cef621e76`. Gated. Not on main, no tag, no public release.
   Waits for his test: Mistral 5 Nano or Muse Glimmer 1.5 with the KV cache in RAM on Basalt 0.12.0; the line of a Qwen4 start that names the VRAM reserve; NeuTTS Mini 1.
 - **Built before it: v4.00 Beta patch1** (`v4.00-p1 Beta`, 1 Jan 21:02 - 23:24; [plans/v4.00-patch1.md](plans/v4.00-patch1.md), Build at its end) - all nine items, `fleet-panel.py` alone, for an install of v4.00 Beta. `PandorumLLM-v4_00-Beta-patch1-update.zip` `db9ca71f23a474d52dd781628e59a1946b2688ea7144c9d4b46f2718703011ca`, `fleet-panel.py` `711b09b1653839bc7b0993f2582d5597df42d872eda929731cf499ebd6e0762f`. Gated. Not on main, no tag, no public release.
