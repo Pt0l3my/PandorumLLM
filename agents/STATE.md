@@ -1,6 +1,6 @@
 # State
 
-Updated 2027-01-02 07:06 UTC.
+Updated 2027-01-02 07:45 UTC.
 
 ## Versions
 
@@ -11,6 +11,7 @@ Updated 2027-01-02 07:06 UTC.
   Waits for his test: Mistral 5 Nano or Muse Glimmer 1.5 with the KV cache in RAM on Basalt 0.12.0; the line of a Qwen4 start that names the VRAM reserve; NeuTTS Mini 1.
 - **Built before it: v4.00 Beta patch1** (`v4.00-p1 Beta`, 1 Jan 21:02 - 23:24; [plans/v4.00-patch1.md](plans/v4.00-patch1.md), Build at its end) - all nine items, `fleet-panel.py` alone, for an install of v4.00 Beta. `PandorumLLM-v4_00-Beta-patch1-update.zip` `db9ca71f23a474d52dd781628e59a1946b2688ea7144c9d4b46f2718703011ca`, `fleet-panel.py` `711b09b1653839bc7b0993f2582d5597df42d872eda929731cf499ebd6e0762f`. Gated. Not on main, no tag, no public release.
   In the public v4.00 Beta too, mended here: Cache does nothing on a Basalt server with llama.cpp's Parallel slots at 1; the provider cards read every server as one of one slot; a page's refresh writes it whole. 
+- **In the build since 2 Jan 07:14: v4.00 Beta patch4** ([plans/v4.00-patch4.md](plans/v4.00-patch4.md)) - three items from his first patch3 session, and phase 2 of the Linux version: servers started and stopped there, the launcher a `.sh`, the fleet's launcher in the panel itself. The code stands and was tried with a real llama.cpp; the gate's section, the documents and the whole gate are next.
 - **Open plan: the Linux version** ([plans/linux-version.md](plans/linux-version.md)) - one file, five phases, the first built. His go: 2 Jan 04:35. What is logged on Linux and what a tester's PC reports: `reports/Linux version - what is logged (2027-01-02).md` (his word of 05:08). He tests Windows, Linux is tested here and by users.
 - **Upstream checked 1 Jan 2027:** Basalt 0.12.0 with its forks, audio.cpp v0.9.10-preview, llama.cpp b13895 (`reports/Upstream check - Basalt 0.12.0 and its forks, audio.cpp v0.9.10-preview, llama.cpp b13895 (2027-01-01).md`). All of them run with patch1; the six things that did not fit are in patch2. Basalt-Ada v0.12.0-ada.4 (2 Jan) read at the build: nothing to change.
 - **llama.cpp's own page from another PC** (a user's report on v3.99 Beta, 28 Dec): mended since patch17, proven in v4.00 with a real llama-server and its real page.

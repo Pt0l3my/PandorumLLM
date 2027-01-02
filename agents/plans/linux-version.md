@@ -2,7 +2,7 @@
 
 Opened 2 Jan 2027. One file for both systems (the owner, 01:56): "unified version sound better option, we just gotta make sure that the windows version does not suffer". The go (04:35): "okay go ahead with linux support implementation, take your time and make sure you thoroughly checks everything and have a sophisticated plan for the implementation in phases." The count behind it: the [report of 2 Jan](<../reports/Linux version - size, and one file or two (2027-01-02).md>).
 
-**Where it stands:** phase 1 is built and delivered as v4.00 Beta patch3 (2 Jan, 04:35 - 06:40; Build at the end). Phase 2 waits until he has used it on Windows, and for his word.
+**Where it stands:** phase 1 is v4.00 Beta patch3 (2 Jan, 04:35 - 06:40). He used it on Windows (07:04: "it seems okay so far") and answered "yes please" to phase 2 at 07:14: it is in the build of [patch4](v4.00-patch4.md).
 
 ## How Windows is kept as it is
 
