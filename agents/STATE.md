@@ -1,12 +1,14 @@
 # State
 
-Updated 2027-01-02 15:33 UTC.
+Updated 2027-01-02 17:10 UTC.
 
 ## Versions
 
 - **v4.00 Beta is on `main` (29 Dec, commit `de7dec4`):** patches 2 to 17 of v3.99 Beta and what the release sweep found - [plans/v4.00.md](plans/v4.00.md). The tag stands since 29 Dec, written `v4.00-Beta`; the update check goes by the numbers in it, so the capital does no harm.
-- **Latest built and delivered: v4.00 Beta patch7** (`v4.00-p7 Beta`, 2 Jan 13:51 - 15:32; [plans/v4.00-patch7.md](plans/v4.00-patch7.md), Build at its end) - every reply that stood plain in Live View has a coloured layout: JSON of any provider by its fields, all of Oculory's answers. `fleet-panel.py` alone. `PandorumLLM-v4_00-Beta-patch7-update.zip` `1f92bc215fc3959ba086c9928300601e85df70af738b040058abf47b4fbe549c`.
-  Waits for his test. Next, on his word of 13:51: phase 4 of the Linux version, as patch8.
+- **Latest built and delivered: v4.00 Beta patch8** (`v4.00-p8 Beta`, 2 Jan 15:33 - 17:06; [plans/v4.00-patch8.md](plans/v4.00-patch8.md), Build at its end) - phase 4 of the Linux version: its words, the Terminal window, new models seen at once. Windows runs the same program as in patch7. `fleet-panel.py` alone. `PandorumLLM-v4_00-Beta-patch8-update.zip` `8ccea10deb34154d6fe5513a9b517231cabe92a9703275df8b4ac0620f979fa8`.
+  In work: phase 5, as patch9 ([plans/v4.00-patch9.md](plans/v4.00-patch9.md)).
+- **Built before it: v4.00 Beta patch7** (`v4.00-p7 Beta`, 2 Jan 13:51 - 15:32; [plans/v4.00-patch7.md](plans/v4.00-patch7.md), Build at its end) - every reply that stood plain in Live View has a coloured layout: JSON of any provider by its fields, all of Oculory's answers. `fleet-panel.py` alone. `PandorumLLM-v4_00-Beta-patch7-update.zip` `1f92bc215fc3959ba086c9928300601e85df70af738b040058abf47b4fbe549c`.
+  Waits for his test.
 - **Built before it: v4.00 Beta patch6** (`v4.00-p6 Beta`, 2 Jan 11:12 - 12:45; [plans/v4.00-patch6.md](plans/v4.00-patch6.md), Build at its end) - phase 3 of the Linux version: the engines, Basalt and its Python installed and updated on Linux. Windows runs the same program as in patch5. `fleet-panel.py` alone. `PandorumLLM-v4_00-Beta-patch6-update.zip` `9fec6e4616be1629c4c3c43f602916a3ea972721741b37350fd6349b80955c1a`.
   His first session with it on Windows (2 Jan 12:52): "it seems fine", and the logs agree. Waits for his answer: may the panel fetch PyTorch for the CPU from `download.pytorch.org` for the Converter's Python on Linux. Next: phase 4, on his word.
 - **Built before it: v4.00 Beta patch5** (`v4.00-p5 Beta`, 2 Jan 10:03 - 11:11; [plans/v4.00-patch5.md](plans/v4.00-patch5.md), Build at its end) - eight items from two sessions of his. `fleet-panel.py` alone, for an install of v4.00 Beta or any patch of it. `PandorumLLM-v4_00-Beta-patch5-update.zip` `b79cbd65ec2f5f72f11d7d45ef6713a5487a92f67ce78cc7167c0fdc4608ea5b`, `fleet-panel.py` `3e180bededbe9742eb3673913dbca6b428c0892c73143b52b230ab1431a23e5d`. Waits for his test on Windows.
