@@ -2,7 +2,7 @@
 
 Opened 2 Jan 2027. One file for both systems (the owner, 01:56): "unified version sound better option, we just gotta make sure that the windows version does not suffer". The go (04:35): "okay go ahead with linux support implementation, take your time and make sure you thoroughly checks everything and have a sophisticated plan for the implementation in phases." The count behind it: the [report of 2 Jan](<../reports/Linux version - size, and one file or two (2027-01-02).md>).
 
-**Where it stands:** phases 1 to 4 are built: v4.00 Beta patch3 (2 Jan, 04:35 - 06:40), [patch4](v4.00-patch4.md) (07:14 - 09:35) and [patch6](v4.00-patch6.md) (11:12 - 12:45), the third on his "carry on with Linux implementation" of 10:03, and [patch8](v4.00-patch8.md) (15:33 - 17:06) on his "then carry on with Linux phases" of 13:51. In work: phase 5, as [patch9](v4.00-patch9.md). Left of phase 3: the Converter's own Python (waits for his answer on PyTorch's server) and the lip-sync server's runtime.
+**Where it stands:** all five phases are built: v4.00 Beta patch3 (2 Jan, 04:35 - 06:40), [patch4](v4.00-patch4.md) (07:14 - 09:35) and [patch6](v4.00-patch6.md) (11:12 - 12:45), the third on his "carry on with Linux implementation" of 10:03, and [patch8](v4.00-patch8.md) (15:33 - 17:06) on his "then carry on with Linux phases" of 13:51. Phase 5 is [patch9](v4.00-patch9.md) (17:06 - 18:46). Left of phases 2 and 3: the Converter's own Python (waits for his answer on PyTorch's server) and the lip-sync server's runtime.
 
 ## How Windows is kept as it is
 
@@ -144,3 +144,16 @@ vLLM. SkyrimNet, the game and the BFA bridge stay on Windows; a Linux AI PC besi
 ## Build - phase 4 (v4.00 Beta patch8)
 
 2 January 2027, 15:33 to 17:06: [the plan of patch8](v4.00-patch8.md). Everything of phase 4 is in, and what phase 2 had left of the Terminal button. The README comes with phase 5.
+
+## Build - phase 5 (v4.00 Beta patch9)
+
+2 January 2027, 17:06 to 18:46: [the plan of patch9](v4.00-patch9.md). AMD's and Intel's cards, the start script, the READMEs with what to try first.
+
+- **In place of 1.10:** giving free memory back did not reach what a start leaves (343 MB before, 334 after): Python keeps what it parsed of the file it was started with. The panel goes on from its compiled copy now, at 70 MB.
+
+**What is left of the Linux version:**
+
+- The lip-sync server. It runs on ONNX Runtime, which has a release for Linux; on Windows it uses DirectML, which Linux has not.
+- The Converter's own Python: waits for his answer on PyTorch's server.
+- llama.cpp's KV folder (`--kv-offload-dir`).
+- What users see on real cards.

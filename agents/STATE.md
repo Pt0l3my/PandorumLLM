@@ -1,12 +1,14 @@
 # State
 
-Updated 2027-01-02 17:10 UTC.
+Updated 2027-01-02 18:50 UTC.
 
 ## Versions
 
 - **v4.00 Beta is on `main` (29 Dec, commit `de7dec4`):** patches 2 to 17 of v3.99 Beta and what the release sweep found - [plans/v4.00.md](plans/v4.00.md). The tag stands since 29 Dec, written `v4.00-Beta`; the update check goes by the numbers in it, so the capital does no harm.
-- **Latest built and delivered: v4.00 Beta patch8** (`v4.00-p8 Beta`, 2 Jan 15:33 - 17:06; [plans/v4.00-patch8.md](plans/v4.00-patch8.md), Build at its end) - phase 4 of the Linux version: its words, the Terminal window, new models seen at once. Windows runs the same program as in patch7. `fleet-panel.py` alone. `PandorumLLM-v4_00-Beta-patch8-update.zip` `8ccea10deb34154d6fe5513a9b517231cabe92a9703275df8b4ac0620f979fa8`.
-  In work: phase 5, as patch9 ([plans/v4.00-patch9.md](plans/v4.00-patch9.md)).
+- **Latest built and delivered: v4.00 Beta patch9** (`v4.00-p9 Beta`, 2 Jan 17:06 - 18:46; [plans/v4.00-patch9.md](plans/v4.00-patch9.md), Build at its end) - phase 5 of the Linux version: AMD's and Intel's cards, `StartPandorumLLM.sh`, the READMEs. Windows runs the same program as in patch8. **Full pack.** `PandorumLLM-v4_00-Beta-patch9.zip` `be8b4d57d883a0f26639e71c041fb038fa6aef3d6e19fc7e251e652c3bfb74f1`.
+  All five phases of the Linux version are built. Left: the lip-sync server there, the Converter's own Python (his answer on PyTorch's server), llama.cpp's KV folder. Not on main, no tag, no public release: his word.
+- **Built before it: v4.00 Beta patch8** (`v4.00-p8 Beta`, 2 Jan 15:33 - 17:06; [plans/v4.00-patch8.md](plans/v4.00-patch8.md), Build at its end) - phase 4 of the Linux version: its words, the Terminal window, new models seen at once. Windows runs the same program as in patch7. `fleet-panel.py` alone. `PandorumLLM-v4_00-Beta-patch8-update.zip` `8ccea10deb34154d6fe5513a9b517231cabe92a9703275df8b4ac0620f979fa8`.
+  His first session with it on Windows (2 Jan 17:09 - 17:37): "patch 8 seems okay", and the logs agree.
 - **Built before it: v4.00 Beta patch7** (`v4.00-p7 Beta`, 2 Jan 13:51 - 15:32; [plans/v4.00-patch7.md](plans/v4.00-patch7.md), Build at its end) - every reply that stood plain in Live View has a coloured layout: JSON of any provider by its fields, all of Oculory's answers. `fleet-panel.py` alone. `PandorumLLM-v4_00-Beta-patch7-update.zip` `1f92bc215fc3959ba086c9928300601e85df70af738b040058abf47b4fbe549c`.
   Waits for his test.
 - **Built before it: v4.00 Beta patch6** (`v4.00-p6 Beta`, 2 Jan 11:12 - 12:45; [plans/v4.00-patch6.md](plans/v4.00-patch6.md), Build at its end) - phase 3 of the Linux version: the engines, Basalt and its Python installed and updated on Linux. Windows runs the same program as in patch5. `fleet-panel.py` alone. `PandorumLLM-v4_00-Beta-patch6-update.zip` `9fec6e4616be1629c4c3c43f602916a3ea972721741b37350fd6349b80955c1a`.
