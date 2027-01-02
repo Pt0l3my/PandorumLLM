@@ -16,7 +16,7 @@
 
 1. **Nothing of Windows' is rewritten for Linux.** The system is asked once, at the start. What Windows does today stays as written; Linux gets its own beside it. A check of the gate: no Windows way calls a Linux one.
 2. **The same out before and after.** For a set of made-up setups, everything the panel writes and starts on Windows is kept from the version before: launchers, config files, command lines. A patch of the Linux work passes only if it is the same to the byte. Seven places of the gate stand in for Windows today; this makes it all of them.
-3. **Run on a real Windows at every patch.** GitHub lends a Windows machine, free for a public repository: the panel starts, its self-test and the gate run, a small llama.cpp server on the CPU is started by its launcher and stopped. It is of use without Linux too: nothing has run on Windows before the owner's PC so far. On the notes branch, not on `main`; its log is public, so made-up setups alone. It has no graphics card.
+3. **Who tests what** (the owner, 02:01): Windows he tests himself, as before. Linux is tested here by Claude, which works on Linux, and then by the users' feedback; he does not test it. A run on GitHub's Windows machine was offered and is not wanted. No log of his PC or of a user's is ever uploaded.
 4. **The groundwork alone first,** as a patch the owner plays with before a line of Linux follows. Cards, Windows' memory counters and a game beside it can only be seen on his PC.
 5. **Start time and memory** of the panel on Windows, measured before and after; no more than now.
 
@@ -28,7 +28,7 @@
 4. **The words:** 461 lines name Windows, in guides, tips and errors. The Permission Tree.
 5. **Other cards** (AMD, Intel) and a public release.
 
-About five patches. Patches of the last weeks took 1 to 4 hours each to build, so 10 to 20 hours of Claude's work, without the tries on a real Linux PC with a card.
+About five patches. Patches of the last weeks took 1 to 4 hours each to build, so 10 to 20 hours of Claude's work. There is no graphics card here: servers on a card under Linux are first seen by users.
 
 ## The engines on Linux
 

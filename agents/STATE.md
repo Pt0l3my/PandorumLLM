@@ -1,6 +1,6 @@
 # State
 
-Updated 2027-01-02 01:57 UTC.
+Updated 2027-01-02 02:01 UTC.
 
 ## Versions
 
@@ -8,7 +8,7 @@ Updated 2027-01-02 01:57 UTC.
 - **Latest built and delivered: v4.00 Beta patch1** (`v4.00-p1 Beta`, 1 Jan 21:02 - 23:24; [plans/v4.00-patch1.md](plans/v4.00-patch1.md), Build at its end) - all nine items, `fleet-panel.py` alone, for an install of v4.00 Beta. `PandorumLLM-v4_00-Beta-patch1-update.zip` `db9ca71f23a474d52dd781628e59a1946b2688ea7144c9d4b46f2718703011ca`, `fleet-panel.py` `711b09b1653839bc7b0993f2582d5597df42d872eda929731cf499ebd6e0762f`. Gated. Not on main, no tag, no public release.
   In the public v4.00 Beta too, mended here: Cache does nothing on a Basalt server with llama.cpp's Parallel slots at 1; the provider cards read every server as one of one slot; a page's refresh writes it whole. 
 - **Open plan: v4.00 Beta patch2** ([plans/v4.00-patch2.md](plans/v4.00-patch2.md)) - eight items, all approved 2 Jan 00:20: six of the upstream check, and two additions, the KV cache of Mistral 5 Nano and Muse Glimmer 1.5 in RAM (its drawing approved 2 Jan 00:42) and NeuTTS Mini 1 as a voice. Nothing built.
-- **Linux version:** one file with the system detected, decided 2 Jan 01:56, with Windows kept as it is; about five patches, no plan opened yet (`reports/Linux version - size, and one file or two (2027-01-02).md`).
+- **Linux version:** one file with the system detected, decided 2 Jan 01:56, with Windows kept as it is; he tests Windows, Linux is tested here and by users; about five patches, no plan opened yet (`reports/Linux version - size, and one file or two (2027-01-02).md`).
 - **Upstream checked 1 Jan 2027:** Basalt 0.12.0 with its forks, audio.cpp v0.9.10-preview, llama.cpp b13895 (`reports/Upstream check - Basalt 0.12.0 and its forks, audio.cpp v0.9.10-preview, llama.cpp b13895 (2027-01-01).md`). All of them run with patch1; six things do not fit and are patch2's items 1 to 6.
 - **llama.cpp's own page from another PC** (a user's report on v3.99 Beta, 28 Dec): mended since patch17, proven in v4.00 with a real llama-server and its real page.
 - **audio.cpp:** v0.9.9 reviewed (`488cdc6f`, 21 Dec): the panel runs it unchanged; Higgs' retry starts with it; the RAM kept on
