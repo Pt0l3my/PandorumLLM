@@ -7,7 +7,7 @@ The versions last checked - the reference for the next check (routine: [WORKFLOW
 | llama.cpp | 2027-01-01 | b13895 (`af9545a5`): `--spec-type draft-dfly` for Hy4 Flash; nothing to change | b13760 (28 Dec) |
 | audio.cpp | 2027-01-01 | release v0.9.10-preview (`0e4a6bba`, 28 Dec, marked Latest); main read to `c9cdba29` | v0.9.9 (28 Dec) |
 | Basalt (jesdga95/basalt) | 2027-01-01 | release v0.12.0 (`09a63c28`) in full; main looked through to `14d8c97c` | v0.11.0 (28 Dec) |
-| Basalt-Ada | 2027-01-01 | v0.12.0-ada.3 (`f0a841c9`, 31 Dec): every key the panel writes is taken, `uv.lock` is upstream's | v0.11.0-ada.4 (28 Dec) |
+| Basalt-Ada | 2027-01-02 | v0.12.0-ada.4 (`ae4b8b59`, 2 Jan): every key the panel writes is taken. Its own `uv.lock` now: Python 3.15 too, a wheel for each package, and the panel picks it. A Qwen4-35B-A3B server chooses a draft window of up to 32 by itself (in the tip since v4.00 patch2). New keys the panel does not write: `ngram-draft`, `suffix-draft` for Muse Glimmer | v0.12.0-ada.3 (1 Jan) |
 | Basalt-Ampere | 2027-01-01 | v0.12.0-ampere.4 (`223fe496`, 31 Dec): the same | v0.11.0-ampere.4 (28 Dec) |
 
 What each check covers:
@@ -25,8 +25,8 @@ What each check covers:
 
 Deferred: llama.cpp as a TTS engine on the panel's TTS page (decided 2026-12-14, revisit later).
 
-Last report: [the one of 1 Jan 2027](<../reports/Upstream check - Basalt 0.12.0 and its forks, audio.cpp v0.9.10-preview, llama.cpp b13895 (2027-01-01).md>), with six things that do not fit v4.00 Beta patch1.
+Last report: [the one of 1 Jan 2027](<../reports/Upstream check - Basalt 0.12.0 and its forks, audio.cpp v0.9.10-preview, llama.cpp b13895 (2027-01-01).md>), with six things that did not fit v4.00 Beta patch1; patch2 has them.
 
-Read at every Basalt release, beside `tools/basalt-caps-scan.py`: its `docs/changelog/<version>.md` (Upgrading), `cmake/models.cmake` (`BASALT_DEPRECATED_MODELS`), the models and the doc of each key the panel writes in `data/flags.toml` (a key may take other values for a new model), `qwen4exp/serve/loan_moves.hpp` (`own_headroom`), and what each fork has of upstream's main.
+Read at every Basalt release, beside `tools/basalt-caps-scan.py`: its `docs/changelog/<version>.md` (Upgrading), `cmake/models.cmake` (`BASALT_DEPRECATED_MODELS`), the models and the doc of each key the panel writes in `data/flags.toml` (a key may take other values for a new model), `qwen4exp/serve/loan_moves.hpp` (`own_headroom`), `include/basalt/models/vram_reserve.hpp` (each model's own reserve: `BASALT_RESERVE_FROM`), each model's `adapter.cpp` `finish_flags` (the values it refuses, beside the list of models that take a key), `core/gpu_mem_info.cpp` (`BASALT_ROOM_BOTH`), and what each fork has of upstream's main.
 
 One thing to know: llama.cpp's `--moe-cache-fit` may keep a part of its cache in RAM by itself (`--moe-cache-host-mib`), which the panel's projection does not count.
